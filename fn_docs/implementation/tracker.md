@@ -1873,10 +1873,10 @@ print('WIRED_OK_仓内形态_conflicts7_prewarm3键无refused')" && echo 双口�
 
 ## B54 — R105 溯源
 ### recompute_failure_aggregates
-- [ ] recompute_failure_aggregates · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
-- [ ] recompute_failure_aggregates · tested — 预告: 正负行为用例绿，预期 pytest passed
-- [ ] recompute_failure_aggregates · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
-- [ ] recompute_failure_aggregates · 清单进位 — 预告: functions.md 状态行改后读回
+- [x] recompute_failure_aggregates · implemented — 证据: bash -c ! grep -q unimplemented:fn:recompute_failure_aggregates fn_work/src/shared/recompute_failure_aggregates.py && echo NO_STUB → NO_STUB (10-19)
+- [x] recompute_failure_aggregates · tested — 证据: env PYTHONPATH=fn_work fn_work/.venv/bin/python -m pytest fn_work/tests/shared/test_recompute_failure_aggregates.py -q → 36 passed in 0.03s (10-19)
+- [x] recompute_failure_aggregates · wired — 证据: grep -l recompute_failure_aggregates fn_work/src/verify_report_traceability/verify_report_traceability.py → fn_work/src/verify_report_traceability/verify_report_traceab (10-19)
+- [x] recompute_failure_aggregates · 清单进位 — 证据: bash -c grep -qE 'recompute_failure_aggregates.*B54.*wired 10-19' fn_docs/implementation/functions.md && echo ROW_OK → ROW_OK (10-19)
 - [ ] recompute_failure_aggregates · commit — 预告: fn(recompute_failure_aggregates): wired 含四文档变更
 ### verify_report_traceability
 - [ ] verify_report_traceability · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
