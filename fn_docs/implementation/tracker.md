@@ -1883,15 +1883,16 @@ print('WIRED_OK_仓内形态_conflicts7_prewarm3键无refused')" && echo 双口�
 - [x] verify_report_traceability · tested — 证据: env PYTHONPATH=fn_work fn_work/.venv/bin/python -m pytest fn_work/tests/verify_report_traceability fn_work/tests/build_report -q → 130 passed in 5.47s (10-19)
 - [x] verify_report_traceability · wired — 证据: env PYTHONPATH=fn_work fn_work/.venv/bin/python -c from src.verify_report_traceability.verify_report_traceability import verify_report_traceability as v; r=v('fn_work/runs/20261019-195437/report.md','fn_work/runs/20261019-195437'); print('passed=',r['passed'],'status=',r['status'],'traced=',r['n_traced'],'contextual=',r['n_contextual']) → passed= True status= ok traced= 2049 contextual= 0 (10-19)
 - [x] verify_report_traceability · 清单进位 — 证据: bash -c grep -qE 'verify_report_traceability.*B18/B54.*wired 10-19' fn_docs/implementation/functions.md && echo ROW_OK → ROW_OK (10-19)
-- [ ] verify_report_traceability · commit — 预告: fn(verify_report_traceability): wired 含四文档变更
+- [x] verify_report_traceability · commit — 证据: bash -c git log --oneline -1 | grep -qF verify_report_traceability && git log --oneline -1 → ca8627d fn(verify_report_traceability): wired — R105 聚合重算+豁免 (10-19)
 ### _is_static_footnote_line
 - [x] _is_static_footnote_line · implemented — 证据: bash -c grep -qF 'def _is_static_footnote_line' fn_work/src/verify_report_traceability/verify_report_traceability.py && echo HELPER_OK → HELPER_OK (10-19)
 - [x] _is_static_footnote_line · tested — 证据: env PYTHONPATH=fn_work fn_work/.venv/bin/python -m pytest fn_work/tests/verify_report_traceability -q → 67 passed in 1.63s (10-19)
 - [x] _is_static_footnote_line · wired — 证据: bash -c grep -qF '_is_static_footnote_line(full_line)' fn_work/src/verify_report_traceability/verify_report_traceability.py && echo CALLED → CALLED (10-19)
 - [x] _is_static_footnote_line · 清单进位 — 证据: bash -c grep -qE 'verify_report_traceability.*B18/B54.*wired 10-19' fn_docs/implementation/functions.md && echo PARENT_ROW_OK → PARENT_ROW_OK (10-19)
-- [ ] _is_static_footnote_line · commit — 预告: fn(_is_static_footnote_line): wired 含四文档变更
+- [x] _is_static_footnote_line · commit — 证据: bash -c git log --oneline -1 | grep -qF verify_report_traceability && echo HELPER_COMMIT_OK → HELPER_COMMIT_OK (10-19)
 
 ## B54 批间门
+- Ruling: B54 门 blocked（2026-10-19）— 对抗 5 轮仍有 Critical：读数行/EMC 注释例外可携带未列聚合标签（min/max/平均）经普通回查假绿；已知路径 220 绿/真实篡改/EMC 23 pass — 原因=自由文本解析的安全边界 — 代价=门未过 — 落点=batches 变更记录+functions 备注
 - [ ] B54 · 评审三轴 — 预告: 规格/标准/档案同步（含 tracker 本批行核对）
 - [ ] B54 · 对抗审查 — 预告: 对抗发现表，Critical 清零
 - [ ] B54 · 用户裁决 — 预告: 继续下一批 / 修订 / 裁决 blocked
@@ -2270,3 +2271,5 @@ print('WIRED_OK_仓内形态_conflicts7_prewarm3键无refused')" && echo 双口�
 - [ ] B63 · 评审三轴 — 预告: 规格/标准/档案同步（含 tracker 本批行核对）
 - [ ] B63 · 对抗审查 — 预告: 对抗发现表，Critical 清零
 - [ ] B63 · 用户裁决 — 预告: 继续下一批 / 修订 / 裁决 blocked
+
+> 注：tracker 中 verify_report_traceability 等改造函数存在旧周期同名行；B54 行的证据以 1881 行起的新节为准（readback head 可能显示旧行）。

@@ -3,7 +3,7 @@
 
 | 批次 | 函数/任务清单 | 验收点 | 注 |
 |---|---|---|---|
-| ▶ B54 | R105 溯源：recompute_failure_aggregates, verify_report_traceability, _is_static_footnote_line | 篡改 median/min/max→passed=False 且点名；合法聚合/脚注不误报 | shared 先建 |
+| ▶ B54 | R105 溯源（blocked：对抗 Critical 未清零） | recompute_failure_aggregates, verify_report_traceability, _is_static_footnote_line | 已知路径 220 绿/真实篡改/EMC 23 pass；残余 Critical=读数行/注释例外+min/max/平均 假绿 | 门停等用户裁决 |
 | B55 | R106 SigMF：build_recording_facts, record_run_streams, _recording_ctx, write_sigmf_recording, _backfill_annotation_spans | GB+distance：sample_rate==fs、backend 实际、clock_ref、annotations 数/区间正确 | 依赖 B54 无 |
 | B56 | R107 模型目录：resolve_models_dir, launch_classifier_training, list_model_files, infer_style_entry, view_cv_evaluation, build_report | 训练→列表→评测→报告同目录；两 cwd 一致 | shared 先建 |
 | B57 | R108+R109 衰减与距离：execute_scenario, _run_distance, simulate_link_degradation, run_demo, _apply_fixed_attenuation_baseline, set_channel_attenuation, _dispatch_backend, validate_scenario_schema | 1/3/7 档样本>0+PER 随距离；atten_db 0–50 叠加；未触碰功率不覆盖 | 8 函数上限满 |
@@ -134,3 +134,4 @@
 | 10-17 | B52 门双审处置（三轴 13/13+对抗 0C/1I/4M）+I-1 环境异常复位 | **I-1**：git index 中 4 个 B52 代码文件被置回 HEAD~1 旧 blob（worktree==HEAD 未伤；直接 commit 即静默回滚 B52）——16:59:37 .git/index 被定向置旧，两审查子代理均自称只读、主会话无此操作记录，**根因未明=环境异常在案**；已 `git reset HEAD -- fn_work/src fn_work/tests` 复位（MM 清零/staged 空/工作树==HEAD 三证），此后批提交前 status 核 MM 成为常设自检；M-1 形态②事件键集无精确钉住→**转 B53 补**（B210 形态键集断言与 sim 对称）；M-2 申报行散 ** 已修；M-3 脚注判据范围宽于模块头措辞（仅 backend_open 类事件含键亦触发——仓内无此写入者，潜伏登记）；M-4 "实际下发增益"vs 设备回读措辞张力→B53 真机窗口以 get_tx_gain 回读对拍量化（实证内容天然承载）；对抗 F6-F8 变异测试实证 sim 反断言/脚注判据/值断言三面真拦漂移 | sim 零变化运行时铁证=HEAD vs HEAD~1 全管线 16 事件 identical（除自然戳）；B210 下发序列 [30,40,45,50,55,60,0] 实跑；全量 3781 双源；旧断言互斥 4/4 fail 实证改写必要 |
 | 10-19 | B53 门双审处置+勘误（三轴 13/13+对抗 0C/2I/3M） | **I-1**：物理判据数字仅散文三处承载、无仓内机读载体（runs/ gitignore）→已补 **fn_docs/实施-B53真机实证-20261019.json**（参数/四相位/六档扫/overflow/M-4/合规全转录+机读）；**I-2**：本实验与 10-17 诊断实验（C 相位 +37.3@60dB vs 本批 +67.0）跨实验 dB 标度不可通约且未登记→跨实验对账注记入 JSON cross_experiment_note 与 requirements 10-19 行补一句（音调幅度/占空/天线接续后摆放/日期均不同，判据全部实验内自对照）；**M-A 勘误**：递差五值由未舍入值计算、端点各自舍入致和差 0.1dB（舍入非算术错，JSON 内注明）；**M-B 勘误**：申报行"A/B/C 四相位"措辞→验收⑤原文口径"A/B/C 三相位（C=六档增益扫）"；**M-C 转后续**：power_step 事件（17 键）键集钉住与 M-1 对称缺口→登记 R87 真机批/独立快速通道候选（本周期全员 wired 收口不扩批）；三轴限界①（run.log 无 selection 行=载体在 report/result 三角）登记不追 | 三轴 13/13+对抗 H1-H7 否证（六档数字/两轮同构/键集真钉/M-1 双向变异拦/B52 脚注真机报告 :15 生效/全量 3782 双跑）；LED 行待现场=预期 |
 | 10-19 | R87 修复轮批次计划（B54–B63，10 批） | R98–R115 共 18 条映射 55 个函数/改造点（23 新桩+既有改造）；批内 ≤8 函数；执行档位待门口选择；B54 为 ▶ 下一批 |
+| 10-19 | B54 门 blocked（环上限） | 对抗审查 5 轮仍有 Critical：读数行/EMC 注释例外可携带未列聚合标签（min/max/平均）经普通回查假绿；B54 已从 history 撤回（提前移入属流程过早），B55 取消 ▶；停等用户选择窄口径/manifest/继续修 |
