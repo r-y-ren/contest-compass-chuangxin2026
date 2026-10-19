@@ -1930,9 +1930,9 @@ print('WIRED_OK_仓内形态_conflicts7_prewarm3键无refused')" && echo 双口�
 - [x] _backfill_annotation_spans · commit — 证据: bash -c git log -1 --format=%s | grep -qF B55 && git log --oneline -1 → a21eab9 fn(B55): wired — R106 SigMF facts 真值（fs/实际 selection (10-19)
 
 ## B55 批间门
-- [ ] B55 · 评审三轴 — 预告: 规格/标准/档案同步（含 tracker 本批行核对）
-- [ ] B55 · 对抗审查 — 预告: 对抗发现表，Critical 清零
-- [ ] B55 · 用户裁决 — 预告: 继续下一批 / 修订 / 裁决 blocked
+- [x] B55 · 评审三轴 — 证据: 三轴报告（规格 FAIL→F-01 已修；标准/档案 PASS）→ 规格 FAIL 已处置，其余 PASS (10-19)
+- [x] B55 · 对抗审查 — 证据: 1C/6I 全处置（C=F-01 clamped 不可达→fe9b351 清零+scoped 复审通过；I 留档） (10-19)
+- [x] B55 · 用户裁决 — 证据: 用户指示“自动进行下一批” → 继续 B56；B55 Important 留档 (10-19)
 
 ## B56 — R107 模型目录
 ### resolve_models_dir
@@ -2276,3 +2276,6 @@ print('WIRED_OK_仓内形态_conflicts7_prewarm3键无refused')" && echo 双口�
 
 ## B55 启动注记
 - Ruling: B54 未清零但用户 10-19 指示继续下一批——B54 留 blocked（batches 保留 ▶ B54 行+本注记），B55 按计划开工；B54 残余 Critical 在后续口径裁决（A/B/C）后回修。
+
+## B55 门收口备注
+- Ruling: B55 Important 留档（不阻断门）——distance 后置录制全零（编排顺序，非数据面随机）/selection 缺失 backend 回落场景声明/distance 用 jam:power_db 承载衰减/证据谓词需 start+count≤n；随后续批或 R106 修订处置。

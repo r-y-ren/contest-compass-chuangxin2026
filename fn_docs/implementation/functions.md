@@ -75,7 +75,7 @@
 | record_run_streams | B12/B55 | wired 10-19（R106 改造：facts 走 build_recording_facts） | tests/record_run_streams → 51 passed；E2E demo_record meta sample_rate=1e6/backend=sim/clock=software/run_id 正常/6 标注 | a21eab9 |
 | run_baseline_check | B12 | wired 10-12 | 16 passed；保守拒+advice | 204e78c |
 | annotate_truth_labels | B12 | wired 10-12 | 21 passed；SigMF v1.2+jam 命名空间 | 39faa47 |
-| write_sigmf_recording | B12/B55 | wired 10-19（R106：首末块窗口+标注回填） | tests/write_sigmf_recording → 81 passed；E2E meta 6 标注且起止在 num_samples 域内 | a21eab9 |
+| write_sigmf_recording | B12/B55 | wired 10-19（R106：首末块窗口+标注回填） | tests/write_sigmf_recording → 82 passed；E2E meta 6 标注且 start+count≤num_samples；夹取档带 jam:annotation_clamped | a21eab9+fe9b351 |
 | check_failure | B13 | wired 10-12 | 18 passed；≥口径+样本不足保守 | 045c456 |
 | record_failure_level | B13 | wired 10-12 | 11 passed；电平回退+missing 如实 | 8802c25 |
 | execute_gb42590_protocol | B13 | wired 10-12 | 13 passed；五阶段编排+带宽校验+判据接线 | 1c77700 |
@@ -217,4 +217,4 @@
 | _compute_coupling_db | B62 | stub 10-19 | scaffold 占位（pytest 收集 9 skipped）；桩 unimplemented:fn:_compute_coupling_db | 05ae7f9 |
 | _write_leakage_table | B62 | stub 10-19 | scaffold 占位（pytest 收集 9 skipped）；桩 unimplemented:fn:_write_leakage_table | 05ae7f9 |
 | _describe_empty_gain_status | B62 | stub 10-19 | scaffold 占位（pytest 收集 9 skipped）；桩 unimplemented:fn:_describe_empty_gain_status | 05ae7f9 |
-| _backfill_annotation_spans | B55 | wired 10-19 | tests/write_sigmf_recording/test_annotate_truth_labels.py → 62 passed；调用点 write_sigmf_recording | a21eab9 |
+| _backfill_annotation_spans | B55 | wired 10-19 | tests/write_sigmf_recording/test_annotate_truth_labels.py → 63 passed；夹取标记用例在；调用点 write_sigmf_recording | a21eab9+fe9b351 |
