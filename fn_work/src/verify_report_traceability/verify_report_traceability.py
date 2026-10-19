@@ -557,6 +557,7 @@ def verify_report_traceability(report_path: str, run_dir: str) -> dict:
         )
         is_readout_row = (
             _READOUT_ROW_SHAPE_RE.match(normalized_line) is not None
+            and normalized_line.count("|") <= 3
         )
         is_emc_annotation = (
             _EMC_ANNOTATION_LINE_RE.match(normalized_line) is not None
@@ -564,15 +565,24 @@ def verify_report_traceability(report_path: str, run_dir: str) -> dict:
         has_fast_label = any(
             label in normalized_line for label in _AGGREGATE_FAST_LABELS
         ) or _AGGREGATE_FAST_ASCII_RE.search(normalized_line) is not None
+        has_aggregate_semantics = (
+            has_fast_label
+            or "失效电平" in normalized_line
+            or "中位数" in normalized_line
+        )
         is_structural_aggregate = (
             normalized_line.startswith(">")
             and not is_structural_table
-            and not is_readout_row
-            and not is_emc_annotation
             and (
-                "|" in normalized_line
-                or _HAS_DB_VALUE_RE.search(normalized_line) is not None
-                or has_fast_label
+                has_aggregate_semantics
+                or (
+                    not is_readout_row
+                    and not is_emc_annotation
+                    and (
+                        "|" in normalized_line
+                        or _HAS_DB_VALUE_RE.search(normalized_line) is not None
+                    )
+                )
             )
         )
         if is_structural_aggregate:
