@@ -432,7 +432,7 @@ def test_report_traceability_mixed_counts(tmp_path):
     _write_run_files(tmp_path)
     report = _write_report(
         tmp_path,
-        "电平 -10.0 dB\n> 时钟基准 10 MHz\n功率 88.8 dBm\n",
+        "电平 -10.0 dB\n> 时钟基准 = 10 MHz\n功率 88.8 dBm\n",
     )
     result = verify_report_traceability(report, str(tmp_path))
 
@@ -701,6 +701,26 @@ def test_report_traceability_malformed_aggregate_line_fail_closed(tmp_path, line
     assert result["mismatches"] == []
 
 
+@pytest.mark.parametrize(
+    "line",
+    [
+        "> 时钟基准 | tone | -99.0 dB | 2 | -7.0 dB | -5.0 dB |",
+        "> 报告全局口径：| tone | -99.0 dB | 2 | -7.0 dB | -5.0 dB |",
+    ],
+)
+def test_report_traceability_static_prefix_cannot_swallow_table_row(tmp_path, line):
+    """⑰e scoped Critical：静态声明前缀不得吞掉表格形态注入行——含 '|' 一律
+    不进脚注分支；-99.0 dB 无数据原文 → passed=False、contextual=0。"""
+    _write_aggregate_run(tmp_path)
+    report = _write_report(tmp_path, line + "\n")
+    result = verify_report_traceability(report, str(tmp_path))
+
+    assert result["passed"] is False
+    assert result["n_contextual"] == 0
+    assert [item["value"] for item in result["mismatches"]] == [-99.0]
+    assert result["mismatches"][0]["line_no"] == 1
+
+
 def test_report_traceability_single_style_conclusion_median_recomputed(tmp_path):
     """⑱b R105 b)：单样式结论行 median 走事件重算——合法值 passed、篡改后
     mismatch 点名（结论行不再因 '>' 前缀豁免）。"""
@@ -892,6 +912,37 @@ def test_report_traceability_emc_report_without_result_json_contextual(tmp_path)
     assert result["mismatches"] == []
     assert result["n_contextual"] == 4  # EMC 行 4 数字兜底
     assert result["n_traced"] == 1  # monitor 频点照常回查
+
+
+def test_report_traceability_emc_fallback_requires_emc_section(tmp_path):
+    """⑳c scoped Important：EMC 兜底只在含 "EMC" 的 section 内生效——段外
+    伪造同形行 `> 150000.0 Hz | -99.0 dB | -` 按普通回查 → mismatch/fail。"""
+    _write_run_files(tmp_path)
+    report = _write_report(
+        tmp_path, "## 普通读数段\n> 150000.0 Hz | -99.0 dB | -\n"
+    )
+    result = verify_report_traceability(report, str(tmp_path))
+
+    assert result["status"] == "ok"
+    assert result["passed"] is False
+    assert result["n_contextual"] == 0
+    assert [item["value"] for item in result["mismatches"]] == [150000.0, -99.0]
+
+
+def test_report_traceability_emc_fallback_applies_inside_emc_section(tmp_path):
+    """⑳d scoped Important 正例：同一行位于 `## EMC …` section 内 → 兜底
+    contextual（2 数字），无差异。"""
+    _write_run_files(tmp_path)
+    report = _write_report(
+        tmp_path,
+        "## EMC 传导摸底（模拟）\n> 150000.0 Hz | -99.0 dB | -\n",
+    )
+    result = verify_report_traceability(report, str(tmp_path))
+
+    assert result["status"] == "ok"
+    assert result["passed"] is True
+    assert result["mismatches"] == []
+    assert result["n_contextual"] == 2
 
 
 @pytest.mark.parametrize("value", [math.inf, -math.inf, math.nan])

@@ -15,12 +15,14 @@
   解析（nan dB、去单位、缺列等）→ ``status='unverifiable'`` 且 ``passed=False``，
   不按正文回查、不静默忽略；聚合行上的非聚合数字（如最薄弱频点的 MHz 值）仍按
   普通正文回查；
-- **静态脚注/口径声明行**：``line.strip()`` 后命中
-  :data:`_STATIC_FOOTNOTE_PREFIXES` **锚定前缀**（非子串；宽泛词 "换算" 已删除）
-  才豁免，数字计 contextual；
+- **静态脚注/口径声明行**：``line.strip()`` 与
+  :data:`_STATIC_FOOTNOTE_PATTERNS` **完整行严格形态**匹配（非前缀/子串）才
+  豁免，数字计 contextual；含 ``|`` 或聚合关键词（失效电平中位数/最薄弱频点/
+  聚合）的行一律不豁免（表格绝不进脚注分支）；
 - **EMC 模拟读数行**（R105 F5）：``> <freq> Hz | <power> dBm/dB | ...`` 且不含
-  「失效电平」——先按普通正文回查（result.json 计入回查源）；未命中时按固定行
-  模式兜底计 contextual（仅模拟读数段，合法报告不误报）；
+  「失效电平」，并且**位于含 "EMC" 的 Markdown section 内**——先按普通正文
+  回查（result.json 计入回查源）；未命中时按固定行模式兜底计 contextual；
+  段外同形行不享受兜底（未命中 → mismatch）；
 - **普通正文行**：逐数字在 run_dir 数据文件（kpi.csv/events.jsonl/monitor.csv/
   result.json，存在才读）原文中按**数字词界正则**
   ``(?<![\\d.\\-−+])<候选串>(?![\\d.eE])`` 找同值字符串（'5.0' 不命中 '-5.0'、
@@ -60,25 +62,29 @@ __all__ = ["verify_report_traceability"]
 #: 报告数字在 result.json 内有原文时按普通回查命中（避免合法报告误报）。
 _DATA_FILES = ("kpi.csv", "events.jsonl", "monitor.csv", "result.json")
 
-#: 静态脚注/口径声明**锚定前缀**（R105/F1）：`line.strip()` 后必须以此开头，
-#: 禁止子串命中。固定声明行取整句前缀；动态上下文行取到 "=" 前的标签前缀。
-#: 宽泛词 "换算" 已删除——未标定换算脚注由 "> 口径：功率档位为名义值" 锚定覆盖。
-_STATIC_FOOTNOTE_PREFIXES: tuple[str, ...] = (
-    "> 报告全局口径：",
-    "> 受试对象仅限自建链路",
-    "> 定位为 GB 42590",
-    "> 非 CISPR 意义上的测量",
-    "> 数字纪律：",
-    "> 报告中模拟部分均已标注",
-    "> 报告上下文：",
-    "> 时钟基准",
-    "> 口径：误码指标以 PER",
-    "> 报告涉及模拟段：",
-    "> EMC 摸底段口径：",
-    "> 限值线比对结论仅用于演示",
-    "> 本测试为模拟演示",
-    "> 口径：功率档位为名义值",
+#: 静态脚注/口径声明**完整行严格形态**（R105/F1 scoped）：`line.strip()` 后
+#: 以完整正则匹配（fullmatch），禁止任何前缀/子串放行。固定声明按整句锚定；
+#: 动态上下文只接受严格形态（标签 + " = " + 值）。宽泛词 "换算" 不设独立形态，
+#: 未标定换算脚注由 "> 口径：功率档位为名义值" 整句形态覆盖。
+_STATIC_FOOTNOTE_PATTERNS: tuple[re.Pattern[str], ...] = (
+    re.compile(r"^> 报告全局口径：.+$"),
+    re.compile(r"^> 受试对象仅限自建链路.+$"),
+    re.compile(r"^> 定位为 GB 42590.+$"),
+    re.compile(r"^> 非 CISPR 意义上的测量：.+$"),
+    re.compile(r"^> 数字纪律：.+$"),
+    re.compile(r"^> 报告中模拟部分均已标注$"),
+    re.compile(r"^> 报告上下文：(?:后端|时钟基准|运行标识) = .+$"),
+    re.compile(r"^> 时钟基准 = .+$"),
+    re.compile(r"^> 口径：误码指标以 PER.+$"),
+    re.compile(r"^> 报告涉及模拟段：.+$"),
+    re.compile(r"^> EMC 摸底段口径：.+$"),
+    re.compile(r"^> 限值线比对结论仅用于演示.+$"),
+    re.compile(r"^> 本测试为模拟演示.+$"),
+    re.compile(r"^> 口径：功率档位为名义值.+$"),
 )
+
+#: Markdown 标题行（section 跟踪：EMC 兜底只在含 "EMC" 的 section 内生效）。
+_HEADING_RE = re.compile(r"^#{1,6}\s+(?P<text>.*)$")
 
 #: 聚合行固定关键词（R105/F4）：`>` 引用行含其一即聚合行；无法解析时 fail-closed。
 _AGGREGATE_KEYWORDS: tuple[str, ...] = ("失效电平中位数", "最薄弱频点")
@@ -92,8 +98,9 @@ _TABLE_LINE_RE = re.compile(r"^>\s*\|")
 _TABLE_FIRST_CELL_RE = re.compile(r"^>\s*\|\s*([^|]*)")
 
 #: EMC 模拟读数表行（R105/F5）：`> <freq> Hz | <power> dBm|dB | ...`；不含
-#: 「失效电平」。仅在 result.json 缺失/该数字未命中数据时按固定行模式兜底
-#: contextual（回查优先——result.json 命中仍计 traced）。
+#: 「失效电平」。仅在含 "EMC" 的 Markdown section 内、且 result.json 缺失/
+#: 该数字未命中数据时按固定行模式兜底 contextual（回查优先——result.json 命中
+#: 仍计 traced；段外同形行不兜底）。
 _EMC_READING_ROW_RE = re.compile(
     rf"^>\s*{_NUMBER}\s*Hz\s*\|.*(?:dBm|dBµV|dBuV|dB)(?!\w)"
 )
@@ -199,14 +206,29 @@ def _token_in_blob(token: str, blob: str) -> bool:
 
 
 def _is_static_footnote_line(line: str) -> bool:
-    """静态脚注/口径声明行判定（R105/F1）：strip 后**锚定前缀**命中。
+    """静态脚注/口径声明行判定（R105/F1 scoped）：完整行严格形态。
 
-    白名单只覆盖 :data:`_STATIC_FOOTNOTE_PREFIXES`——按行首（非子串）匹配；
+    仅 ``line.strip()`` 与 :data:`_STATIC_FOOTNOTE_PATTERNS` 之一完整匹配才
+    豁免（非前缀、非子串）。**否定优先**：
+    - 含 ``|`` 的行一律 False（表格绝不豁免——防 ``> 时钟基准 | tone | ...``
+      之类前缀注入把聚合行整行洗成 contextual）；
+    - 含「失效电平中位数」/「最薄弱频点」/「聚合」关键词的行一律 False；
+    - 动态上下文只接受严格形态（``报告上下文：(后端|时钟基准|运行标识) = …``、
+      ``时钟基准 = …``）；固定声明按整句锚定。
     失效表/结论行由调用方先以 :func:`_aggregate_line_kind` 识别，永不进入本
-    分支。宽泛词 "换算" 已删除：仅在 "> 口径：功率档位为名义值" 等固定前缀
-    下才豁免。
+    分支。
     """
-    return line.strip().startswith(_STATIC_FOOTNOTE_PREFIXES)
+    stripped = line.strip()
+    if "|" in stripped:
+        return False
+    if "聚合" in stripped or any(
+        keyword in stripped for keyword in _AGGREGATE_KEYWORDS
+    ):
+        return False
+    return any(
+        pattern.fullmatch(stripped) is not None
+        for pattern in _STATIC_FOOTNOTE_PATTERNS
+    )
 
 
 def _is_table_header_or_separator(line: str) -> bool:
@@ -504,10 +526,19 @@ def verify_report_traceability(report_path: str, run_dir: str) -> dict:
 
     # 全行扫描（而非仅含抽取数字的行）：去单位/缺列等畸形聚合行可能没有
     # 「数字+单位」条目——仍须 fail-closed（R105 F4），不得静默忽略。
+    current_section_is_emc = False
     for line_no, full_line in enumerate(lines, start=1):
         line_entries = list(entries_by_line.get(line_no, ()))
         stripped_line = full_line.strip()
-        is_emc_row = _is_emc_reading_row(stripped_line)
+        heading = _HEADING_RE.match(stripped_line)
+        if heading is not None:
+            # 任意 Markdown 标题切换 section（保守：子标题亦退出 EMC 段）。
+            current_section_is_emc = "EMC" in heading.group("text")
+        # EMC 兜底仅限含 "EMC" 的 section 内（R105 F5 scoped）——段外同形行
+        # 一律按普通正文回查，未命中 → mismatch（不得伪造模拟读数额度）。
+        is_emc_row = current_section_is_emc and _is_emc_reading_row(
+            stripped_line
+        )
 
         # 判定顺序第一位（R105/F1）：聚合行先识别，永不进入静态脚注分支。
         aggregate_kind = _aggregate_line_kind(stripped_line)
