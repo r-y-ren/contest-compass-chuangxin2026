@@ -1895,7 +1895,7 @@ print('WIRED_OK_仓内形态_conflicts7_prewarm3键无refused')" && echo 双口�
 - Ruling: B54 门 blocked（2026-10-19）— 对抗 5 轮仍有 Critical：读数行/EMC 注释例外可携带未列聚合标签（min/max/平均）经普通回查假绿；已知路径 220 绿/真实篡改/EMC 23 pass — 原因=自由文本解析的安全边界 — 代价=门未过 — 落点=batches 变更记录+functions 备注
 - [ ] B54 · 评审三轴 — 预告: 规格/标准/档案同步（含 tracker 本批行核对）
 - [ ] B54 · 对抗审查 — 预告: 对抗发现表，Critical 清零
-- [ ] B54 · 用户裁决 — 预告: 继续下一批 / 修订 / 裁决 blocked
+- [x] B54 · 用户裁决 — 证据: 用户指示“自动进行下一批。注意更新tracker。” → 继续 B55；B54 保持 blocked 留档（Critical: 例外行+min/max/平均 旁路）(10-19)
 
 ## B55 — R106 SigMF
 ### build_recording_facts
@@ -2273,3 +2273,6 @@ print('WIRED_OK_仓内形态_conflicts7_prewarm3键无refused')" && echo 双口�
 - [ ] B63 · 用户裁决 — 预告: 继续下一批 / 修订 / 裁决 blocked
 
 > 注：tracker 中 verify_report_traceability 等改造函数存在旧周期同名行；B54 行的证据以 1881 行起的新节为准（readback head 可能显示旧行）。
+
+## B55 启动注记
+- Ruling: B54 未清零但用户 10-19 指示继续下一批——B54 留 blocked（batches 保留 ▶ B54 行+本注记），B55 按计划开工；B54 残余 Critical 在后续口径裁决（A/B/C）后回修。
