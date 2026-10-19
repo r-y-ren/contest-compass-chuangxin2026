@@ -1877,18 +1877,18 @@ print('WIRED_OK_仓内形态_conflicts7_prewarm3键无refused')" && echo 双口�
 - [x] recompute_failure_aggregates · tested — 证据: env PYTHONPATH=fn_work fn_work/.venv/bin/python -m pytest fn_work/tests/shared/test_recompute_failure_aggregates.py -q → 36 passed in 0.03s (10-19)
 - [x] recompute_failure_aggregates · wired — 证据: grep -l recompute_failure_aggregates fn_work/src/verify_report_traceability/verify_report_traceability.py → fn_work/src/verify_report_traceability/verify_report_traceab (10-19)
 - [x] recompute_failure_aggregates · 清单进位 — 证据: bash -c grep -qE 'recompute_failure_aggregates.*B54.*wired 10-19' fn_docs/implementation/functions.md && echo ROW_OK → ROW_OK (10-19)
-- [ ] recompute_failure_aggregates · commit — 预告: fn(recompute_failure_aggregates): wired 含四文档变更
+- [x] recompute_failure_aggregates · commit — 证据: bash -c git log --oneline -1 | grep -qF recompute_failure_aggregates && git log --oneline -1 → 15f1fcf fn(recompute_failure_aggregates): wired — 按 style 重算 (10-19)
 ### verify_report_traceability
-- [ ] verify_report_traceability · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
-- [ ] verify_report_traceability · tested — 预告: 正负行为用例绿，预期 pytest passed
-- [ ] verify_report_traceability · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
-- [ ] verify_report_traceability · 清单进位 — 预告: functions.md 状态行改后读回
+- [x] verify_report_traceability · implemented — 证据: bash -c grep -qF _STATIC_FOOTNOTE_MARKERS fn_work/src/verify_report_traceability/verify_report_traceability.py && ! grep -q _is_contextual_line fn_work/src/verify_report_traceability/verify_report_traceability.py && echo R105_IMPL_OK → R105_IMPL_OK (10-19)
+- [x] verify_report_traceability · tested — 证据: env PYTHONPATH=fn_work fn_work/.venv/bin/python -m pytest fn_work/tests/verify_report_traceability fn_work/tests/build_report -q → 130 passed in 5.47s (10-19)
+- [x] verify_report_traceability · wired — 证据: env PYTHONPATH=fn_work fn_work/.venv/bin/python -c from src.verify_report_traceability.verify_report_traceability import verify_report_traceability as v; r=v('fn_work/runs/20261019-195437/report.md','fn_work/runs/20261019-195437'); print('passed=',r['passed'],'status=',r['status'],'traced=',r['n_traced'],'contextual=',r['n_contextual']) → passed= True status= ok traced= 2049 contextual= 0 (10-19)
+- [x] verify_report_traceability · 清单进位 — 证据: bash -c grep -qE 'verify_report_traceability.*B18/B54.*wired 10-19' fn_docs/implementation/functions.md && echo ROW_OK → ROW_OK (10-19)
 - [ ] verify_report_traceability · commit — 预告: fn(verify_report_traceability): wired 含四文档变更
 ### _is_static_footnote_line
-- [ ] _is_static_footnote_line · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
-- [ ] _is_static_footnote_line · tested — 预告: 正负行为用例绿，预期 pytest passed
-- [ ] _is_static_footnote_line · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
-- [ ] _is_static_footnote_line · 清单进位 — 预告: functions.md 状态行改后读回
+- [x] _is_static_footnote_line · implemented — 证据: bash -c grep -qF 'def _is_static_footnote_line' fn_work/src/verify_report_traceability/verify_report_traceability.py && echo HELPER_OK → HELPER_OK (10-19)
+- [x] _is_static_footnote_line · tested — 证据: env PYTHONPATH=fn_work fn_work/.venv/bin/python -m pytest fn_work/tests/verify_report_traceability -q → 67 passed in 1.63s (10-19)
+- [x] _is_static_footnote_line · wired — 证据: bash -c grep -qF '_is_static_footnote_line(full_line)' fn_work/src/verify_report_traceability/verify_report_traceability.py && echo CALLED → CALLED (10-19)
+- [x] _is_static_footnote_line · 清单进位 — 证据: bash -c grep -qE 'verify_report_traceability.*B18/B54.*wired 10-19' fn_docs/implementation/functions.md && echo PARENT_ROW_OK → PARENT_ROW_OK (10-19)
 - [ ] _is_static_footnote_line · commit — 预告: fn(_is_static_footnote_line): wired 含四文档变更
 
 ## B54 批间门

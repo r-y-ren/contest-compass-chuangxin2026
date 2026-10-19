@@ -1,10 +1,14 @@
-"""verify_report_traceability 对抗测试（R46 顶层，slug=report_traceability）：
-全可溯 passed、虚构数字（手改 99.9 dBm）检出、脚注引用行 contextual 白名单（仅
-'>' 行——判据/阈值/目标字样行不再豁免，正文数字一律回查）、数字词界回查（'5.0'
+"""verify_report_traceability 对抗测试（R46 顶层，slug=report_traceability；
+R105 改造：聚合值事件重算+静态脚注精确白名单）：
+全可溯 passed、虚构数字（手改 99.9 dBm）检出、静态脚注固定标记行 contextual
+（'>' 行不再整行豁免——判据/阈值/目标字样行仍一律回查）、数字词界回查（'5.0'
 不命中 '15.03'/'0.2' 不命中 '0.25'）、等值候选（整数形态/科学计数双形——无舍入
 变体，0.25≠0.2）、空报告 0 数字 passed、报告不存在/为目录拒绝、run_dir 不存在/
-为文件拒绝、输出键集合恰为五键、traced+contextual+mismatch 混合计数、无数据文件
-全差异、build_report 生成报告全回路 passed（含聚合中位数——引用块口径行覆盖）。"""
+为文件拒绝、输出键集合恰为六键（含 status）、traced+contextual+mismatch 混合
+计数、无数据文件全差异、build_report 生成报告全回路 passed（失效表/结论的
+median/min/max 从 events 的 failure_level 事件同源重算比对，计入 n_traced）、
+篡改 median/min/max → passed=False 且点名行号、events 缺失含聚合行 →
+status='unverifiable' 且 passed=False（不假绿）。"""
 from __future__ import annotations
 
 import json
@@ -142,7 +146,8 @@ def test_report_traceability_fabricated_number_detected(tmp_path):
 
 
 def test_report_traceability_footnote_line_contextual(tmp_path):
-    """③ 脚注区（'>' 开头行）数字→contextual，不算差异。"""
+    """③ 静态脚注行（'>' 开头且含固定声明标记「时钟基准」）→contextual，
+    不算差异（R105 精确白名单命中）。"""
     _write_run_files(tmp_path)
     report = _write_report(tmp_path, "> 时钟基准 = 10 MHz（外部参考）\n")
     result = verify_report_traceability(report, str(tmp_path))
@@ -347,7 +352,8 @@ def test_report_traceability_run_dir_is_file_rejected(tmp_path):
 
 
 def test_report_traceability_result_key_set_exact(tmp_path):
-    """⑫ 输出键集合恰为五键（n_numbers/n_traced/n_contextual/mismatches/passed）。"""
+    """⑫ 输出键集合恰为六键（n_numbers/n_traced/n_contextual/mismatches/
+    passed/status——R105 新增 status）。"""
     _write_run_files(tmp_path)
     report = _write_report(tmp_path, "电平 -10.0 dBm\n")
     result = verify_report_traceability(report, str(tmp_path))
@@ -358,8 +364,10 @@ def test_report_traceability_result_key_set_exact(tmp_path):
         "n_contextual",
         "mismatches",
         "passed",
+        "status",
     }
     assert isinstance(result["passed"], bool)
+    assert result["status"] == "ok"
 
 
 def test_report_traceability_mixed_counts(tmp_path):
@@ -367,7 +375,7 @@ def test_report_traceability_mixed_counts(tmp_path):
     _write_run_files(tmp_path)
     report = _write_report(
         tmp_path,
-        "电平 -10.0 dB\n> 脚注参考 10 MHz\n功率 88.8 dBm\n",
+        "电平 -10.0 dB\n> 时钟基准 10 MHz\n功率 88.8 dBm\n",
     )
     result = verify_report_traceability(report, str(tmp_path))
 
@@ -392,16 +400,18 @@ def test_report_traceability_no_data_files_all_mismatch(tmp_path):
 
 def test_report_traceability_generated_report_full_loop(tmp_path):
     """⑮ 全回路：build_report 生成的完整报告→溯源校验 passed（数字纪律闭环）。
-    失效对比表+结论已整段引用块化（B18 中#7）→ 频点段数字 traced、对比段
-    数字 contextual（口径行），无正文不可溯数字。"""
+    R105：失效对比表+结论的 median/min/max 从 events 的 failure_level 事件同源
+    重算比对，一致值计入 n_traced（不再按 '>' 行整行豁免）；静态声明行均无
+    「数字+单位」，故 contextual 为 0。"""
     _write_full_run(tmp_path)
     report = build_report(str(tmp_path), _full_result())
     result = verify_report_traceability(report, str(tmp_path))
 
     assert result["passed"] is True
+    assert result["status"] == "ok"
     assert result["mismatches"] == []
-    assert result["n_traced"] >= 2  # 频点段 2412.5/5760.0 MHz 可溯
-    assert result["n_contextual"] >= 5  # 引用块口径行（对比表+结论+EMC 级常量）
+    assert result["n_traced"] == 11  # 表格 6 + 结论 3 + 频点段 2
+    assert result["n_contextual"] == 0  # 静态声明行无数字（不为凑数放宽）
 
 
 def _write_aggregate_run(run_dir: Path) -> None:
@@ -467,9 +477,9 @@ def _aggregate_result() -> dict:
 
 
 def test_report_traceability_full_loop_with_aggregate_medians_passed(tmp_path):
-    """⑯ 聚合中位数全回路（B18 中#7 回归）：两样式各 2 条 → 中位数 -6.0/-4.0
-    为聚合值、不以原文出现在数据文件；build_report 把对比表+结论整段以 '> '
-    引用块嵌入（口径行白名单覆盖）→ 全回路 verify passed，无自噬差异。"""
+    """⑯ 聚合中位数全回路（B18 中#7 回归 + R105）：两样式各 2 条 → 中位数
+    -6.0/-4.0 为聚合值、不以原文出现在数据文件；R105 从 failure_level 事件
+    同源重算比对 → 聚合值计入 n_traced（非 contextual），全回路 passed。"""
     _write_aggregate_run(tmp_path)
     report = build_report(str(tmp_path), _aggregate_result())
     report_text = Path(report).read_text(encoding="utf-8")
@@ -483,5 +493,188 @@ def test_report_traceability_full_loop_with_aggregate_medians_passed(tmp_path):
         assert "-6.0" not in (tmp_path / blob_name).read_text(encoding="utf-8")
 
     assert result["passed"] is True
+    assert result["status"] == "ok"
     assert result["mismatches"] == []
-    assert result["n_contextual"] >= 2  # 聚合中位数计入口径行而非差异
+    assert result["n_traced"] == 11  # 表格 6 + 结论 3 + 频点段 2
+    assert result["n_contextual"] == 0  # 静态声明行无数字（不为凑数放宽）
+
+
+def _build_aggregate_report(tmp_path: Path, tamper: tuple[str, str] | None = None) -> str:
+    """生成合法聚合报告；tamper=(原文行片段, 篡改后) 时替换后返回路径。"""
+    _write_aggregate_run(tmp_path)
+    report = build_report(str(tmp_path), _aggregate_result())
+    if tamper is not None:
+        old, new = tamper
+        text = Path(report).read_text(encoding="utf-8")
+        assert old in text
+        Path(report).write_text(text.replace(old, new), encoding="utf-8")
+    return report
+
+
+def _tone_row_line_no(report: str) -> int:
+    """报告中 tone 聚合表格行的 1-based 行号。"""
+    for line_no, line in enumerate(
+        Path(report).read_text(encoding="utf-8").splitlines(), start=1
+    ):
+        if line.startswith("> | tone |"):
+            return line_no
+    raise AssertionError("报告缺 tone 聚合表格行")
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "expected_value"),
+    [
+        # ① median 篡改（-6.0 → -99.0）
+        (
+            "> | tone | -6.0 dB | 2 | -7.0 dB | -5.0 dB |",
+            "> | tone | -99.0 dB | 2 | -7.0 dB | -5.0 dB |",
+            -99.0,
+        ),
+        # ②a min 篡改（-7.0 → -77.0）
+        (
+            "> | tone | -6.0 dB | 2 | -7.0 dB | -5.0 dB |",
+            "> | tone | -6.0 dB | 2 | -77.0 dB | -5.0 dB |",
+            -77.0,
+        ),
+        # ②b max 篡改（-5.0 → -55.0）
+        (
+            "> | tone | -6.0 dB | 2 | -7.0 dB | -5.0 dB |",
+            "> | tone | -6.0 dB | 2 | -7.0 dB | -55.0 dB |",
+            -55.0,
+        ),
+    ],
+)
+def test_report_traceability_tampered_aggregate_value_detected(
+    tmp_path, old, new, expected_value
+):
+    """⑰ R105 负向：篡改聚合表 median/min/max → passed=False，mismatch 点名
+    篡改值与正确行号（逐值重算比对，不得假绿）。"""
+    report = _build_aggregate_report(tmp_path, (old, new))
+    result = verify_report_traceability(report, str(tmp_path))
+
+    assert result["passed"] is False
+    assert result["status"] == "ok"
+    assert result["mismatches"] == [
+        {
+            "value": expected_value,
+            "unit": "dB",
+            "line_no": _tone_row_line_no(report),
+            "context": new,
+        }
+    ]
+
+
+def test_report_traceability_single_style_conclusion_median_recomputed(tmp_path):
+    """⑱b R105 b)：单样式结论行 median 走事件重算——合法值 passed、篡改后
+    mismatch 点名（结论行不再因 '>' 前缀豁免）。"""
+    events = [
+        {"type": "failure_level", "ts_ms": 1, "style": "tone",
+         "failure_level_db": -5.0, "freq_mhz": 2412.5},
+        {"type": "failure_level", "ts_ms": 2, "style": "tone",
+         "failure_level_db": -7.0, "freq_mhz": 2412.5},
+    ]
+    (tmp_path / "events.jsonl").write_text(
+        "\n".join(json.dumps(event, ensure_ascii=False) for event in events) + "\n",
+        encoding="utf-8",
+    )
+    line = (
+        "> 结论：单样式数据——无跨样式对比；样式 tone 失效电平中位数 "
+        "{} dB（有效 2 条（按条目计））。"
+    )
+    report = _write_report(tmp_path, line.format("-6.0") + "\n")
+    valid = verify_report_traceability(report, str(tmp_path))
+    assert valid["passed"] is True
+    assert valid["status"] == "ok"
+    assert valid["n_traced"] == 1
+
+    tampered_line = line.format("-99.0")
+    _write_report(tmp_path, tampered_line + "\n")
+    result = verify_report_traceability(report, str(tmp_path))
+    assert result["passed"] is False
+    assert result["status"] == "ok"
+    assert result["mismatches"] == [
+        {
+            "value": -99.0,
+            "unit": "dB",
+            "line_no": 1,
+            "context": tampered_line[:60],
+        }
+    ]
+
+
+def test_report_traceability_weakest_freq_median_tamper_detected(tmp_path):
+    """⑱c R105 d)：最薄弱频点结论的 median 按 freq_mhz 分组重算——篡改后
+    必检出（可区分于最薄弱样式 median）。"""
+    events = [
+        {"type": "failure_level", "ts_ms": 1, "style": "tone",
+         "failure_level_db": -1.0, "freq_mhz": 2412.5},
+        {"type": "failure_level", "ts_ms": 2, "style": "tone",
+         "failure_level_db": -2.0, "freq_mhz": 2412.5},
+        {"type": "failure_level", "ts_ms": 3, "style": "tone",
+         "failure_level_db": -9.0, "freq_mhz": 5760.0},
+        {"type": "failure_level", "ts_ms": 4, "style": "tone",
+         "failure_level_db": -10.0, "freq_mhz": 5760.0},
+        {"type": "failure_level", "ts_ms": 5, "style": "pulse",
+         "failure_level_db": -8.0, "freq_mhz": 5760.0},
+        {"type": "failure_level", "ts_ms": 6, "style": "pulse",
+         "failure_level_db": -7.0, "freq_mhz": 5760.0},
+    ]
+    (tmp_path / "events.jsonl").write_text(
+        "\n".join(json.dumps(event, ensure_ascii=False) for event in events) + "\n",
+        encoding="utf-8",
+    )
+    line = (
+        "> 结论：跨样式对比（按失效电平中位数升序）：最薄弱样式为 pulse"
+        "（失效电平中位数 -7.5 dB）；最薄弱频点为 5760.0 MHz"
+        "（失效电平中位数 {} dB）。"
+    )
+    report = _write_report(tmp_path, line.format("-8.5") + "\n")
+    valid = verify_report_traceability(report, str(tmp_path))
+    assert valid["passed"] is True
+    assert valid["n_traced"] == 3  # 样式 median + 频点 median + 频点值 MHz
+
+    tampered_line = line.format("-88.5")
+    _write_report(tmp_path, tampered_line + "\n")
+    result = verify_report_traceability(report, str(tmp_path))
+    assert result["passed"] is False
+    assert [item["value"] for item in result["mismatches"]] == [-88.5]
+    assert result["mismatches"][0]["line_no"] == 1
+
+
+def test_report_traceability_aggregate_without_events_unverifiable(tmp_path):
+    """⑱ R105 负向：报告含失效聚合行、events.jsonl 删除 → status='unverifiable'
+    且 passed=False（不得因聚合值无从重算而假绿）。"""
+    report = _build_aggregate_report(tmp_path)
+    (tmp_path / "events.jsonl").unlink()
+    result = verify_report_traceability(report, str(tmp_path))
+
+    assert result["status"] == "unverifiable"
+    assert result["passed"] is False
+    assert result["mismatches"] == []  # 无来源≠数值差异（不虚构差异条目）
+    assert result["n_traced"] < result["n_numbers"]  # 聚合值未计入 traced
+
+
+def test_report_traceability_aggregate_without_failure_level_events_unverifiable(
+    tmp_path,
+):
+    """⑱b events.jsonl 在但无 failure_level 事件 → 同样 unverifiable（不假绿）。"""
+    report = _build_aggregate_report(tmp_path)
+    (tmp_path / "events.jsonl").write_text(
+        '{"type": "power_step", "ts_ms": 100, "step": 0, "target_db": -10.0}\n',
+        encoding="utf-8",
+    )
+    result = verify_report_traceability(report, str(tmp_path))
+
+    assert result["status"] == "unverifiable"
+    assert result["passed"] is False
+
+
+def test_report_traceability_valid_aggregate_report_passed(tmp_path):
+    """⑲ R105 正向（防收紧后误杀）：合法聚合报告 → passed=True、status='ok'。"""
+    report = _build_aggregate_report(tmp_path)
+    result = verify_report_traceability(report, str(tmp_path))
+
+    assert result["passed"] is True
+    assert result["status"] == "ok"
+    assert result["mismatches"] == []
+    assert result["n_traced"] == 11

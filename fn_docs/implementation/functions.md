@@ -109,7 +109,7 @@
 | assemble_frequency_plots | B18 | wired 10-12 | 15 passed；≥5 位+缺额如实 | d92fac9 |
 | build_report | B18 | wired 10-12 | 17 passed；总装+缺项+PNG 复用 | e8b6f31 |
 | extract_report_numbers | B18 | wired 10-12 | 24 passed；单位家族+科学计数 | 1b0cdb4 |
-| verify_report_traceability | B18 | wired 10-12 | 17 passed；候选串+口径白名单 | 6672e9a |
+| verify_report_traceability | B18/B54 | wired 10-19（R105 改造：聚合重算+豁免收窄） | tests/verify_report_traceability+build_report → 130 passed；篡改 median -99→passed=False 且点名 line 24；原报告 passed=True/status=ok；n_contextual 由整行豁免降为静态白名单 | 待回填 |
 | create_console_app | B19 | wired 10-12 | 25 实跑；五路由+WS+400 指错 | 5c55ef3 |
 | serve_console | B19 | wired 10-12 | 25 passed；dry_run+延迟 uvicorn | 24c66e8 |
 | build_scenario_cards | B19 | wired 10-12 | 12 passed；损坏跳过+error 卡 | 2e01e28 |
