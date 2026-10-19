@@ -1,32 +1,41 @@
 """报告数字溯源校验（行级回查 + 失效聚合重算）——重写规约与签名意图详见 fn_docs/responsibility.md（R46 顶层，R105 改造）。
 
-校验链：extract_report_numbers 抽取 report.md 全部「数值+单位」→ 按行分类：
+校验链：extract_report_numbers 抽取 report.md 全部「数值+单位」→ **先按行识别
+聚合行**（R105 F1）→ 静态脚注 → 普通正文：
 
-- **静态脚注/口径声明行**（``'>'`` 开头且命中 :data:`_STATIC_FOOTNOTE_MARKERS`
-  固定声明标记之一）：数字计 contextual（精确白名单——不再整行豁免所有 ``'>'``
-  行；判定函数 :func:`_is_static_footnote_line`）；
-- **失效聚合行**（R105）：表格行
-  ``> | <style> | <median> dB | <n_runs> | <min> dB | <max> dB |`` 与结论行
-  （单样式 / 最薄弱样式 / 最薄弱频点）中的 median/min/max 不再按数据文件原文
-  回查——聚合值本就不以原文形态出现在数据文件中；改为从 ``events.jsonl`` 的
-  ``failure_level`` 事件按 style 分组用 shared
-  :func:`recompute_failure_aggregates` 同源重算（频点中位数按 ``freq_mhz`` 分组
-  求 median，与 compare_failure_boundaries 同口径），逐值与报告比对：一致计
-  n_traced，不一致写差异条目 ``{'value','unit','line_no','context'}``（context
-  为该行截 60 字）。聚合行上的非聚合数字（如最薄弱频点的 MHz 值）仍按普通
-  正文回查；
-- **普通正文行**：逐数字在 run_dir 三数据文件（kpi.csv/events.jsonl/monitor.csv，
-  存在才读）原文中按**数字词界正则** ``(?<![\\d.])<候选串>(?![\\d.])`` 找同值
-  字符串（'5.0' 不命中 '15.03'、'0.2' 不命中 '0.25'——子串命中不算回查通过）
-  → 候选串集为等值形态 ``{str(v), 整数形态（v.is_integer() 时）, 科学计数双形
-  （'2.4e9'/'2.4e+09'/'2.4E9'——mantissa 剥尾零、指数剥 '+' 与前导零）}``
-  （**不含 .1f/.2f/.3f 舍入形态**——0.25 不再匹配 0.2）→ 命中计 traced。
+- **失效聚合行**（判定顺序第一位，永不进入脚注分支）：表格行
+  ``> | <style> | <median> dB | <n_runs> | <min> dB | <max> dB |`` 与含
+  「失效电平中位数」/「最薄弱频点」的结论行（单样式 / 最薄弱样式 / 最薄弱
+  频点）中的 median/min/max 不再按数据文件原文回查——聚合值本就不以原文形态
+  出现在数据文件中；改为从 ``events.jsonl`` 的 ``failure_level`` 事件按 style
+  分组用 shared :func:`recompute_failure_aggregates` 同源重算（频点中位数按
+  ``freq_mhz`` 分组求 median，与 compare_failure_boundaries 同口径），逐值与
+  报告比对：一致计 n_traced，不一致写差异条目 ``{'value','unit','line_no',
+  'context'}``（context 为该行截 60 字）。**fail-closed（F4）**：聚合行无法
+  解析（nan dB、去单位、缺列等）→ ``status='unverifiable'`` 且 ``passed=False``，
+  不按正文回查、不静默忽略；聚合行上的非聚合数字（如最薄弱频点的 MHz 值）仍按
+  普通正文回查；
+- **静态脚注/口径声明行**：``line.strip()`` 后命中
+  :data:`_STATIC_FOOTNOTE_PREFIXES` **锚定前缀**（非子串；宽泛词 "换算" 已删除）
+  才豁免，数字计 contextual；
+- **EMC 模拟读数行**（R105 F5）：``> <freq> Hz | <power> dBm/dB | ...`` 且不含
+  「失效电平」——先按普通正文回查（result.json 计入回查源）；未命中时按固定行
+  模式兜底计 contextual（仅模拟读数段，合法报告不误报）；
+- **普通正文行**：逐数字在 run_dir 数据文件（kpi.csv/events.jsonl/monitor.csv/
+  result.json，存在才读）原文中按**数字词界正则**
+  ``(?<![\\d.\\-−+])<候选串>(?![\\d.eE])`` 找同值字符串（'5.0' 不命中 '-5.0'、
+  '2.4' 不命中 '2.4e9'、'1' 不命中 '1e-3'；'5.0' 不命中 '15.03'、'0.2' 不命中
+  '0.25'——子串/符号/指数粘连不算回查通过）→ 候选串集为等值形态
+  ``{str(v), 整数形态（v.is_integer() 时）, 科学计数双形（'2.4e9'/'2.4e+09'/
+  '2.4E9'——mantissa 剥尾零、指数剥 '+' 与前导零）}``（**不含 .1f/.2f/.3f 舍入
+  形态**——0.25 不再匹配 0.2）→ 命中计 traced；非有限数值（inf/nan）显式转
+  mismatch，不崩溃（F8）。
 
 **unverifiable（R105，不得假绿）**：报告含失效聚合行、但 ``events.jsonl``
-缺失或其中没有 ``failure_level`` 事件时，聚合值无从重算——返回
-``status='unverifiable'`` 且 ``passed=False``（聚合值不计 traced/contextual，
-也不虚构差异条目）；正常可判定时 ``status='ok'``。``passed`` 仅在
-``status='ok'`` 且无差异时为 True。
+缺失/没有 ``failure_level`` 事件，或聚合重算不可判定（含超大 int 求和
+OverflowError，F9），或聚合行无法解析时——返回 ``status='unverifiable'`` 且
+``passed=False``（聚合值不计 traced/contextual，也不虚构差异条目）；正常可
+判定时 ``status='ok'``。``passed`` 仅在 ``status='ok'`` 且无差异时为 True。
 
 报告文件/运行目录不存在 → ValueError。
 """
@@ -47,29 +56,47 @@ from src.verify_report_traceability.extract_report_numbers import (
 __all__ = ["verify_report_traceability"]
 
 #: 回查数据文件（存在才读；缺失文件不阻断——可回查面如实缩小）。
-_DATA_FILES = ("kpi.csv", "events.jsonl", "monitor.csv")
+#: result.json（R105 F5）：run_demo 落盘的完整 result 对象——EMC 模拟读数等
+#: 报告数字在 result.json 内有原文时按普通回查命中（避免合法报告误报）。
+_DATA_FILES = ("kpi.csv", "events.jsonl", "monitor.csv", "result.json")
 
-#: 静态脚注/口径声明固定标记（R105）：仅 ``'>'`` 开头且含其一的行豁免。
-#: 集中维护——新增声明文案必须同步登记，未登记内容一律回查/聚合重算。
-_STATIC_FOOTNOTE_MARKERS: tuple[str, ...] = (
-    "报告全局口径：",
-    "受试对象仅限自建链路",
-    "定位为 GB 42590",
-    "非 CISPR 意义上的测量",
-    "数字纪律：",
-    "报告中模拟部分均已标注",
-    "报告上下文：",
-    "时钟基准",
-    "口径：误码指标以 PER",
-    "报告涉及模拟段：",
-    "EMC 摸底段口径：",
-    "限值线比对结论仅用于演示",
-    "本测试为模拟演示",
-    "换算",
+#: 静态脚注/口径声明**锚定前缀**（R105/F1）：`line.strip()` 后必须以此开头，
+#: 禁止子串命中。固定声明行取整句前缀；动态上下文行取到 "=" 前的标签前缀。
+#: 宽泛词 "换算" 已删除——未标定换算脚注由 "> 口径：功率档位为名义值" 锚定覆盖。
+_STATIC_FOOTNOTE_PREFIXES: tuple[str, ...] = (
+    "> 报告全局口径：",
+    "> 受试对象仅限自建链路",
+    "> 定位为 GB 42590",
+    "> 非 CISPR 意义上的测量",
+    "> 数字纪律：",
+    "> 报告中模拟部分均已标注",
+    "> 报告上下文：",
+    "> 时钟基准",
+    "> 口径：误码指标以 PER",
+    "> 报告涉及模拟段：",
+    "> EMC 摸底段口径：",
+    "> 限值线比对结论仅用于演示",
+    "> 本测试为模拟演示",
+    "> 口径：功率档位为名义值",
 )
+
+#: 聚合行固定关键词（R105/F4）：`>` 引用行含其一即聚合行；无法解析时 fail-closed。
+_AGGREGATE_KEYWORDS: tuple[str, ...] = ("失效电平中位数", "最薄弱频点")
 
 #: 数值文本形（负号兼容 U+2212；整数/小数/科学计数——与 extract_report_numbers 同域）。
 _NUMBER = r"[-−]?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?"
+
+#: 失效表形态（`> | ... |` 引用行）——表头/分隔行另行排除；其余一律按聚合行处理
+#: （列数/单位/数值异常 → unverifiable，不静默忽略）。
+_TABLE_LINE_RE = re.compile(r"^>\s*\|")
+_TABLE_FIRST_CELL_RE = re.compile(r"^>\s*\|\s*([^|]*)")
+
+#: EMC 模拟读数表行（R105/F5）：`> <freq> Hz | <power> dBm|dB | ...`；不含
+#: 「失效电平」。仅在 result.json 缺失/该数字未命中数据时按固定行模式兜底
+#: contextual（回查优先——result.json 命中仍计 traced）。
+_EMC_READING_ROW_RE = re.compile(
+    rf"^>\s*{_NUMBER}\s*Hz\s*\|.*(?:dBm|dBµV|dBuV|dB)(?!\w)"
+)
 
 #: 失效聚合表格行：``> | <style> | <median> dB | <n_runs> | <min> dB | <max> dB |``。
 #: style 允许转义竖线 ``\\|``（build_report 消毒后形态）；n_runs 无单位不参与比对
@@ -116,7 +143,13 @@ def _sci_forms(value: float) -> list[str]:
 
     由 ``f"{value:e}"``（如 ``2.400000e+09``）生成 ``'2.4e9'/'2.4E9'/'2.4e+09'/
     '2.4E+09'``——数据文件写紧凑形（2.4e9）或 repr 形（2.4E+09）均按等值命中。
+
+    Raises:
+        ValueError: 非有限值（inf/-inf/nan）无科学计数等值形态——显式拒绝，
+            不落入 ``split('e')`` 解包崩溃（R105 F8）；调用方转 mismatch。
     """
+    if not math.isfinite(value):
+        raise ValueError(f"非有限数值无科学计数等值形态: {value!r}")
     mantissa, raw_exp = f"{value:e}".split("e")
     mantissa = mantissa.rstrip("0").rstrip(".") or "0"
     exp_int = str(int(raw_exp))  # '+09'/'-05' → '9'/'-5'（剥 + 与前导零）
@@ -134,6 +167,7 @@ def _candidate_strings(value: float) -> list[str]:
 
     去重保序。**不含 .1f/.2f/.3f 舍入变体**——舍入候选会把报告 0.2 误认成数据
     0.25（B18 高#5）；整数形态覆盖 5.0 ↔ 5；科学计数双形覆盖 2.4e9 ↔ 2.4E+09。
+    非有限值经 :func:`_sci_forms` 显式 ValueError（调用方转 mismatch，不崩溃）。
     """
     candidates = [str(value)]
     if value.is_integer():
@@ -149,24 +183,70 @@ def _candidate_strings(value: float) -> list[str]:
 
 
 def _token_in_blob(token: str, blob: str) -> bool:
-    """数字词界命中：``(?<![\\d.])token(?![\\d.])``——子串不算（B18 高#1）。
+    """数字词界命中（R105 F3）：``(?<![\\d.\\-−+])token(?![\\d.eE])``。
 
-    '5.0' 不命中 '15.03'（前有数字 '1'），'0.2' 不命中 '0.25'（后有数字 '5'）；
-    完整 '15.03' 命中 '15.03'（前后非数字/点）。
+    前缀排除数字/点/正负号（'5.0' 不命中 '-5.0'、'1' 不命中 '2.1'），后缀排除
+    数字/点/指数标记（'2.4' 不命中 '2.4e9'、'1' 不命中 '1e-3'）；token 自带负号
+    时按普通字符参与匹配（'-5.0' 仍可命中数据原文 '-5.0'）。完整同值串
+    （'15.03' 对 '15.03'、'2.4e9' 对 '2.4e9'）正常命中。
     """
-    return re.search(rf"(?<![\d.]){re.escape(token)}(?![\d.])", blob) is not None
+    return (
+        re.search(
+            rf"(?<![\d.\-−+]){re.escape(token)}(?![\d.eE])", blob
+        )
+        is not None
+    )
 
 
 def _is_static_footnote_line(line: str) -> bool:
-    """静态脚注/口径声明行判定（R105）：``'>'`` 开头且命中固定声明标记之一。
+    """静态脚注/口径声明行判定（R105/F1）：strip 后**锚定前缀**命中。
 
-    白名单**只**覆盖 :data:`_STATIC_FOOTNOTE_MARKERS` 集中维护的声明文案——失效
-    表/结论行（即便同以 ``'>'`` 引用块呈现）不再整行豁免；未登记的 ``'>'`` 行
-    数字照常回查或聚合重算（保守收紧，不设 ``startswith('>')`` 兜底）。
+    白名单只覆盖 :data:`_STATIC_FOOTNOTE_PREFIXES`——按行首（非子串）匹配；
+    失效表/结论行由调用方先以 :func:`_aggregate_line_kind` 识别，永不进入本
+    分支。宽泛词 "换算" 已删除：仅在 "> 口径：功率档位为名义值" 等固定前缀
+    下才豁免。
     """
-    return line.startswith(">") and any(
-        marker in line for marker in _STATIC_FOOTNOTE_MARKERS
-    )
+    return line.strip().startswith(_STATIC_FOOTNOTE_PREFIXES)
+
+
+def _is_table_header_or_separator(line: str) -> bool:
+    """失效表表头/分隔行识别（结构行，不是聚合数据行）。
+
+    首单元格为「样式」或仅由 ``-``/``:``/空格组成（markdown 分隔行）→ True；
+    其余 ``> | ... |`` 行（含列数/单位/数值畸形行）一律按聚合数据行 fail-closed。
+    """
+    match = _TABLE_FIRST_CELL_RE.match(line)
+    if match is None:
+        return False
+    first = match.group(1).strip()
+    if first == "样式":
+        return True
+    return bool(first) and set(first) <= set("-: ")
+
+
+def _aggregate_line_kind(line: str) -> str | None:
+    """聚合行识别（R105/F1 判定顺序第一位）：'table' / 'conclusion' / None。
+
+    ``'>'`` 行先于静态脚注分支判定：``> | ...`` 表格形态（表头/分隔行除外）或
+    含 :data:`_AGGREGATE_KEYWORDS` 之一 → 聚合行；聚合行永不进入脚注白名单，
+    必须走重算或失败（无法解析时调用方置 unverifiable）。
+    """
+    stripped = line.strip()
+    if not stripped.startswith(">"):
+        return None
+    if _TABLE_LINE_RE.match(stripped):
+        if _is_table_header_or_separator(stripped):
+            return None
+        return "table"
+    if any(keyword in stripped for keyword in _AGGREGATE_KEYWORDS):
+        return "conclusion"
+    return None
+
+
+def _is_emc_reading_row(line: str) -> bool:
+    """EMC 模拟读数表行判定（R105/F5 兜底）：不含「失效电平」的固定数值行。"""
+    stripped = line.strip()
+    return "失效电平" not in stripped and _EMC_READING_ROW_RE.match(stripped) is not None
 
 
 def _read_data_text(path: str) -> str:
@@ -356,17 +436,18 @@ def verify_report_traceability(report_path: str, run_dir: str) -> dict:
 
     Args:
         report_path: report.md 路径（不存在或不是普通文件 → ValueError）。
-        run_dir: 运行目录（kpi.csv/events.jsonl/monitor.csv 回查源；不存在或
-            不是目录 → ValueError）。
+        run_dir: 运行目录（kpi.csv/events.jsonl/monitor.csv/result.json 回查源；
+            不存在或不是目录 → ValueError）。
 
     Returns:
         ``{'n_numbers': 抽取数字总数, 'n_traced': 可溯/聚合重算一致数,
-        'n_contextual': 静态脚注白名单数（仅固定声明标记行）, 'mismatches':
+        'n_contextual': 静态脚注白名单数+EMC 模拟读数兜底数, 'mismatches':
         [{'value','unit','line_no','context'}, ...], 'passed': status='ok' 且
         mismatches 为空, 'status': 'ok'|'unverifiable'}``——报告含失效聚合行而
-        events.jsonl 缺失/无 failure_level 事件时 status='unverifiable' 且
-        passed=False（不得假绿）。普通正文行数字（含判据/阈值/目标字样行）一律
-        回查；失效表/结论行的 median/min/max 从事件同源重算比对。
+        events.jsonl 缺失/无 failure_level 事件、聚合重算溢出或聚合行无法解析时
+        status='unverifiable' 且 passed=False（不得假绿）。普通正文行数字（含
+        判据/阈值/目标字样行）一律回查；失效表/结论行的 median/min/max 从事件
+        同源重算比对。
     """
     report_path = _as_path_str(report_path, "report_path")
     run_dir = _as_path_str(run_dir, "run_dir")
@@ -391,16 +472,25 @@ def verify_report_traceability(report_path: str, run_dir: str) -> dict:
         os.path.join(run_dir, "events.jsonl")
     )
     # 无 failure_level 事件 → 聚合无从重算（None 与「有事件但全 unknown」的 {}
-    # 区分：后者可判定为与报告不符，前者只能 unverifiable）。
+    # 区分：后者可判定为与报告不符，前者只能 unverifiable）。超大 int 偶数条
+    # 中位数求和转 float 可触发 OverflowError（R105 F9）——同样转 unverifiable，
+    # 不让单条异常值使整次校验崩溃。
     aggregates: dict | None = None
     if failure_events:
         try:
             aggregates = recompute_failure_aggregates(
                 _eligible_failure_entries(failure_events)
             )
-        except ValueError:
+        except (ValueError, OverflowError):
             aggregates = None
-    freq_medians = _failure_freq_medians(failure_events)
+    freq_medians: dict = {}
+    freq_median_unavailable = False
+    try:
+        freq_medians = _failure_freq_medians(failure_events)
+    except (ValueError, OverflowError):
+        # 超大 int 偶数条频点中位数同样可触发 OverflowError（F9）——记不可判定，
+        # 报告含聚合行时整体 unverifiable（不崩溃）。
+        freq_median_unavailable = True
 
     entries_by_line: dict[int, list[dict]] = {}
     for entry in entries:
@@ -410,20 +500,26 @@ def verify_report_traceability(report_path: str, run_dir: str) -> dict:
     n_contextual = 0
     mismatches: list[dict] = []
     has_aggregate_lines = False
+    unparseable_aggregate_line = False
 
-    for line_no in sorted(entries_by_line):
-        line_entries = list(entries_by_line[line_no])
-        full_line = (
-            lines[line_no - 1] if 1 <= line_no <= len(lines) else line_entries[0]["context"]
-        )
+    # 全行扫描（而非仅含抽取数字的行）：去单位/缺列等畸形聚合行可能没有
+    # 「数字+单位」条目——仍须 fail-closed（R105 F4），不得静默忽略。
+    for line_no, full_line in enumerate(lines, start=1):
+        line_entries = list(entries_by_line.get(line_no, ()))
+        stripped_line = full_line.strip()
+        is_emc_row = _is_emc_reading_row(stripped_line)
 
-        if _is_static_footnote_line(full_line):
-            n_contextual += len(line_entries)
-            continue
-
-        claims = _aggregate_claims(full_line)
-        if claims:
+        # 判定顺序第一位（R105/F1）：聚合行先识别，永不进入静态脚注分支。
+        aggregate_kind = _aggregate_line_kind(stripped_line)
+        if aggregate_kind is not None:
             has_aggregate_lines = True
+            claims = _aggregate_claims(stripped_line)
+            if not claims:
+                # 含聚合关键词/表格形态但无法解析（nan dB、去单位、缺列）：
+                # fail-closed——该行数字不按正文回查（避免被数据文件碰巧命中
+                # 掩盖），整次校验 unverifiable。
+                unparseable_aggregate_line = True
+                continue
             for claim in claims:
                 if aggregates is not None:
                     expected = _claim_expected(claim, aggregates, freq_medians)
@@ -441,13 +537,30 @@ def verify_report_traceability(report_path: str, run_dir: str) -> dict:
                 # 聚合值条目一律消费：unverifiable 时不虚构差异、也不误计 traced；
                 # 可判定时已计 traced/mismatch，避免普通回查重复计数。
                 _consume_claim_entry(line_entries, claim)
+        elif _is_static_footnote_line(stripped_line):
+            n_contextual += len(line_entries)
+            continue
 
         for entry in line_entries:
-            if any(
-                _token_in_blob(token, data_blob)
-                for token in _candidate_strings(entry["value"])
-            ):
+            try:
+                candidates = _candidate_strings(entry["value"])
+            except ValueError:
+                # 非有限报告数字（1e999 → inf 等）：显式 mismatch，不崩溃。
+                mismatches.append(
+                    {
+                        "value": entry["value"],
+                        "unit": entry["unit"],
+                        "line_no": line_no,
+                        "context": entry["context"],
+                    }
+                )
+                continue
+            if any(_token_in_blob(token, data_blob) for token in candidates):
                 n_traced += 1
+            elif is_emc_row:
+                # EMC 模拟读数行兜底（R105/F5）：result.json 缺失/该数字未命中
+                # 数据文件时按固定行模式计 contextual（合法模拟读数不误报）。
+                n_contextual += 1
             else:
                 mismatches.append(
                     {
@@ -458,7 +571,10 @@ def verify_report_traceability(report_path: str, run_dir: str) -> dict:
                     }
                 )
 
-    unverifiable = has_aggregate_lines and aggregates is None
+    unverifiable = unparseable_aggregate_line or (
+        has_aggregate_lines
+        and (aggregates is None or freq_median_unavailable)
+    )
     status = "unverifiable" if unverifiable else "ok"
 
     return {

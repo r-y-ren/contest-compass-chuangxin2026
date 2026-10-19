@@ -12,12 +12,14 @@ status='unverifiable' 且 passed=False（不假绿）。"""
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 
 import pytest
 
 from src.build_report.build_report import build_report
 from src.verify_report_traceability.verify_report_traceability import (
+    _sci_forms,
     verify_report_traceability,
 )
 
@@ -161,6 +163,27 @@ def test_report_traceability_footnote_line_contextual(tmp_path):
 @pytest.mark.parametrize(
     "line",
     [
+        "> 补充说明 数字纪律：10 MHz",
+        "> 备注 换算 10 MHz",
+        "> 前注：时钟基准 10 MHz",
+    ],
+)
+def test_report_traceability_footnote_marker_must_be_line_anchored(tmp_path, line):
+    """③b F1：静态标记必须按行首锚定命中——标记词出现在行中（'换算'/'时钟基准'
+    等）不豁免，数字照常回查（禁止子串命中的负例）。"""
+    _write_run_files(tmp_path)
+    report = _write_report(tmp_path, line + "\n")
+    result = verify_report_traceability(report, str(tmp_path))
+
+    assert result["n_contextual"] == 0
+    assert len(result["mismatches"]) == 1
+    assert result["mismatches"][0]["value"] == 10.0
+    assert result["passed"] is False
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
         "判据：门限电平 -20.0 dB（平台常量）",
         "阈值：限值 40 dB",
         "目标：目标电平 5 dB 步进",
@@ -275,6 +298,40 @@ def test_report_traceability_trailing_zero_form_not_matched(tmp_path):
 
     assert result["passed"] is False
     assert result["mismatches"][0]["value"] == 0.3
+
+
+@pytest.mark.parametrize(
+    ("data_value", "report_line", "should_pass"),
+    [
+        # F3 符号前后缀：5.0 不得命中 -5.0；-5.0 自身仍可命中
+        (-5.0, "电平 5.0 dB", False),
+        (-5.0, "电平 -5.0 dB", True),
+        # F3 指数后缀：2.4 不得命中 2.4e9；2.4 自身仍可命中
+        ("2.4e9", "电平 2.4 dB", False),
+        (2.4, "电平 2.4 dB", True),
+        # F3 指数后缀：1 不得命中 1e-3；1 自身仍可命中
+        ("1e-3", "电平 1 dB", False),
+        (1, "电平 1 dB", True),
+    ],
+)
+def test_report_traceability_sign_and_exponent_boundaries(
+    tmp_path, data_value, report_line, should_pass
+):
+    """⑤c R105 F3：词界同时排除符号与指数前后缀——'-5.0' 不供正号 5.0 命中、
+    '2.4e9' 不供 2.4 命中、'1e-3' 不供 1 命中；同值原文仍命中（正负成对）。"""
+    (tmp_path / "events.jsonl").write_text(
+        json.dumps({"type": "sample", "value": data_value}) + "\n",
+        encoding="utf-8",
+    )
+    report = _write_report(tmp_path, report_line + "\n")
+    result = verify_report_traceability(report, str(tmp_path))
+
+    assert result["passed"] is should_pass
+    if should_pass:
+        assert result["n_traced"] == 1
+        assert result["mismatches"] == []
+    else:
+        assert len(result["mismatches"]) == 1
 
 
 @pytest.mark.parametrize(
@@ -564,6 +621,86 @@ def test_report_traceability_tampered_aggregate_value_detected(
     ]
 
 
+def test_report_traceability_aggregate_row_with_conversion_suffix_not_exempt(tmp_path):
+    """⑰b F1：聚合表格行尾追加「换算」不再被脚注白名单吞掉——聚合行先识别；
+    行内 -99.0 无法按表格形态解析时走 fail-closed（unverifiable），passed=False。"""
+    report = _build_aggregate_report(
+        tmp_path,
+        (
+            "> | tone | -6.0 dB | 2 | -7.0 dB | -5.0 dB |",
+            "> | tone | -99.0 dB | 2 | -7.0 dB | -5.0 dB | 换算",
+        ),
+    )
+    result = verify_report_traceability(report, str(tmp_path))
+
+    assert result["passed"] is False
+    assert result["status"] == "unverifiable"
+
+
+def test_report_traceability_real_line24_conclusion_tamper_with_conversion(tmp_path):
+    """⑰c F1：真实报告 line24 形态（单样式结论）改 -99.0 并追加「（换算）」：
+    聚合关键词命中优先于脚注分支 → 重算比对检出差值、点名 line_no=24；删除
+    events 后同样 → status='unverifiable'、passed=False（不假绿）。"""
+    events = [
+        {
+            "type": "failure_level", "ts_ms": 1, "style": "tone",
+            "failure_level_db": -15.0, "freq_mhz": 2412.5,
+        },
+    ]
+    (tmp_path / "events.jsonl").write_text(
+        "\n".join(json.dumps(event, ensure_ascii=False) for event in events) + "\n",
+        encoding="utf-8",
+    )
+    padded = "\n".join(f"说明行 {idx}" for idx in range(1, 24))  # 占位 1..23 行
+    tampered_line = (
+        "> 结论：单样式数据——无跨样式对比；样式 tone 失效电平中位数 "
+        "-99.0 dB（有效 1 条（按条目计））。（换算）"
+    )
+    report = _write_report(tmp_path, padded + "\n" + tampered_line + "\n")
+    result = verify_report_traceability(report, str(tmp_path))
+
+    assert result["passed"] is False
+    assert result["status"] == "ok"
+    assert result["mismatches"] == [
+        {
+            "value": -99.0,
+            "unit": "dB",
+            "line_no": 24,
+            "context": tampered_line[:60],
+        }
+    ]
+
+    (tmp_path / "events.jsonl").unlink()
+    ghost = verify_report_traceability(report, str(tmp_path))
+    assert ghost["status"] == "unverifiable"
+    assert ghost["passed"] is False
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        # nan dB：数值不可解析
+        "> | tone | nan dB | 2 | -7.0 dB | -5.0 dB |",
+        # 去单位：无「数字+单位」可抽取
+        "> | tone | -6.0 | 2 | -7.0 | -5.0 |",
+        # 缺列：无 max 列
+        "> | tone | -6.0 dB | 2 | -7.0 dB |",
+        # 结论行 nan
+        "> 结论：最薄弱样式为 tone（失效电平中位数 nan dB）",
+    ],
+)
+def test_report_traceability_malformed_aggregate_line_fail_closed(tmp_path, line):
+    """⑰d F4：聚合行关键词/表格形态存在但无法解析（nan dB/去单位/缺列/
+    结论 nan）→ status='unverifiable' 且 passed=False，不得静默忽略。"""
+    _write_aggregate_run(tmp_path)
+    report = _write_report(tmp_path, line + "\n")
+    result = verify_report_traceability(report, str(tmp_path))
+
+    assert result["status"] == "unverifiable"
+    assert result["passed"] is False
+    assert result["mismatches"] == []
+
+
 def test_report_traceability_single_style_conclusion_median_recomputed(tmp_path):
     """⑱b R105 b)：单样式结论行 median 走事件重算——合法值 passed、篡改后
     mismatch 点名（结论行不再因 '>' 前缀豁免）。"""
@@ -678,3 +815,128 @@ def test_report_traceability_valid_aggregate_report_passed(tmp_path):
     assert result["status"] == "ok"
     assert result["mismatches"] == []
     assert result["n_traced"] == 11
+
+
+def _write_emc_run(run_dir: Path, *, with_result_json: bool) -> dict:
+    """EMC 传导读数 run 夹具：result.json（可选）承载 scenario_result.result。
+
+    与 run_demo 落盘形状一致——报告由 build_report 生成，result.json 只作
+    verifier 回查源（R105 F5）。
+    """
+    (run_dir / "kpi.csv").write_text(
+        KPI_HEADER + "\n150,downlink,sim,0.08,0.10,-62.5,0,\n", encoding="utf-8"
+    )
+    (run_dir / "events.jsonl").write_text(
+        '{"type": "power_step", "ts_ms": 100, "step": 0, "target_db": -10.0}\n',
+        encoding="utf-8",
+    )
+    (run_dir / "monitor.csv").write_text(
+        MONITOR_HEADER + "\n1000,2412.5,-62.5,0.90\n", encoding="utf-8"
+    )
+    emc = {
+        "readings": [
+            {
+                "freq_hz": 100000000.0,
+                "power_dbm": -99.20818753952375,
+                "power_dbuv": 7.791812460476251,
+                "margin_db": 52.20818753952375,
+            }
+        ],
+        "detector": "peak",
+        "passed": True,
+        "simulated": True,
+    }
+    if with_result_json:
+        (run_dir / "result.json").write_text(
+            json.dumps(
+                {"scenario_result": {"result": emc}}, ensure_ascii=False
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+    return emc
+
+
+def _emc_result(emc: dict) -> dict:
+    return {
+        "run_id": "RUN-EMC",
+        "backend": "sim",
+        "clock_ref": "monotonic",
+        "emc": emc,
+    }
+
+
+def test_report_traceability_emc_report_with_result_json_traced(tmp_path):
+    """⑳ F5：合法 EMC 报告——result.json 计入回查源，模拟读数数字计 traced，
+    不再是不可溯差异（23 份存量 EMC 报告误报修复的仓内化）。"""
+    emc = _write_emc_run(tmp_path, with_result_json=True)
+    report = build_report(str(tmp_path), _emc_result(emc))
+    result = verify_report_traceability(report, str(tmp_path))
+
+    assert result["passed"] is True
+    assert result["status"] == "ok"
+    assert result["mismatches"] == []
+    assert result["n_contextual"] == 0
+    assert result["n_traced"] == 5  # EMC 4 数字 + monitor 频点 1
+
+
+def test_report_traceability_emc_report_without_result_json_contextual(tmp_path):
+    """⑳b F5：result.json 缺失时，EMC 固定行模式兜底 contextual（合法模拟
+    读数不误报）；普通正文回查不受影响。"""
+    emc = _write_emc_run(tmp_path, with_result_json=False)
+    report = build_report(str(tmp_path), _emc_result(emc))
+    result = verify_report_traceability(report, str(tmp_path))
+
+    assert result["passed"] is True
+    assert result["status"] == "ok"
+    assert result["mismatches"] == []
+    assert result["n_contextual"] == 4  # EMC 行 4 数字兜底
+    assert result["n_traced"] == 1  # monitor 频点照常回查
+
+
+@pytest.mark.parametrize("value", [math.inf, -math.inf, math.nan])
+def test_sci_forms_rejects_non_finite(value):
+    """㉑ F8：_sci_forms 对 inf/-inf/nan 显式 ValueError——不再 split('e') 崩溃。"""
+    with pytest.raises(ValueError, match="非有限"):
+        _sci_forms(value)
+
+
+def test_report_traceability_non_finite_report_number_mismatch_not_crash(tmp_path):
+    """㉑b F8：报告含 1e999（提取为 inf）→ 转 mismatch、不崩溃、passed=False。"""
+    _write_run_files(tmp_path)
+    report = _write_report(tmp_path, "电平 1e999 dB\n")
+    result = verify_report_traceability(report, str(tmp_path))
+
+    assert result["status"] == "ok"
+    assert result["passed"] is False
+    assert len(result["mismatches"]) == 1
+    assert math.isinf(result["mismatches"][0]["value"])
+    assert result["mismatches"][0]["line_no"] == 1
+
+
+def test_report_traceability_recompute_overflow_unverifiable(tmp_path):
+    """㉑c F9：超大 int 偶数条 median 求和 OverflowError → 捕获并转
+    unverifiable（events 在场，排除“缺事件”路径），不崩溃。"""
+    huge = 10**400
+    events = [
+        {
+            "type": "failure_level", "ts_ms": 1, "style": "tone",
+            "failure_level_db": huge, "freq_mhz": 2412.5,
+        },
+        {
+            "type": "failure_level", "ts_ms": 2, "style": "tone",
+            "failure_level_db": huge, "freq_mhz": 2412.5,
+        },
+    ]
+    (tmp_path / "events.jsonl").write_text(
+        "\n".join(json.dumps(event, ensure_ascii=False) for event in events) + "\n",
+        encoding="utf-8",
+    )
+    report = _write_report(
+        tmp_path, "> | tone | -6.0 dB | 2 | -7.0 dB | -5.0 dB |\n"
+    )
+    result = verify_report_traceability(report, str(tmp_path))
+
+    assert result["status"] == "unverifiable"
+    assert result["passed"] is False
+    assert result["mismatches"] == []
