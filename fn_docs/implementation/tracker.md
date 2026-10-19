@@ -1899,34 +1899,34 @@ print('WIRED_OK_仓内形态_conflicts7_prewarm3键无refused')" && echo 双口�
 
 ## B55 — R106 SigMF
 ### build_recording_facts
-- [ ] build_recording_facts · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
-- [ ] build_recording_facts · tested — 预告: 正负行为用例绿，预期 pytest passed
-- [ ] build_recording_facts · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
-- [ ] build_recording_facts · 清单进位 — 预告: functions.md 状态行改后读回
+- [x] build_recording_facts · implemented — 证据: bash -c ! grep -q unimplemented:fn:build_recording_facts fn_work/src/shared/build_recording_facts.py && echo NO_STUB → NO_STUB (10-19)
+- [x] build_recording_facts · tested — 证据: bash -c env PYTHONPATH=fn_work fn_work/.venv/bin/python -m pytest fn_work/tests/shared/test_build_recording_facts.py -q → 36 passed in 0.02s (10-19)
+- [x] build_recording_facts · wired — 证据: bash -c grep -q build_recording_facts fn_work/src/record_run_streams/record_run_streams.py && echo CALLED → CALLED (10-19)
+- [x] build_recording_facts · 清单进位 — 证据: bash -c grep -qE 'build_recording_facts.*B55.*wired 10-19' fn_docs/implementation/functions.md && echo ROW_OK → ROW_OK (10-19)
 - [ ] build_recording_facts · commit — 预告: fn(build_recording_facts): wired 含四文档变更
 ### record_run_streams
-- [ ] record_run_streams · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
-- [ ] record_run_streams · tested — 预告: 正负行为用例绿，预期 pytest passed
-- [ ] record_run_streams · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
-- [ ] record_run_streams · 清单进位 — 预告: functions.md 状态行改后读回
+- [x] record_run_streams · implemented — 证据: bash -c grep -q build_recording_facts fn_work/src/record_run_streams/record_run_streams.py && echo WIRED → WIRED (10-19)
+- [x] record_run_streams · tested — 证据: bash -c env PYTHONPATH=fn_work fn_work/.venv/bin/python -m pytest fn_work/tests/record_run_streams -q → 51 passed in 0.17s (10-19)
+- [x] record_run_streams · wired — 证据: bash -c env PYTHONPATH=fn_work fn_work/.venv/bin/python -c 'import json,glob;f=glob.glob("fn_work/runs/20261019-235711/recordings/*.sigmf-meta")[0];m=json.load(open(f));assert m["global"]["core:sample_rate"]==1e6;assert m["annotations"];n=m["global"]["core:num_samples"];assert all(0<=a["core:sample_start"]<=n and 0<=a["core:sample_count"]<=n for a in m["annotations"]);print("META_OK",len(m["annotations"]))' → META_OK 6 (10-19)
+- [x] record_run_streams · 清单进位 — 证据: bash -c grep -qE 'record_run_streams.*B12/B55.*wired 10-19' fn_docs/implementation/functions.md && echo ROW_OK → ROW_OK (10-19)
 - [ ] record_run_streams · commit — 预告: fn(record_run_streams): wired 含四文档变更
 ### _recording_ctx
-- [ ] _recording_ctx · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
-- [ ] _recording_ctx · tested — 预告: 正负行为用例绿，预期 pytest passed
-- [ ] _recording_ctx · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
-- [ ] _recording_ctx · 清单进位 — 预告: functions.md 状态行改后读回
+- [x] _recording_ctx · implemented — 证据: bash -c grep -qE 'def _recording_ctx' fn_work/src/record_run_streams/record_run_streams.py && echo DEF_OK → DEF_OK (10-19)
+- [x] _recording_ctx · tested — 证据: bash -c env PYTHONPATH=fn_work fn_work/.venv/bin/python -m pytest fn_work/tests/record_run_streams -q → 51 passed in 0.17s (10-19)
+- [x] _recording_ctx · wired — 证据: bash -c env PYTHONPATH=fn_work fn_work/.venv/bin/python -c 'import json,glob;f=glob.glob("fn_work/runs/20261019-235711/recordings/*.sigmf-meta")[0];m=json.load(open(f));assert m["global"]["core:sample_rate"]==1e6;assert m["annotations"];n=m["global"]["core:num_samples"];assert all(0<=a["core:sample_start"]<=n and 0<=a["core:sample_count"]<=n for a in m["annotations"]);print("META_OK",len(m["annotations"]))' → META_OK 6 (10-19)
+- [x] _recording_ctx · 清单进位 — 证据: bash -c grep -qE 'record_run_streams.*B12/B55.*wired 10-19' fn_docs/implementation/functions.md && echo PARENT_ROW_OK → PARENT_ROW_OK (10-19)
 - [ ] _recording_ctx · commit — 预告: fn(_recording_ctx): wired 含四文档变更
 ### write_sigmf_recording
-- [ ] write_sigmf_recording · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
-- [ ] write_sigmf_recording · tested — 预告: 正负行为用例绿，预期 pytest passed
-- [ ] write_sigmf_recording · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
-- [ ] write_sigmf_recording · 清单进位 — 预告: functions.md 状态行改后读回
+- [x] write_sigmf_recording · implemented — 证据: bash -c grep -q _backfill_annotation_spans fn_work/src/write_sigmf_recording/write_sigmf_recording.py && echo CALLED → CALLED (10-19)
+- [x] write_sigmf_recording · tested — 证据: bash -c env PYTHONPATH=fn_work fn_work/.venv/bin/python -m pytest fn_work/tests/write_sigmf_recording -q → 81 passed in 0.14s (10-19)
+- [x] write_sigmf_recording · wired — 证据: bash -c env PYTHONPATH=fn_work fn_work/.venv/bin/python -c 'import json,glob;f=glob.glob("fn_work/runs/20261019-235711/recordings/*.sigmf-meta")[0];m=json.load(open(f));assert m["global"]["core:sample_rate"]==1e6;assert m["annotations"];n=m["global"]["core:num_samples"];assert all(0<=a["core:sample_start"]<=n and 0<=a["core:sample_count"]<=n for a in m["annotations"]);print("META_OK",len(m["annotations"]))' → META_OK 6 (10-19)
+- [x] write_sigmf_recording · 清单进位 — 证据: bash -c grep -qE 'write_sigmf_recording.*B12/B55.*wired 10-19' fn_docs/implementation/functions.md && echo ROW_OK → ROW_OK (10-19)
 - [ ] write_sigmf_recording · commit — 预告: fn(write_sigmf_recording): wired 含四文档变更
 ### _backfill_annotation_spans
-- [ ] _backfill_annotation_spans · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
-- [ ] _backfill_annotation_spans · tested — 预告: 正负行为用例绿，预期 pytest passed
-- [ ] _backfill_annotation_spans · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
-- [ ] _backfill_annotation_spans · 清单进位 — 预告: functions.md 状态行改后读回
+- [x] _backfill_annotation_spans · implemented — 证据: bash -c ! grep -q unimplemented:fn:_backfill_annotation_spans fn_work/src/write_sigmf_recording/annotate_truth_labels.py && echo NO_STUB → NO_STUB (10-19)
+- [x] _backfill_annotation_spans · tested — 证据: bash -c env PYTHONPATH=fn_work fn_work/.venv/bin/python -m pytest fn_work/tests/write_sigmf_recording/test_annotate_truth_labels.py -q → 62 passed in 0.08s (10-19)
+- [x] _backfill_annotation_spans · wired — 证据: bash -c grep -q _backfill_annotation_spans fn_work/src/write_sigmf_recording/write_sigmf_recording.py && echo CALLED → CALLED (10-19)
+- [x] _backfill_annotation_spans · 清单进位 — 证据: bash -c grep -qE '_backfill_annotation_spans.*B55.*wired 10-19' fn_docs/implementation/functions.md && echo ROW_OK → ROW_OK (10-19)
 - [ ] _backfill_annotation_spans · commit — 预告: fn(_backfill_annotation_spans): wired 含四文档变更
 
 ## B55 批间门

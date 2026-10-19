@@ -11,7 +11,10 @@ import json
 import numpy as np
 import pytest
 
-from src.write_sigmf_recording.annotate_truth_labels import annotate_truth_labels
+from src.write_sigmf_recording.annotate_truth_labels import (
+    _backfill_annotation_spans,
+    annotate_truth_labels,
+)
 
 #: 完整合法事实样本：窗口 [500, 4500] ms（4000ms→4e6 样本 @1e6），两档 ts 差
 #: 500ms/2500ms→起点 5e5/2.5e6。
@@ -286,3 +289,165 @@ def test_zero_freq_hz_and_positive_sample_rate_legal():
     facts["freq_hz"] = 0.0
     meta = annotate_truth_labels(facts)
     assert meta["captures"][0]["core:frequency"] == 0.0
+
+
+# ---------------------------------------------------------------------------
+# _backfill_annotation_spans（R106）：录制后按实际样本数回填档位起止
+# ---------------------------------------------------------------------------
+_BACKFILL_STEPS = [
+    {"step": 1, "target_db": -10.0, "ts": 0.0},
+    {"step": 2, "target_db": -4.0, "ts": 500.0},
+]
+
+
+def test_backfill_two_steps_evenly_split_window():
+    """两档均分：窗口 0..1000ms→1000 样本，档 ts=0/500 → 0..500 / 500..1000，
+    末档以窗口 end 为末端；每档携带 style/power/params 且无 no_overlap 标记。"""
+    annotations = _backfill_annotation_spans(
+        _BACKFILL_STEPS, 1000, {"start_ts": 0.0, "end_ts": 1000.0}
+    )
+    assert [a["core:sample_start"] for a in annotations] == [0, 500]
+    assert [a["core:sample_count"] for a in annotations] == [500, 500]
+    assert [a["jam:power_db"] for a in annotations] == [-10.0, -4.0]
+    assert all("jam:annotation_status" not in a for a in annotations)
+
+
+def test_backfill_unsorted_steps_sorted_by_ts_and_carries_metadata():
+    """乱序档按 ts 升序重排；style/jam:params 从档条目透传（默认 params={}）。"""
+    steps = [
+        {"step": 2, "target_db": 3.0, "ts": 800.0, "style": "tone"},
+        {"step": 1, "target_db": -1.0, "ts": 200.0, "style": "tone", "params": {"a": 1}},
+    ]
+    annotations = _backfill_annotation_spans(
+        steps, 1000, {"start_ts": 0.0, "end_ts": 1000.0}
+    )
+    assert [a["core:sample_start"] for a in annotations] == [200, 800]
+    assert [a["core:sample_count"] for a in annotations] == [600, 200]
+    assert annotations[0]["jam:style"] == "tone"
+    assert annotations[0]["jam:params"] == {"a": 1}
+    assert annotations[1]["jam:params"] == {}
+
+
+def test_backfill_clamps_start_and_count_into_sample_domain():
+    """夹取：起点为负截 0、起点超域截 num、末端超域截 num；count=末端-起点。"""
+    steps = [
+        {"step": 0, "target_db": 0.0, "ts": 50.0},
+        {"step": 1, "target_db": 0.0, "ts": 150.0},
+        {"step": 2, "target_db": 0.0, "ts": 250.0},
+    ]
+    annotations = _backfill_annotation_spans(
+        steps, 100, {"start_ts": 100.0, "end_ts": 200.0}
+    )
+    starts = [a["core:sample_start"] for a in annotations]
+    counts = [a["core:sample_count"] for a in annotations]
+    assert starts == [0, 50, 100]
+    assert counts == [0, 50, 0]
+    # ts 早于窗口起点/晚于窗口终点→no_overlap；窗内档按下一档 ts 定末端
+    assert annotations[0]["jam:annotation_status"] == "no_overlap"
+    assert "jam:annotation_status" not in annotations[1]
+    assert annotations[2]["jam:annotation_status"] == "no_overlap"
+    assert all(0 <= a["core:sample_start"] <= 100 for a in annotations)
+    assert all(0 <= a["core:sample_count"] <= 100 for a in annotations)
+
+
+def test_backfill_ts_outside_window_kept_with_no_overlap():
+    """ts 越窗（早于 start/晚于 end）→count=0 但保留条目并附 no_overlap；
+    窗内档正常回填，不被越窗档污染。"""
+    steps = [
+        {"step": 0, "target_db": -3.0, "ts": 10.0},
+        {"step": 1, "target_db": -6.0, "ts": 500.0},
+        {"step": 2, "target_db": -9.0, "ts": 9999.0},
+    ]
+    annotations = _backfill_annotation_spans(
+        steps, 1000, {"start_ts": 100.0, "end_ts": 900.0}
+    )
+    assert len(annotations) == 3
+    assert annotations[0]["core:sample_start"] == 0
+    assert annotations[0]["core:sample_count"] == 0
+    assert annotations[0]["jam:annotation_status"] == "no_overlap"
+    assert annotations[1]["core:sample_start"] == 500
+    assert annotations[1]["core:sample_count"] == 500  # 500..900→末端 1000 夹取
+    assert "jam:annotation_status" not in annotations[1]
+    assert annotations[2]["core:sample_start"] == 1000
+    assert annotations[2]["core:sample_count"] == 0
+    assert annotations[2]["jam:annotation_status"] == "no_overlap"
+
+
+@pytest.mark.parametrize(
+    "window",
+    [
+        None,
+        {},
+        {"start_ts": 0.0},
+        {"start_ts": "0", "end_ts": 100.0},
+        {"start_ts": 100.0, "end_ts": 100.0},
+        {"start_ts": 200.0, "end_ts": 100.0},
+        {"start_ts": 0.0, "end_ts": float("nan")},
+    ],
+)
+def test_backfill_no_or_invalid_window_returns_empty(window):
+    """无窗口/窗口非法→不生成标注（[]），由写入层落 no_window 状态。"""
+    assert _backfill_annotation_spans(_BACKFILL_STEPS, 1000, window) == []
+
+
+@pytest.mark.parametrize("num_samples", [0, -1, 0.0, -0.5])
+def test_backfill_nonpositive_num_samples_returns_empty(num_samples):
+    """num_samples≤0（空录制）→[]（不造负/零域标注）。"""
+    assert (
+        _backfill_annotation_spans(
+            _BACKFILL_STEPS, num_samples, {"start_ts": 0.0, "end_ts": 1000.0}
+        )
+        == []
+    )
+
+
+@pytest.mark.parametrize("steps", [None, [], ()])
+def test_backfill_no_power_steps_returns_empty(steps):
+    """无功率档（None/空序列）→[]。"""
+    assert (
+        _backfill_annotation_spans(
+            steps, 1000, {"start_ts": 0.0, "end_ts": 1000.0}
+        )
+        == []
+    )
+
+
+@pytest.mark.parametrize(
+    "steps",
+    [
+        "not-a-list",
+        [{"step": 1, "target_db": 0.0, "ts": float("nan")}],
+        [{"step": 1, "target_db": 0.0, "ts": float("inf")}],
+        [{"step": 1, "target_db": 0.0, "ts": "500"}],
+        [{"step": 1, "target_db": 0.0}],
+        ["bogus"],
+    ],
+)
+def test_backfill_malformed_steps_or_ts_rejected_valueerror(steps):
+    """功率档形状坏/ts 非有限数值→ValueError（不静默造标注）。"""
+    with pytest.raises(ValueError):
+        _backfill_annotation_spans(
+            steps, 1000, {"start_ts": 0.0, "end_ts": 1000.0}
+        )
+
+
+@pytest.mark.parametrize("num_samples", ["1000", float("nan"), float("inf"), True])
+def test_backfill_non_numeric_num_samples_rejected_valueerror(num_samples):
+    """num_samples 非数值/非有限/bool→ValueError（负值按空录制口径 [] 另测）。"""
+    with pytest.raises(ValueError):
+        _backfill_annotation_spans(
+            _BACKFILL_STEPS, num_samples, {"start_ts": 0.0, "end_ts": 1000.0}
+        )
+
+
+def test_backfill_same_ts_first_span_zero_second_to_window_end():
+    """同毫秒档：首档 count=0（下一档同起点），末档跨到窗口 end。"""
+    steps = [
+        {"step": 1, "target_db": 0.0, "ts": 500.0},
+        {"step": 2, "target_db": 0.0, "ts": 500.0},
+    ]
+    annotations = _backfill_annotation_spans(
+        steps, 1000, {"start_ts": 0.0, "end_ts": 1000.0}
+    )
+    assert [a["core:sample_start"] for a in annotations] == [500, 500]
+    assert [a["core:sample_count"] for a in annotations] == [0, 500]

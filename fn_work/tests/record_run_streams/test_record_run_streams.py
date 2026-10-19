@@ -28,7 +28,10 @@ import pytest
 from src.drive_esp32_link.drive_esp32_link import LinkError
 from src.manage_backend_registry.register_backend import BackendError
 from src.open_sim_backend.open_sim_backend import open_sim_backend
-from src.record_run_streams.record_run_streams import record_run_streams
+from src.record_run_streams.record_run_streams import (
+    _recording_ctx,
+    record_run_streams,
+)
 
 KPI_HEADER_LINE = "timestamp_ms,link,source,per,judge_per,rssi_dbm,retries,per_note"
 MONITOR_HEADER_LINE = "timestamp_ms,freq_mhz,power_db,confidence"
@@ -848,3 +851,110 @@ def test_align_streams_prewindow_blocks_tee_into_sigmf_recording(tmp_path):
     ]
     assert [row["timestamp_ms"] for row in stats_rows] == [101.5, 102.5, 2000.0]
     assert os.path.getsize(recording["data_path"]) == recording["num_samples"] * 8
+
+
+# ---------------------------------------------------------------------------
+# ⑳ R106 _recording_ctx：显式 facts 直用；缺省按 scenario/selection/
+# clock_ref/events.jsonl 重建（不再落 sample_rate=1.0）；必填缺失如实上抛
+# ---------------------------------------------------------------------------
+def test_recording_ctx_explicit_facts_used_verbatim(tmp_path):
+    """ctx['facts'] 为 dict → 原样返回（不读事件、不补值）。"""
+    facts = {
+        "style": "tone",
+        "backend": "b210",
+        "freq_hz": 2.4e9,
+        "sample_rate": 1e6,
+        "run_id": "explicit-run",
+    }
+    out = _recording_ctx({"facts": facts}, str(tmp_path), object())
+    assert out["run_dir"] == str(tmp_path)
+    assert out["facts"] is facts
+
+
+def test_recording_ctx_builds_facts_from_scenario_selection_and_events(tmp_path):
+    """缺省路径：fs/实际 selection/clock_ref/run_id 取真值；events.jsonl 的
+    power_step+distance_step 收敛为按 ts 升序的功率档（坏行/非 dict 行跳过）。"""
+    event_lines = [
+        json.dumps({"type": "power_step", "step": 2, "target_db": -4.0, "ts": 200}),
+        "{bad json",
+        json.dumps(42),
+        json.dumps(
+            {"type": "distance_step", "step": 1, "achieved_db": 30.0, "ts": 100}
+        ),
+        json.dumps({"type": "protocol_start", "ts": 50}),
+    ]
+    (tmp_path / "events.jsonl").write_text("\n".join(event_lines) + "\n", encoding="utf-8")
+    ctx = {
+        "scenario": {
+            "style": "pulsed",
+            "fs": 2e6,
+            "freq_hz": 2.45e9,
+            "run_id": "run-r106",
+            "params": {"duty": 0.5},
+        },
+        "selection": {"backend": "SimBackend", "decision": "explicit"},
+        "clock_ref": "internal",
+    }
+    facts = _recording_ctx(ctx, str(tmp_path), object())["facts"]
+    assert facts["style"] == "pulsed"
+    assert facts["backend"] == "SimBackend"  # 实际 selection 而非场景声明
+    assert facts["sample_rate"] == 2e6  # fs，不是 1.0
+    assert facts["freq_hz"] == 2.45e9
+    assert facts["run_id"] == "run-r106"
+    assert facts["clock_ref"] == "internal"
+    assert facts["params"] == {"duty": 0.5}
+    assert facts["window"] is None  # _recording_ctx 不传窗口：由写入层用块 ts 定
+    assert [step["ts"] for step in facts["power_steps"]] == [100, 200]
+    assert [step["step"] for step in facts["power_steps"]] == [1, 2]
+
+
+def test_recording_ctx_missing_fs_raises_valueerror_truthfully(tmp_path):
+    """scenario 缺 fs 且无 sample_rate* → ValueError 上抛（绝不落 1.0 假采样率）。"""
+    ctx = {
+        "scenario": {"style": "tone", "freq_hz": 2.4e9},
+        "selection": {"backend": "sim"},
+        "clock_ref": "internal",
+    }
+    with pytest.raises(ValueError, match="采样率|fs|sample_rate"):
+        _recording_ctx(ctx, str(tmp_path), object())
+
+
+def test_recording_ctx_real_sim_meta_sample_rate_and_annotations(tmp_path):
+    """真采集路（record=True，未给 facts）：meta core:sample_rate==场景 fs、
+    jam:backend==实际 selection、clock_ref 非空、annotations 按事件档回填且在域内。"""
+    events = [
+        {"type": "power_step", "step": 0, "target_db": -5.0, "ts": 90.0},
+        {"type": "power_step", "step": 1, "target_db": -1.0, "ts": 130.0},
+    ]
+    (tmp_path / "events.jsonl").write_text(
+        "\n".join(json.dumps(event) for event in events) + "\n", encoding="utf-8"
+    )
+    backend = FakeMonitorBackend([iq_block(60), iq_block(160, seed=1)])
+    ctx = make_ctx(
+        tmp_path,
+        backend,
+        sim_events_src=sim_events(2),
+        dut={"source": "sim", "samples_per_event": 2},
+        record=True,
+    )
+    ctx["scenario"]["fs"] = 1e6
+    ctx["selection"] = {"backend": "SimBackend", "decision": "explicit"}
+    ctx["clock_ref"] = "internal"
+    result = record_run_streams(ctx)
+
+    with open(result["recording"]["meta_path"], encoding="utf-8") as handle:
+        meta = json.load(handle)
+    assert meta["global"]["core:sample_rate"] == 1e6
+    assert meta["global"]["jam:backend"] == "SimBackend"
+    assert meta["global"]["jam:clock_ref"] == "internal"
+    num_samples = meta["global"]["core:num_samples"]
+    assert num_samples == 16  # 2 块 × 8 样本
+    annotations = meta["annotations"]
+    assert len(annotations) == 2  # 每功率档一条
+    for annotation in annotations:
+        assert 0 <= annotation["core:sample_start"] <= num_samples
+        assert 0 <= annotation["core:sample_count"] <= num_samples
+        assert annotation["core:sample_start"] + annotation["core:sample_count"] <= num_samples
+    # 窗口 60..160ms → 16 样本；ts=90→5，ts=130→11，跨度 6/5
+    assert [a["core:sample_start"] for a in annotations] == [5, 11]
+    assert [a["core:sample_count"] for a in annotations] == [6, 5]

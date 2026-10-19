@@ -17,6 +17,7 @@ json 化对象（set/numpy 标量/自定义类等）逐值 str() 化并在标注
 from __future__ import annotations
 
 import math
+from numbers import Real
 
 __all__ = ["annotate_truth_labels"]
 
@@ -197,9 +198,105 @@ def annotate_truth_labels(facts: dict) -> dict:
         "annotations": annotations,
     }
 
+def _is_finite_real(value) -> bool:
+    """有限实数判定（num_samples/ts/窗口端点的可算性；bool 不算数值）。"""
+    return (
+        isinstance(value, Real)
+        and not isinstance(value, bool)
+        and math.isfinite(value)
+    )
+
+
+def _power_db(step: dict):
+    """档位功率口径：调用方预置 power_db 优先，否则用 target_db（build facts 口径）。"""
+    if "power_db" in step:
+        return step.get("power_db")
+    return step.get("target_db")
+
+
+def _span_annotation(step: dict, sample_start: int, sample_count: int) -> dict:
+    """单档标注：起止样本 + 样式/功率/参数（params 缺省空 dict，不伪造）。"""
+    params = step.get("params")
+    return {
+        "core:sample_start": sample_start,
+        "core:sample_count": sample_count,
+        "jam:style": step.get("style"),
+        "jam:power_db": _power_db(step),
+        "jam:params": {} if params is None else params,
+    }
+
+
 def _backfill_annotation_spans(power_steps, num_samples, window=None):
     """按实际总样本数与各档 ts 计算/夹取 annotation sample_start/sample_count。
 
     输入: 功率档+实际样本数+窗口 / 输出: annotations 列表 / 错误: 非有限/负值→ValueError。
+
+    映射口径（R106）：窗口首末 ts 线性映射到 [0, num_samples] 样本域——
+    sample_start = round((ts - start_ts) / (end_ts - start_ts) * num_samples)；
+    每档的跨度取**下一档 ts**（末档取窗口 end）映射后的样本号为末端，
+    count = end_idx - start_idx；起止均夹进 [0, num_samples]。ts 落在窗口外
+    （早于 start_ts 或晚于 end_ts）时该档 count=0、起点照夹取，并附
+    'jam:annotation_status': 'no_overlap'（保留条目，消费者可辨识无重叠档）。
+
+    无窗口（缺/字段不全/非数值/end≤start）、无功率档或 num_samples≤0 → []；
+    功率档非序列/条目非 dict、ts 非有限数值 → ValueError（不静默造标注）。
     """
-    raise NotImplementedError("unimplemented:fn:_backfill_annotation_spans")
+    if power_steps is None:
+        return []
+    if not isinstance(power_steps, (list, tuple)):
+        raise ValueError(
+            f"power_steps 必须为 list，实际为 {type(power_steps).__name__}"
+        )
+    if not power_steps:
+        return []
+    if isinstance(num_samples, bool) or not _is_finite_real(num_samples):
+        raise ValueError(
+            f"num_samples 必须为有限数值，实际为 {num_samples!r}"
+        )
+    total_samples = int(num_samples)
+    if total_samples <= 0:
+        return []
+
+    if not isinstance(window, dict):
+        return []
+    start_ts = window.get("start_ts")
+    end_ts = window.get("end_ts")
+    if not (_is_finite_real(start_ts) and _is_finite_real(end_ts)):
+        return []
+    if not end_ts > start_ts:
+        return []
+
+    entries: list[tuple[float, dict]] = []
+    for step in power_steps:
+        if not isinstance(step, dict):
+            raise ValueError(
+                f"power_steps 条目必须为 dict，实际为 {type(step).__name__}"
+            )
+        ts = step.get("ts")
+        if not _is_finite_real(ts):
+            raise ValueError(
+                f"power_steps 条目的 ts 必须为有限数值，实际为 {ts!r}"
+            )
+        entries.append((float(ts), step))
+    entries.sort(key=lambda entry: entry[0])
+
+    span = float(end_ts) - float(start_ts)
+    raw_starts = []
+    for ts, _ in entries:
+        raw = (ts - float(start_ts)) / span * total_samples
+        if not math.isfinite(raw):
+            raw = float(total_samples) if raw > 0 else float(-total_samples)
+        raw_starts.append(int(round(raw)))
+
+    annotations = []
+    for index, ((ts, step), raw_start) in enumerate(zip(entries, raw_starts)):
+        raw_end = raw_starts[index + 1] if index + 1 < len(raw_starts) else total_samples
+        sample_start = min(max(raw_start, 0), total_samples)
+        sample_end = min(max(raw_end, 0), total_samples)
+        outside = ts < float(start_ts) or ts > float(end_ts)
+        sample_count = 0 if outside else max(0, sample_end - sample_start)
+        annotation = _span_annotation(step, sample_start, sample_count)
+        if outside:
+            annotation["jam:annotation_status"] = "no_overlap"
+        annotations.append(annotation)
+    return annotations

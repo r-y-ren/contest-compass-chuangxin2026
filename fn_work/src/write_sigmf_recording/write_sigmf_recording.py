@@ -41,13 +41,15 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import shutil
+from numbers import Real
 
 import numpy as np
 
-from .annotate_truth_labels import annotate_truth_labels
+from .annotate_truth_labels import _backfill_annotation_spans, annotate_truth_labels
 
 __all__ = ["StorageError", "write_sigmf_recording"]
 
@@ -143,6 +145,68 @@ def _clamp_annotations(meta: dict, num_samples: int) -> None:
 def _is_complex_sample(value) -> bool:
     """样本元素合法性：Python complex 或 numpy 复数标量（np.complex64/128…）。"""
     return isinstance(value, complex) or isinstance(value, np.complexfloating)
+
+
+def _finite_ts(value) -> bool:
+    """块 ts/窗口端点合法性：有限实数（bool 不算数值）。"""
+    return (
+        isinstance(value, Real)
+        and not isinstance(value, bool)
+        and math.isfinite(value)
+    )
+
+
+def _recording_window(first_ts, last_ts, facts: dict):
+    """有效录制窗口：实际首末块 ts（end>start）优先，实际缺时才回退 facts['window']。
+
+    实际窗口把样本域锚到真实录制时间轴（首块到末块），各档 ts 相对它换算才有
+    物理含义；facts 窗口是计划窗，仅在块无 ts（直接 API 调用）时作兜底。
+    """
+    if _finite_ts(first_ts) and _finite_ts(last_ts) and last_ts > first_ts:
+        return {"start_ts": first_ts, "end_ts": last_ts}
+    window = facts.get("window") if isinstance(facts, dict) else None
+    if isinstance(window, dict):
+        start_ts = window.get("start_ts")
+        end_ts = window.get("end_ts")
+        if _finite_ts(start_ts) and _finite_ts(end_ts) and end_ts > start_ts:
+            return {"start_ts": start_ts, "end_ts": end_ts}
+    return None
+
+
+def _enrich_power_steps(power_steps, facts: dict, original_annotations: list) -> list:
+    """功率档补标注素材：style/power_db 取 facts；params 直接复制 annotate 原标注
+    的 jam:params（同序一一对应，沿用其 stringified 序列化口径）。"""
+    style = facts.get("style") if isinstance(facts, dict) else None
+    enriched = []
+    for index, step in enumerate(power_steps):
+        item = dict(step) if isinstance(step, dict) else step
+        if isinstance(item, dict):
+            item["style"] = style
+            item["power_db"] = item.get("target_db")
+            original = (
+                original_annotations[index]
+                if index < len(original_annotations)
+                and isinstance(original_annotations[index], dict)
+                else {}
+            )
+            item["params"] = original.get("jam:params", {})
+        enriched.append(item)
+    return enriched
+
+
+def _zero_span_annotations(enriched_steps: list) -> list:
+    """无有效窗口时的每档标注：0 起 + 0 计数（保留档位真值，计数如实为零）。"""
+    return [
+        {
+            "core:sample_start": 0,
+            "core:sample_count": 0,
+            "jam:style": step.get("style"),
+            "jam:power_db": step.get("power_db"),
+            "jam:params": step.get("params") or {},
+        }
+        for step in enriched_steps
+        if isinstance(step, dict)
+    ]
 
 
 def _encode_samples(samples, block_index: int) -> tuple[bytes, int, int]:
@@ -241,6 +305,18 @@ def write_sigmf_recording(iq_stream, ctx: dict) -> dict:
             "SigMF 元数据 datatype 校验不符：期望 "
             f"{_DATATYPE}，实际 {global_meta.get('core:datatype')!r}"
         )
+    # R106 标注回填素材前置：档位 ts 域校验同样先于落盘（非有限 ts 是 facts
+    # 错误，不能等数据写完才炸）；params 按 annotate 原标注同序复制（沿用其
+    # stringified 序列化口径）。
+    power_steps = ctx["facts"].get("power_steps") or []
+    original_annotations = meta.get("annotations") or []
+    enriched_steps = _enrich_power_steps(power_steps, ctx["facts"], original_annotations)
+    for step in enriched_steps:
+        if not isinstance(step, dict) or not _finite_ts(step.get("ts")):
+            raise ValueError(
+                "facts['power_steps'] 条目的 ts 必须为有限数值，实际为 "
+                f"{step.get('ts') if isinstance(step, dict) else step!r}"
+            )
 
     stem = _recording_stem(ctx["facts"])
     data_path = os.path.join(recordings_dir, stem + ".sigmf-data")
@@ -251,6 +327,8 @@ def write_sigmf_recording(iq_stream, ctx: dict) -> dict:
     num_samples = 0
     invalid_samples = 0
     bytes_written = 0
+    first_block_ts = None
+    last_block_ts = None
     try:
         os.makedirs(recordings_dir, exist_ok=True)
         with open(data_path, "wb") as data_file:
@@ -266,6 +344,11 @@ def write_sigmf_recording(iq_stream, ctx: dict) -> dict:
                         f"iq_stream[{index}] 缺 'samples' 键（实际键为 "
                         f"{sorted(map(str, block))}），无法归档该 IQ 块"
                     )
+                block_ts = block.get("ts")
+                if _finite_ts(block_ts):  # R106：实际录制窗口锚点（首/末块 ts）
+                    if first_block_ts is None:
+                        first_block_ts = block_ts
+                    last_block_ts = block_ts
                 n_samples, n_invalid, written = _write_block(
                     data_file, block["samples"], index
                 )
@@ -315,6 +398,22 @@ def write_sigmf_recording(iq_stream, ctx: dict) -> dict:
     # annotations 夹进实录样本域并附 jam:annotation_clamped），写 .sigmf-meta JSON。
     global_meta["core:num_samples"] = num_samples
     global_meta["jam:invalid_samples"] = invalid_samples
+    # ⑦ R106 录制后标注回填：以实际首末块 ts 为窗口，把各档 ts 映射到实录样本域
+    # 重算 sample_start/sample_count（末档至窗口末），替换计划窗标注后再统一夹取。
+    # 无档位事件 → 空标注 + no_steps；有档但无有效窗口 → 每档 0 起 0 计数 +
+    # no_window（状态写在 global，消费者可明确区分降级的空标注）。
+    if not enriched_steps:
+        meta["annotations"] = []
+        global_meta["jam:annotation_status"] = "no_steps"
+    else:
+        window = _recording_window(first_block_ts, last_block_ts, ctx["facts"])
+        if window is None:
+            meta["annotations"] = _zero_span_annotations(enriched_steps)
+            global_meta["jam:annotation_status"] = "no_window"
+        else:
+            meta["annotations"] = _backfill_annotation_spans(
+                enriched_steps, num_samples, window
+            )
     _clamp_annotations(meta, num_samples)
     try:
         with open(meta_path, "w", encoding="utf-8") as meta_file:

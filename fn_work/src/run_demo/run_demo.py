@@ -538,6 +538,9 @@ def _execute_stage(
     ctx["set_state"]("running")
     _raise_if_stopped(stop, "运行启动边界（running 置位后）")
     ctx["clock_ref"] = clock_ref  # result.json 口径贯通（finalize 拷贝该键）
+    # R106：录制 facts 的后端真值取实际选择记录（streams_ctx 继承）；场景仅声明
+    # backend 时可能因探测/降级与实际打开结果不同，不能拿场景键冒充实际后端。
+    ctx["selection"] = selection
 
     # ---- 判据路 DUT 源接线（两级回落 scenario>ctx>缺省 sim；sim 源事件兜底生成） ----
     dut = scenario.get("dut") if isinstance(scenario.get("dut"), dict) else None

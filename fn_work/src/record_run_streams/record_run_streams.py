@@ -68,6 +68,7 @@ from src.simulate_link_degradation.simulate_link_degradation import (
 )
 from src.normalize_kpi.normalize_kpi import normalize_kpi
 from src.shared.append_event import append_event
+from src.shared.build_recording_facts import build_recording_facts
 from src.shared.normalize_monitor_block import normalize_monitor_block
 from src.shared.stop_transmit_safely import stop_transmit_safely
 from src.write_sigmf_recording.write_sigmf_recording import write_sigmf_recording
@@ -451,26 +452,28 @@ def append_kpi_rows(run_dir: object, rows: list) -> int:
 
 
 def _recording_ctx(ctx: dict, run_dir: str, backend: object) -> dict:
-    """录制路 ctx：run_dir + facts（ctx['facts'] 直给，缺省由 scenario 降级构建）。"""
+    """录制路 ctx：run_dir + facts（显式 dict 直用，缺省按场景/选择/事件重建）。
+
+    R106：不再以 sample_rate=1.0 之类的编造值降级——显式 facts（ctx['facts']）
+    为 dict 时原样使用；否则读 run_dir/events.jsonl（缺失/坏行跳过，功率档真值
+    来自 ladder/distance 已落盘事件），交 shared build_recording_facts 按
+    scenario/selection/clock_ref/events 组装。必填事实缺失（如场景无
+    fs/sample_rate*）→ build_recording_facts 的 ValueError 如实上抛（录制失败
+    走停发射语义，绝不落假采样率）。backend 参数保留签名兼容（实际后端名已由
+    selection 承载）。
+    """
     facts = ctx.get("facts")
     if not isinstance(facts, dict):
-        scenario = ctx.get("scenario") if isinstance(ctx.get("scenario"), dict) else {}
-        freq_hz = scenario.get("freq_hz")
-        if freq_hz is None:
-            freq_hz = (scenario.get("freq_mhz") or 0.0) * 1e6
-        sample_rate = scenario.get("sample_rate")
-        if sample_rate is None:
-            sample_rate = scenario.get("sample_rate_hz") or 1.0
-        run_id = scenario.get("run_id") or ctx.get("run_id")
-        if not run_id:
-            run_id = os.path.basename(run_dir.strip(os.sep)) or "run"
-        facts = {
-            "style": scenario.get("style") or scenario.get("jamming_style") or "unspecified",
-            "backend": scenario.get("backend") or ctx.get("backend_name") or type(backend).__name__,
-            "freq_hz": freq_hz,
-            "sample_rate": sample_rate,
-            "run_id": run_id,
-        }
+        facts = build_recording_facts(
+            scenario=ctx.get("scenario"),
+            selection=ctx.get("selection"),
+            clock_ref=ctx.get("clock_ref"),
+            events=_read_events_jsonl(run_dir),
+        )
+        # run_id 兜底用运行目录名（build 只拿到 scenario/selection，无 run_dir）。
+        if not facts.get("run_id") or facts.get("run_id") == "run":
+            facts = dict(facts)
+            facts["run_id"] = os.path.basename(run_dir.strip(os.sep)) or "run"
     return {"run_dir": run_dir, "facts": facts}
 
 

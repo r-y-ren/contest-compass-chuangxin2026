@@ -277,14 +277,15 @@ def test_sigmf_record_midstream_disk_recheck_storage_error_and_cleanup(
 
 
 def test_sigmf_record_overlong_annotations_clamped_to_num_samples(tmp_path):
-    """⑯ 标注窗超实录样本数→start/count 夹进录制域并附 clamped 标记；域内标注不动。"""
+    """⑯ 标注回填（R106）：块无 ts 时回退 facts 窗口，各档按 ts 映射到实录样本域；
+    下一档 ts 为跨度末端（150/850），越窗档 count=0 且附 no_overlap——起止恒在域内。"""
     facts = {
         **_FACTS,
-        "sample_rate": 1000.0,  # 1 样本/ms：窗 0..1000ms → 每档标注 count=1000
+        "sample_rate": 1000.0,  # 1 样本/ms：窗 0..1000ms → 每档跨度按档 ts 切分
         "power_steps": [
-            {"step": 0, "target_db": -10.0, "ts": 0.0},  # 0..1000 全在域内
-            {"step": 1, "target_db": 0.0, "ts": 150.0},  # 150..1150 → count 夹 850
-            {"step": 2, "target_db": 5.0, "ts": 1200.0},  # start 1200 → 夹 1000+count 0
+            {"step": 0, "target_db": -10.0, "ts": 0.0},  # 0..150
+            {"step": 1, "target_db": 0.0, "ts": 150.0},  # 150..1000（越界截到 1000）
+            {"step": 2, "target_db": 5.0, "ts": 1200.0},  # ts 越窗 → 1000 起 0 计数
         ],
     }
     blocks = [{"samples": [1j] * 500}, {"samples": [1j] * 500}]  # 实录 1000 样本
@@ -292,11 +293,69 @@ def test_sigmf_record_overlong_annotations_clamped_to_num_samples(tmp_path):
     assert result["num_samples"] == 1000
     ann0, ann1, ann2 = _read_meta(result)["annotations"]
     assert ann0["core:sample_start"] == 0
-    assert ann0["core:sample_count"] == 1000
-    assert "jam:annotation_clamped" not in ann0  # 域内标注不加键
+    assert ann0["core:sample_count"] == 150
+    assert "jam:annotation_status" not in ann0
     assert ann1["core:sample_start"] == 150
-    assert ann1["core:sample_count"] == 850  # 150+1000 超 1000 → 夹 1000-150
-    assert ann1["jam:annotation_clamped"] is True
+    assert ann1["core:sample_count"] == 850
+    assert "jam:annotation_status" not in ann1
     assert ann2["core:sample_start"] == 1000  # 起点本身超域 → 夹 min(start, num)
     assert ann2["core:sample_count"] == 0
-    assert ann2["jam:annotation_clamped"] is True
+    assert ann2["jam:annotation_status"] == "no_overlap"
+    assert all(
+        0 <= ann["core:sample_start"] <= result["num_samples"]
+        and 0 <= ann["core:sample_count"] <= result["num_samples"]
+        for ann in (ann0, ann1, ann2)
+    )
+
+
+def test_sigmf_record_backfills_from_actual_block_ts_window(tmp_path):
+    """R106：有块 ts 时以实际首末块 ts 为窗口（优先于 facts 计划窗）——4 样本域
+    内两档各占一半（0..2 / 2..4），而非按计划窗 0..1000 映射全挤在 0。"""
+    facts = {
+        **_FACTS,
+        "sample_rate": 1000.0,
+        "window": {"start_ts": 0.0, "end_ts": 1000.0},
+        "power_steps": [
+            {"step": 0, "target_db": -10.0, "ts": 0.0},
+            {"step": 1, "target_db": 0.0, "ts": 1.0},
+        ],
+    }
+    blocks = [
+        {"samples": [1j, 2j], "ts": 0.0},
+        {"samples": [3j, 4j], "ts": 2.0},
+    ]
+    result = write_sigmf_recording(blocks, {"run_dir": str(tmp_path), "facts": facts})
+    ann0, ann1 = _read_meta(result)["annotations"]
+    assert result["num_samples"] == 4
+    assert (ann0["core:sample_start"], ann0["core:sample_count"]) == (0, 2)
+    assert (ann1["core:sample_start"], ann1["core:sample_count"]) == (2, 2)
+
+
+def test_sigmf_record_no_steps_empty_annotations_with_status(tmp_path):
+    """R106：facts 无 power_steps → annotations=[] 且 global 附 jam:annotation_status='no_steps'。"""
+    facts = {key: value for key, value in _FACTS.items() if key != "power_steps"}
+    result = write_sigmf_recording(_TWO_BLOCKS, {"run_dir": str(tmp_path), "facts": facts})
+    meta = _read_meta(result)
+    assert meta["annotations"] == []
+    assert meta["global"]["jam:annotation_status"] == "no_steps"
+
+
+def test_sigmf_record_steps_without_window_zero_span_and_status(tmp_path):
+    """R106：有档但无有效窗口（块无 ts 且 facts 无 window）→每档 0 起 0 计数、
+    style/power/params 保留，global 附 jam:annotation_status='no_window'。"""
+    facts = {
+        **_FACTS,
+        "params": {"tags": {"a", "b"}},  # 触发 annotate 的 stringified 口径
+    }
+    facts.pop("window")
+    blocks = [{"samples": [1j, 2j]}, {"samples": [3j]}]  # 块无 ts → 无实际窗口
+    result = write_sigmf_recording(blocks, {"run_dir": str(tmp_path), "facts": facts})
+    meta = _read_meta(result)
+    assert meta["global"]["jam:annotation_status"] == "no_window"
+    assert len(meta["annotations"]) == 2
+    for annotation in meta["annotations"]:
+        assert annotation["core:sample_start"] == 0
+        assert annotation["core:sample_count"] == 0
+        assert annotation["jam:style"] == "chirp"
+        assert isinstance(annotation["jam:params"]["tags"], str)
+    assert [a["jam:power_db"] for a in meta["annotations"]] == [-10.0, 0.0]
