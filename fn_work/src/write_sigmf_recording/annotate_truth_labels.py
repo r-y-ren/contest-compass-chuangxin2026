@@ -298,5 +298,9 @@ def _backfill_annotation_spans(power_steps, num_samples, window=None):
         annotation = _span_annotation(step, sample_start, sample_count)
         if outside:
             annotation["jam:annotation_status"] = "no_overlap"
+        elif sample_start != raw_start or sample_end != raw_end:
+            # R106：原始跨度越出录制域被夹取时如实标注（上层 _clamp_annotations
+            # 只看得见已夹值，无法再判越界——标记必须在本层产生）。
+            annotation["jam:annotation_clamped"] = True
         annotations.append(annotation)
     return annotations

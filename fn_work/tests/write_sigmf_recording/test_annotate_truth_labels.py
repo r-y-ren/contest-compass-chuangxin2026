@@ -451,3 +451,20 @@ def test_backfill_same_ts_first_span_zero_second_to_window_end():
     )
     assert [a["core:sample_start"] for a in annotations] == [500, 500]
     assert [a["core:sample_count"] for a in annotations] == [0, 500]
+
+
+def test_backfill_clamped_span_marks_annotation_clamped():
+    """R106：档位 ts 在窗内、但下一档 ts 越窗导致跨度被夹→附 jam:annotation_clamped。"""
+    steps = [
+        {"step": 1, "target_db": -10.0, "ts": 900.0},
+        {"step": 2, "target_db": -20.0, "ts": 1500.0},
+    ]
+    annotations = _backfill_annotation_spans(
+        steps, 1000, {"start_ts": 0.0, "end_ts": 1000.0}
+    )
+    assert annotations[0]["core:sample_start"] == 900
+    assert annotations[0]["core:sample_count"] == 100
+    assert annotations[0]["jam:annotation_clamped"] is True
+    # 越窗档保持 no_overlap，不附 clamped。
+    assert annotations[1]["jam:annotation_status"] == "no_overlap"
+    assert "jam:annotation_clamped" not in annotations[1]
