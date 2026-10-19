@@ -1,31 +1,31 @@
 """报告数字溯源校验（行级回查 + 失效聚合重算）——重写规约与签名意图详见 fn_docs/responsibility.md（R46 顶层，R105 改造）。
 
-校验链：extract_report_numbers 抽取 report.md 全部「数值+单位」→ **先按行识别
-聚合行**（R105 F1）→ 静态脚注 → 普通正文：
+校验链：extract_report_numbers 抽取 report.md 全部「数值+单位」→ 静态整句 →
+结构规则（非静态 ``'>'`` 行）→ 普通正文：
 
-- **失效聚合行**（判定顺序第一位，永不进入脚注分支）：表格行
-  ``> | <style> | <median> dB | <n_runs> | <min> dB | <max> dB |`` 与含
-  中位数同义标签的结论行（单样式 / 最薄弱样式 / 最薄弱频点；标签含
-  「失效电平中位数」「最薄弱频点」「中位数」「中位值」「median」「最小值」
-  「最大值」）中的 median/min/max 不再按数据文件原文回查——聚合值本就不以
-  原文形态出现在数据文件中；改为从 ``events.jsonl`` 的 ``failure_level`` 事件
-  按 style 分组用 shared :func:`recompute_failure_aggregates` 同源重算（频点
-  中位数按 ``freq_mhz`` 分组求 median，与 compare_failure_boundaries 同口径），
-  逐值与报告比对：一致计 n_traced，不一致写差异条目
-  ``{'value','unit','line_no','context'}``（context 为该行截 60 字）。聚合检测
-  前先做 NFKC 归一 + 剥离零宽字符（U+200B/200C/200D/FEFF），并设表格否决：
-  含 ``|`` 且含 ``dB``（不分大小写）的引用行同样按聚合行处理（如被静态前缀
-  包裹的 ``> 时钟基准 | tone | -99.0 dB | 2 | ... |``）；唯一例外是
-  ``> <freq> Hz | ...`` 形态的 EMC/频谱读数行——它们不是失效聚合表，仍按
-  普通回查（不是豁免）。**fail-closed（F4）**：
-  聚合行无法解析（nan dB、去单位、缺列、同义标签等）→
-  ``status='unverifiable'`` 且 ``passed=False``，不按正文回查、不静默忽略；
-  聚合行上的非聚合数字（如最薄弱频点的 MHz 值）仍按普通正文回查；
 - **静态脚注/口径声明行**：仅 ``line.strip()`` 与
   :data:`_STATIC_FOOTNOTE_LINES`（``make_disclaimer_block`` 固定整句）
   **逐字相等**才豁免，数字计 contextual；无通配/前缀/动态上下文/任意后缀，
-  零宽字符与同义标签变体均不豁免；
-- **普通正文行（含 EMC 读数与 ``'>'`` 引用行）**：除精确静态整句与聚合重算
+  不可见字符/同义标签/伪造标题变体均不豁免；
+- **结构聚合规则（R105 第四轮核心）**：非静态 ``'>'`` 行只要含「数值+dB」
+  （数值后紧跟 dB 族单位，大小写不敏感）**或**表格竖线，只有 EMC/频谱读数行
+  （``> <数字> (Hz|kHz|MHz|GHz) | ...`` 或 ``> 频点 (Hz) | ...``）与
+  ``render_emc_flow_section`` 的固定 EMC 注释行（功率换算口径/谱不确定度/
+  峰判定阈值/带外杂散比/阈值判据）例外按普通回查；其余**一律按聚合行处理**
+  ——不依赖任何标签关键词枚举。聚合行中的 median/min/max 不再按数据文件原文
+  回查，改为从 ``events.jsonl`` 的 ``failure_level`` 事件按 style 分组用 shared
+  :func:`recompute_failure_aggregates` 同源重算（频点中位数按 ``freq_mhz``
+  分组求 median，与 compare_failure_boundaries 同口径），逐值与报告比对：
+  一致计 n_traced，不一致写差异条目 ``{'value','unit','line_no','context'}``
+  （context 为该行截 60 字）。聚合检测前先做 NFKC 归一 + **删除全部 Unicode
+  ``Cf`` 格式字符 + FE00–FE0F 变体选择符 + U+00AD**（`unicodedata.category`
+  通用处理，非有限码点枚举）。**fail-closed（F4）**：聚合行无法按已知表/结论
+  形态解析（nan dB、去单位、缺列、`中位`/`min`/`max` 等未知标签）→
+  ``status='unverifiable'`` 且 ``passed=False``，**不得走普通回查**（即便等值
+  恰在数据文件中）、不得 contextual；聚合行上的非聚合数字（如最薄弱频点的
+  MHz 值）仍按普通正文回查。失效表表头/分隔行是结构性行（且不含「数值+dB」），
+  不作为聚合数据行；
+- **普通正文行（含 EMC 读数与其余 ``'>'`` 行）**：除精确静态整句与聚合重算
   外，所有数字一律在 run_dir 数据文件（kpi.csv/events.jsonl/monitor.csv/
   result.json，存在才读）原文中按**数字词界正则**
   ``(?<![\\d.\\-−+])<候选串>(?![\\d.eE])`` 找同值字符串（'5.0' 不命中 '-5.0'、
@@ -84,40 +84,51 @@ _STATIC_FOOTNOTE_LINES: tuple[str, ...] = (
     "> 本测试为模拟演示，全部读数带 simulated 标记",
 )
 
-#: 聚合检测前归一化：NFKC（全角竖线/数字等折叠）+ 剥离零宽字符
-#: U+200B/200C/200D/FEFF（防 `中位\u200b数` 之类注入绕过关键词识别）。
-_ZERO_WIDTH_TRANSLATION = dict.fromkeys(
-    (0x200B, 0x200C, 0x200D, 0xFEFF), None
-)
-
-#: 聚合行固定标签（R105/F4 第三轮）：中位数同义标签一并纳入检测；命中即
-#: 必须走重算/失败路径，绝不进静态分支。
-_AGGREGATE_KEYWORDS: tuple[str, ...] = (
-    "失效电平中位数",
-    "最薄弱频点",
-    "中位数",
-    "中位值",
-    "最小值",
-    "最大值",
-)
-
-#: ASCII 同义标签（大小写不敏感）。
-_AGGREGATE_ASCII_KEYWORDS: tuple[str, ...] = ("median",)
+#: 聚合检测前归一化：NFKC（全角竖线/数字等折叠）+ 删除全部 Unicode `Cf`
+#: 不可见格式字符 + FE00–FE0F 变体选择符 + U+00AD 软连字符（R105 第四轮：
+#: 不再枚举有限码点——`unicodedata.category` 通用剥离，任何 Cf 变体都无法
+#: 绕过结构检测）。
 
 #: 数值文本形（负号兼容 U+2212；整数/小数/科学计数——与 extract_report_numbers 同域）。
 _NUMBER = r"[-−]?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?"
+
+#: 「数值+dB」结构检测（R105 第四轮核心）：只要数值后紧跟 dB 族单位即命中
+#: （dB/dBm/dBµV/dBuV/dBi/dBc 等），大小写不敏感——不依赖任何标签关键词。
+_HAS_DB_VALUE_RE = re.compile(rf"{_NUMBER}\s*dB", re.IGNORECASE)
 
 #: 失效表形态（`> | ... |` 引用行）——表头/分隔行另行排除；其余一律按聚合行处理
 #: （列数/单位/数值异常 → unverifiable，不静默忽略）。
 _TABLE_LINE_RE = re.compile(r"^>\s*\|")
 _TABLE_FIRST_CELL_RE = re.compile(r"^>\s*\|\s*([^|]*)")
 
-#: EMC/频谱读数行/表头形态（`> <freq> Hz | ...` 或 `> 频点 (Hz) | ...`）——
-#: **不是豁免规则**，仅用于把这类行排除出「含 | 且含 dB」的失效表格否决
-#: （否则合法 EMC 报告的表头会被误判为聚合行）；其数字仍按普通回查
-#: （result.json 命中才通过）。
+#: EMC/频谱读数行/表头形态（`> <数字> (Hz|kHz|MHz|GHz) | ...` 或
+#: `> 频点 (Hz) | ...`）——结构规则下的唯一非聚合例外，按普通回查
+#: （result.json 命中才通过）；不是 contextual 豁免。
 _READOUT_ROW_SHAPE_RE = re.compile(
-    rf"^>\s*(?:{_NUMBER}\s*Hz\s*\||频点\s*\(Hz\)\s*\|)"
+    rf"^>\s*{_NUMBER}\s*(?:Hz|kHz|MHz|GHz)\s*\||^>\s*频点\s*\(Hz\)\s*\|",
+    re.IGNORECASE,
+)
+
+#: 已知聚合标签快速路径（R105 第四轮，**非最终判定**）：仅用于把
+#: `失效电平中位数 nan dB` 之类无可抽取数值的畸形聚合句也拉入 fail-closed；
+#: 最终判定仍以“`>` 行含数值+dB 或竖线即聚合”的结构规则为准。
+_AGGREGATE_FAST_LABELS: tuple[str, ...] = (
+    "失效电平中位数",
+    "最薄弱频点",
+    "中位",
+    "最小值",
+    "最大值",
+)
+_AGGREGATE_FAST_ASCII_RE = re.compile(r"\bmedian\b", re.IGNORECASE)
+
+#: EMC 段固定注释行前缀（render_emc_flow_section 的稳定输出）：功率换算口径/
+#: 不确定度/峰判定阈值/带外杂散比/阈值判据。它们不是失效聚合行，按普通回查
+#: （result.json）——不是 contextual 豁免；伪造数值仍 mismatch。未登记的新注释
+#: 形态会走结构聚合规则 fail-closed（保守）。
+_EMC_ANNOTATION_LINE_RE = re.compile(
+    r"^> (?:功率换算口径:|谱不确定度\(uncertainty_db\):|"
+    r"峰判定阈值\(peak_threshold_db\):|带外杂散比\(out_of_band_ratio_db\):|"
+    r"简单阈值判据\(演示口径\):)"
 )
 
 #: 失效聚合表格行：``> | <style> | <median> dB | <n_runs> | <min> dB | <max> dB |``。
@@ -221,33 +232,44 @@ def _token_in_blob(token: str, blob: str) -> bool:
 
 
 def _is_static_footnote_line(line: str) -> bool:
-    """静态脚注/口径声明行判定（R105/F1 第三轮）：**固定整句精确相等**。
+    """静态脚注/口径声明行判定（R105）：**固定整句精确相等**。
 
     仅 ``line.strip()`` 与 :data:`_STATIC_FOOTNOTE_LINES` 之一逐字相等才豁免
-    （无通配、无前缀/子串、无动态上下文、无任意后缀）。零宽字符/同义标签/
-    伪造标题都无法命中；失效表/结论行由调用方先以
-    :func:`_aggregate_line_kind` 识别，永不进入本分支。
+    （无通配、无前缀/子串、无动态上下文、无任意后缀）。任何不可见字符/同义
+    标签/伪造标题都无法命中；非静态 ``'>'`` 行由主循环按结构规则处理。
     """
     return line.strip() in _STATIC_FOOTNOTE_LINES
 
 
 def _normalize_for_detection(text: str) -> str:
-    """聚合检测归一化：NFKC + 剥离零宽字符（U+200B/200C/200D/FEFF）。
+    """聚合检测归一化：NFKC + 删除不可见格式字符（R105 第四轮）。
 
-    先 NFKC 折叠全角竖线/数字等兼容字符，再删除四类零宽字符——使
-    ``失效电平中位\\u200b数``、全角 ``｜`` 等注入在检测层等价于正常写法；
-    静态整句判定不做归一化（零宽变体因此不被豁免）。
+    先 NFKC 折叠全角竖线/数字等兼容字符，再逐字符删除：
+
+    - 全部 Unicode ``Cf``（格式）字符——``unicodedata.category(ch) == 'Cf'``
+      通用处理，不再枚举有限码点（含 U+200B/200C/200D/200E/200F/2060/FEFF/
+      U+00AD 等所有格式控制字符）；
+    - FE00–FE0F 变体选择符（属 Mn，非 Cf，单独区间删除）；
+    - U+00AD 软连字符（显式兜底；其类别本已为 Cf）。
+
+    静态整句判定不做归一化——零宽变体因此不被豁免。
     """
-    return unicodedata.normalize("NFKC", text).translate(
-        _ZERO_WIDTH_TRANSLATION
+    normalized = unicodedata.normalize("NFKC", text)
+    return "".join(
+        char
+        for char in normalized
+        if unicodedata.category(char) != "Cf"
+        and not ("\ufe00" <= char <= "\ufe0f")
+        and char != "\u00ad"
     )
 
 
 def _is_table_header_or_separator(line: str) -> bool:
     """失效表表头/分隔行识别（结构行，不是聚合数据行）。
 
-    首单元格为「样式」或仅由 ``-``/``:``/空格组成（markdown 分隔行）→ True；
-    其余 ``> | ... |`` 行（含列数/单位/数值畸形行）一律按聚合数据行 fail-closed。
+    首单元格为「样式」或仅由 ``-``/``:``/空格组成（markdown 分隔行）→ True。
+    调用方还须确认该行不含「数值+dB」——伪装成表头但夹带 dB 数值的行不得
+    借此跳过聚合判定。
     """
     match = _TABLE_FIRST_CELL_RE.match(line)
     if match is None:
@@ -256,40 +278,6 @@ def _is_table_header_or_separator(line: str) -> bool:
     if first == "样式":
         return True
     return bool(first) and set(first) <= set("-: ")
-
-
-def _aggregate_line_kind(line: str) -> str | None:
-    """聚合行识别（R105/F1 判定顺序第一位）：'table' / 'conclusion' / None。
-
-    输入先经 :func:`_normalize_for_detection`，随后：
-    - ``> | ... |`` 表格形态（表头/分隔行除外）→ 'table'；
-    - **表格否决**：含 ``|`` 且含 ``dB``（不分大小写）→ 'table'（含被静态
-      前缀包裹的表格行，如 ``> 时钟基准 | tone | -99.0 dB | ... |``）；唯一例外
-      是 ``> <freq> Hz | ...`` 形态的 EMC/频谱读数行——它们不是失效聚合表，
-      仍按普通回查处理（不是豁免）；
-    - 含中位数同义标签（失效电平中位数/最薄弱频点/中位数/中位值/median/
-      最小值/最大值）→ 'conclusion'。
-    聚合行永不进入静态脚注白名单，必须走重算或失败（无法解析时 unverifiable）。
-    """
-    stripped = _normalize_for_detection(line.strip())
-    if not stripped.startswith(">"):
-        return None
-    if _TABLE_LINE_RE.match(stripped):
-        if _is_table_header_or_separator(stripped):
-            return None
-        return "table"
-    low = stripped.lower()
-    if (
-        "|" in stripped
-        and "db" in low
-        and _READOUT_ROW_SHAPE_RE.match(stripped) is None
-    ):
-        return "table"
-    if any(keyword in stripped for keyword in _AGGREGATE_KEYWORDS) or any(
-        keyword in low for keyword in _AGGREGATE_ASCII_KEYWORDS
-    ):
-        return "conclusion"
-    return None
 
 
 def _read_data_text(path: str) -> str:
@@ -553,41 +541,73 @@ def verify_report_traceability(report_path: str, run_dir: str) -> dict:
         stripped_line = full_line.strip()
         normalized_line = _normalize_for_detection(stripped_line)
 
-        # 判定顺序第一位（R105/F1）：聚合行先识别（含零宽/同义/包裹表格），
-        # 永不进入静态脚注分支；聚合行必须重算或失败。
-        aggregate_kind = _aggregate_line_kind(stripped_line)
-        if aggregate_kind is not None:
-            has_aggregate_lines = True
-            claims = _aggregate_claims(normalized_line)
-            if not claims:
-                # 含聚合标签/表格形态但无法解析（nan dB、去单位、缺列、
-                # 同义标签/零宽注入等）：fail-closed——该行数字不按正文回查
-                # （避免被数据文件碰巧命中掩盖），整次校验 unverifiable。
-                unparseable_aggregate_line = True
-                continue
-            for claim in claims:
-                if aggregates is not None:
-                    expected = _claim_expected(claim, aggregates, freq_medians)
-                    if expected is not None and claim["reported"] == expected:
-                        n_traced += 1
-                    else:
-                        mismatches.append(
-                            {
-                                "value": claim["reported"],
-                                "unit": claim["unit"],
-                                "line_no": line_no,
-                                "context": full_line[:CONTEXT_MAX_CHARS],
-                            }
-                        )
-                # 聚合值条目一律消费：unverifiable 时不虚构差异、也不误计 traced；
-                # 可判定时已计 traced/mismatch，避免普通回查重复计数。
-                _consume_claim_entry(line_entries, claim)
-        elif _is_static_footnote_line(stripped_line):
+        # ① 固定整句精确相等 → 静态（固定句本身无数字；有数字变体不命中）。
+        if _is_static_footnote_line(stripped_line):
             n_contextual += len(line_entries)
             continue
 
-        # 除精确静态整句与聚合重算外，所有数字一律普通回查数据文件
-        # （含 result.json）；未命中即 mismatch——无 EMC/段内 contextual 兜底。
+        # ② 结构规则（R105 第四轮核心）：非静态 `>` 行只要含「数值+dB」或
+        #    表格竖线，除 EMC/频谱读数行外一律按聚合行处理——不依赖任何标签
+        #    关键词/不可见字符枚举，任何同义写法都在此 fail-closed。
+        #    失效表表头/分隔行是结构性行（且不含数值+dB）→ 不按数据行处理。
+        is_structural_table = (
+            _TABLE_LINE_RE.match(normalized_line) is not None
+            and _is_table_header_or_separator(normalized_line)
+            and _HAS_DB_VALUE_RE.search(normalized_line) is None
+        )
+        is_readout_row = (
+            _READOUT_ROW_SHAPE_RE.match(normalized_line) is not None
+        )
+        is_emc_annotation = (
+            _EMC_ANNOTATION_LINE_RE.match(normalized_line) is not None
+        )
+        has_fast_label = any(
+            label in normalized_line for label in _AGGREGATE_FAST_LABELS
+        ) or _AGGREGATE_FAST_ASCII_RE.search(normalized_line) is not None
+        is_structural_aggregate = (
+            normalized_line.startswith(">")
+            and not is_structural_table
+            and not is_readout_row
+            and not is_emc_annotation
+            and (
+                "|" in normalized_line
+                or _HAS_DB_VALUE_RE.search(normalized_line) is not None
+                or has_fast_label
+            )
+        )
+        if is_structural_aggregate:
+            claims = _aggregate_claims(normalized_line)
+            if claims:
+                has_aggregate_lines = True
+                for claim in claims:
+                    if aggregates is not None:
+                        expected = _claim_expected(
+                            claim, aggregates, freq_medians
+                        )
+                        if expected is not None and claim["reported"] == expected:
+                            n_traced += 1
+                        else:
+                            mismatches.append(
+                                {
+                                    "value": claim["reported"],
+                                    "unit": claim["unit"],
+                                    "line_no": line_no,
+                                    "context": full_line[:CONTEXT_MAX_CHARS],
+                                }
+                            )
+                    # 聚合值条目一律消费：unverifiable 时不虚构差异、也不误计
+                    # traced；可判定时已计 traced/mismatch，避免重复计数。
+                    _consume_claim_entry(line_entries, claim)
+            else:
+                # 非读数 `>` 行带 dB/竖线但无法按已知表/结论形态解析：
+                # fail-closed——该行数字不走普通回查（哪怕 -20.0 等值恰在
+                # events 中也不得据此通过），整次校验 unverifiable。
+                has_aggregate_lines = True
+                unparseable_aggregate_line = True
+                continue
+
+        # ③ 除精确静态整句与聚合重算外，所有数字一律普通回查数据文件
+        #    （含 result.json）；未命中即 mismatch——无任何 contextual 兜底。
         for entry in line_entries:
             try:
                 candidates = _candidate_strings(entry["value"])

@@ -9,8 +9,9 @@ status）、traced+contextual+mismatch 混合计数、无数据文件全差异�
 生成报告全回路 passed（失效表/结论的 median/min/max 从 events 的 failure_level
 事件同源重算比对，计入 n_traced）、篡改 median/min/max → passed=False 且点名
 行号、events 缺失含聚合行 → status='unverifiable' 且 passed=False（不假绿）、
-NFKC+零宽剥离后的同义标签/表格否决 fail-closed、EMC 读数仅靠 result.json 命中
-通过（无 contextual 兜底）。"""
+NFKC + 全类 Cf/FE00–FE0F/U+00AD 剥离后的结构规则 fail-closed（任何非读数
+`>` 行带 dB/竖线均按聚合处理，未知标签/不可见变体不得走普通回查）、EMC 读数
+与稳定注释仅靠 result.json 命中通过（无 contextual 兜底）。"""
 from __future__ import annotations
 
 import json
@@ -23,6 +24,7 @@ from src.build_report.build_report import build_report
 from src.shared.make_disclaimer_block import make_disclaimer_block
 from src.verify_report_traceability.verify_report_traceability import (
     _is_static_footnote_line,
+    _normalize_for_detection,
     _sci_forms,
     verify_report_traceability,
 )
@@ -788,6 +790,73 @@ def test_report_traceability_aggregate_synonym_labels_fail_closed(tmp_path, labe
     assert result["passed"] is False
     assert result["n_contextual"] == 0
     assert result["mismatches"] == []
+
+
+def _write_minus_twenty_run(run_dir: Path) -> None:
+    """events 含 tone -20.0：让 `-20.0 dB` 在普通回查中可命中——用于证明
+    结构规则不会把伪聚合行放回普通回查通道。"""
+    (run_dir / "events.jsonl").write_text(
+        json.dumps(
+            {
+                "type": "failure_level", "ts_ms": 1, "style": "tone",
+                "failure_level_db": -20.0, "freq_mhz": 2412.5,
+            },
+            ensure_ascii=False,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+
+@pytest.mark.parametrize(
+    "invisible",
+    ["\u2060", "\u00ad", "\u200f", "\ufe0f"],  # WJ / SHY / RLM / VS16
+)
+def test_report_traceability_invisible_chars_cannot_bypass_structural_rule(
+    tmp_path, invisible
+):
+    """⑰h 不可见字符：U+2060/U+00AD/U+200F/U+FE0F 注入 `中位` 标签，数值取
+    events 已存在的 -20.0——结构规则仍判聚合、解析失败 → unverifiable，
+    n_traced=0（绝不放回普通回查）。"""
+    _write_minus_twenty_run(tmp_path)
+    line = f"> 结论：最薄弱样式为 tone（中{invisible}位 -20.0 dB）"
+    report = _write_report(tmp_path, line + "\n")
+    result = verify_report_traceability(report, str(tmp_path))
+
+    assert result["status"] == "unverifiable"
+    assert result["passed"] is False
+    assert result["n_traced"] == 0
+    assert result["mismatches"] == []
+
+
+@pytest.mark.parametrize("label", ["中位", "min", "max"])
+def test_report_traceability_unknown_aggregate_labels_fail_closed(tmp_path, label):
+    """⑰i 中位/min/max：数值 -20.0 虽在 events 中可命中，`>` 行带 dB 的非
+    读数行仍按聚合处理——未知标签解析失败 → unverifiable、passed=False。"""
+    _write_minus_twenty_run(tmp_path)
+    line = f"> 结论：最薄弱样式为 tone（{label} -20.0 dB）"
+    report = _write_report(tmp_path, line + "\n")
+    result = verify_report_traceability(report, str(tmp_path))
+
+    assert result["status"] == "unverifiable"
+    assert result["passed"] is False
+    assert result["n_traced"] == 0
+    assert result["mismatches"] == []
+
+
+@pytest.mark.parametrize(
+    "invisible",
+    ["\u200b", "\u2060", "\u00ad", "\u200f", "\ufe0f", "\ufeff"],
+)
+def test_normalize_for_detection_strips_all_cf_and_variation_selectors(invisible):
+    """⑰j 归一化：全部 Cf 格式字符 + FE00–FE0F + U+00AD 通用剥离（不再只列
+    4 个码点）。"""
+    assert _normalize_for_detection(f"中{invisible}位") == "中位"
+
+
+def test_normalize_for_detection_nfkc_fullwidth_pipe():
+    """⑰k NFKC：全角竖线折叠为 ASCII '|'（表格结构检测不因全角变体绕过）。"""
+    assert _normalize_for_detection("｜") == "|"
 
 
 def test_report_traceability_single_style_conclusion_median_recomputed(tmp_path):
