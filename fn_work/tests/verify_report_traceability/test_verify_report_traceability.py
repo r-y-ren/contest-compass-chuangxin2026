@@ -1,14 +1,16 @@
 """verify_report_traceability 对抗测试（R46 顶层，slug=report_traceability；
-R105 改造：聚合值事件重算+静态脚注精确白名单）：
-全可溯 passed、虚构数字（手改 99.9 dBm）检出、静态脚注固定标记行 contextual
-（'>' 行不再整行豁免——判据/阈值/目标字样行仍一律回查）、数字词界回查（'5.0'
-不命中 '15.03'/'0.2' 不命中 '0.25'）、等值候选（整数形态/科学计数双形——无舍入
-变体，0.25≠0.2）、空报告 0 数字 passed、报告不存在/为目录拒绝、run_dir 不存在/
-为文件拒绝、输出键集合恰为六键（含 status）、traced+contextual+mismatch 混合
-计数、无数据文件全差异、build_report 生成报告全回路 passed（失效表/结论的
-median/min/max 从 events 的 failure_level 事件同源重算比对，计入 n_traced）、
-篡改 median/min/max → passed=False 且点名行号、events 缺失含聚合行 →
-status='unverifiable' 且 passed=False（不假绿）。"""
+R105 改造：聚合值事件重算 + make_disclaimer_block 固定整句精确白名单）：
+全可溯 passed、虚构数字（手改 99.9 dBm）检出、固定整句精确相等才 contextual
+（无通配/动态上下文/任意后缀；零宽/同义/伪标题不豁免）、数字词界回查（'5.0'
+不命中 '-5.0'/'15.03'，'2.4' 不命中 '2.4e9'，'1' 不命中 '1e-3'）、等值候选
+（整数形态/科学计数双形——无舍入变体，0.25≠0.2）、空报告 0 数字 passed、
+报告不存在/为目录拒绝、run_dir 不存在/为文件拒绝、输出键集合恰为六键（含
+status）、traced+contextual+mismatch 混合计数、无数据文件全差异、build_report
+生成报告全回路 passed（失效表/结论的 median/min/max 从 events 的 failure_level
+事件同源重算比对，计入 n_traced）、篡改 median/min/max → passed=False 且点名
+行号、events 缺失含聚合行 → status='unverifiable' 且 passed=False（不假绿）、
+NFKC+零宽剥离后的同义标签/表格否决 fail-closed、EMC 读数仅靠 result.json 命中
+通过（无 contextual 兜底）。"""
 from __future__ import annotations
 
 import json
@@ -18,7 +20,9 @@ from pathlib import Path
 import pytest
 
 from src.build_report.build_report import build_report
+from src.shared.make_disclaimer_block import make_disclaimer_block
 from src.verify_report_traceability.verify_report_traceability import (
+    _is_static_footnote_line,
     _sci_forms,
     verify_report_traceability,
 )
@@ -148,16 +152,35 @@ def test_report_traceability_fabricated_number_detected(tmp_path):
 
 
 def test_report_traceability_footnote_line_contextual(tmp_path):
-    """③ 静态脚注行（'>' 开头且含固定声明标记「时钟基准」）→contextual，
-    不算差异（R105 精确白名单命中）。"""
+    """③ 精确静态整句（真实 make_disclaimer_block 句）→豁免、不算差异。
+
+    固定声明句本身不含「数字+单位」，故 contextual 计数为 0；豁免以
+    mismatches 为空、passed=True 体现（同时直接验证精确白名单判定）。
+    """
     _write_run_files(tmp_path)
-    report = _write_report(tmp_path, "> 时钟基准 = 10 MHz（外部参考）\n")
+    static_line = make_disclaimer_block("report").splitlines()[0]
+    assert _is_static_footnote_line(static_line) is True
+    report = _write_report(tmp_path, static_line + "\n")
     result = verify_report_traceability(report, str(tmp_path))
 
-    assert result["n_contextual"] == 1
+    assert result["n_numbers"] == 0
+    assert result["n_contextual"] == 0
     assert result["n_traced"] == 0
     assert result["mismatches"] == []
     assert result["passed"] is True
+
+
+@pytest.mark.parametrize(
+    "line",
+    list(make_disclaimer_block("report").splitlines())
+    + list(make_disclaimer_block("emc").splitlines()),
+)
+def test_report_traceability_static_sentence_exact_match_only(line):
+    """③a 固定整句逐句登记：原句命中；追加任意后缀（如 10 MHz）或插入零宽
+    字符均不得豁免（无通配/无动态上下文/无任意后缀）。"""
+    assert _is_static_footnote_line(line) is True
+    assert _is_static_footnote_line(line + " 10 MHz") is False
+    assert _is_static_footnote_line(line[:2] + "\u200b" + line[2:]) is False
 
 
 @pytest.mark.parametrize(
@@ -168,9 +191,9 @@ def test_report_traceability_footnote_line_contextual(tmp_path):
         "> 前注：时钟基准 10 MHz",
     ],
 )
-def test_report_traceability_footnote_marker_must_be_line_anchored(tmp_path, line):
-    """③b F1：静态标记必须按行首锚定命中——标记词出现在行中（'换算'/'时钟基准'
-    等）不豁免，数字照常回查（禁止子串命中的负例）。"""
+def test_report_traceability_footnote_marker_must_be_exact(tmp_path, line):
+    """③b 静态标记必须整句精确相等——带前缀/改写/子串的相似行不豁免，
+    数字照常回查。"""
     _write_run_files(tmp_path)
     report = _write_report(tmp_path, line + "\n")
     result = verify_report_traceability(report, str(tmp_path))
@@ -428,17 +451,20 @@ def test_report_traceability_result_key_set_exact(tmp_path):
 
 
 def test_report_traceability_mixed_counts(tmp_path):
-    """⑬ 混合：可溯+口径行+虚构三数字并立→计数三分账、passed False。"""
+    """⑬ 混合：可溯 + 精确静态整句 + 虚构数字并立→静态句无差异（该句无
+    「数字+单位」，contextual=0）、可溯 1、虚构 1、passed False。"""
     _write_run_files(tmp_path)
+    static_line = make_disclaimer_block("report").splitlines()[1]
+    assert _is_static_footnote_line(static_line) is True
     report = _write_report(
         tmp_path,
-        "电平 -10.0 dB\n> 时钟基准 = 10 MHz\n功率 88.8 dBm\n",
+        "电平 -10.0 dB\n" + static_line + "\n功率 88.8 dBm\n",
     )
     result = verify_report_traceability(report, str(tmp_path))
 
-    assert result["n_numbers"] == 3
+    assert result["n_numbers"] == 2
     assert result["n_traced"] == 1
-    assert result["n_contextual"] == 1
+    assert result["n_contextual"] == 0
     assert len(result["mismatches"]) == 1
     assert result["mismatches"][0]["value"] == 88.8
     assert result["passed"] is False
@@ -709,16 +735,59 @@ def test_report_traceability_malformed_aggregate_line_fail_closed(tmp_path, line
     ],
 )
 def test_report_traceability_static_prefix_cannot_swallow_table_row(tmp_path, line):
-    """⑰e scoped Critical：静态声明前缀不得吞掉表格形态注入行——含 '|' 一律
-    不进脚注分支；-99.0 dB 无数据原文 → passed=False、contextual=0。"""
+    """⑰e 注入反例：静态声明前缀不得吞掉表格形态注入行——表格否决命中
+    （含 '|' + dB + 失效表五列签名）→ 聚合行 fail-closed（unverifiable），
+    绝不会整行 contextual。"""
     _write_aggregate_run(tmp_path)
     report = _write_report(tmp_path, line + "\n")
     result = verify_report_traceability(report, str(tmp_path))
 
+    assert result["status"] == "unverifiable"
     assert result["passed"] is False
     assert result["n_contextual"] == 0
+    assert result["mismatches"] == []
+
+
+def test_report_traceability_zero_width_aggregate_label_not_exempt(tmp_path):
+    """⑰f ZWS 注入：`失效电平中位\\u200b数` 经 NFKC+零宽剥离后仍识别为聚合
+    结论行——篡改 -99.0 走事件重算比对 → passed=False（不被脚注/正文旁路）。"""
+    events = [
+        {"type": "failure_level", "ts_ms": 1, "style": "tone",
+         "failure_level_db": -5.0, "freq_mhz": 2412.5},
+        {"type": "failure_level", "ts_ms": 2, "style": "tone",
+         "failure_level_db": -7.0, "freq_mhz": 2412.5},
+    ]
+    (tmp_path / "events.jsonl").write_text(
+        "\n".join(json.dumps(event, ensure_ascii=False) for event in events) + "\n",
+        encoding="utf-8",
+    )
+    line = (
+        "> 结论：单样式数据——无跨样式对比；样式 tone 失效电平中位"
+        "\u200b数 -99.0 dB（有效 2 条（按条目计））。"
+    )
+    report = _write_report(tmp_path, line + "\n")
+    result = verify_report_traceability(report, str(tmp_path))
+
+    assert result["status"] == "ok"
+    assert result["passed"] is False
     assert [item["value"] for item in result["mismatches"]] == [-99.0]
     assert result["mismatches"][0]["line_no"] == 1
+    assert result["n_contextual"] == 0
+
+
+@pytest.mark.parametrize("label", ["中位值", "median", "最小值", "最大值"])
+def test_report_traceability_aggregate_synonym_labels_fail_closed(tmp_path, label):
+    """⑰g 同义标签：中位值/median/最小值/最大值 均识别为聚合行——无法按
+    既有结论形态解析时 fail-closed（unverifiable、passed=False），不豁免。"""
+    _write_aggregate_run(tmp_path)
+    line = f"> 结论：最薄弱样式为 tone（{label} -99.0 dB）"
+    report = _write_report(tmp_path, line + "\n")
+    result = verify_report_traceability(report, str(tmp_path))
+
+    assert result["status"] == "unverifiable"
+    assert result["passed"] is False
+    assert result["n_contextual"] == 0
+    assert result["mismatches"] == []
 
 
 def test_report_traceability_single_style_conclusion_median_recomputed(tmp_path):
@@ -900,26 +969,32 @@ def test_report_traceability_emc_report_with_result_json_traced(tmp_path):
     assert result["n_traced"] == 5  # EMC 4 数字 + monitor 频点 1
 
 
-def test_report_traceability_emc_report_without_result_json_contextual(tmp_path):
-    """⑳b F5：result.json 缺失时，EMC 固定行模式兜底 contextual（合法模拟
-    读数不误报）；普通正文回查不受影响。"""
+def test_report_traceability_emc_report_without_result_json_fails(tmp_path):
+    """⑳b 无兜底：result.json 缺失时 EMC 读数无可回查来源——4 个读数
+    如实 mismatch、passed=False（不 contextual 豁免）；monitor 频点仍可溯。"""
     emc = _write_emc_run(tmp_path, with_result_json=False)
     report = build_report(str(tmp_path), _emc_result(emc))
     result = verify_report_traceability(report, str(tmp_path))
 
-    assert result["passed"] is True
+    assert result["passed"] is False
     assert result["status"] == "ok"
-    assert result["mismatches"] == []
-    assert result["n_contextual"] == 4  # EMC 行 4 数字兜底
+    assert result["n_contextual"] == 0
     assert result["n_traced"] == 1  # monitor 频点照常回查
+    assert {item["value"] for item in result["mismatches"]} == {
+        100000000.0,
+        -99.20818753952375,
+        7.791812460476251,
+        52.20818753952375,
+    }
 
 
-def test_report_traceability_emc_fallback_requires_emc_section(tmp_path):
-    """⑳c scoped Important：EMC 兜底只在含 "EMC" 的 section 内生效——段外
-    伪造同形行 `> 150000.0 Hz | -99.0 dB | -` 按普通回查 → mismatch/fail。"""
+def test_report_traceability_forged_emc_section_row_not_exempt(tmp_path):
+    """⑳c 伪造 `## EMC` 标题 + 同形读数行（无 result.json）→ 无任何豁免，
+    两数字均 mismatch、passed=False（标题不再影响判定）。"""
     _write_run_files(tmp_path)
     report = _write_report(
-        tmp_path, "## 普通读数段\n> 150000.0 Hz | -99.0 dB | -\n"
+        tmp_path,
+        "## EMC 传导摸底（模拟）\n> 150000.0 Hz | -99.0 dB | -\n",
     )
     result = verify_report_traceability(report, str(tmp_path))
 
@@ -929,20 +1004,29 @@ def test_report_traceability_emc_fallback_requires_emc_section(tmp_path):
     assert [item["value"] for item in result["mismatches"]] == [150000.0, -99.0]
 
 
-def test_report_traceability_emc_fallback_applies_inside_emc_section(tmp_path):
-    """⑳d scoped Important 正例：同一行位于 `## EMC …` section 内 → 兜底
-    contextual（2 数字），无差异。"""
+def test_report_traceability_emc_row_with_result_json_hit_passes(tmp_path):
+    """⑳d EMC 段内同形行 + result.json 命中 → 普通回查通过（traced=2，
+    contextual=0）；豁免面不含任何 EMC 自由兜底。"""
     _write_run_files(tmp_path)
+    (tmp_path / "result.json").write_text(
+        json.dumps(
+            {"emc": {"readings": [{"freq_hz": 150000.0, "power_dbm": -99.0}]}},
+            ensure_ascii=False,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
     report = _write_report(
         tmp_path,
-        "## EMC 传导摸底（模拟）\n> 150000.0 Hz | -99.0 dB | -\n",
+        "## EMC 传导摸底（模拟）\n> 150000.0 Hz | -99.0 dBm | -\n",
     )
     result = verify_report_traceability(report, str(tmp_path))
 
     assert result["status"] == "ok"
     assert result["passed"] is True
     assert result["mismatches"] == []
-    assert result["n_contextual"] == 2
+    assert result["n_contextual"] == 0
+    assert result["n_traced"] == 2
 
 
 @pytest.mark.parametrize("value", [math.inf, -math.inf, math.nan])
