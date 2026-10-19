@@ -1863,3 +1863,410 @@ print('WIRED_OK_仓内形态_conflicts7_prewarm3键无refused')" && echo 双口�
   - 勘误注记（对抗 I1·先例 :1740）: get_tx_gain · commit 行证据标签「三代码文件白名单」强于实跑——grep -cE "get_tx_gain|register_backend" 对 22982f2 --stat 实输出 2（open_b210_backend.py 文件名不含两词不命中）；底层事实为真（该 commit 确为 3 代码+3 文档，评审三轴规格⑤判据独立核过）；强断言版命令为 git show --stat --format= 22982f2 后逐文件白名单比对（本注记即为勘误真值）
   - 对抗 M 项处置登记: M1（set_tx_gain 异形回读静默不对称）+M2（get_tx_gain 无有限性校验）+M3（B50 当下 dispatch 激活效应无集成测试钉住——functions 行「B51 消费」措辞漂移）→ 转 B51 收敛项随批实施；M4（合跑怪癖 12 failed 无仓内档案）→ 观察项：命令=pytest tests/open_sim_backend/ tests/autodetect_backend/ 合跑单调用，基线 8577be2 与 HEAD 同现（评审子代理 /tmp 实证），标准形态全绿，不追
 - Ruling: B53 monitor 判据载体换算 — 原因：真机 run-path monitor 为块缓冲倾泻采集（500 帧 ts∈{0..3}ms、~36ms RF 覆盖），与 19.5s 阶梯发射窗结构上不交——原轮（20261017-124103）同构=既有平台特性、且"B210 真机交窗实证随 R87"在册预告 — 代价：无（验收⑤原文自带 A/B/C 三相位复测口径，判据以直接采集实验承载） — 落点：本行+批表处置行+requirements 变更记录快速通道行；真机交窗窗口设计归 R87 范围
+
+## R87 修复轮 进入五步
+- [x] 1 前置检查 — 证据: test -f fn_docs/responsibility.md && grep -c "unimplemented:fn:" fn_work/src == 23 → responsibility 在位+23 桩 (10-19)
+- [x] 2 轻量对账 — 证据: fn-check → 3782 passed/9 skipped/2 warnings，残留桩 23（scaffold 预期）；functions.md 188 行全 wired、23 新桩未建行（计划前预期）；tracker 未勾 0 → 旧账无滞留 (10-19)
+- [x] 3 批次计划 — 证据: batches.md B54–B63 十行 + functions.md 23 新行 + 本账本各批五步行 → 写盘读回 (10-19)
+- [x] 4 中断恢复检查 — 证据: batches 表原为空、tracker 未勾 0 → 无滞留批 (10-19)
+- [x] 5 功能演进判定 — 证据: test -f fn_docs/acceptance.md → 功能演进模式（全量终检） (10-19)
+
+## B54 — R105 溯源
+### recompute_failure_aggregates
+- [ ] recompute_failure_aggregates · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
+- [ ] recompute_failure_aggregates · tested — 预告: 正负行为用例绿，预期 pytest passed
+- [ ] recompute_failure_aggregates · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
+- [ ] recompute_failure_aggregates · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] recompute_failure_aggregates · commit — 预告: fn(recompute_failure_aggregates): wired 含四文档变更
+### verify_report_traceability
+- [ ] verify_report_traceability · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
+- [ ] verify_report_traceability · tested — 预告: 正负行为用例绿，预期 pytest passed
+- [ ] verify_report_traceability · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
+- [ ] verify_report_traceability · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] verify_report_traceability · commit — 预告: fn(verify_report_traceability): wired 含四文档变更
+### _is_static_footnote_line
+- [ ] _is_static_footnote_line · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
+- [ ] _is_static_footnote_line · tested — 预告: 正负行为用例绿，预期 pytest passed
+- [ ] _is_static_footnote_line · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
+- [ ] _is_static_footnote_line · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] _is_static_footnote_line · commit — 预告: fn(_is_static_footnote_line): wired 含四文档变更
+
+## B54 批间门
+- [ ] B54 · 评审三轴 — 预告: 规格/标准/档案同步（含 tracker 本批行核对）
+- [ ] B54 · 对抗审查 — 预告: 对抗发现表，Critical 清零
+- [ ] B54 · 用户裁决 — 预告: 继续下一批 / 修订 / 裁决 blocked
+
+## B55 — R106 SigMF
+### build_recording_facts
+- [ ] build_recording_facts · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
+- [ ] build_recording_facts · tested — 预告: 正负行为用例绿，预期 pytest passed
+- [ ] build_recording_facts · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
+- [ ] build_recording_facts · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] build_recording_facts · commit — 预告: fn(build_recording_facts): wired 含四文档变更
+### record_run_streams
+- [ ] record_run_streams · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
+- [ ] record_run_streams · tested — 预告: 正负行为用例绿，预期 pytest passed
+- [ ] record_run_streams · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
+- [ ] record_run_streams · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] record_run_streams · commit — 预告: fn(record_run_streams): wired 含四文档变更
+### _recording_ctx
+- [ ] _recording_ctx · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
+- [ ] _recording_ctx · tested — 预告: 正负行为用例绿，预期 pytest passed
+- [ ] _recording_ctx · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
+- [ ] _recording_ctx · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] _recording_ctx · commit — 预告: fn(_recording_ctx): wired 含四文档变更
+### write_sigmf_recording
+- [ ] write_sigmf_recording · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
+- [ ] write_sigmf_recording · tested — 预告: 正负行为用例绿，预期 pytest passed
+- [ ] write_sigmf_recording · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
+- [ ] write_sigmf_recording · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] write_sigmf_recording · commit — 预告: fn(write_sigmf_recording): wired 含四文档变更
+### _backfill_annotation_spans
+- [ ] _backfill_annotation_spans · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
+- [ ] _backfill_annotation_spans · tested — 预告: 正负行为用例绿，预期 pytest passed
+- [ ] _backfill_annotation_spans · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
+- [ ] _backfill_annotation_spans · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] _backfill_annotation_spans · commit — 预告: fn(_backfill_annotation_spans): wired 含四文档变更
+
+## B55 批间门
+- [ ] B55 · 评审三轴 — 预告: 规格/标准/档案同步（含 tracker 本批行核对）
+- [ ] B55 · 对抗审查 — 预告: 对抗发现表，Critical 清零
+- [ ] B55 · 用户裁决 — 预告: 继续下一批 / 修订 / 裁决 blocked
+
+## B56 — R107 模型目录
+### resolve_models_dir
+- [ ] resolve_models_dir · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
+- [ ] resolve_models_dir · tested — 预告: 正负行为用例绿，预期 pytest passed
+- [ ] resolve_models_dir · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
+- [ ] resolve_models_dir · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] resolve_models_dir · commit — 预告: fn(resolve_models_dir): wired 含四文档变更
+### launch_classifier_training
+- [ ] launch_classifier_training · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
+- [ ] launch_classifier_training · tested — 预告: 正负行为用例绿，预期 pytest passed
+- [ ] launch_classifier_training · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
+- [ ] launch_classifier_training · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] launch_classifier_training · commit — 预告: fn(launch_classifier_training): wired 含四文档变更
+### list_model_files
+- [ ] list_model_files · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
+- [ ] list_model_files · tested — 预告: 正负行为用例绿，预期 pytest passed
+- [ ] list_model_files · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
+- [ ] list_model_files · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] list_model_files · commit — 预告: fn(list_model_files): wired 含四文档变更
+### infer_style_entry
+- [ ] infer_style_entry · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
+- [ ] infer_style_entry · tested — 预告: 正负行为用例绿，预期 pytest passed
+- [ ] infer_style_entry · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
+- [ ] infer_style_entry · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] infer_style_entry · commit — 预告: fn(infer_style_entry): wired 含四文档变更
+### view_cv_evaluation
+- [ ] view_cv_evaluation · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
+- [ ] view_cv_evaluation · tested — 预告: 正负行为用例绿，预期 pytest passed
+- [ ] view_cv_evaluation · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
+- [ ] view_cv_evaluation · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] view_cv_evaluation · commit — 预告: fn(view_cv_evaluation): wired 含四文档变更
+### build_report
+- [ ] build_report · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
+- [ ] build_report · tested — 预告: 正负行为用例绿，预期 pytest passed
+- [ ] build_report · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
+- [ ] build_report · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] build_report · commit — 预告: fn(build_report): wired 含四文档变更
+
+## B56 批间门
+- [ ] B56 · 评审三轴 — 预告: 规格/标准/档案同步（含 tracker 本批行核对）
+- [ ] B56 · 对抗审查 — 预告: 对抗发现表，Critical 清零
+- [ ] B56 · 用户裁决 — 预告: 继续下一批 / 修订 / 裁决 blocked
+
+## B57 — R108+R109 衰减与距离
+### execute_scenario
+- [ ] execute_scenario · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
+- [ ] execute_scenario · tested — 预告: 正负行为用例绿，预期 pytest passed
+- [ ] execute_scenario · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
+- [ ] execute_scenario · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] execute_scenario · commit — 预告: fn(execute_scenario): wired 含四文档变更
+### _run_distance
+- [ ] _run_distance · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
+- [ ] _run_distance · tested — 预告: 正负行为用例绿，预期 pytest passed
+- [ ] _run_distance · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
+- [ ] _run_distance · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] _run_distance · commit — 预告: fn(_run_distance): wired 含四文档变更
+### simulate_link_degradation
+- [ ] simulate_link_degradation · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
+- [ ] simulate_link_degradation · tested — 预告: 正负行为用例绿，预期 pytest passed
+- [ ] simulate_link_degradation · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
+- [ ] simulate_link_degradation · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] simulate_link_degradation · commit — 预告: fn(simulate_link_degradation): wired 含四文档变更
+### run_demo
+- [ ] run_demo · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
+- [ ] run_demo · tested — 预告: 正负行为用例绿，预期 pytest passed
+- [ ] run_demo · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
+- [ ] run_demo · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] run_demo · commit — 预告: fn(run_demo): wired 含四文档变更
+### _apply_fixed_attenuation_baseline
+- [ ] _apply_fixed_attenuation_baseline · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
+- [ ] _apply_fixed_attenuation_baseline · tested — 预告: 正负行为用例绿，预期 pytest passed
+- [ ] _apply_fixed_attenuation_baseline · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
+- [ ] _apply_fixed_attenuation_baseline · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] _apply_fixed_attenuation_baseline · commit — 预告: fn(_apply_fixed_attenuation_baseline): wired 含四文档变更
+### set_channel_attenuation
+- [ ] set_channel_attenuation · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
+- [ ] set_channel_attenuation · tested — 预告: 正负行为用例绿，预期 pytest passed
+- [ ] set_channel_attenuation · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
+- [ ] set_channel_attenuation · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] set_channel_attenuation · commit — 预告: fn(set_channel_attenuation): wired 含四文档变更
+### _dispatch_backend
+- [ ] _dispatch_backend · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
+- [ ] _dispatch_backend · tested — 预告: 正负行为用例绿，预期 pytest passed
+- [ ] _dispatch_backend · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
+- [ ] _dispatch_backend · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] _dispatch_backend · commit — 预告: fn(_dispatch_backend): wired 含四文档变更
+### validate_scenario_schema
+- [ ] validate_scenario_schema · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
+- [ ] validate_scenario_schema · tested — 预告: 正负行为用例绿，预期 pytest passed
+- [ ] validate_scenario_schema · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
+- [ ] validate_scenario_schema · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] validate_scenario_schema · commit — 预告: fn(validate_scenario_schema): wired 含四文档变更
+
+## B57 批间门
+- [ ] B57 · 评审三轴 — 预告: 规格/标准/档案同步（含 tracker 本批行核对）
+- [ ] B57 · 对抗审查 — 预告: 对抗发现表，Critical 清零
+- [ ] B57 · 用户裁决 — 预告: 继续下一批 / 修订 / 裁决 blocked
+
+## B58 — R103 编辑器
+### read_scenario
+- [ ] read_scenario · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
+- [ ] read_scenario · tested — 预告: 正负行为用例绿，预期 pytest passed
+- [ ] read_scenario · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
+- [ ] read_scenario · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] read_scenario · commit — 预告: fn(read_scenario): wired 含四文档变更
+### guard_scenario_update
+- [ ] guard_scenario_update · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
+- [ ] guard_scenario_update · tested — 预告: 正负行为用例绿，预期 pytest passed
+- [ ] guard_scenario_update · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
+- [ ] guard_scenario_update · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] guard_scenario_update · commit — 预告: fn(guard_scenario_update): wired 含四文档变更
+### edit_scenario_ui
+- [ ] edit_scenario_ui · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
+- [ ] edit_scenario_ui · tested — 预告: 正负行为用例绿，预期 pytest passed
+- [ ] edit_scenario_ui · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
+- [ ] edit_scenario_ui · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] edit_scenario_ui · commit — 预告: fn(edit_scenario_ui): wired 含四文档变更
+
+## B58 批间门
+- [ ] B58 · 评审三轴 — 预告: 规格/标准/档案同步（含 tracker 本批行核对）
+- [ ] B58 · 对抗审查 — 预告: 对抗发现表，Critical 清零
+- [ ] B58 · 用户裁决 — 预告: 继续下一批 / 修订 / 裁决 blocked
+
+## B59 — R104 总览
+### build_overview_area
+- [ ] build_overview_area · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
+- [ ] build_overview_area · tested — 预告: 正负行为用例绿，预期 pytest passed
+- [ ] build_overview_area · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
+- [ ] build_overview_area · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] build_overview_area · commit — 预告: fn(build_overview_area): wired 含四文档变更
+### _render_backend_block
+- [ ] _render_backend_block · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
+- [ ] _render_backend_block · tested — 预告: 正负行为用例绿，预期 pytest passed
+- [ ] _render_backend_block · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
+- [ ] _render_backend_block · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] _render_backend_block · commit — 预告: fn(_render_backend_block): wired 含四文档变更
+### _render_clock_block
+- [ ] _render_clock_block · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
+- [ ] _render_clock_block · tested — 预告: 正负行为用例绿，预期 pytest passed
+- [ ] _render_clock_block · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
+- [ ] _render_clock_block · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] _render_clock_block · commit — 预告: fn(_render_clock_block): wired 含四文档变更
+### _render_ledger_block
+- [ ] _render_ledger_block · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
+- [ ] _render_ledger_block · tested — 预告: 正负行为用例绿，预期 pytest passed
+- [ ] _render_ledger_block · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
+- [ ] _render_ledger_block · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] _render_ledger_block · commit — 预告: fn(_render_ledger_block): wired 含四文档变更
+### _render_recent_runs_block
+- [ ] _render_recent_runs_block · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
+- [ ] _render_recent_runs_block · tested — 预告: 正负行为用例绿，预期 pytest passed
+- [ ] _render_recent_runs_block · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
+- [ ] _render_recent_runs_block · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] _render_recent_runs_block · commit — 预告: fn(_render_recent_runs_block): wired 含四文档变更
+### get_status_backend
+- [ ] get_status_backend · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
+- [ ] get_status_backend · tested — 预告: 正负行为用例绿，预期 pytest passed
+- [ ] get_status_backend · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
+- [ ] get_status_backend · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] get_status_backend · commit — 预告: fn(get_status_backend): wired 含四文档变更
+### get_status_clock
+- [ ] get_status_clock · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
+- [ ] get_status_clock · tested — 预告: 正负行为用例绿，预期 pytest passed
+- [ ] get_status_clock · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
+- [ ] get_status_clock · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] get_status_clock · commit — 预告: fn(get_status_clock): wired 含四文档变更
+
+## B59 批间门
+- [ ] B59 · 评审三轴 — 预告: 规格/标准/档案同步（含 tracker 本批行核对）
+- [ ] B59 · 对抗审查 — 预告: 对抗发现表，Critical 清零
+- [ ] B59 · 用户裁决 — 预告: 继续下一批 / 修订 / 裁决 blocked
+
+## B60 — R110+R111 控制台数据
+### render_console_pages
+- [ ] render_console_pages · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
+- [ ] render_console_pages · tested — 预告: 正负行为用例绿，预期 pytest passed
+- [ ] render_console_pages · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
+- [ ] render_console_pages · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] render_console_pages · commit — 预告: fn(render_console_pages): wired 含四文档变更
+### browse_dataset_library
+- [ ] browse_dataset_library · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
+- [ ] browse_dataset_library · tested — 预告: 正负行为用例绿，预期 pytest passed
+- [ ] browse_dataset_library · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
+- [ ] browse_dataset_library · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] browse_dataset_library · commit — 预告: fn(browse_dataset_library): wired 含四文档变更
+### _filter_replayable_cards
+- [ ] _filter_replayable_cards · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
+- [ ] _filter_replayable_cards · tested — 预告: 正负行为用例绿，预期 pytest passed
+- [ ] _filter_replayable_cards · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
+- [ ] _filter_replayable_cards · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] _filter_replayable_cards · commit — 预告: fn(_filter_replayable_cards): wired 含四文档变更
+### _mark_legacy_recording
+- [ ] _mark_legacy_recording · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
+- [ ] _mark_legacy_recording · tested — 预告: 正负行为用例绿，预期 pytest passed
+- [ ] _mark_legacy_recording · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
+- [ ] _mark_legacy_recording · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] _mark_legacy_recording · commit — 预告: fn(_mark_legacy_recording): wired 含四文档变更
+
+## B60 批间门
+- [ ] B60 · 评审三轴 — 预告: 规格/标准/档案同步（含 tracker 本批行核对）
+- [ ] B60 · 对抗审查 — 预告: 对抗发现表，Critical 清零
+- [ ] B60 · 用户裁决 — 预告: 继续下一批 / 修订 / 裁决 blocked
+
+## B61 — R98 并发交窗
+### tap_tx_window_blocks
+- [ ] tap_tx_window_blocks · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
+- [ ] tap_tx_window_blocks · tested — 预告: 正负行为用例绿，预期 pytest passed
+- [ ] tap_tx_window_blocks · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
+- [ ] tap_tx_window_blocks · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] tap_tx_window_blocks · commit — 预告: fn(tap_tx_window_blocks): wired 含四文档变更
+### _start_b210_capture_thread
+- [ ] _start_b210_capture_thread · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
+- [ ] _start_b210_capture_thread · tested — 预告: 正负行为用例绿，预期 pytest passed
+- [ ] _start_b210_capture_thread · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
+- [ ] _start_b210_capture_thread · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] _start_b210_capture_thread · commit — 预告: fn(_start_b210_capture_thread): wired 含四文档变更
+### _stop_capture_thread
+- [ ] _stop_capture_thread · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
+- [ ] _stop_capture_thread · tested — 预告: 正负行为用例绿，预期 pytest passed
+- [ ] _stop_capture_thread · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
+- [ ] _stop_capture_thread · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] _stop_capture_thread · commit — 预告: fn(_stop_capture_thread): wired 含四文档变更
+### _make_tick_dwell_cb
+- [ ] _make_tick_dwell_cb · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
+- [ ] _make_tick_dwell_cb · tested — 预告: 正负行为用例绿，预期 pytest passed
+- [ ] _make_tick_dwell_cb · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
+- [ ] _make_tick_dwell_cb · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] _make_tick_dwell_cb · commit — 预告: fn(_make_tick_dwell_cb): wired 含四文档变更
+### normalize_monitor_block
+- [ ] normalize_monitor_block · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
+- [ ] normalize_monitor_block · tested — 预告: 正负行为用例绿，预期 pytest passed
+- [ ] normalize_monitor_block · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
+- [ ] normalize_monitor_block · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] normalize_monitor_block · commit — 预告: fn(normalize_monitor_block): wired 含四文档变更
+
+## B61 批间门
+- [ ] B61 · 评审三轴 — 预告: 规格/标准/档案同步（含 tracker 本批行核对）
+- [ ] B61 · 对抗审查 — 预告: 对抗发现表，Critical 清零
+- [ ] B61 · 用户裁决 — 预告: 继续下一批 / 修订 / 裁决 blocked
+
+## B62 — R99+R100+R101 标定与键集
+### run_leakage_calibration
+- [ ] run_leakage_calibration · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
+- [ ] run_leakage_calibration · tested — 预告: 正负行为用例绿，预期 pytest passed
+- [ ] run_leakage_calibration · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
+- [ ] run_leakage_calibration · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] run_leakage_calibration · commit — 预告: fn(run_leakage_calibration): wired 含四文档变更
+### _capture_leakage_phase
+- [ ] _capture_leakage_phase · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
+- [ ] _capture_leakage_phase · tested — 预告: 正负行为用例绿，预期 pytest passed
+- [ ] _capture_leakage_phase · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
+- [ ] _capture_leakage_phase · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] _capture_leakage_phase · commit — 预告: fn(_capture_leakage_phase): wired 含四文档变更
+### _compute_coupling_db
+- [ ] _compute_coupling_db · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
+- [ ] _compute_coupling_db · tested — 预告: 正负行为用例绿，预期 pytest passed
+- [ ] _compute_coupling_db · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
+- [ ] _compute_coupling_db · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] _compute_coupling_db · commit — 预告: fn(_compute_coupling_db): wired 含四文档变更
+### _write_leakage_table
+- [ ] _write_leakage_table · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
+- [ ] _write_leakage_table · tested — 预告: 正负行为用例绿，预期 pytest passed
+- [ ] _write_leakage_table · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
+- [ ] _write_leakage_table · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] _write_leakage_table · commit — 预告: fn(_write_leakage_table): wired 含四文档变更
+### view_calibration_status
+- [ ] view_calibration_status · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
+- [ ] view_calibration_status · tested — 预告: 正负行为用例绿，预期 pytest passed
+- [ ] view_calibration_status · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
+- [ ] view_calibration_status · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] view_calibration_status · commit — 预告: fn(view_calibration_status): wired 含四文档变更
+### _describe_empty_gain_status
+- [ ] _describe_empty_gain_status · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
+- [ ] _describe_empty_gain_status · tested — 预告: 正负行为用例绿，预期 pytest passed
+- [ ] _describe_empty_gain_status · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
+- [ ] _describe_empty_gain_status · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] _describe_empty_gain_status · commit — 预告: fn(_describe_empty_gain_status): wired 含四文档变更
+### run_power_ladder
+- [ ] run_power_ladder · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
+- [ ] run_power_ladder · tested — 预告: 正负行为用例绿，预期 pytest passed
+- [ ] run_power_ladder · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
+- [ ] run_power_ladder · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] run_power_ladder · commit — 预告: fn(run_power_ladder): wired 含四文档变更
+
+## B62 批间门
+- [ ] B62 · 评审三轴 — 预告: 规格/标准/档案同步（含 tracker 本批行核对）
+- [ ] B62 · 对抗审查 — 预告: 对抗发现表，Critical 清零
+- [ ] B62 · 用户裁决 — 预告: 继续下一批 / 修订 / 裁决 blocked
+
+## B63 — R102+R112–R115 测试/文档/小项
+### train_classifier
+- [ ] train_classifier · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
+- [ ] train_classifier · tested — 预告: 正负行为用例绿，预期 pytest passed
+- [ ] train_classifier · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
+- [ ] train_classifier · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] train_classifier · commit — 预告: fn(train_classifier): wired 含四文档变更
+### index_dataset
+- [ ] index_dataset · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
+- [ ] index_dataset · tested — 预告: 正负行为用例绿，预期 pytest passed
+- [ ] index_dataset · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
+- [ ] index_dataset · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] index_dataset · commit — 预告: fn(index_dataset): wired 含四文档变更
+### check_demo_manual
+- [ ] check_demo_manual · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
+- [ ] check_demo_manual · tested — 预告: 正负行为用例绿，预期 pytest passed
+- [ ] check_demo_manual · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
+- [ ] check_demo_manual · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] check_demo_manual · commit — 预告: fn(check_demo_manual): wired 含四文档变更
+### predict_style
+- [ ] predict_style · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
+- [ ] predict_style · tested — 预告: 正负行为用例绿，预期 pytest passed
+- [ ] predict_style · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
+- [ ] predict_style · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] predict_style · commit — 预告: fn(predict_style): wired 含四文档变更
+### serve_console
+- [ ] serve_console · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
+- [ ] serve_console · tested — 预告: 正负行为用例绿，预期 pytest passed
+- [ ] serve_console · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
+- [ ] serve_console · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] serve_console · commit — 预告: fn(serve_console): wired 含四文档变更
+### _port_in_use
+- [ ] _port_in_use · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
+- [ ] _port_in_use · tested — 预告: 正负行为用例绿，预期 pytest passed
+- [ ] _port_in_use · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
+- [ ] _port_in_use · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] _port_in_use · commit — 预告: fn(_port_in_use): wired 含四文档变更
+### demo_rff_pipeline
+- [ ] demo_rff_pipeline · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
+- [ ] demo_rff_pipeline · tested — 预告: 正负行为用例绿，预期 pytest passed
+- [ ] demo_rff_pipeline · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
+- [ ] demo_rff_pipeline · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] demo_rff_pipeline · commit — 预告: fn(demo_rff_pipeline): wired 含四文档变更
+
+## B63 批间门
+- [ ] B63 · 评审三轴 — 预告: 规格/标准/档案同步（含 tracker 本批行核对）
+- [ ] B63 · 对抗审查 — 预告: 对抗发现表，Critical 清零
+- [ ] B63 · 用户裁决 — 预告: 继续下一批 / 修订 / 裁决 blocked
