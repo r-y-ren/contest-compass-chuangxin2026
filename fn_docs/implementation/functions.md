@@ -72,10 +72,10 @@
 | compute_per | B11 | wired 10-12 | 17 passed；样本量警告口径 | 88d76f6 |
 | normalize_kpi | B11 | wired 10-12 | 20 passed；异源冲突拒+BER 口径声明 | 7198a3e |
 | compute_alignment_error | B12 | wired 10-12 | 28 passed；配对时延 p50/p95 | 48417e1 |
-| record_run_streams | B12/B55 | wired 10-19（R106 改造：facts 走 build_recording_facts） | tests/record_run_streams → 51 passed；E2E demo_record meta sample_rate=1e6/backend=sim/clock=software/run_id 正常/6 标注 | 待回填 |
+| record_run_streams | B12/B55 | wired 10-19（R106 改造：facts 走 build_recording_facts） | tests/record_run_streams → 51 passed；E2E demo_record meta sample_rate=1e6/backend=sim/clock=software/run_id 正常/6 标注 | a21eab9 |
 | run_baseline_check | B12 | wired 10-12 | 16 passed；保守拒+advice | 204e78c |
 | annotate_truth_labels | B12 | wired 10-12 | 21 passed；SigMF v1.2+jam 命名空间 | 39faa47 |
-| write_sigmf_recording | B12/B55 | wired 10-19（R106：首末块窗口+标注回填） | tests/write_sigmf_recording → 81 passed；E2E meta 6 标注且起止在 num_samples 域内 | 待回填 |
+| write_sigmf_recording | B12/B55 | wired 10-19（R106：首末块窗口+标注回填） | tests/write_sigmf_recording → 81 passed；E2E meta 6 标注且起止在 num_samples 域内 | a21eab9 |
 | check_failure | B13 | wired 10-12 | 18 passed；≥口径+样本不足保守 | 045c456 |
 | record_failure_level | B13 | wired 10-12 | 11 passed；电平回退+missing 如实 | 8802c25 |
 | execute_gb42590_protocol | B13 | wired 10-12 | 13 passed；五阶段编排+带宽校验+判据接线 | 1c77700 |
@@ -196,7 +196,7 @@
 | _dispatch_backend | B52 | wired 10-17（改造承载 R97 记账如实化） | pytest -k attenuation_truthful → 4 passed（六档事件双列 tx_gain_db=60−achieved 逐档+coarse_semantics=gain_budget+applied_via='tx_gain' 入事件体（I1 承接）/地板 70→tx_gain_db=0·partial/sim 形态事件键集硬编码零变化反断言/形态① applied_via 对称入体）+attenuation 74 绿（4 处旧键集断言随 R97 语义改写——第六文件主会话追认，见批表申报） | 9321127 |
 | build_report | B52 | wired 10-17（改造点 R97 未标定换算脚注） | tests/build_report → 63 passed（2 新：B210 形态事件数据→脚注句落运行概要后曲线前/纯 sim 数据→脚注不出现）；脚注定桩=内联常量+引用行（make_disclaimer_block 整块恒出无法承载条件判据=事件含 tx_gain_db 列才出——回报④理由） | 9321127 |
 | recompute_failure_aggregates | B54 | wired 10-19 | pytest tests/shared/test_recompute_failure_aggregates.py → 36 passed；调用点 verify_report_traceability.py（B54 同批接入）；篡改 median/min/max 反例由 verifier 用例覆盖 | 15f1fcf |
-| build_recording_facts | B55 | wired 10-19 | tests/shared/test_build_recording_facts.py → 36 passed；调用点 record_run_streams._recording_ctx | 待回填 |
+| build_recording_facts | B55 | wired 10-19 | tests/shared/test_build_recording_facts.py → 36 passed；调用点 record_run_streams._recording_ctx | a21eab9 |
 | resolve_models_dir | B56 | stub 10-19 | scaffold 占位（pytest 收集 9 skipped）；桩 unimplemented:fn:resolve_models_dir | 05ae7f9 |
 | _apply_fixed_attenuation_baseline | B57 | stub 10-19 | scaffold 占位（pytest 收集 9 skipped）；桩 unimplemented:fn:_apply_fixed_attenuation_baseline | 05ae7f9 |
 | read_scenario | B58 | stub 10-19 | scaffold 占位（pytest 收集 9 skipped）；桩 unimplemented:fn:read_scenario | 05ae7f9 |
@@ -217,4 +217,4 @@
 | _compute_coupling_db | B62 | stub 10-19 | scaffold 占位（pytest 收集 9 skipped）；桩 unimplemented:fn:_compute_coupling_db | 05ae7f9 |
 | _write_leakage_table | B62 | stub 10-19 | scaffold 占位（pytest 收集 9 skipped）；桩 unimplemented:fn:_write_leakage_table | 05ae7f9 |
 | _describe_empty_gain_status | B62 | stub 10-19 | scaffold 占位（pytest 收集 9 skipped）；桩 unimplemented:fn:_describe_empty_gain_status | 05ae7f9 |
-| _backfill_annotation_spans | B55 | wired 10-19 | tests/write_sigmf_recording/test_annotate_truth_labels.py → 62 passed；调用点 write_sigmf_recording | 待回填 |
+| _backfill_annotation_spans | B55 | wired 10-19 | tests/write_sigmf_recording/test_annotate_truth_labels.py → 62 passed；调用点 write_sigmf_recording | a21eab9 |
