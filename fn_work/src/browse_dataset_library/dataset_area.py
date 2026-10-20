@@ -16,6 +16,10 @@ build_run_list_area 的 serve_console 缺省装配注入模式）：
 - 「回放此条」仅 replayable 卡可点 → POST /api/run/replay {'run_id': …} →
   202 返回操控台运行 id → 轮询 GET /api/runs/{id} 至终态（done/failed）上屏
   ——回放运行在实时曲线（/pages/index）与报告中心（/pages/reports）可见；
+- R111：卡片只会上屏服务端给出的可回放卡（SigMF 成对且 data 非空）；
+  ``#dsla-hidden-footer`` 页脚显示 ``footer``/``hidden_count``（「另有 N 条
+  无录音记录未列出」）；卡片 ``note``（旧口径（无发射段））以提示行展示，
+  保留回放按钮；
 - 零外链：仅同源相对路径 fetch（/api/dataset、/api/dataset/rebuild、
   /api/run/replay、/api/runs/{id}），无任何 http(s) 外部资源引用
   （R56/R63 断网全可用口径）。
@@ -55,14 +59,18 @@ _BLOCK_TEMPLATE = r"""<section id="dataset-library-area" aria-label="录音库�
 #dataset-library-area .dataset-card dd { margin: 0; word-break: break-all; }
 #dataset-library-area .dataset-card button.replay-btn { margin-top: 6px; padding: 2px 10px; border: 1px solid #1e7a35; border-radius: 4px; background: #eaf7ee; color: #1e7a35; cursor: pointer; }
 #dataset-library-area .dataset-card button.replay-btn:disabled { border-color: #b6bdc9; background: #f2f4f7; color: #b6bdc9; cursor: not-allowed; }
+#dataset-library-area .dsla-legacy-note { margin: 4px 0 0; padding: 2px 6px; border-left: 3px solid #b3541e; background: #fdf3e7; color: #8a3f0f; font-size: 12px; }
+#dataset-library-area .dsla-footer { color: #6b7486; font-size: 12px; margin: 8px 0 0; }
 </style>
 <h2>录音库与数据集</h2>
 <p class="dsla-status" id="dsla-status">载入数据集索引中……（数据源 /api/dataset）。</p>
+<p class="dsla-footer" id="dsla-hidden-footer"></p>
 <script>
 (function () {
   var grid = document.getElementById('dataset-grid');
   var filtersMount = document.getElementById('filters');
   var statusLine = document.getElementById('dsla-status');
+  var hiddenFooter = document.getElementById('dsla-hidden-footer');
   if (!grid || !filtersMount) { return; }
   var say = function (text, isError) {
     if (!statusLine) { return; }
@@ -148,6 +156,12 @@ _BLOCK_TEMPLATE = r"""<section id="dataset-library-area" aria-label="录音库�
     add('后端', row.backend);
     add('频点(MHz)', row.freq_mhz === null || row.freq_mhz === undefined ? '—' : String(row.freq_mhz));
     box.appendChild(dl);
+    if (row.note) {  // R111：旧口径（无发射段）录音保留回放但明示提示
+      var note = document.createElement('p');
+      note.className = 'dsla-legacy-note';
+      note.textContent = row.note + '——录音仅含底噪，回放保留';
+      box.appendChild(note);
+    }
     var btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'replay-btn';
@@ -166,17 +180,25 @@ _BLOCK_TEMPLATE = r"""<section id="dataset-library-area" aria-label="录音库�
       return resp.json();
     }).then(function (data) {
       grid.textContent = '';
+      var hidden = Number(data && data.hidden_count) || 0;
+      if (hiddenFooter) {
+        // R111：页脚如实显示未列出的无录音记录条数（服务端 footer 文案优先）。
+        hiddenFooter.textContent = (data && data.footer) ||
+          (hidden > 0 ? '另有 ' + hidden + ' 条无录音记录未列出' : '');
+      }
       if (data.index_status === 'missing') {
         say(data.hint || '数据集索引未建——先点「重建索引」。');
         return;
       }
       var rows = (data && data.cards) || [];
       if (!rows.length) {
-        say('无匹配录音条目（共 ' + (data.total || 0) + ' 条在库）——调整筛选或重建索引。');
+        say('无匹配可回放录音（共 ' + (data.total || 0) + ' 条在库'
+          + (hidden > 0 ? '，另有 ' + hidden + ' 条无录音记录未列出' : '')
+          + '）——调整筛选或重建索引。');
         return;
       }
       rows.forEach(function (row) { grid.appendChild(card(row)); });
-      say('共 ' + rows.length + ' / ' + (data.total || rows.length) + ' 条录音匹配当前筛选。');
+      say('共 ' + rows.length + ' / ' + (data.total || rows.length) + ' 条可回放录音匹配当前筛选。');
     }).catch(function (err) {
       say('数据集载入失败: ' + err.message + '——400=条件非法/未配置，500=索引读失败', true);
     });

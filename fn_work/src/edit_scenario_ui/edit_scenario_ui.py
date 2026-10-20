@@ -21,6 +21,9 @@
   guard 红线条款），逐行成 <li> 上屏指明条目；404/网络错误同样入清单；
 - 成功后刷新场景卡片：区块自带 #editor-cards 卡片视图，GET /api/scenarios
   重拉渲染（index 运行页卡片为装配期静态内嵌，刷新须走 API 实时数据）；
+- R110：保存/删除**成功后**在同一 window 派发 CustomEvent('scenarios-updated')
+  （失败分支不派发）——运行页监听该事件重拉 /api/scenarios 刷新场景卡
+  （本区块仍独立刷新自身卡片视图，事件只做跨区块通知）。
 - cards 参数（build_scenario_cards 产物形状）经 '__/' 转义内嵌
   window.__EDITOR_CARDS__，供目标下拉与卡片视图初值；DOM 构建一律
   textContent（卡片名等用户数据不进 innerHTML）。
@@ -380,6 +383,15 @@ window.__EDITOR_CARDS__ = __CARDS_JSON__;
     });
   }
   function applyCards(cards) { fillTargets(cards); renderCards(cards); }
+  // R110：跨区块通知——保存/删除成功后在**同一 window** 派发场景更新事件；
+  // 运行页监听后自行重拉 /api/scenarios。失败分支不调用本函数。
+  function notifyScenariosUpdated(name) {
+    try {
+      window.dispatchEvent(new CustomEvent('scenarios-updated', {
+        detail: { name: name || '' }
+      }));
+    } catch (e) { /* 事件派发失败不影响编辑器自身刷新 */ }
+  }
   function refreshCards() {
     // 成功后的卡片刷新：index 页卡片为装配期静态内嵌，实时数据走 GET /api/scenarios。
     return fetch('/api/scenarios').then(function (resp) {
@@ -415,6 +427,7 @@ window.__EDITOR_CARDS__ = __CARDS_JSON__;
         setStatus('已保存场景 ' + (body && body.name ? body.name : (target || nameInput.value.trim()))
           + '（HTTP ' + resp.status + '）——卡片已刷新', true);
         showErrors([]);
+        notifyScenariosUpdated(body && body.name ? body.name : (target || nameInput.value.trim()));
         return refreshCards().then(function () { return true; });
       });
     }).catch(function (err) {
@@ -474,6 +487,7 @@ window.__EDITOR_CARDS__ = __CARDS_JSON__;
           }
           setStatus('已删除场景 ' + target + '（HTTP ' + resp.status + '）——卡片已刷新', true);
           showErrors([]);
+          notifyScenariosUpdated(target);
           refreshCards();
         });
       })

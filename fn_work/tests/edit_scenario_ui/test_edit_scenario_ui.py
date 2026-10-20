@@ -127,6 +127,32 @@ def test_scenario_editor_card_refresh_after_success():
     assert "fetch('/api/scenarios')" in block
 
 
+def test_scenario_editor_dispatches_scenarios_updated_on_success():
+    """R110：保存/删除成功路径各派发一次 scenarios-updated（同一 window 的
+    CustomEvent）；派发助手定义在位且失败分支不调用。"""
+    block = edit_scenario_ui([])
+    notify = block.split("function notifyScenariosUpdated", 1)[1].split(
+        "function refreshCards", 1
+    )[0]
+    assert "window.dispatchEvent(new CustomEvent('scenarios-updated'" in notify
+    assert "try {" in notify and "catch (e)" in notify  # 派发异常不反杀编辑器
+    # save 成功分支（showErrors([]) 之后）与 delete 成功分支各一次
+    save_fn = block.split("function save(content, target)", 1)[1].split(
+        "function requireNewName", 1
+    )[0]
+    assert save_fn.count("notifyScenariosUpdated(") == 1
+    assert "return refreshCards()" in save_fn
+    delete_fn = block.split("function deleteTarget()", 1)[1].split(
+        "$('editor-btn-form-save')", 1
+    )[0]
+    assert delete_fn.count("notifyScenariosUpdated(") == 1
+    # 失败分支（!resp.ok）不派发
+    failure_segment = save_fn.split("if (!resp.ok)", 1)[1].split(
+        "notifyScenariosUpdated(", 1
+    )[0]
+    assert "showErrors" in failure_segment and "return false" in failure_segment
+
+
 def test_scenario_editor_form_mode_multi_band_guard_wired():
     """⑧ B24 N2 多频段丢带防护：表单仅表达单一频段——countBands 检测 YAML
     文本频段条目数，>1 时（切表单即警示+）表单保存被阻止（saveFromForm 先于

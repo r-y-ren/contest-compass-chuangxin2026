@@ -188,6 +188,36 @@ def test_console_ui_cdn_base_http_mirror_allowed(tmp_path):
     assert "http://mirror.intra/vue@3/dist/vue.global.prod.js" in html
 
 
+def test_console_ui_r110_scenario_cards_refresh_wiring(tmp_path):
+    """R110 接线：mounted 挂一次 scenarios-updated 监听→去抖 150ms→
+    fetch('/api/scenarios') 重设 cards；不重建 Vue（应用实例可观察）。"""
+    html = render_console_pages(str(tmp_path), {})["pages"]["index.html"]
+    assert "addEventListener('scenarios-updated'" in html  # 事件监听
+    assert "fetch('/api/scenarios')" in html  # 重拉数据源
+    assert "async _refresh_scenario_cards()" in html  # JS 叶子就位
+    assert "}, 150);" in html  # 去抖 150ms
+    assert "refreshTimer = setTimeout(" in html
+    assert "window.__CONSOLE_APP__ = app.mount('#app')" in html  # 不重建/可观察
+    assert "window.__CONSOLE_WS_CONNECTS__" in html  # WS 连接计数（e2e 断言不被重建）
+    assert "this.cards = Array.isArray(body.cards) ? body.cards : []" in html
+
+
+def test_console_ui_r110_empty_state_bound_both_directions(tmp_path):
+    """R110 空态两向：初始空页 #empty-state 由 Vue v-if 绑定 cards.length；
+    初始非空页注入动态空态块（cards 清空后出现），且不出现初始空态 id。"""
+    empty = render_console_pages(str(tmp_path / "empty"), {})["pages"]["index.html"]
+    assert 'id="empty-state"' in empty
+    assert 'v-if="cards.length === 0"' in empty
+    assert 'id="scenario-empty-state"' not in empty
+
+    sdir = tmp_path / "filled"
+    _make_yaml(sdir, "tone_demo.yaml")
+    filled = render_console_pages(str(sdir), {})["pages"]["index.html"]
+    assert 'id="empty-state"' not in filled
+    assert 'id="scenario-empty-state"' in filled
+    assert 'v-if="cards.length === 0"' in filled
+
+
 def test_console_ui_start_run_polls_run_status_to_completion(tmp_path):
     """阻断①(c) 回归：startRun 提交后轮询 /api/runs/{id}（1s 间隔、上限 120s），
     提交即提示「运行中…」；完成时状态区 run-result 行显示 status/failure_levels/

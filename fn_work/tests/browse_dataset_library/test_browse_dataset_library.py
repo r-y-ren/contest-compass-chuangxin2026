@@ -8,6 +8,7 @@ GET /api/dataset 与 POST /api/dataset/rebuild 端点合约+页区静态资产�
 """
 import json
 import os
+import struct
 
 import pytest
 
@@ -21,7 +22,10 @@ except ImportError:  # pragma: no cover - 环境相关
     _HAS_FASTAPI = False
 
 from src.browse_dataset_library.browse_dataset_library import (
+    LEGACY_RECORDING_NOTE,
     UNKNOWN_LABEL,
+    _filter_replayable_cards,
+    _mark_legacy_recording,
     browse_dataset_library,
     dataset_index_path,
 )
@@ -154,11 +158,18 @@ def test_browse_library_card_fields_from_scenario_copy(tmp_path):
 
 
 def test_browse_library_card_falls_back_to_index_fields_without_copy(tmp_path):
-    """副本/SigMF 对缺失（登记型条目指向假路径）→索引字段兜底+不可回放，不虚构。"""
+    """副本缺失但 SigMF 对在位（登记型条目）→索引字段兜底+可回放，不虚构。"""
     index_path, runs_root = _paths(tmp_path)
+    os.makedirs(runs_root)
+    run_dir = _make_run(runs_root, "20260101-000000", with_scenario=False)
+    # 非零 IQ（float 1.0 小端）——正常录音（避免落进旧口径能量判据）
+    with open(
+        os.path.join(run_dir, "recordings", "20260101-000000.sigmf-data"), "wb"
+    ) as handle:
+        handle.write(b"\x00\x00\x80\x3f" * 4)
     record = {
         "run_id": "20260101-000000",
-        "path": "/data/nowhere/recordings",  # 不存在的目录→副本/meta 均不可得
+        "path": os.path.join(run_dir, "recordings"),
         "style": "partial_band",
         "freq_mhz": 5800.0,
         "date": "20260101",
@@ -172,9 +183,32 @@ def test_browse_library_card_falls_back_to_index_fields_without_copy(tmp_path):
     assert card["style"] == "partial_band"  # 索引兜底
     assert card["freq_mhz"] == 5800.0
     assert card["power_dbm"] is None and card["duration_s"] is None  # 副本缺→不虚构
-    assert card["sigmf_path"] is None and card["replayable"] is False
+    assert card["sigmf_path"] is not None
+    assert card["replayable"] is True  # SigMF 对成对且 data 非空
+    assert card["note"] is None
     assert card["batch_key"] is None
     assert card["backend"] == "b210"
+
+
+def test_browse_library_hides_non_replayable_entry_and_counts_footer(tmp_path):
+    """R111：不可回放条目（recordings 路径不存在）→不出卡，hidden_count/页脚计数。"""
+    index_path, runs_root = _paths(tmp_path)
+    record = {
+        "run_id": "20260101-000000",
+        "path": "/data/nowhere/recordings",
+        "style": "partial_band",
+        "freq_mhz": 5800.0,
+        "date": "20260101",
+        "backend": "b210",
+        "batch_key": None,
+        "failed": False,
+    }
+    index_dataset("register", record=record, index_path=index_path)
+    out = browse_dataset_library(index_path=index_path, runs_root=runs_root)
+    assert out["cards"] == [] and out["count"] == 0
+    assert out["matched"] == 1 and out["total"] == 1
+    assert out["hidden_count"] == 1
+    assert out["footer"] == "另有 1 条无录音记录未列出"
 
 
 def test_browse_library_card_unknown_style_when_both_sources_lack(tmp_path):
@@ -205,6 +239,161 @@ def test_browse_library_card_unknown_style_when_both_sources_lack(tmp_path):
         )
     out = browse_dataset_library(index_path=index_path, runs_root=runs_root)
     assert out["cards"][0]["style"] == UNKNOWN_LABEL
+
+
+# ---- R111：可回放过滤（SigMF 成对且 data 非空）+ 隐藏计数 ----
+
+def _pair_entry(tmp_path, name="rec", data_bytes=b"\x00\x00\x80\x3f" * 4, meta=True):
+    """合成一条 recordings 目录条目（可指定 meta/data 在位与 data 内容）。"""
+    rec_dir = tmp_path / name / "recordings"
+    rec_dir.mkdir(parents=True)
+    if meta:
+        (rec_dir / f"{name}.sigmf-meta").write_text("{}", encoding="utf-8")
+    if data_bytes is not None:
+        (rec_dir / f"{name}.sigmf-data").write_bytes(data_bytes)
+    return {
+        "run_id": name,
+        "path": str(rec_dir),
+        "style": "tone",
+        "freq_mhz": 2400.0,
+        "date": "20260201",
+        "backend": "sim",
+    }
+
+
+def test_filter_replayable_cards_four_states(tmp_path):
+    """R111 过滤器四态：成对非空→可回放；缺 data/空 data/缺 meta→隐藏计数。"""
+    good = _pair_entry(tmp_path, "good")
+    no_data = _pair_entry(tmp_path, "nodata", data_bytes=None)
+    empty_data = _pair_entry(tmp_path, "emptydata", data_bytes=b"")
+    no_meta = _pair_entry(tmp_path, "nometa", meta=False)
+    # 目录不可读（路径不存在）同样按不可回放
+    missing_dir = dict(good, run_id="missing", path=str(tmp_path / "nope"))
+    replayable, hidden = _filter_replayable_cards(
+        [good, no_data, empty_data, no_meta, missing_dir]
+    )
+    assert [entry["run_id"] for entry in replayable] == ["good"]
+    assert hidden == 4
+    assert _filter_replayable_cards([]) == ([], 0)
+    assert _filter_replayable_cards(None) == ([], 0)  # 非可迭代不抛
+
+
+# ---- R111：R88 前 noise-only 旧口径标注（保守判据） ----
+
+def _legacy_entry(tmp_path, run_id="20261014-093000", data=None, meta=None, date=None):
+    """旧口径夹具：默认 data 为近零 IQ（sim 底噪量级 1e-6）、meta 空对象。"""
+    rec_dir = tmp_path / run_id / "recordings"
+    rec_dir.mkdir(parents=True)
+    (rec_dir / f"{run_id}.sigmf-meta").write_text(
+        json.dumps(meta if meta is not None else {}), encoding="utf-8"
+    )
+    payload = data if data is not None else struct.pack("<4f", 0.0, 1e-6, -1e-6, 0.0)
+    (rec_dir / f"{run_id}.sigmf-data").write_bytes(payload)
+    return {
+        "run_id": run_id,
+        "path": str(rec_dir),
+        "style": "tone",
+        "freq_mhz": 2400.0,
+        "date": date if date is not None else run_id[:8],
+        "backend": "sim",
+    }
+
+
+def test_mark_legacy_recording_positive_pre_r88_noise_only(tmp_path):
+    """R88 前（2026-10-15 及以前）+ 近零能量 → 标注旧口径（无发射段）。"""
+    entry = _legacy_entry(tmp_path)
+    assert _mark_legacy_recording(entry) == LEGACY_RECORDING_NOTE
+
+
+def test_mark_legacy_recording_keeps_signal_recording_unmarked(tmp_path):
+    """R88 前但数据能量含发射段（float 1.0）→ 不标注（宁缺勿滥）。"""
+    entry = _legacy_entry(
+        tmp_path, data=struct.pack("<4f", 0.5, -0.5, 0.5, -0.5)
+    )
+    assert _mark_legacy_recording(entry) is None
+
+
+def test_mark_legacy_recording_post_r88_low_energy_unmarked(tmp_path):
+    """R88 之后的低能量录音→不标旧口径（日期上界先于能量判据）。"""
+    entry = _legacy_entry(tmp_path, run_id="20261016-093000")
+    assert _mark_legacy_recording(entry) is None
+
+
+def test_mark_legacy_recording_unknown_date_or_missing_meta_unmarked(tmp_path):
+    """日期不可考/缺 meta→不标注。"""
+    unknown = _legacy_entry(tmp_path, run_id="not-a-dated-run")
+    unknown["date"] = "bad"
+    assert _mark_legacy_recording(unknown) is None
+    no_meta = _legacy_entry(tmp_path, run_id="20261014-100000")
+    os.remove(os.path.join(no_meta["path"], "20261014-100000.sigmf-meta"))
+    assert _mark_legacy_recording(no_meta) is None
+
+
+def test_mark_legacy_recording_respects_explicit_metadata(tmp_path):
+    """显式元数据优先：has_tx=True→不标；has_tx=False→标（即使能量非零）。"""
+    signalled = _legacy_entry(
+        tmp_path,
+        run_id="20261014-110000",
+        data=struct.pack("<4f", 1.0, 1.0, 1.0, 1.0),
+        meta={"global": {"jam:has_tx": True}},
+    )
+    assert _mark_legacy_recording(signalled) is None
+    declared = _legacy_entry(
+        tmp_path,
+        run_id="20261014-120000",
+        data=struct.pack("<4f", 1.0, 1.0, 1.0, 1.0),
+        meta={"global": {"jam:has_tx": False}},
+    )
+    assert _mark_legacy_recording(declared) == LEGACY_RECORDING_NOTE
+    noise_kind = _legacy_entry(
+        tmp_path,
+        run_id="20261014-130000",
+        data=struct.pack("<4f", 1.0, 1.0, 1.0, 1.0),
+        meta={"global": {"jam:recording_kind": "noise_floor"}},
+    )
+    assert _mark_legacy_recording(noise_kind) == LEGACY_RECORDING_NOTE
+
+
+def test_browse_library_178_cards_120_hidden_58_replayable(tmp_path):
+    """R111 验收规模承载（等价比例夹具）：178 条索引中 120 条无录音→58 张
+    可回放卡 + 页脚 120；卡片不含任何无录音记录。"""
+    index_path, runs_root = _paths(tmp_path)
+    os.makedirs(runs_root)
+    for i in range(178):
+        # 日期在 R88 之后：本轮只验收过滤/计数（旧口径标注由专测承载）
+        name = f"20261101-{i:06d}"
+        _make_run(runs_root, name, with_sigmf=(i < 58))
+    index_dataset("rebuild", index_path=index_path, runs_root=runs_root)
+    out = browse_dataset_library(index_path=index_path, runs_root=runs_root)
+    assert out["total"] == 178 and out["matched"] == 178
+    assert out["count"] == len(out["cards"]) == 58
+    assert out["hidden_count"] == 120
+    assert out["footer"] == "另有 120 条无录音记录未列出"
+    assert all(card["replayable"] is True for card in out["cards"])
+    assert all(card["note"] is None for card in out["cards"])  # 新口径不误标
+    hidden_runs = {f"20261101-{i:06d}" for i in range(58, 178)}
+    shown_runs = {card["run_id"] for card in out["cards"]}
+    assert shown_runs.isdisjoint(hidden_runs)
+    # 隐藏只来自无录音条目：58 张卡之外恰是 120 条
+    assert len(shown_runs) + out["hidden_count"] == out["total"]
+
+
+def test_browse_library_legacy_card_kept_with_note(tmp_path):
+    """旧口径录音保留回放（可回放卡在列）且卡带 note 标注。"""
+    index_path, runs_root = _paths(tmp_path)
+    os.makedirs(runs_root)
+    run_dir = _make_run(runs_root, "20261014-093000")
+    data_path = os.path.join(
+        run_dir, "recordings", "20261014-093000.sigmf-data"
+    )
+    with open(data_path, "wb") as handle:  # 近零能量（旧口径无发射段）
+        handle.write(struct.pack("<4f", 0.0, 1e-6, -1e-6, 0.0))
+    index_dataset("rebuild", index_path=index_path, runs_root=runs_root)
+    out = browse_dataset_library(index_path=index_path, runs_root=runs_root)
+    assert out["count"] == 1 and out["hidden_count"] == 0
+    card = out["cards"][0]
+    assert card["replayable"] is True
+    assert card["note"] == LEGACY_RECORDING_NOTE  # 保留回放但提示
 
 
 # ---- 纯函数：过滤（样式按卡片真值/日期经索引） ----
@@ -302,11 +491,21 @@ def test_browse_library_bad_query_shapes_rejected(tmp_path):
 
 
 def _client(tmp_path):
-    """装配真 app（create_console_app→mount_console_extensions）+合成运行目录。"""
+    """装配真 app（create_console_app→mount_console_extensions）+合成运行目录。
+
+    第三条 run 无 SigMF 录音（R111：应被过滤并计入 hidden_count）。
+    """
     root = tmp_path / "reports"
     root.mkdir()
     _make_run(root, "20260101-000000", style="tone", result_extra={"date": "20260101"})
     _make_run(root, "20260102-000000", style="chirp", result_extra={"date": "20260102"})
+    _make_run(
+        root,
+        "20260103-000000",
+        style="pulse",
+        with_sigmf=False,
+        result_extra={"date": "20260103"},
+    )
     deps = {
         "runner": lambda scenario: {},
         "stop_flag": {"flag": False},
@@ -336,13 +535,15 @@ def test_endpoint_dataset_rebuild_then_cards_and_filters(tmp_path):
     client, _ = _client(tmp_path)
     rebuilt = client.post("/api/dataset/rebuild")
     assert rebuilt.status_code == 200
-    assert rebuilt.json()["rebuilt"] == 2
+    assert rebuilt.json()["rebuilt"] == 3
     assert rebuilt.json()["index_status"] == "ready"
 
     resp = client.get("/api/dataset")
     payload = resp.json()
     assert payload["index_status"] == "ready"
-    assert payload["count"] == 2 and payload["total"] == 2
+    assert payload["count"] == 2 and payload["total"] == 3
+    assert payload["hidden_count"] == 1  # R111：无录音 run 未列出
+    assert payload["footer"] == "另有 1 条无录音记录未列出"
     card = payload["cards"][0]
     for key in (
         "run_id",
@@ -350,6 +551,7 @@ def test_endpoint_dataset_rebuild_then_cards_and_filters(tmp_path):
         "path",
         "sigmf_path",
         "replayable",
+        "note",
         "style",
         "freq_mhz",
         "power_dbm",
@@ -382,13 +584,13 @@ def test_endpoint_dataset_rebuild_then_cards_and_filters(tmp_path):
 def test_endpoint_rebuild_skips_broken_runs(tmp_path):
     """损坏运行（result.json 非法 JSON）→skipped 计数不短路（index_dataset 口径）。"""
     client, root = _client(tmp_path)
-    broken = os.path.join(root, "20260103-000000")
+    broken = os.path.join(root, "20260104-000000")
     os.makedirs(broken)
     with open(os.path.join(broken, "result.json"), "w", encoding="utf-8") as handle:
         handle.write("{not-json")
     resp = client.post("/api/dataset/rebuild")
     payload = resp.json()
-    assert payload["rebuilt"] == 2 and payload["skipped"] == 1
+    assert payload["rebuilt"] == 3 and payload["skipped"] == 1
     assert "dataset-index.json" in payload["index_path"]  # report_root 派生落点
 
 
@@ -413,3 +615,9 @@ def test_dataset_area_zero_external_links_and_wiring():
     assert "'/api/run/replay'" in block  # R64 一键回放接线
     assert "dataset-card" in block  # 卡片元素锚点
     assert "回放此条" in block  # 卡片回放按钮
+    # R111：隐藏计数页脚+旧口径提示行（仅对可回放卡启用回放入口）
+    assert 'id="dsla-hidden-footer"' in block
+    assert "无录音记录未列出" in block
+    assert "dsla-legacy-note" in block
+    assert "旧口径" in block
+    assert "btn.disabled = !row.replayable" in block

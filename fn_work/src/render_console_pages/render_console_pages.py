@@ -16,6 +16,10 @@
   功率滑杆 touched 跟踪（@input 置 powerTouched，真正拖动/输入过才进提交体，
   未触碰不带 power_dbm 键——服务端薄载荷合并不覆盖场景文件）；「应用参数」
   按钮删除（滑杆值即下一次运行参数，启动时随提交体生效）。
+- R110：运行页场景卡刷新——监听编辑器的 `scenarios-updated` 事件（mounted
+  挂一次），去抖 150ms 后 `_refresh_scenario_cards` fetch('/api/scenarios')
+  重设 cards；空态两向（Vue v-if 绑定初始空态块/非空页动态空态块），不重建
+  Vue/不整页 reload——WS 连接与实时曲线状态原样保留；刷新失败在状态行上屏。
 """
 from __future__ import annotations
 
@@ -254,6 +258,19 @@ const app = Vue.createApp({
       if (this.kpiSeries.length > 600) this.kpiSeries.shift();
       this.drawKpi();
     },
+    async _refresh_scenario_cards() {
+      // R110：编辑器保存/删除成功后重拉场景列表→重设 cards（空态由模板 v-if
+      // 随 cards.length 自动切换）。只换数据不动 WS/曲线、不整页 reload；
+      // 网络/HTTP 失败上屏状态行且保留现有 cards（不误清空）。
+      try {
+        const resp = await fetch('/api/scenarios');
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        const body = await resp.json();
+        this.cards = Array.isArray(body.cards) ? body.cards : [];
+      } catch (err) {
+        this.connState = '场景卡片刷新失败: ' + err.message;
+      }
+    },
     drawKpi() {
       const canvas = document.getElementById('kpi-canvas');
       if (!canvas) return;
@@ -269,6 +286,9 @@ const app = Vue.createApp({
       ctx.stroke();
     },
     connectWS() {
+      // R110 可观测计数：e2e 据此断言场景刷新不重建 WS（连接只应随真实断线
+      // 重连递增，刷新路径零增量）。
+      window.__CONSOLE_WS_CONNECTS__ = (window.__CONSOLE_WS_CONNECTS__ || 0) + 1;
       const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
       const sock = new WebSocket(proto + '//' + location.host + '/ws');
       sock.onopen = () => { this.disconnected = false; this.connState = '实时已连接'; };
@@ -279,17 +299,40 @@ const app = Vue.createApp({
       };
     },
   },
-  mounted() { this.connectWS(); this.loadRuns(); this.loadLedger(); },
+  mounted() {
+    this.connectWS(); this.loadRuns(); this.loadLedger();
+    // R110：场景更新事件→去抖 150ms→fetch('/api/scenarios') 重设 cards/空态；
+    // 监听只在初始化（mounted）挂一次；重复事件只保留最后一个定时器（去抖）。
+    let refreshTimer = null;
+    window.addEventListener('scenarios-updated', () => {
+      if (refreshTimer) clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(() => {
+        refreshTimer = null;
+        this._refresh_scenario_cards();
+      }, 150);
+    });
+  },
 });
-app.mount('#app');
+window.__CONSOLE_APP__ = app.mount('#app');
 </script>
 </body>
 </html>
 """
 
-#: 空态提示块（仅 cards 为 0 时注入；非空页不出现该 id）。
+#: 空态提示块（R110 起由 Vue v-if 绑定 cards.length——空→有自动隐藏、有→空自动
+#: 恢复；初始空页注入本块，非空页改注入 _DYNAMIC_EMPTY_STATE_HTML 以免重复）。
 _EMPTY_STATE_HTML = (
-    '<div id="empty-state" class="empty">暂无场景——请将 *.yaml 场景文件放入场景目录后重新渲染</div>'
+    '<div id="empty-state" class="empty" v-if="cards.length === 0">'
+    '暂无场景——请在下方编辑器新建，或将 *.yaml 场景文件放入场景目录（保存后自动刷新）'
+    '</div>'
+)
+
+#: 非空初始页的动态空态块：初始不渲染（v-if=false），cards 清空后出现。
+#: id 与初始空态块不同（同一页仅其一在位），避免重复 id。
+_DYNAMIC_EMPTY_STATE_HTML = (
+    '<div id="scenario-empty-state" class="empty" v-if="cards.length === 0">'
+    '暂无场景——请在下方编辑器新建，或将 *.yaml 场景文件放入场景目录（保存后自动刷新）'
+    '</div>'
 )
 
 
@@ -364,11 +407,17 @@ def render_console_pages(scenario_dir: str, config: dict) -> dict:
 
     # R56 改造点①：index 运行页并入导航体系——头部嵌导航条+页标识（区块职责不变）。
     nav_html = render_console_navigation("index")
+    # R110：空态两向都在 Vue 控制下——初始空页注入 #empty-state（v-if 绑定），
+    # 初始非空页注入动态块 #scenario-empty-state（初始不渲染、cards 清空后出现）；
+    # 两块互斥注入，页面内不会出现重复 id。
     html = (
         _PAGE_TEMPLATE.replace("__TITLE__", title)
         .replace("__CDN_URL__", cdn_base.rstrip("/") + _VUE_CDN_PATH)
         .replace("__CARDS_JSON__", cards_json)
-        .replace("__EMPTY_STATE__", _EMPTY_STATE_HTML if not cards else "")
+        .replace(
+            "__EMPTY_STATE__",
+            _DYNAMIC_EMPTY_STATE_HTML if cards else _EMPTY_STATE_HTML,
+        )
         .replace("__NAV_HTML__", nav_html)
     )
 
