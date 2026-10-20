@@ -2139,35 +2139,35 @@ print('WIRED_OK_仓内形态_conflicts7_prewarm3键无refused')" && echo 双口�
 
 ## B61 — R98 并发交窗
 ### tap_tx_window_blocks
-- [ ] tap_tx_window_blocks · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
-- [ ] tap_tx_window_blocks · tested — 预告: 正负行为用例绿，预期 pytest passed
-- [ ] tap_tx_window_blocks · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
-- [ ] tap_tx_window_blocks · 清单进位 — 预告: functions.md 状态行改后读回
-- [ ] tap_tx_window_blocks · commit — 预告: fn(tap_tx_window_blocks): wired 含四文档变更
+- [x] tap_tx_window_blocks · implemented — 证据: bash -c cd fn_work && ! grep -q 'unimplemented:fn:tap_tx_window_blocks' src/tap_tx_window_blocks/tap_tx_window_blocks.py && grep -q '_start_b210_capture_thread(' src/tap_tx_window_blocks/tap_tx_window_blocks.py && .venv/bin/python -m py_compile src/tap_tx_window_blocks/tap_tx_window_blocks.py && echo IMPL_OK → IMPL_OK (10-20)
+- [x] tap_tx_window_blocks · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/tap_tx_window_blocks -q && .venv/bin/python -m pytest tests/run_demo -k sim_delivery -q → 10 passed, 119 deselected in 16.00s (10-20)
+- [x] tap_tx_window_blocks · wired — 证据: bash -c grep -n 'tap_tx_window_blocks(ctx)' fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py && grep -n 'tap_kit' fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py | tail -n 3 → 830:            tap_kit["close"]() (10-20)
+- [x] tap_tx_window_blocks · 清单进位 — 证据: bash -c grep -q "tap_tx_window_blocks | B61 | wired" fn_docs/implementation/functions.md && echo ROW_OK → ROW_OK (10-20)
+- [x] tap_tx_window_blocks · commit — 证据: bash -c git log -1 --oneline → 555e4ff fn(B61): R98 真机监测并发采集+交窗时间戳——B210 采集线程/归一盖戳/1000 块到顶 (10-20)
 ### _start_b210_capture_thread
-- [ ] _start_b210_capture_thread · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
-- [ ] _start_b210_capture_thread · tested — 预告: 正负行为用例绿，预期 pytest passed
-- [ ] _start_b210_capture_thread · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
-- [ ] _start_b210_capture_thread · 清单进位 — 预告: functions.md 状态行改后读回
-- [ ] _start_b210_capture_thread · commit — 预告: fn(_start_b210_capture_thread): wired 含四文档变更
+- [x] _start_b210_capture_thread · implemented — 证据: bash -c cd fn_work && ! grep -q 'unimplemented:fn:_start_b210_capture_thread' src/tap_tx_window_blocks/tap_tx_window_blocks.py && grep -q 'threading.Thread' src/tap_tx_window_blocks/tap_tx_window_blocks.py && .venv/bin/python -m py_compile src/tap_tx_window_blocks/tap_tx_window_blocks.py && echo IMPL_OK → IMPL_OK (10-20)
+- [x] _start_b210_capture_thread · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/tap_tx_window_blocks -q → 29 passed in 0.25s (10-20)
+- [x] _start_b210_capture_thread · wired — 证据: bash -c grep -n '_start_b210_capture_thread' fn_work/src/tap_tx_window_blocks/tap_tx_window_blocks.py | head -n 3 → 258:def _start_b210_capture_thread(backend, blocks, stop, ma (10-20)
+- [x] _start_b210_capture_thread · 清单进位 — 证据: bash -c grep -q "_start_b210_capture_thread | B61 | wired" fn_docs/implementation/functions.md && echo ROW_OK → ROW_OK (10-20)
+- [x] _start_b210_capture_thread · commit — 证据: bash -c git log -1 --oneline → 555e4ff fn(B61): R98 真机监测并发采集+交窗时间戳——B210 采集线程/归一盖戳/1000 块到顶 (10-20)
 ### _stop_capture_thread
-- [ ] _stop_capture_thread · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
-- [ ] _stop_capture_thread · tested — 预告: 正负行为用例绿，预期 pytest passed
-- [ ] _stop_capture_thread · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
-- [ ] _stop_capture_thread · 清单进位 — 预告: functions.md 状态行改后读回
-- [ ] _stop_capture_thread · commit — 预告: fn(_stop_capture_thread): wired 含四文档变更
+- [x] _stop_capture_thread · implemented — 证据: bash -c cd fn_work && ! grep -q 'unimplemented:fn:_stop_capture_thread' src/tap_tx_window_blocks/tap_tx_window_blocks.py && grep -q 'join(timeout_seconds)' src/tap_tx_window_blocks/tap_tx_window_blocks.py && .venv/bin/python -m py_compile src/tap_tx_window_blocks/tap_tx_window_blocks.py && echo IMPL_OK → IMPL_OK (10-20)
+- [x] _stop_capture_thread · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/tap_tx_window_blocks -q → 29 passed in 0.23s (10-20)
+- [x] _stop_capture_thread · wired — 证据: bash -c grep -n '_stop_capture_thread' fn_work/src/tap_tx_window_blocks/tap_tx_window_blocks.py → 325:def _stop_capture_thread(handle, timeout_s=1.0): (10-20)
+- [x] _stop_capture_thread · 清单进位 — 证据: bash -c grep -q "_stop_capture_thread | B61 | wired" fn_docs/implementation/functions.md && echo ROW_OK → ROW_OK (10-20)
+- [x] _stop_capture_thread · commit — 证据: bash -c git log -1 --oneline → 555e4ff fn(B61): R98 真机监测并发采集+交窗时间戳——B210 采集线程/归一盖戳/1000 块到顶 (10-20)
 ### _make_tick_dwell_cb
-- [ ] _make_tick_dwell_cb · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
-- [ ] _make_tick_dwell_cb · tested — 预告: 正负行为用例绿，预期 pytest passed
-- [ ] _make_tick_dwell_cb · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
-- [ ] _make_tick_dwell_cb · 清单进位 — 预告: functions.md 状态行改后读回
-- [ ] _make_tick_dwell_cb · commit — 预告: fn(_make_tick_dwell_cb): wired 含四文档变更
+- [x] _make_tick_dwell_cb · implemented — 证据: bash -c cd fn_work && grep -q 'def _make_tick_dwell_cb' src/tap_tx_window_blocks/tap_tx_window_blocks.py && grep -q 'pull_blocks: bool = True' src/tap_tx_window_blocks/tap_tx_window_blocks.py && .venv/bin/python -m py_compile src/tap_tx_window_blocks/tap_tx_window_blocks.py && echo IMPL_OK → IMPL_OK (10-20)
+- [x] _make_tick_dwell_cb · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/tap_tx_window_blocks -q → 29 passed in 0.22s (10-20)
+- [x] _make_tick_dwell_cb · wired — 证据: bash -c grep -n '_make_tick_dwell_cb' fn_work/src/tap_tx_window_blocks/tap_tx_window_blocks.py → 114:def _make_tick_dwell_cb( (10-20)
+- [x] _make_tick_dwell_cb · 清单进位 — 证据: bash -c grep -q "_make_tick_dwell_cb | B61 | wired" fn_docs/implementation/functions.md && echo ROW_OK → ROW_OK (10-20)
+- [x] _make_tick_dwell_cb · commit — 证据: bash -c git log -1 --oneline → 555e4ff fn(B61): R98 真机监测并发采集+交窗时间戳——B210 采集线程/归一盖戳/1000 块到顶 (10-20)
 ### normalize_monitor_block
-- [ ] normalize_monitor_block · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
-- [ ] normalize_monitor_block · tested — 预告: 正负行为用例绿，预期 pytest passed
-- [ ] normalize_monitor_block · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
-- [ ] normalize_monitor_block · 清单进位 — 预告: functions.md 状态行改后读回
-- [ ] normalize_monitor_block · commit — 预告: fn(normalize_monitor_block): wired 含四文档变更
+- [x] normalize_monitor_block · implemented — 证据: bash -c cd fn_work && grep -q 'HOST_TS_NORMALIZED_KEY' src/shared/normalize_monitor_block.py && grep -q 'device_ts' src/shared/normalize_monitor_block.py && .venv/bin/python -m py_compile src/shared/normalize_monitor_block.py && echo IMPL_OK → IMPL_OK (10-20)
+- [x] normalize_monitor_block · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/shared/test_normalize_monitor_block.py -q → 9 passed in 0.02s (10-20)
+- [x] normalize_monitor_block · wired — 证据: bash -c grep -n 'normalize_monitor_block' fn_work/src/record_run_streams/record_run_streams.py fn_work/src/tap_tx_window_blocks/tap_tx_window_blocks.py | head -n 6 → fn_work/src/tap_tx_window_blocks/tap_tx_window_blocks.py:23: (10-20)
+- [x] normalize_monitor_block · 清单进位 — 证据: bash -c grep -q "normalize_monitor_block | B61 | wired" fn_docs/implementation/functions.md && echo ROW_OK → ROW_OK (10-20)
+- [x] normalize_monitor_block · commit — 证据: bash -c git log -1 --oneline → 555e4ff fn(B61): R98 真机监测并发采集+交窗时间戳——B210 采集线程/归一盖戳/1000 块到顶 (10-20)
 
 ## B61 批间门
 - [ ] B61 · 评审三轴 — 预告: 规格/标准/档案同步（含 tracker 本批行核对）

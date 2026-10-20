@@ -327,7 +327,7 @@
   - tested 策略：上游覆盖: build_report（口径声明字段断言）
   - 核验命令：上游覆盖: build_report
 - **normalize_monitor_block**（调用方：record_run_streams, tap_tx_window_blocks）〔新上提·快速通道 2026-10-15：自 record_run_streams._as_monitor_block 上提为共享实现（原私有函数改薄壳调用）——R88 发射窗内拉取与采集期拉取两处同源归一+盖戳，防两套口径漂移〕
-  - 职责：后端块形状归一+主机单调钟毫秒盖戳：dict 直通；(samples, meta) 二元组（sim 契约）转块 dict（ts=time.monotonic()*1000.0 盖戳时刻、meta['rx_ts'] 块号降级 'block_index' 附注、overflow 透传）；其余形状原样透传（由 capture 的块形状校验拒）。盖戳语义=调用时刻——发射窗内拉取即窗内时间戳（R88 交窗判据的时间基础）。〔改造·R98〕B210 dict 块（含 `device_ts` 键）门控盖主机单调毫秒戳：`ts`=拉取时刻、原块序号降级 `block_index`、`device_ts` 原样保留；sim 元组与 replay dict 逐字节不变，且只盖一次。
+  - 职责：后端块形状归一+主机单调钟毫秒盖戳：dict 直通；(samples, meta) 二元组（sim 契约）转块 dict（ts=time.monotonic()*1000.0 盖戳时刻、meta['rx_ts'] 块号降级 'block_index' 附注、overflow 透传）；其余形状原样透传（由 capture 的块形状校验拒）。盖戳语义=调用时刻——发射窗内拉取即窗内时间戳（R88 交窗判据的时间基础）。〔改造·R98〕B210 dict 块（含 `device_ts` 键）门控盖主机单调毫秒戳：`ts`=拉取时刻、原块序号降级 `block_index`、`device_ts` 原样保留、置 `_host_ts_normalized=True` 只盖一次（已盖块再次归一原样返回——采集泵前置消费不重盖）；sim 元组与 replay dict（无 `device_ts`）逐字节不变。
   - 签名意图：输入: 后端原始块（dict/二元组/其他）/ 输出: 归一块 dict（或原样透传形状）/ 错误: 不抛（形状拒归 capture 侧）。
   - tested 策略：上游覆盖: record_run_streams + tap_tx_window_blocks（sim_delivery 族）
   - 核验命令：上游覆盖: record_run_streams
@@ -1892,11 +1892,13 @@
     - tested 策略：上游覆盖: tap_tx_window_blocks
     - 核验命令：上游覆盖: tap_tx_window_blocks
   - **_make_tick_dwell_cb** [L1|改造]
-    - 职责：B210 形态不再在 dwell 内拉数据，只切片睡眠+停检；sim 形态保持原有逐 tick 拉取行为逐字节不变。
-    - 签名意图：输入: backend/blocks/stop/slice/max_blocks / 输出: dwell_cb / 错误: 参数域 ValueError；停旗 EmergencyStopRequested。
+    - 职责：B210 形态不再在 dwell 内拉数据（`pull_blocks=False`），只切片睡眠+停检；sim 形态保持原有逐 tick 拉取行为逐字节不变。
+    - 签名意图：输入: backend/blocks/stop/slice/max_blocks/pull_blocks / 输出: dwell_cb / 错误: 参数域 ValueError；停旗 EmergencyStopRequested。
     - 调用方：tap_tx_window_blocks
     - tested 策略：上游覆盖: tap_tx_window_blocks
     - 核验命令：上游覆盖: tap_tx_window_blocks
+
+实施注记（2026-10-20，B61）：①close 接线=`execute_gb42590_protocol` 的 `run_power_ladder` try/finally——ladder 正常返回/异常透传/急停均在其内部 `stop_transmit_safely` 之后进入 finally 调 `tap_kit['close']()`；join 后主线程才继续（record_run_streams 采集泵）——RX 流句柄交接顺序成立。②`_start_b210_capture_thread` 返回 handle dict（thread/stop_event/stop/error/error_traceback/capped/notes/closed/join_ms/join_timeout/log）；线程 name=`b210-tx-window-capture`、daemon；外部停旗（stop['flag']）与 close 的 stop_event 均退出循环；非 list 返回按空读静默。③`_stop_capture_thread` 置 closed 后置 stop_event→join(timeout_s=1.0)→记录 join_ms；超时只注记 `join_timeout`（handle.notes + ctx['log']）不抛；错误槽非空原对象重抛；重复 close 直接返回（幂等）。④注记经 `ctx['log']` 落 run.log（join_ms/join_started_monotonic_ms/monotonic_ms/capped），无 log 回调回退模块 logging。⑤真机实测（2026-10-20，serial 31B92DD）：两轮 demo_smoke（第 1 章命令②）窗内各 46 块/47,104 bin 行、档间隔 505–507ms（dwell 500ms，最大 1.014×）；close join 41.4/40.6ms；急停轮 join 0.012ms、join 起点晚于停发射 11.8ms（≤1s）。全量 4155 passed/1 skipped（基线 4149/1）。
 
 ## 功能块 run_power_ladder（测试面：power_step 键集钉住） ← R99
 

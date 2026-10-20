@@ -165,12 +165,12 @@
 | esb_traffic_task | B34 | wired 10-14 | pio run -e reporter → SUCCESS（编译级；真机联调随 R87）；main.cpp 角色调用 | ea14f48(实现随批)+d430d65(进位) |
 | counter_report_task | B34 | wired 10-14 | pio run -e reporter → SUCCESS；ARC 按包直读/PLOS 差分累计口径 README 声明 | ea14f48(实现随批)+d430d65(进位) |
 | nrf24_link_firmware | B34 | wired 10-14 | pio run → reporter/peer 2 succeeded（RF24 1.6.2）；test_nrf24_firmware_layout → 3 passed；README 引脚表/构建烧录在册 | ea14f48(实现随批)+d430d65(进位) |
-| normalize_monitor_block | B44 | wired 10-15 | pytest tests/shared/test_normalize_monitor_block.py → 7 passed；tests/record_run_streams → 47 passed（薄壳调用点 record_run_streams.py:174+prewindow 4 用例） | dff5cfc+12de3be |
+| normalize_monitor_block | B61 | wired 10-20（R98 B210 门控盖戳+只盖一次） | pytest tests/shared/test_normalize_monitor_block.py → 9 passed（B210 device_ts 门控/只盖一次/block_index/device_ts 保留/replay 逐字节不变）；调用点 record_run_streams._as_monitor_block + tap _pull_tick/采集线程 | 555e4ff |
 | _pull_tick | B44 | wired 10-15 | pytest tests/tap_tx_window_blocks → 20 passed（归一盖戳/空读/异常透传/max_blocks 透传/非list容错 5 例）；调用点 _make_tick_dwell_cb 闭包内 | 25e3388 收编 |
 | check_demo_manual | B43 | wired 10-15（改造点 R90 契约 v2） | 契约 v2 24 用例（三件套/防回潮/总章完整性/围栏注释防误报迁移）；真实手册八键全绿 | d7b8d6f |
 | prepare_demo_assets | B43 | wired 10-15（改造点 R90 单列化） | 19 passed；报告 checklist=18 项单列（序同手册 0.1）；全套件 3591 零失败时点实证 | d7b8d6f |
-| _make_tick_dwell_cb | B44 | wired 10-15 | pytest tests/tap_tx_window_blocks → 25 passed（分片/停检/保底/域拒绝 15 例）；产出=tap 装配、消费=run_power_ladder dwell_cb | 25e3388 收编 |
-| tap_tx_window_blocks | B44 | wired 10-15 | pytest tests/tap_tx_window_blocks → 25 passed（白名单/装配 6 例）+sim_delivery 交窗 3 例；调用点 execute_gb42590_protocol.py:741 | 25e3388 |
+| _make_tick_dwell_cb | B61 | wired 10-20（R98 B210 只切片停检 pull_blocks=False） | pytest tests/tap_tx_window_blocks → 29 passed（分片/停检/保底/域拒绝 + B210 dwell 零拉取/b210 装配 close 等）；产出=tap 装配、消费=run_power_ladder dwell_cb | 555e4ff |
+| tap_tx_window_blocks | B61 | wired 10-20（R98 B210 并发采集线程+close） | pytest tests/tap_tx_window_blocks → 29 passed（白名单/装配/线程异常重抛/到顶注记/join 超时/close 幂等）；sim_delivery 10 passed 零回归；调用点 execute_gb42590_protocol.py:745 装配、:818 close | 555e4ff |
 | _emc_conduction_md | B45 | wired 10-15 | pytest tests/render_emc_flow_section → 11 passed（全要素/缺项/三态/消毒 4 例）；分派=render_emc_flow_section | bafa338 收编 |
 | _emc_radiation_md | B45 | wired 10-15 | 同上（谱表有界/洁净度/补偿 4 例） | bafa338 收编 |
 | _emc_sweep_md | B45 | wired 10-15 | 同上（点表/spurious/超限 3 例） | bafa338 收编 |
@@ -219,8 +219,8 @@
 | get_status_clock | B59 | wired 10-20（R104 新增：GET /api/status/clock 最近运行/实时口径） | pytest tests/get_status_clock → 12 passed（多 run 取最近/software=degraded/无记录/最新缺 clock_ref 不回溯/无 result/读失败/形状/实时解析/异常/端点三例）；调用点 mount_console_extensions.py:1195（R104 块） | 3dc410d |
 | _filter_replayable_cards | B60 | wired 10-20 | pytest tests/browse_dataset_library → 29 passed（四态：成对非空/缺 data/空 data/缺 meta）；调用点 browse_dataset_library.py:529（候选条目→可回放+隐藏计数） | 85818a5 |
 | _mark_legacy_recording | B60 | wired 10-20 | pytest tests/browse_dataset_library → 29 passed（旧口径矩阵：日期上界/显式元数据/能量阈值/未知不标）；调用点 browse_dataset_library.py:451（_card note） | 85818a5 |
-| _start_b210_capture_thread | B61 | stub 10-19 | scaffold 占位（pytest 收集 9 skipped）；桩 unimplemented:fn:_start_b210_capture_thread | 05ae7f9 |
-| _stop_capture_thread | B61 | stub 10-19 | scaffold 占位（pytest 收集 9 skipped）；桩 unimplemented:fn:_stop_capture_thread | 05ae7f9 |
+| _start_b210_capture_thread | B61 | wired 10-20（R98 新增：采集线程主体） | pytest tests/tap_tx_window_blocks → 29 passed（装配启动/read_samples(1)/归一/到顶 capture_capped/线程异常暂存）；调用点 tap_tx_window_blocks.py:85 | 555e4ff |
+| _stop_capture_thread | B61 | wired 10-20（R98 新增：close 停旗+join+重抛） | pytest tests/tap_tx_window_blocks → 29 passed（close join/幂等/join 超时注记/错误槽重抛）；调用点 tap_tx_window_blocks.py:99（execute_gb42590_protocol.py:818 经 close） | 555e4ff |
 | run_leakage_calibration | B62 | stub 10-19 | scaffold 占位（pytest 收集 9 skipped）；桩 unimplemented:fn:run_leakage_calibration | 05ae7f9 |
 | _capture_leakage_phase | B62 | stub 10-19 | scaffold 占位（pytest 收集 9 skipped）；桩 unimplemented:fn:_capture_leakage_phase | 05ae7f9 |
 | _compute_coupling_db | B62 | stub 10-19 | scaffold 占位（pytest 收集 9 skipped）；桩 unimplemented:fn:_compute_coupling_db | 05ae7f9 |
