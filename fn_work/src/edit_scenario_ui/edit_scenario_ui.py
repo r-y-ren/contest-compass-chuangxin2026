@@ -163,6 +163,7 @@ window.__EDITOR_CARDS__ = __CARDS_JSON__;
   // （前端第一道防线）；loadedText 用于清目标时判断 textarea 是否仍是原文副本。
   var loadedTarget = '';
   var loadedText = '';
+  var loadSeq = 0;  // R103 门禁：载入请求代次（防乱序/切换目标后旧响应回写）
 
   // ---- 消息与错误清单（逐条上屏，textContent 防 XSS；不吞错） ----
   function setStatus(text, ok) {
@@ -210,11 +211,13 @@ window.__EDITOR_CARDS__ = __CARDS_JSON__;
   // GET /api/scenarios/{name} → textarea 原文 + 切 YAML 模式 + 记录 loadedTarget。
   // 失败逐条上屏且不保留 loadedTarget（表单保存随后会被「原文未载入」拦下）。
   function _load_scenario_into_editor(name) {
+    var seq = ++loadSeq;
     return fetch('/api/scenarios/' + encodeURIComponent(name))
       .then(function (resp) {
         return resp.text().then(function (raw) {
           var body = null;
           try { body = JSON.parse(raw); } catch (e) { body = null; }
+          if (seq !== loadSeq || targetSel.value !== name) { return false; }  // 过期响应丢弃
           if (!resp.ok) {
             showErrors(errorLinesFromBody(body, '载入场景原文失败: HTTP ' + resp.status));
             setStatus('场景原文载入失败（' + name + '）——未切换模式', false);
@@ -222,6 +225,7 @@ window.__EDITOR_CARDS__ = __CARDS_JSON__;
             loadedText = '';
             return false;
           }
+          if (seq !== loadSeq || targetSel.value !== name) { return false; }  // 过期响应丢弃
           if (!body || typeof body.content !== 'string') {
             showErrors(['载入场景原文失败：响应缺少 content 文本']);
             setStatus('场景原文载入失败（' + name + '）——响应形状不符', false);
@@ -238,6 +242,7 @@ window.__EDITOR_CARDS__ = __CARDS_JSON__;
         });
       })
       .catch(function (err) {
+        if (seq !== loadSeq || targetSel.value !== name) { return false; }  // 过期请求丢弃
         showErrors(['载入场景原文失败（网络/服务不可达）: ' + err.message]);
         setStatus('场景原文载入失败（' + name + '）——请求未完成', false);
         loadedTarget = '';
@@ -258,8 +263,10 @@ window.__EDITOR_CARDS__ = __CARDS_JSON__;
       setStatus('未选目标——表单模式将新建场景', true);
       return;
     }
+    loadSeq++;  // 切换目标即作废在途载入
     loadedTarget = '';
     loadedText = '';
+    $('editor-yaml').value = '';  // 防旧目标原文残留被误存到新目标
     _load_scenario_into_editor(next);
   });
   $('editor-btn-mode-form').addEventListener('click', function () { setMode('form'); });
@@ -388,7 +395,7 @@ window.__EDITOR_CARDS__ = __CARDS_JSON__;
   // ---- 三操作接线既有 CRUD：POST /api/scenarios、PUT /{name}、DELETE /{name} ----
   function save(content, target) {
     var req;
-    if (target) {  // 编辑：PUT 覆写（upsert 语义）
+    if (target) {  // 编辑：PUT 覆写既有场景；不存在 404，新建走 POST
       req = fetch('/api/scenarios/' + encodeURIComponent(target), {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
@@ -426,12 +433,12 @@ window.__EDITOR_CARDS__ = __CARDS_JSON__;
   function saveFromForm() {
     var target = targetSel.value;
     if (!target && !requireNewName()) { return; }
-    // R103 前端第一道防线：目标已选但原文尚未载入（加载中/失败）→表单保存一律拒绝。
-    // 表单只能新建（或表达已载入原文的子集，丢字段由服务端守卫 400 兜底）。
-    if (target && loadedTarget !== target) {
-      showErrors(['[target] 已选目标场景「' + target + '」但尚未载入原文——表单保存已阻止；'
-        + '请重新选择目标载入原文，或改用 YAML 模式（表单模式仅用于新建）']);
-      setStatus('表单模式已阻止保存（目标原文未载入）', false);
+    // R103 门禁：表单模式只用于新建——已选目标（无论原文是否载入）一律拒绝，
+    // 避免表单默认值静默覆盖既有场景未表达字段（门禁 I1/C1）。
+    if (target) {
+      showErrors(['[target] 已选目标场景「' + target + '」——表单模式仅用于新建；'
+        + '编辑既有场景请用 YAML 模式（已载入原文）保存']);
+      setStatus('表单模式已阻止保存（表单仅用于新建）', false);
       return;
     }
     if (countBands($('editor-yaml').value) > 1) {  // B24 N2：多频段丢带防护
@@ -444,6 +451,13 @@ window.__EDITOR_CARDS__ = __CARDS_JSON__;
   function saveFromYaml() {
     var target = targetSel.value;
     if (!target && !requireNewName()) { return; }
+    // R103 门禁：目标与已载入原文必须一致（防载入失败/乱序/切换后旧文误存）。
+    if (target && loadedTarget !== target) {
+      showErrors(['[target] 当前目标「' + target + '」的原文未载入或已过期——'
+        + '请重新选择目标载入原文后再保存（防止把其他场景内容写入本目标）']);
+      setStatus('YAML 保存已阻止（目标原文未载入/已过期）', false);
+      return;
+    }
     var text = $('editor-yaml').value;
     if (!text.trim()) { showErrors(['[content] YAML 文本为空——请粘贴场景全文后再保存']); return; }
     save(text, target);

@@ -187,11 +187,10 @@ def test_scenario_editor_form_save_blocked_when_target_not_loaded():
     countBands/save 阻止并上屏提示；新建（无目标）不受影响。"""
     block = edit_scenario_ui([])
     form_save = block.split("function saveFromForm", 1)[1].split("function ", 1)[0]
-    unloaded = form_save.index("loadedTarget !== target")
+    # 门禁 I1：表单模式只用于新建——已选目标一律拒绝（无论原文是否载入）。
+    target_guard = form_save.index("if (target) {")
+    assert target_guard < form_save.index("countBands")
+    assert target_guard < form_save.index("save(formToYaml(), target)")
     assert "表单模式仅用于新建" in form_save
-    assert unloaded < form_save.index("countBands")
-    assert unloaded < form_save.index("save(formToYaml(), target)")
-    assert "表单模式已阻止保存（目标原文未载入）" in form_save
-    # 无目标（新建）分支：loadedTarget 检查以 target 为前置——target 空不触发。
-    assert "if (target && loadedTarget !== target)" in form_save
+    assert "表单模式已阻止保存（表单仅用于新建）" in form_save
     assert "表单模式仅能表达单一频段" in block  # 既有表单提示保留

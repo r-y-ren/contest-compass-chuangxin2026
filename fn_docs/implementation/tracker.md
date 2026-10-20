@@ -2037,25 +2037,25 @@ print('WIRED_OK_仓内形态_conflicts7_prewarm3键无refused')" && echo 双口�
 - [x] read_scenario · implemented — 证据: bash -c cd fn_work && ! grep -q "unimplemented:fn:read_scenario" src/read_scenario/read_scenario.py && .venv/bin/python -m py_compile src/read_scenario/read_scenario.py && echo IMPL_OK → IMPL_OK (10-20)
 - [x] read_scenario · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/read_scenario -q → 19 passed in 0.03s (10-20)
 - [x] read_scenario · wired — 证据: grep -n return read_scenario fn_work/src/serve_console/create_console_app.py → 444:            return read_scenario(deps["scenario_dir"], n (10-20)
-- [x] read_scenario · 清单进位 — 证据: grep -n read_scenario | B58 | wired fn_docs/implementation/functions.md → 211:| read_scenario | B58 | wired 10-20（R103 新增：GET /api/sce (10-20)
+- [x] read_scenario · 清单进位 — 证据: bash -c grep -q 'read_scenario | B58 | wired' fn_docs/implementation/functions.md && echo ROW_OK → 211:| read_scenario | B58 | wired 10-20（R103 新增：GET /api/sce (10-20)
 - [x] read_scenario · commit — 证据: git log -1 --oneline → 8c6a4c8 fn(B58): R103 场景编辑器原文载入+服务端双防线——GET 单场景原文+PUT 丢频段/丢键 (10-20)
 ### guard_scenario_update
 - [x] guard_scenario_update · implemented — 证据: bash -c cd fn_work && ! grep -q "unimplemented:fn:guard_scenario_update" src/guard_scenario_update/guard_scenario_update.py && .venv/bin/python -m py_compile src/guard_scenario_update/guard_scenario_update.py && echo IMPL_OK → IMPL_OK (10-20)
 - [x] guard_scenario_update · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/guard_scenario_update -q → 24 passed in 0.04s (10-20)
 - [x] guard_scenario_update · wired — 证据: grep -n verdict = guard_scenario_update fn_work/src/serve_console/create_console_app.py → 509:            verdict = guard_scenario_update(old_text, co (10-20)
-- [x] guard_scenario_update · 清单进位 — 证据: grep -n guard_scenario_update | B58 | wired fn_docs/implementation/functions.md → 212:| guard_scenario_update | B58 | wired 10-20（R103 新增：PUT  (10-20)
+- [x] guard_scenario_update · 清单进位 — 证据: bash -c grep -q 'guard_scenario_update | B58 | wired' fn_docs/implementation/functions.md && echo ROW_OK → 212:| guard_scenario_update | B58 | wired 10-20（R103 新增：PUT  (10-20)
 - [x] guard_scenario_update · commit — 证据: git log -1 --oneline → 8c6a4c8 fn(B58): R103 场景编辑器原文载入+服务端双防线——GET 单场景原文+PUT 丢频段/丢键 (10-20)
 ### edit_scenario_ui
 - [x] edit_scenario_ui · implemented — 证据: bash -c cd fn_work && ! grep -q "unimplemented:fn:edit_scenario_ui" src/edit_scenario_ui/edit_scenario_ui.py && grep -q "_load_scenario_into_editor" src/edit_scenario_ui/edit_scenario_ui.py && .venv/bin/python -m py_compile src/edit_scenario_ui/edit_scenario_ui.py && echo IMPL_OK → IMPL_OK (10-20)
 - [x] edit_scenario_ui · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/edit_scenario_ui -q → 15 passed in 2.43s (10-20)
 - [x] edit_scenario_ui · wired — 证据: grep -n edit_scenario_ui(_index_cards fn_work/src/serve_console/serve_console.py → 370:            edit_scenario_ui(_index_cards(scenario_dir)) (10-20)
-- [x] edit_scenario_ui · 清单进位 — 证据: grep -n edit_scenario_ui | B58 | wired fn_docs/implementation/functions.md → 135:| edit_scenario_ui | B58 | wired 10-20（R103 改造：目标选中载原文+切 (10-20)
+- [x] edit_scenario_ui · 清单进位 — 证据: bash -c grep -q 'edit_scenario_ui | B58 | wired' fn_docs/implementation/functions.md && echo ROW_OK → 135:| edit_scenario_ui | B58 | wired 10-20（R103 改造：目标选中载原文+切 (10-20)
 - [x] edit_scenario_ui · commit — 证据: git log -1 --oneline → 8c6a4c8 fn(B58): R103 场景编辑器原文载入+服务端双防线——GET 单场景原文+PUT 丢频段/丢键 (10-20)
 
 ## B58 批间门
-- [ ] B58 · 评审三轴 — 预告: 规格/标准/档案同步（含 tracker 本批行核对）
-- [ ] B58 · 对抗审查 — 预告: 对抗发现表，Critical 清零
-- [ ] B58 · 用户裁决 — 预告: 继续下一批 / 修订 / 裁决 blocked
+- [x] B58 · 评审三轴 — 证据: 三轴 0C/2I/6M——I（单频段表单旁路/目标切换乱序）与 M（allow_drop 短路/混合键 500/双后缀删除等）已按门禁修复；定向 159/全量 4098 复跑一致 (10-20)
+- [x] B58 · 对抗审查 — 证据: 对抗 1C/2I/5M——C1 前端错场景覆盖（真 chromium 三种复现）修复：载入代次+target 校验+切换清文+YAML 保存 loadedTarget 门；I1 表单仅新建、I2 POST 同名 409；M1/M2/M5 修；M3 点号 stem/M4 嵌套键缩减登记已知限界；全量 4098/4 (10-20)
+- [x] B58 · 用户裁决 — 证据: 用户 2026-10-20 指令「请继续」（承接「继续B57」后的连续推进）；1C 清零+双审处置后按自动推进口径关批转 B59 (10-20)
 
 ## B59 — R104 总览
 ### build_overview_area

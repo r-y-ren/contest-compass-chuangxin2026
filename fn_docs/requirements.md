@@ -670,6 +670,7 @@
 - 验收：TestClient：GET 单场景返回原文；PUT 丢频段/丢键 → 400 且列键；`allow_drop=true` 放行；Playwright：多频段目标选中后表单保存被阻止、单频段编辑保留原 `power_dbm`/`fs`/`bands`/`record` 等字段；新建路径仍可用。
 - 边界：`.yml`/`.yaml` 双后缀；并发写；`allow_drop` 仅显式；原文件缺失/损坏如实报错。
 - 实施注记（2026-10-20，B58）：①GET 选型 JSON `{'name','content'}`（非 text/plain，前端与既有 CRUD 同口径最简消费），content UTF-8+newline='' 原文逐字；`.yaml` 优先、`.yml` 次之。②PUT 旧文缺失→404（R103 起不再 upsert，新建仍走 POST）；`.yml` 原文件覆写；DELETE 同步双后缀（小随修）。③allow_drop 仅显式真值：query true/1/yes/on 或 body 布尔 true 任一放行；false/缺省/非法字面量不放行，body 非布尔 400 指错。④守卫丢失明细=「丢失频段 N 个: [...]」+「丢失顶层键 N 个: [...]」；频段按结构等价多重集比较（同数量换带也拒）；bands 不重复计入键清单。⑤并发写如实登记：直写无锁、守卫读旧与写盘间有 TOCTOU 窗，并发 PUT 最后完成者生效（本批不加锁）。⑥测试：read 19+guard 24+serve_console 新增 12+编辑器 11 单测/4 e2e（chromium 真起）；全量 4092 passed/4 skipped（基线 4032/6，净增 60 passed、2 skipped 转真值）。
+- 实施注记（2026-10-20，B58 门禁补强）：①前端目标一致性——载入请求代次 + 应用前校验当前 target，切换目标即清 textarea/作废在途响应；YAML 保存要求 loadedTarget===target（载入失败/乱序/切换后一律阻止）；表单模式对已选目标整体拒绝（仅新建），杜绝默认值静默覆盖（门禁 C1/I1）。②POST 同名→409（新建路径不得绕过 PUT 守卫，门禁 I2）。③守卫非 str 顶层键 sorted 受控 400（M1）；allow_drop query/body 两路都校验（M5）；DELETE 双后缀一并清除（M2）。**已知限界（如实登记）**：`a.b.yaml` 点号 stem 存量文件可列卡但 GET/PUT/DELETE 400（名消毒口径）；守卫只比顶层键集/频段多重集，嵌套子键/元素缩减不拦（如 components 置空、distances 截短）——字面 R103「键集」口径，需要时用 allow_drop 显式放行或后续批扩展。
 - 范围外：把任意 YAML 反解析成完整表单（复杂场景仍用 YAML）。
 - 对应清单：无新条目。
 

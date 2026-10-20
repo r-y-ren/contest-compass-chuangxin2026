@@ -471,6 +471,15 @@ def create_console_app(deps: dict) -> "FastAPI":
             )
         name = _validate_scenario_name(body.get("name"))
         content = _check_scenario_content(body.get("content"))
+        # R103 门禁 I2：POST 是新建路径——同名已存在时拒绝（409），
+        # 否则可绕过 PUT 守卫静默覆盖既有场景的未表达字段。
+        if _resolve_scenario_path(deps["scenario_dir"], name) is not None:
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    f"场景已存在: {name}（新建请换名；覆盖既有场景请走编辑/PUT 守卫）"
+                ),
+            )
         path = _write_scenario(deps, name, content)
         return JSONResponse(
             status_code=201, content={"saved": True, "name": name, "path": path}
@@ -496,7 +505,10 @@ def create_console_app(deps: dict) -> "FastAPI":
         content = _check_scenario_content(body.get("content"))
         # allow_drop 仅显式真值放行：query 与 body 任一显式 true 即放行（缺省 False；
         # 非法字面量/非布尔 400 指错，绝不按 Python 真值宽松猜测）。
-        allow_drop_flag = _allow_drop_from_query(allow_drop) or _allow_drop_from_body(body)
+        # 两路都解析校验（短路会让 query=true 掩盖 body 非法值——门禁 M5）。
+        query_allow_drop = _allow_drop_from_query(allow_drop)
+        body_allow_drop = _allow_drop_from_body(body)
+        allow_drop_flag = query_allow_drop or body_allow_drop
 
         old_path = _resolve_scenario_path(deps["scenario_dir"], name)
         if old_path is None:
@@ -525,7 +537,11 @@ def create_console_app(deps: dict) -> "FastAPI":
         if path is None:
             raise HTTPException(status_code=404, detail=f"场景不存在: {name}")
         try:
-            os.remove(path)
+            # R103 门禁 M2：双后缀并存时一并删除（否则删后同名仍可读/仍占卡）。
+            for suffix in _SCENARIO_SUFFIXES:
+                candidate = os.path.join(deps["scenario_dir"], name + suffix)
+                if os.path.isfile(candidate):
+                    os.remove(candidate)
         except OSError as exc:
             raise AppError(
                 f"场景删除失败（scenario_dir 不可写）: {exc}", field="scenario_dir"

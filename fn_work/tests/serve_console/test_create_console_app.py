@@ -908,3 +908,79 @@ def test_post_stop_broadcasts_emergency_stopped_frame(tmp_path):
     assert any(
         f.get("type") == "emergency_stopped" for f in app.state.hub["history"]
     )  # 帧入广播历史（断线重连补画素材）
+
+
+# ---- B58 门禁补强（C1/I2/M1/M2/M5） ----
+
+
+@needs_fastapi
+def test_post_scenario_same_name_conflict_409(tmp_path):
+    """I2：POST 新建路径不得覆盖既有场景（409，既有内容原样）。"""
+    sdir = tmp_path / "scenarios"
+    sdir.mkdir()
+    target = sdir / "exists.yaml"
+    target.write_text(_RICH_SCENARIO_YAML, encoding="utf-8")
+    app = create_console_app(_base_deps(tmp_path))
+    with TestClient(app) as client:
+        resp = client.post(
+            "/api/scenarios",
+            json={"name": "exists", "content": _VALID_SCENARIO_YAML},
+        )
+    assert resp.status_code == 409
+    assert "已存在" in resp.text
+    assert target.read_text(encoding="utf-8") == _RICH_SCENARIO_YAML
+
+
+@needs_fastapi
+def test_put_scenario_mixed_key_types_returns_400_not_500(tmp_path):
+    """M1：旧文顶层混有非 str 键→受控 400，不得 TypeError 500。"""
+    sdir = tmp_path / "scenarios"
+    sdir.mkdir()
+    target = sdir / "mixed.yaml"
+    target.write_text(
+        "1: x\nstyle: tone\nfs: 1.0e6\npower_dbm: -20\n", encoding="utf-8"
+    )
+    before = target.read_text(encoding="utf-8")
+    app = create_console_app(_base_deps(tmp_path))
+    with TestClient(app) as client:
+        resp = client.put(
+            "/api/scenarios/mixed", json={"content": _VALID_SCENARIO_YAML}
+        )
+    assert resp.status_code == 400
+    assert target.read_text(encoding="utf-8") == before
+
+
+@needs_fastapi
+def test_put_scenario_allow_drop_query_true_still_validates_body(tmp_path):
+    """M5：query true 不得短路 body 非法值的校验（仍 400）。"""
+    sdir = tmp_path / "scenarios"
+    sdir.mkdir()
+    target = sdir / "rich.yaml"
+    target.write_text(_RICH_SCENARIO_YAML, encoding="utf-8")
+    before = target.read_text(encoding="utf-8")
+    app = create_console_app(_base_deps(tmp_path))
+    with TestClient(app) as client:
+        resp = client.put(
+            "/api/scenarios/rich?allow_drop=true",
+            json={"content": _VALID_SCENARIO_YAML, "allow_drop": "maybe"},
+        )
+    assert resp.status_code == 400
+    assert resp.json()["detail"]["field"] == "allow_drop"
+    assert target.read_text(encoding="utf-8") == before
+
+
+@needs_fastapi
+def test_delete_scenario_removes_both_suffixes(tmp_path):
+    """M2：双后缀并存时一并删除，删后 GET 404（不再读到 .yml 残件）。"""
+    sdir = tmp_path / "scenarios"
+    sdir.mkdir()
+    (sdir / "both.yaml").write_text(_VALID_SCENARIO_YAML, encoding="utf-8")
+    (sdir / "both.yml").write_text(_VALID_SCENARIO_YAML, encoding="utf-8")
+    app = create_console_app(_base_deps(tmp_path))
+    with TestClient(app) as client:
+        deleted = client.delete("/api/scenarios/both")
+        assert deleted.status_code == 200
+        gone = client.get("/api/scenarios/both")
+        assert gone.status_code == 404
+    assert not (sdir / "both.yaml").exists()
+    assert not (sdir / "both.yml").exists()

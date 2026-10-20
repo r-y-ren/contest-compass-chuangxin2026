@@ -20,6 +20,7 @@ tests/localize_console_assets/test_console_pages_e2e.py：线程内 uvicorn
 """
 import socket
 import threading
+import json
 import time
 
 import pytest
@@ -280,7 +281,7 @@ def test_scenario_editor_e2e_multiband_target_form_save_blocked(console_server, 
     page.click("#editor-btn-form-save")
     page.wait_for_selector("#editor-errors li", timeout=5_000)
     items = page.locator("#editor-errors li").all_text_contents()
-    assert any("多频段" in item for item in items)
+    assert any("表单模式仅用于新建" in item for item in items)
     assert "已阻止保存" in page.locator("#editor-status").text_content()
     assert (sdir / "multi_band.yaml").read_text(encoding="utf-8") == before
     assert errors == []
@@ -347,10 +348,78 @@ def test_scenario_editor_e2e_target_load_failure_blocks_form_save(
     page.click("#editor-btn-mode-form")
     page.click("#editor-btn-form-save")
     page.wait_for_function(
-        "document.getElementById('editor-status').textContent.includes('目标原文未载入')",
+        "document.getElementById('editor-status').textContent.includes('表单仅用于新建')",
         timeout=5_000,
     )
     items = page.locator("#editor-errors li").all_text_contents()
-    assert any("尚未载入原文" in item for item in items)
+    assert any("表单模式仅用于新建" in item for item in items)
+    assert (sdir / "record_one.yaml").read_text(encoding="utf-8") == before
+    assert errors == []
+
+
+@needs_e2e
+def test_scenario_editor_e2e_stale_load_cannot_overwrite_other_target(
+    console_server, editor_page
+):
+    """B58 门禁 C1：慢响应乱序/切换目标后旧文不得写入新目标。"""
+    page, errors = editor_page
+    base = console_server["base"]
+    sdir = console_server["sdir"]
+    record_before = (sdir / "record_one.yaml").read_text(encoding="utf-8")
+    seed_text = (sdir / "seed_tone.yaml").read_text(encoding="utf-8")
+
+    def _slow_seed(route):
+        time.sleep(0.6)
+        route.fulfill(
+            status=200,
+            content_type="application/json",
+            body=json.dumps({"name": "seed_tone", "content": seed_text}),
+        )
+
+    page.route("**/api/scenarios/seed_tone", _slow_seed)
+    page.goto(f"{base}/pages/index", wait_until="load", timeout=10_000)
+    page.select_option("#editor-target", "seed_tone")
+    page.select_option("#editor-target", "record_one")  # 慢响应在途时切换
+    page.wait_for_function(
+        "document.getElementById('editor-status').textContent.includes('record_one')",
+        timeout=10_000,
+    )
+    page.wait_for_timeout(900)  # 等慢响应返回（应被代次校验丢弃）
+    textarea = page.input_value("#editor-yaml")
+    assert textarea == record_before
+    page.click("#editor-btn-yaml-save")
+    page.wait_for_function(
+        "document.getElementById('editor-status').textContent.includes('已保存')",
+        timeout=5_000,
+    )
+    assert (sdir / "record_one.yaml").read_text(encoding="utf-8") == record_before
+    assert errors == []
+
+
+@needs_e2e
+def test_scenario_editor_e2e_load_failure_also_blocks_yaml_save(
+    console_server, editor_page
+):
+    """B58 门禁 C1：载入失败后 YAML 保存也必须被阻止（不得把旧文写到当前目标）。"""
+    page, errors = editor_page
+    base = console_server["base"]
+    sdir = console_server["sdir"]
+    before = (sdir / "record_one.yaml").read_text(encoding="utf-8")
+
+    page.route(
+        "**/api/scenarios/record_one",
+        lambda route: route.fulfill(
+            status=500, content_type="application/json", body='{"detail": "x"}'
+        ),
+    )
+    page.goto(f"{base}/pages/index", wait_until="load", timeout=10_000)
+    page.select_option("#editor-target", "record_one")
+    page.wait_for_selector("#editor-errors li", timeout=5_000)
+    page.click("#editor-btn-mode-yaml")  # 载入失败留在表单模式；切 YAML 再试保存
+    page.click("#editor-btn-yaml-save")
+    page.wait_for_function(
+        "document.getElementById('editor-status').textContent.includes('YAML 保存已阻止')",
+        timeout=5_000,
+    )
     assert (sdir / "record_one.yaml").read_text(encoding="utf-8") == before
     assert errors == []

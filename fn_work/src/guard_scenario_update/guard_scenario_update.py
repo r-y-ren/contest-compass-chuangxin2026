@@ -115,7 +115,9 @@ def guard_scenario_update(old_text, new_text, allow_drop=False):
     )
     # bands 独立成项（丢失全部频段由 dropped_bands 报告），其余顶层键全量对账——
     # 表单不认识的任何键（components/record/声明块等）都不允许被表单保存静默抹掉。
-    dropped_keys = sorted(key for key in old if key != "bands" and key not in new)
+    dropped_keys = sorted(
+        (key for key in old if key != "bands" and key not in new), key=str
+    )
 
     return {
         "ok": bool(allow_drop) or not (dropped_bands or dropped_keys),

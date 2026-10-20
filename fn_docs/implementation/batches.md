@@ -3,8 +3,7 @@
 
 | 批次 | 函数/任务清单 | 验收点 | 注 |
 |---|---|---|---|
-| ▶ B58 | R103 编辑器：read_scenario, guard_scenario_update, edit_scenario_ui(+JS _load_scenario_into_editor) | 多频段目标表单保存被阻；单频段编辑保留 power_dbm/fs/bands/record；PUT 丢带/丢键 400 列明细；allow_drop 仅显式放行；GET 原文 .yaml/.yml 双后缀 | 含 JS 叶子；实施完成 10-20（定向 153 passed；全量 4092/4，基线 4032/6）；待批间门 |
-| B59 | R104 总览：build_overview_area, _render_backend_block, _render_clock_block, _render_ledger_block, _render_recent_runs_block, get_status_backend, get_status_clock | 四块非空且数字一致；无设备 unavailable | 7 函数 |
+| ▶ B59 | R104 总览：build_overview_area, _render_backend_block, _render_clock_block, _render_ledger_block, _render_recent_runs_block, get_status_backend, get_status_clock | 四块非空且数字一致；无设备 unavailable | 7 函数；B58 已关批（history 10-20 行） |
 | B60 | R110+R111 控制台数据：render_console_pages(+JS _refresh_scenario_cards), browse_dataset_library, _filter_replayable_cards, _mark_legacy_recording | 新建后运行页出现；数据页只列可回放+计数 | 含 JS 叶子 |
 | B61 | R98 并发交窗：tap_tx_window_blocks, _start_b210_capture_thread, _stop_capture_thread, _make_tick_dwell_cb, normalize_monitor_block | 真机窗内行>0+每档≤1.2×dwell；sim 零回归；急停 join≤1s | 真机验收 |
 | B62 | R99+R100+R101 标定与键集：run_leakage_calibration, _capture_leakage_phase, _compute_coupling_db, _write_leakage_table, view_calibration_status, _describe_empty_gain_status, run_power_ladder | 自漏表≥3 点（用户现场跑）；键集逐形态钉住；口径如实 | 含用户实测 |
@@ -141,3 +140,4 @@
 | 10-20 | B54 四轮对抗修复+收敛关批（用户裁决「收敛关批，转 B56」） | C4-1~8/T-01~04 全修（ASCII 可见归一/跨行跨列值-单位/嵌套列表/分数与罗马数字/尖括号数值/HTML 顺序栈+注释脚本假闭合/原始 HTML 整体 unverifiable/数据 token 原文直扫/同义结构标记+全局兜底/实体转义算符）；四份攻击脚本零 pass；定向 246 绿；长尾异形登记已知限界（同 N-05/N-06）；B54 关批 | 四轮证实解析长尾不可穷尽，真实威胁自 B″ 首轮未复发 |
 | 10-20 | B56 门双审 PASS+收口 | 三轴 0C/0I/3M（M-1 shared 真锚仅 mkdir 可接受/M-2 build_report 急切求值→已修惰性/M-3 docstring→已修）；对抗 0C/0I/3M（AT-1c repo_root 相对 str 文档化边界/AT-2a out_path 显式路径遍历=**存量问题转 R-登记（随 B63 train_classifier 批处置）**/AT-2c 只读 checkout 列表 PermissionError 部署边沿）；「定向 262」经三轴复现（tests/shared 全目录 147+14+15+17+69）；M-2/M-3 修复后 build_report 69 绿；B56 关批转 B57 | 双审 0 Critical；M-2/M-3 当批清掉，AT-2a 登记不在本批扩面 |
 | 10-20 | B57 门双审 PASS+收口 | 三轴 0C/4I/2M（4I=函数表计数笔误 29→31/113→129/36→21 已勘正；M-1 requirements 注记载体措辞已改；M-2 serve_console 陈旧示例注释已改）；对抗 0C/0I/1M PASS（F1=distance 档 KPI/事件 attenuation.target_db 恒 None——**存量跨批问题（B56 前即在）转 B63 登记**；叠加恰一次/值域双防/急停退化/replay 假形态全部防御实证；判据不被基线顶死 --demo exit 1 复现）；全量 4032/6 复核一致；B57 关批转 B58 | 双审 0 Critical；计数勘正与注释当批清掉 |
+| 10-20 | B58 门双审处置（三轴 0C/2I/6M+对抗 1C/2I/5M） | **C1 前端目标一致性**：载入请求代次+应用前校验 target、切换目标清 textarea/作废在途；YAML 保存要求 loadedTarget===target（载入失败/乱序/切换后阻止）——真 chromium 乱序与失败复现转拦截；**I1 表单旁路**：已选目标一律禁表单保存（仅新建）；**I2 POST 同名**→409（新建路径不得绕守卫）；M1 混合键 400/M2 双后缀同删/M5 allow_drop 两路校验已修；M3 点号 stem/M4 嵌套键缩减登记已知限界；F-06 tracker 证据命令加引号/F-07 注释/F-08 责任文档措辞已改。定向 159 绿+全量 4098 passed/4 skipped（+6 门禁用例）；B58 关批转 B59 | 双审 1C 清零后过门；M3/M4 如实登记不扩批 |
