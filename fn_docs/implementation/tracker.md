@@ -1979,53 +1979,53 @@ print('WIRED_OK_仓内形态_conflicts7_prewarm3键无refused')" && echo 双口�
 
 ## B57 — R108+R109 衰减与距离
 ### execute_scenario
-- [ ] execute_scenario · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
-- [ ] execute_scenario · tested — 预告: 正负行为用例绿，预期 pytest passed
-- [ ] execute_scenario · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
-- [ ] execute_scenario · 清单进位 — 预告: functions.md 状态行改后读回
-- [ ] execute_scenario · commit — 预告: fn(execute_scenario): wired 含四文档变更
+- [x] execute_scenario · implemented — 证据: bash -c grep -c distance_step_insufficient fn_work/src/run_demo/execute_scenario.py → 7 (10-20)
+- [x] execute_scenario · tested — 证据: bash -c cd fn_work && PYTHONPATH=fn_work .venv/bin/python -m pytest tests/run_demo/test_execute_scenario.py -q → 31 passed in 0.19s (10-20)
+- [x] execute_scenario · wired — 证据: bash -c grep -c 'execute_scenario(ctx, scenario)' fn_work/src/run_demo/run_demo.py → 1 (10-20)
+- [x] execute_scenario · 清单进位 — 证据: bash -c grep -c '| execute_scenario | B57 | wired' fn_docs/implementation/functions.md → 1 (10-20)
+- [x] execute_scenario · commit — 证据: bash -c git log -1 --format=%s | grep -qF B57 && echo C_execute_scenario && git log --format=%h -1 → 4bc19ff (10-20)
 ### _run_distance
-- [ ] _run_distance · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
-- [ ] _run_distance · tested — 预告: 正负行为用例绿，预期 pytest passed
-- [ ] _run_distance · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
-- [ ] _run_distance · 清单进位 — 预告: functions.md 状态行改后读回
-- [ ] _run_distance · commit — 预告: fn(_run_distance): wired 含四文档变更
+- [x] _run_distance · implemented — 证据: bash -c grep -c 'sim_reopen' fn_work/src/run_demo/execute_scenario.py → 3 (10-20)
+- [x] _run_distance · tested — 证据: bash -c cd fn_work && PYTHONPATH=fn_work .venv/bin/python -m pytest tests/run_demo/test_execute_scenario.py -k r108 -q → 3 passed, 28 deselected in 0.09s (10-20)
+- [x] _run_distance · wired — 证据: bash -c grep -c '"distance": _run_distance' fn_work/src/run_demo/execute_scenario.py → 1 (10-20)
+- [x] _run_distance · 清单进位 — 证据: bash -c grep -c '| _run_distance | B57 | wired' fn_docs/implementation/functions.md → 1 (10-20)
+- [x] _run_distance · commit — 证据: bash -c git log -1 --format=%s | grep -qF B57 && echo C__run_distance && git log --format=%h -1 → 4bc19ff (10-20)
 ### simulate_link_degradation
-- [ ] simulate_link_degradation · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
-- [ ] simulate_link_degradation · tested — 预告: 正负行为用例绿，预期 pytest passed
-- [ ] simulate_link_degradation · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
-- [ ] simulate_link_degradation · 清单进位 — 预告: functions.md 状态行改后读回
-- [ ] simulate_link_degradation · commit — 预告: fn(simulate_link_degradation): wired 含四文档变更
+- [x] simulate_link_degradation · implemented — 证据: bash -c grep -c 'link_budget_from_loss' fn_work/src/simulate_link_degradation/simulate_link_degradation.py → 3 (10-20)
+- [x] simulate_link_degradation · tested — 证据: bash -c cd fn_work && PYTHONPATH=fn_work .venv/bin/python -m pytest tests/simulate_link_degradation -q → 39 passed in 0.03s (10-20)
+- [x] simulate_link_degradation · wired — 证据: bash -c grep -c '_distance_sim_step_events' fn_work/src/run_demo/execute_scenario.py → 2 (10-20)
+- [x] simulate_link_degradation · 清单进位 — 证据: bash -c grep -c '| simulate_link_degradation | B57 | wired' fn_docs/implementation/functions.md → 1 (10-20)
+- [x] simulate_link_degradation · commit — 证据: bash -c git log -1 --format=%s | grep -qF B57 && echo C_simulate && git log --format=%h -1 → 4bc19ff (10-20)
 ### run_demo
-- [ ] run_demo · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
-- [ ] run_demo · tested — 预告: 正负行为用例绿，预期 pytest passed
-- [ ] run_demo · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
-- [ ] run_demo · 清单进位 — 预告: functions.md 状态行改后读回
-- [ ] run_demo · commit — 预告: fn(run_demo): wired 含四文档变更
+- [x] run_demo · implemented — 证据: bash -c grep -c '_apply_fixed_attenuation_baseline' fn_work/src/run_demo/run_demo.py → 3 (10-20)
+- [x] run_demo · tested — 证据: bash -c cd fn_work && PYTHONPATH=fn_work .venv/bin/python -m pytest tests/run_demo -q → 129 passed in 34.10s (10-20)
+- [x] run_demo · wired — 证据: bash -c grep -c 'fixed_atten_db' fn_work/src/run_demo/run_demo.py → 5 (10-20)
+- [x] run_demo · 清单进位 — 证据: bash -c grep -c '| run_demo | B57 | wired' fn_docs/implementation/functions.md → 1 (10-20)
+- [x] run_demo · commit — 证据: bash -c git log -1 --format=%s | grep -qF B57 && echo C_run_demo && git log --format=%h -1 → 4bc19ff (10-20)
 ### _apply_fixed_attenuation_baseline
-- [ ] _apply_fixed_attenuation_baseline · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
-- [ ] _apply_fixed_attenuation_baseline · tested — 预告: 正负行为用例绿，预期 pytest passed
-- [ ] _apply_fixed_attenuation_baseline · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
-- [ ] _apply_fixed_attenuation_baseline · 清单进位 — 预告: functions.md 状态行改后读回
-- [ ] _apply_fixed_attenuation_baseline · commit — 预告: fn(_apply_fixed_attenuation_baseline): wired 含四文档变更
+- [x] _apply_fixed_attenuation_baseline · implemented — 证据: bash -c grep -c 'zero_baseline' fn_work/src/run_demo/run_demo.py → 2 (10-20)
+- [x] _apply_fixed_attenuation_baseline · tested — 证据: bash -c cd fn_work && PYTHONPATH=fn_work .venv/bin/python -m pytest tests/run_demo/test_fixed_attenuation_baseline.py -q → 16 passed in 2.48s (10-20)
+- [x] _apply_fixed_attenuation_baseline · wired — 证据: bash -c grep -c '_apply_fixed_attenuation_baseline(' fn_work/src/run_demo/run_demo.py → 2 (10-20)
+- [x] _apply_fixed_attenuation_baseline · 清单进位 — 证据: bash -c grep -c '| _apply_fixed_attenuation_baseline | B57 | wired' fn_docs/implementation/functions.md → 1 (10-20)
+- [x] _apply_fixed_attenuation_baseline · commit — 证据: bash -c git log -1 --format=%s | grep -qF B57 && echo C_baseline && git log --format=%h -1 → 4bc19ff (10-20)
 ### set_channel_attenuation
-- [ ] set_channel_attenuation · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
-- [ ] set_channel_attenuation · tested — 预告: 正负行为用例绿，预期 pytest passed
-- [ ] set_channel_attenuation · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
-- [ ] set_channel_attenuation · 清单进位 — 预告: functions.md 状态行改后读回
-- [ ] set_channel_attenuation · commit — 预告: fn(set_channel_attenuation): wired 含四文档变更
+- [x] set_channel_attenuation · implemented — 证据: bash -c grep -c 'fixed_atten_db' fn_work/src/set_channel_attenuation/set_channel_attenuation.py → 17 (10-20)
+- [x] set_channel_attenuation · tested — 证据: bash -c cd fn_work && PYTHONPATH=fn_work .venv/bin/python -m pytest tests/set_channel_attenuation -q → 75 passed in 0.06s (10-20)
+- [x] set_channel_attenuation · wired — 证据: bash -c grep -c 'set_channel_attenuation(' fn_work/src/run_power_ladder/run_power_ladder.py → 1 (10-20)
+- [x] set_channel_attenuation · 清单进位 — 证据: bash -c grep -c '| set_channel_attenuation | B57 | wired' fn_docs/implementation/functions.md → 1 (10-20)
+- [x] set_channel_attenuation · commit — 证据: bash -c git log -1 --format=%s | grep -qF B57 && echo C_sca && git log --format=%h -1 → 4bc19ff (10-20)
 ### _dispatch_backend
-- [ ] _dispatch_backend · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
-- [ ] _dispatch_backend · tested — 预告: 正负行为用例绿，预期 pytest passed
-- [ ] _dispatch_backend · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
-- [ ] _dispatch_backend · 清单进位 — 预告: functions.md 状态行改后读回
-- [ ] _dispatch_backend · commit — 预告: fn(_dispatch_backend): wired 含四文档变更
+- [x] _dispatch_backend · implemented — 证据: bash -c grep -c '基线并入口径' fn_work/src/set_channel_attenuation/set_channel_attenuation.py → 1 (10-20)
+- [x] _dispatch_backend · tested — 证据: bash -c cd fn_work && PYTHONPATH=fn_work .venv/bin/python -m pytest -k attenuation_truthful -q → 5 passed, 4033 deselected, 1 warning in 1.88s (10-20)
+- [x] _dispatch_backend · wired — 证据: bash -c grep -c '_dispatch_backend(' fn_work/src/set_channel_attenuation/set_channel_attenuation.py → 2 (10-20)
+- [x] _dispatch_backend · 清单进位 — 证据: bash -c grep -c '| _dispatch_backend | B57 | wired' fn_docs/implementation/functions.md → 1 (10-20)
+- [x] _dispatch_backend · commit — 证据: bash -c git log -1 --format=%s | grep -qF B57 && echo C_dispatch && git log --format=%h -1 → 4bc19ff (10-20)
 ### validate_scenario_schema
-- [ ] validate_scenario_schema · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
-- [ ] validate_scenario_schema · tested — 预告: 正负行为用例绿，预期 pytest passed
-- [ ] validate_scenario_schema · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
-- [ ] validate_scenario_schema · 清单进位 — 预告: functions.md 状态行改后读回
-- [ ] validate_scenario_schema · commit — 预告: fn(validate_scenario_schema): wired 含四文档变更
+- [x] validate_scenario_schema · implemented — 证据: bash -c grep -c 'atten_db' fn_work/src/load_scenario/validate_scenario_schema.py → 5 (10-20)
+- [x] validate_scenario_schema · tested — 证据: bash -c cd fn_work && PYTHONPATH=fn_work .venv/bin/python -m pytest tests/load_scenario -q → 152 passed in 0.08s (10-20)
+- [x] validate_scenario_schema · wired — 证据: bash -c cd fn_work && PYTHONPATH=fn_work .venv/bin/python -m pytest tests/audit_responsibility_alignment -q → 6 passed in 0.03s (10-20)
+- [x] validate_scenario_schema · 清单进位 — 证据: bash -c grep -c '| validate_scenario_schema | B57 | wired' fn_docs/implementation/functions.md → 1 (10-20)
+- [x] validate_scenario_schema · commit — 证据: bash -c git log -1 --format=%s | grep -qF B57 && echo C_schema && git log --format=%h -1 → 4bc19ff (10-20)
 
 ## B57 批间门
 - [ ] B57 · 评审三轴 — 预告: 规格/标准/档案同步（含 tracker 本批行核对）
