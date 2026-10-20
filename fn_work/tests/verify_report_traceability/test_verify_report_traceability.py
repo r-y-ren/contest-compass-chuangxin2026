@@ -1181,6 +1181,41 @@ def test_verify_infinite_freq_unverifiable(tmp_path):
     assert result["passed"] is False
 
 
+def test_verify_nested_html_container_not_closed_early(tmp_path):
+    """同名嵌套容器只闭一层时外层仍隐藏后续内容 → 缺失节 fail。"""
+    _write_run(tmp_path)
+    text = (
+        "# Run Report\n\n<div><div>\n\n"
+        + FAILURE_SECTION_TITLE
+        + "\n\n"
+        + "\n".join(_valid_body())
+        + "\n</div>\n"
+    )
+    path = tmp_path / "report.md"
+    path.write_text(text, encoding="utf-8")
+
+    result = verify_report_traceability(str(path), str(tmp_path))
+
+    assert result["passed"] is False
+
+
+def test_verify_nested_mixed_container_not_closed_early(tmp_path):
+    _write_run(tmp_path)
+    text = (
+        "# Run Report\n\n<div><template>\n\n"
+        + FAILURE_SECTION_TITLE
+        + "\n\n"
+        + "\n".join(_valid_body())
+        + "\n</div>\n"
+    )
+    path = tmp_path / "report.md"
+    path.write_text(text, encoding="utf-8")
+
+    result = verify_report_traceability(str(path), str(tmp_path))
+
+    assert result["passed"] is False
+
+
 def test_verify_div_hidden_across_blank_line_fails(tmp_path):
     """C3-02/S-04：未闭合 <div hidden> 跨空行仍隐藏后续内容 → 缺失节 fail。"""
     _write_run(tmp_path)
@@ -1364,6 +1399,29 @@ def test_verify_three_line_split_header_with_tags_fails(tmp_path):
         "| &#26377;効条目数 |",
         "| 最小 (dB) | 最大 (dB) |",
         "| --- | --- | --- |",
+        "| pulse | -3.0 dB | 99 | -3.0 dB | -3.0 dB |",
+    ]
+    path = _write_report(
+        tmp_path,
+        [NO_FAILURE_NOTE],
+        extra_sections="## 他の\n\n" + "\n".join(lines),
+    )
+
+    result = verify_report_traceability(path, str(tmp_path))
+
+    assert result["passed"] is False
+    assert any("结构可疑" in item["context"] for item in result["mismatches"])
+
+
+def test_verify_four_line_split_header_fails(tmp_path):
+    """C3-05 延伸：4 行拆表头也不得绕过（窗口 2–4 行）。"""
+    _write_run(tmp_path, entries=[])
+    lines = [
+        "| 樣式 |",
+        "| 失效電平中位数 |",
+        "| 有効条目数 |",
+        "| 最小 (dB) | 最大 (dB) |",
+        "| --- | --- | --- | --- |",
         "| pulse | -3.0 dB | 99 | -3.0 dB | -3.0 dB |",
     ]
     path = _write_report(

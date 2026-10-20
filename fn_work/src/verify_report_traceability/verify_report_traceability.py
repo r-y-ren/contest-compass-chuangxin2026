@@ -340,9 +340,9 @@ _HTML_BLOCK_TAGS = (
     "center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|"
     "figure|footer|form|frame|frameset|h1|h2|h3|h4|h5|h6|head|header|hr|html|"
     "iframe|legend|li|link|main|map|marquee|math|menu|menuitem|nav|noframes|"
-    "noscript|object|ol|optgroup|option|p|param|picture|section|slot|source|"
-    "style|summary|svg|table|tbody|td|template|textarea|tfoot|th|thead|title|"
-    "tr|track|ul|video"
+    "noscript|object|ol|optgroup|option|p|param|picture|pre|script|section|"
+    "slot|source|span|style|summary|svg|table|tbody|td|template|textarea|tfoot|"
+    "th|thead|title|tr|track|ul|video"
 )
 _HTML_BLOCK_RE = re.compile(
     rf"^<(?P<tag>{_HTML_BLOCK_TAGS})\b", re.IGNORECASE
@@ -403,6 +403,31 @@ def _fence_marker(line: str):
     return marker, rest
 
 
+def _tag_balance(line: str, tag: str) -> int:
+    """一行内某容器标签的 开-闭 计数（不区分大小写）。"""
+    opens = len(
+        re.findall(rf"<{re.escape(tag)}\b", line, re.IGNORECASE)
+    )
+    closes = len(
+        re.findall(rf"</{re.escape(tag)}\s*>", line, re.IGNORECASE)
+    )
+    return opens - closes
+
+
+def _start_html_stack(line: str, tag: str) -> "dict[str, int] | None":
+    """由起始行构造容器栈（支持同行多开/开闭/嵌套）；空栈=同行闭合→可见。"""
+    tags = {match.group("tag").lower() for match in _INLINE_CONTAINER_RE.finditer(line)}
+    tags.add(tag.lower())
+    stack: dict[str, int] = {}
+    for name in tags:
+        if name in _VOID_TAGS:
+            continue
+        depth = _tag_balance(line, name)
+        if depth > 0:
+            stack[name] = depth
+    return stack or None
+
+
 def _ignored_line_flags(lines: list[str]) -> list[bool]:
     """Markdown 代码/HTML 注释/HTML 块行标记（内容不是可见标题）。
 
@@ -420,7 +445,7 @@ def _ignored_line_flags(lines: list[str]) -> list[bool]:
     flags = [False] * len(lines)
     fence: "tuple[str, int] | None" = None
     in_comment = False
-    html_block: "tuple[str, str | None] | None" = None  # ("container", tag)
+    html_stack: "dict[str, int] | None" = None
     for idx, raw in enumerate(lines):
         stripped = raw.strip()
         html_line = stripped.lstrip(">").strip()
@@ -441,11 +466,21 @@ def _ignored_line_flags(lines: list[str]) -> list[bool]:
                 ):
                     fence = None
             continue
-        if html_block is not None:
+        if html_stack is not None:
             flags[idx] = True
-            _kind, tag = html_block
-            if tag is not None and f"</{tag}>" in stripped.lower():
-                html_block = None
+            for name in list(html_stack):
+                html_stack[name] += _tag_balance(stripped, name)
+                if html_stack[name] <= 0:
+                    del html_stack[name]
+            for match in _INLINE_CONTAINER_RE.finditer(stripped):
+                name = match.group("tag").lower()
+                if name in _VOID_TAGS or name in html_stack:
+                    continue
+                depth = _tag_balance(stripped, name)
+                if depth > 0:
+                    html_stack[name] = depth
+            if not html_stack:
+                html_stack = None
             continue
         if stripped.startswith("<!--"):
             flags[idx] = True
@@ -460,31 +495,31 @@ def _ignored_line_flags(lines: list[str]) -> list[bool]:
             continue
         raw_match = _RAW_HTML_RE.match(html_line)
         if raw_match is not None:
-            flags[idx] = True
-            tag = raw_match.group(1).lower()
-            if f"</{tag}>" not in stripped.lower():
-                html_block = ("container", tag)
+            stack = _start_html_stack(stripped, raw_match.group(1))
+            if stack is not None:
+                flags[idx] = True
+                html_stack = stack
             continue
         inline_raw = _INLINE_RAW_HTML_RE.search(html_line)
         if inline_raw is not None:
-            flags[idx] = True
-            tag = inline_raw.group(1).lower()
-            if f"</{tag}>" not in stripped.lower():
-                html_block = ("container", tag)
+            stack = _start_html_stack(stripped, inline_raw.group(1))
+            if stack is not None:
+                flags[idx] = True
+                html_stack = stack
             continue
         inline_container = _INLINE_CONTAINER_RE.search(html_line)
         if inline_container is not None:
-            flags[idx] = True
             tag = inline_container.group("tag").lower()
             if tag in _VOID_TAGS or html_line.endswith("/>"):
                 continue
-            if f"</{tag}>" not in stripped.lower():
-                html_block = ("container", tag)
+            stack = _start_html_stack(stripped, tag)
+            if stack is not None:
+                flags[idx] = True
+                html_stack = stack
             continue
         block_match = _HTML_BLOCK_RE.match(html_line)
         any_match = _ANY_HTML_TAG_RE.match(html_line)
         if block_match is not None or any_match is not None:
-            flags[idx] = True
             tag = (
                 block_match.group("tag").lower()
                 if block_match is not None
@@ -492,8 +527,10 @@ def _ignored_line_flags(lines: list[str]) -> list[bool]:
             )
             if tag in _VOID_TAGS or html_line.endswith("/>"):
                 continue
-            if f"</{tag}>" not in stripped.lower():
-                html_block = ("container", tag)
+            stack = _start_html_stack(stripped, tag)
+            if stack is not None:
+                flags[idx] = True
+                html_stack = stack
             continue
         if raw.startswith("    ") or raw.startswith("\t"):
             flags[idx] = True
@@ -589,7 +626,7 @@ def _failure_structure_anomalies(
 
     # 拆行表头：标记分处相邻 2–3 行（N-03c/S-01）——窗口拼接后同时命中
     # level/count 且至少一行带表格/引用前缀，即判结构异常。
-    for width in (2, 3):
+    for width in (2, 3, 4):
         for pos in range(len(outside) - width + 1):
             window = outside[pos : pos + width]
             if window[-1][0] - window[0][0] > width + 1:
