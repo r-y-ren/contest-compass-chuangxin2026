@@ -34,10 +34,6 @@ __all__ = [
 _LINE_BREAK_RE = re.compile("[\r\n\v\f\x1c-\x1e\x85\u2028\u2029]")
 
 
-def sanitize_cell(text: str) -> str:
-    """表格/单行单元格消毒：换行族 → ' / '、'|' → '\\|'（注入字段不破坏结构）。"""
-    return _LINE_BREAK_RE.sub(" / ", text).replace("|", "\\|")
-
 #: 失效电平对比节标题（报告与验证器共用的唯一定位锚）。
 FAILURE_SECTION_TITLE = "## 失效电平对比"
 

@@ -9,9 +9,10 @@
   标题改写、重复节 → 全部 passed=False 且点名；
 - 「报告表 vs events 空」「无失效注 vs events 有」双向不一致 → fail；
 - events 文件缺失：无失效注 pass、有表 unverifiable（不诬告）；
-- EMC 段数字整段跳过；静态口径整句精确白名单（近似句不豁免）；
-- 普通回查（events/result.json 同值命中、词界、科学计数、非有限值）；
-- 输入形状错（报告/目录缺失）ValueError。
+- EMC 读数按数据文件回查（不再整段跳过）；静态口径整句精确白名单（近似句不豁免）；
+- 普通回查（events/result.json 同值/同数值命中、词界、科学计数、非有限值）；
+- HTML 实体/标签、Markdown 记号、多组千分位、列表符号、隐藏容器等可见形态；
+- events 缺失/损坏/非法 UTF-8 → unverifiable；输入形状错（报告/目录缺失）ValueError。
 """
 from __future__ import annotations
 
@@ -173,6 +174,44 @@ def test_verify_tampered_section_value_fails_and_names_line(tmp_path, old, new):
     assert result["mismatches"]
     # 被改行上的数字必须点名（value 非 None）。
     assert any(item["value"] is not None for item in result["mismatches"])
+
+
+def test_verify_tampered_median_names_value_and_line(tmp_path):
+    """S-06：中位数篡改用例断言被改值与行号（不只断 passed=False）。"""
+    _write_run(tmp_path)
+    body = _tampered(_valid_body(), "| tone | -4.0 dB", "| tone | -3.0 dB")
+    path = _write_report(tmp_path, body)
+    line_no = next(
+        idx
+        for idx, line in enumerate(Path(path).read_text(encoding="utf-8").split("\n"), 1)
+        if "tone | -3.0 dB" in line
+    )
+
+    result = verify_report_traceability(path, str(tmp_path))
+
+    assert result["passed"] is False
+    assert any(
+        item["value"] == -3.0 and item["line_no"] == line_no
+        for item in result["mismatches"]
+    )
+
+
+def test_verify_tilde_fence_hides_section_fails(tmp_path):
+    """波浪线围栏内的标题同样不是可见节。"""
+    _write_run(tmp_path)
+    text = (
+        "# Run Report\n\n~~~text\n"
+        + FAILURE_SECTION_TITLE
+        + "\n\n"
+        + "\n".join(_valid_body())
+        + "\n~~~\n"
+    )
+    path = tmp_path / "report.md"
+    path.write_text(text, encoding="utf-8")
+
+    result = verify_report_traceability(str(path), str(tmp_path))
+
+    assert result["passed"] is False
 
 
 def test_verify_swapped_rows_fails(tmp_path):
@@ -493,7 +532,8 @@ def test_verify_missing_events_file_with_no_failure_note_unverifiable(tmp_path):
     assert result["passed"] is False
 
 
-def test_verify_malformed_event_lines_skipped(tmp_path):
+def test_verify_malformed_event_lines_unverifiable(tmp_path):
+    """S-03：非空坏行/非 dict 视为事件损坏 → unverifiable（不得跳过放行）。"""
     _write_run(tmp_path)
     with open(tmp_path / "events.jsonl", "a", encoding="utf-8") as handle:
         handle.write("{not json}\n")
@@ -502,7 +542,8 @@ def test_verify_malformed_event_lines_skipped(tmp_path):
 
     result = verify_report_traceability(path, str(tmp_path))
 
-    assert result["passed"] is True
+    assert result["status"] == "unverifiable"
+    assert result["passed"] is False
 
 
 @pytest.mark.parametrize("bad", [float("nan"), float("inf"), float("-inf")])
@@ -723,12 +764,13 @@ def test_verify_ordinary_scientific_notation_equivalent(tmp_path):
     assert result["passed"] is True
 
 
-def test_verify_non_finite_number_mismatch_not_crash(tmp_path):
+def test_verify_non_finite_number_unverifiable_not_crash(tmp_path):
     _write_run(tmp_path)
     path = _write_report(tmp_path, _valid_body(), extra_sections="## 其他\n\n> 异常 1e999 dB")
 
     result = verify_report_traceability(path, str(tmp_path))
 
+    assert result["status"] == "unverifiable"
     assert result["passed"] is False
 
 
@@ -1011,6 +1053,365 @@ def test_verify_data_sign_space_normalized(tmp_path):
     result = verify_report_traceability(path, str(tmp_path))
 
     assert result["passed"] is True
+
+
+# ------------------------------ 三轮复核（C3/S 系列） ------------------------------
+
+
+def test_verify_html_entity_digits_normalized_and_missing_fails(tmp_path):
+    """C3-01：实体数字渲染为 9993、无出处 → fail。"""
+    _write_run(tmp_path)
+    path = _write_report(
+        tmp_path,
+        _valid_body(),
+        extra_sections="## 其他\n\n> 伪造 &#57;&#57;&#57;&#51; dB",
+    )
+
+    result = verify_report_traceability(path, str(tmp_path))
+
+    assert result["passed"] is False
+    assert any(item["value"] == 9993.0 for item in result["mismatches"])
+
+
+def test_verify_html_entity_unit_normalized(tmp_path):
+    _write_run(tmp_path)
+    path = _write_report(
+        tmp_path,
+        _valid_body(),
+        extra_sections="## 其他\n\n> 伪造 9993 d&#66;",
+    )
+
+    result = verify_report_traceability(path, str(tmp_path))
+
+    assert result["passed"] is False
+    assert any(item["value"] == 9993.0 for item in result["mismatches"])
+
+
+def test_verify_inline_tags_inside_digits_joined(tmp_path):
+    """C3-01：行内标签拆分数字（9<span></span>9…）按可见文本 9993 校验。"""
+    _write_run(tmp_path)
+    path = _write_report(
+        tmp_path,
+        _valid_body(),
+        extra_sections="## 其他\n\n> 伪造 9<span></span>9<span></span>9<span></span>3 dB",
+    )
+
+    result = verify_report_traceability(path, str(tmp_path))
+
+    assert result["passed"] is False
+    assert any(item["value"] == 9993.0 for item in result["mismatches"])
+
+
+@pytest.mark.parametrize(
+    "markup",
+    ["9*9*9*3 dB", "9`9`9`3 dB", "9~~9~~9~~3 dB"],
+)
+def test_verify_markdown_markup_digits_not_bypass(tmp_path, markup):
+    """M7–M9：强调/代码/删除线记号不得把 9993 拆成末位数字放行。"""
+    _write_run(tmp_path)
+    path = _write_report(
+        tmp_path, _valid_body(), extra_sections="## 其他\n\n> 伪造 " + markup
+    )
+
+    result = verify_report_traceability(path, str(tmp_path))
+
+    assert result["passed"] is False
+
+
+def test_verify_numeric_multiplication_not_traced(tmp_path):
+    """3*4 dB 是乘式不是读数 → unverifiable（防记号剥离合并成 34）。"""
+    _write_run(tmp_path, extra_events=[{"type": "note", "v": 34}])
+    path = _write_report(
+        tmp_path, _valid_body(), extra_sections="## 其他\n\n> 读数 3*4 dB"
+    )
+
+    result = verify_report_traceability(path, str(tmp_path))
+
+    assert result["status"] == "unverifiable"
+    assert result["passed"] is False
+
+
+@pytest.mark.parametrize("tag", ["script", "style", "pre", "textarea"])
+def test_verify_section_inside_raw_html_block_fails(tmp_path, tag):
+    """原始 HTML 块内的标题不是可见节 → 缺失节 fail。"""
+    _write_run(tmp_path)
+    text = (
+        f"# Run Report\n\n<{tag}>\n"
+        + FAILURE_SECTION_TITLE
+        + "\n\n"
+        + "\n".join(_valid_body())
+        + f"\n</{tag}>\n"
+    )
+    path = tmp_path / "report.md"
+    path.write_text(text, encoding="utf-8")
+
+    result = verify_report_traceability(str(path), str(tmp_path))
+
+    assert result["passed"] is False
+
+
+def test_verify_section_inside_html_comment_fails(tmp_path):
+    _write_run(tmp_path)
+    text = (
+        "# Run Report\n\n<!--\n"
+        + FAILURE_SECTION_TITLE
+        + "\n\n"
+        + "\n".join(_valid_body())
+        + "\n-->\n"
+    )
+    path = tmp_path / "report.md"
+    path.write_text(text, encoding="utf-8")
+
+    result = verify_report_traceability(str(path), str(tmp_path))
+
+    assert result["passed"] is False
+
+
+def test_verify_infinite_freq_unverifiable(tmp_path):
+    entries = [
+        {"step": 1, "style": "tone", "failure_level_db": -5.0, "freq_mhz": float("inf")},
+        {"step": 2, "style": "tone", "failure_level_db": -3.0, "freq_mhz": 2412.5},
+    ]
+    _write_run(tmp_path, entries=entries)
+    path = _write_report(tmp_path, _valid_body(entries))
+
+    result = verify_report_traceability(path, str(tmp_path))
+
+    assert result["status"] == "unverifiable"
+    assert result["passed"] is False
+
+
+def test_verify_div_hidden_across_blank_line_fails(tmp_path):
+    """C3-02/S-04：未闭合 <div hidden> 跨空行仍隐藏后续内容 → 缺失节 fail。"""
+    _write_run(tmp_path)
+    text = (
+        "# Run Report\n\n<div hidden>\n\n"
+        + FAILURE_SECTION_TITLE
+        + "\n\n"
+        + "\n".join(_valid_body())
+        + "\n</div>\n"
+    )
+    path = tmp_path / "report.md"
+    path.write_text(text, encoding="utf-8")
+
+    result = verify_report_traceability(str(path), str(tmp_path))
+
+    assert result["passed"] is False
+
+
+@pytest.mark.parametrize(
+    ("number", "expected"),
+    [
+        ("2,400,000.0", 2400000.0),
+        ("9,150,000.0", 9150000.0),
+        ("1, 234.5", 1234.5),
+        ("1 234.5", 1234.5),
+        ("2_400.0", 2400.0),
+        ("2'400.0", 2400.0),
+    ],
+)
+def test_verify_multi_group_numbers_fully_normalized(tmp_path, number, expected):
+    """C3-03：多组/空格/下划线/撇号千分位不得只校验末段。"""
+    _write_run(tmp_path)
+    path = _write_report(
+        tmp_path,
+        _valid_body(),
+        extra_sections=f"## 其他\n\n> 伪造 {number} dB",
+    )
+
+    result = verify_report_traceability(path, str(tmp_path))
+
+    assert result["passed"] is False
+    assert any(item["value"] == expected for item in result["mismatches"])
+
+
+def test_verify_list_bullet_is_positive(tmp_path):
+    """C3-04：行首 `- 7.0 dB` 渲染为项目符号正数，不得按 -7.0 回查。"""
+    _write_run(tmp_path)  # 数据只有 -7.0（pulse），没有 +7.0
+    path = _write_report(
+        tmp_path, _valid_body(), extra_sections="## 其他\n\n- 7.0 dB"
+    )
+
+    result = verify_report_traceability(path, str(tmp_path))
+
+    assert result["passed"] is False
+
+
+def test_verify_entity_minus_normalized(tmp_path):
+    """I3-01：`&#8722;` 实体负号按 -2412.5 校验。"""
+    _write_run(tmp_path, extra_events=[{"type": "note", "v": 2412.5}])
+    path = _write_report(
+        tmp_path,
+        _valid_body(),
+        extra_sections="## 其他\n\n> 电平 &#8722;2412.5 dB",
+    )
+
+    result = verify_report_traceability(path, str(tmp_path))
+
+    assert result["passed"] is False
+
+
+def test_verify_events_only_bad_lines_unverifiable(tmp_path):
+    """I3-02：events 非空但全为坏行/非 dict → 事件损坏 unverifiable。"""
+    _write_run(tmp_path)
+    (tmp_path / "events.jsonl").write_text(
+        "{bad}\n[1, 2]\n", encoding="utf-8"
+    )
+    path = _write_report(tmp_path, [NO_FAILURE_NOTE])
+
+    result = verify_report_traceability(path, str(tmp_path))
+
+    assert result["status"] == "unverifiable"
+    assert result["passed"] is False
+
+
+def test_verify_invalid_utf8_events_unverifiable_not_crash(tmp_path):
+    """M3-02：events 非法 UTF-8 → unverifiable，不抛 UnicodeDecodeError。"""
+    _write_run(tmp_path)
+    (tmp_path / "events.jsonl").write_bytes(b"\xff\xfe not utf8")
+    path = _write_report(tmp_path, [NO_FAILURE_NOTE])
+
+    result = verify_report_traceability(path, str(tmp_path))
+
+    assert result["status"] == "unverifiable"
+    assert result["passed"] is False
+
+
+def test_verify_csv_field_commas_not_merged(tmp_path):
+    """I3-03：CSV 字段分隔逗号不得合成不存在的千分位 token。"""
+    _write_run(tmp_path)
+    (tmp_path / "kpi.csv").write_text(
+        "timestamp_ms,judge_per\n123,456.7\n", encoding="utf-8"
+    )
+    path = _write_report(
+        tmp_path, _valid_body(), extra_sections="## 其他\n\n> 读数 123456.7 dB"
+    )
+
+    result = verify_report_traceability(path, str(tmp_path))
+
+    assert result["passed"] is False
+
+
+def test_verify_nested_traceability_not_source(tmp_path):
+    """I3-04：任意层级 traceability 的值都不得作为数据源。"""
+    _write_run(tmp_path)
+    (tmp_path / "result.json").write_text(
+        json.dumps(
+            [
+                {
+                    "traceability": {
+                        "mismatches": [{"value": 123.25, "unit": "dB"}]
+                    }
+                }
+            ]
+        ),
+        encoding="utf-8",
+    )
+    path = _write_report(tmp_path, _valid_body(), extra_sections="## 其他\n\n> 结果 123.25 dB")
+
+    result = verify_report_traceability(path, str(tmp_path))
+
+    assert result["passed"] is False
+
+
+def test_verify_scientific_rounding_not_equivalent(tmp_path):
+    """S-02：2400000001 Hz 不得因 `.6e` 舍入命中 2.4e9。"""
+    _write_run(tmp_path, extra_events=[{"type": "note", "sample_rate": "2.4e9"}])
+    path = _write_report(
+        tmp_path, _valid_body(), extra_sections="## 其他\n\n> 采样率 2400000001 Hz"
+    )
+
+    result = verify_report_traceability(path, str(tmp_path))
+
+    assert result["passed"] is False
+
+
+def test_verify_data_trailing_zeros_numeric_equivalent(tmp_path):
+    """S-07：数据 7.00 与报告 7.0 数值等值 → pass。"""
+    _write_run(tmp_path, extra_events=[{"type": "note", "v": "7.00"}])
+    path = _write_report(tmp_path, _valid_body(), extra_sections="## 其他\n\n> 电平 7.0 dB")
+
+    result = verify_report_traceability(path, str(tmp_path))
+
+    assert result["passed"] is True
+
+
+def test_verify_japanese_table_outside_section_fails(tmp_path):
+    """S-01：日文/繁体同形表头也纳入结构防伪。"""
+    _write_run(tmp_path, entries=[])
+    rows = [
+        "| 樣式 | 失效電平中位数 | 有効条目数 | 最小 (dB) | 最大 (dB) |",
+        "| --- | --- | --- | --- | --- |",
+        "| pulse | -3.0 dB | 99 | -3.0 dB | -3.0 dB |",
+    ]
+    path = _write_report(
+        tmp_path,
+        [NO_FAILURE_NOTE],
+        extra_sections="## 他の\n\n" + "\n".join(rows),
+    )
+
+    result = verify_report_traceability(path, str(tmp_path))
+
+    assert result["passed"] is False
+    assert any("结构可疑" in item["context"] for item in result["mismatches"])
+
+
+def test_verify_three_line_split_header_with_tags_fails(tmp_path):
+    """C3-05：三行拆表头 + 行内标签/实体也不得绕过结构检测。"""
+    _write_run(tmp_path, entries=[])
+    lines = [
+        "| 樣式 | 失效<span></span>電平中位数 |",
+        "| &#26377;効条目数 |",
+        "| 最小 (dB) | 最大 (dB) |",
+        "| --- | --- | --- |",
+        "| pulse | -3.0 dB | 99 | -3.0 dB | -3.0 dB |",
+    ]
+    path = _write_report(
+        tmp_path,
+        [NO_FAILURE_NOTE],
+        extra_sections="## 他の\n\n" + "\n".join(lines),
+    )
+
+    result = verify_report_traceability(path, str(tmp_path))
+
+    assert result["passed"] is False
+    assert any("结构可疑" in item["context"] for item in result["mismatches"])
+
+
+def test_verify_indented_next_heading_ends_section(tmp_path):
+    """M3-05：3 空格缩进的下一 `##` 标题按 CommonMark 结束失效节。"""
+    _write_run(tmp_path)
+    text = (
+        "# Run Report\n\n"
+        + FAILURE_SECTION_TITLE
+        + "\n\n"
+        + "\n".join(_valid_body())
+        + "\n\n   ## 其他\n\n无\n"
+    )
+    path = tmp_path / "report.md"
+    path.write_text(text, encoding="utf-8")
+
+    result = verify_report_traceability(str(path), str(tmp_path))
+
+    assert result["passed"] is True
+
+
+def test_verify_extra_trailing_blank_lines_fail(tmp_path):
+    """S-08：失效节后额外空行（构建器只留一个节间空行）→ fail。"""
+    _write_run(tmp_path)
+    text = (
+        "# Run Report\n\n"
+        + FAILURE_SECTION_TITLE
+        + "\n\n"
+        + "\n".join(_valid_body())
+        + "\n\n\n\n## 其他\n\n无\n"
+    )
+    path = tmp_path / "report.md"
+    path.write_text(text, encoding="utf-8")
+
+    result = verify_report_traceability(str(path), str(tmp_path))
+
+    assert result["passed"] is False
 
 
 # ------------------------------ 输入形状 ------------------------------

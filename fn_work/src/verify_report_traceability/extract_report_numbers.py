@@ -6,21 +6,25 @@
 [{'value': float, 'unit': str, 'line_no': 1-based, 'context': 该行截短 60 字符}]，
 行内多数字逐一抽、重复值多处出现如实保留、无非数值行贡献空。
 
-**抽取前归一**（R105 复审 N-01/N-04/N-12）：NFKC（全角/上标数字）+ 去 Unicode
-Cf（零宽/双向控制，防 `9\\u200b9` 被拆成末位数字）+ 减号变体（U+2212/短破折/
-全角）→ '-' + 符号与数字间空白合并 + 数字千分位逗号去除。归一只用于抽取，
-行号与上下文仍是报告原文。
+**抽取前按可见文本归一**（R105 复审 N-01/N-04/N-12/C3-01/C3-03/C3-04）：
+HTML 实体解码 + 去除标签 + 换行族折为空格 + NFKC（全角/上标数字）+ 去
+Cf/Mn/Me 与不可见填充符（零宽/组合符/Hangul filler/对象替换等）+ 列表项目
+符号剥离 + 减号变体（U+2212/短破折/全角/实体）→ '-' + 符号与数字间空白合并
++ 千分位分隔（多组逗号/空格/下划线/撇号）去除。归一只用于抽取，行号与上下文
+仍是报告原文。
 
 report_md 非 str → ValueError；正常文本不抛出（无匹配返回空列表）。
 """
 from __future__ import annotations
 
+import html
 import re
 import unicodedata
 
 __all__ = [
     "extract_report_numbers",
     "normalize_number_text",
+    "normalize_visible_text",
     "contains_thousands_number",
 ]
 
@@ -36,14 +40,43 @@ _MINUS_TRANSLATION = str.maketrans(
     {char: "-" for char in "−–—‐‑－"}
 )
 
+#: HTML 标签（行内/块级）——可见文本为标签外内容，数字不应被标签拆开。
+_TAG_RE = re.compile(r"<[^>]*>")
+
+#: Markdown 强调/代码/删除线/转义标记——渲染后不显示，数字不应被其拆开。
+_MARKDOWN_MARKUP_RE = re.compile(r"[*_~`\\]")
+
+#: 换行族（含 U+2028/U+2029/NEL/垂直制表/换页）——可见文本按空格处理。
+_LINEBREAK_RE = re.compile("[\r\n\v\f\x1c-\x1e\x85\u2028\u2029]")
+
+#: 不可见填充/拆分字符（Cf/Mn/Me 之外）：Hangul filler、盲文空白、对象替换、
+#: 蒙古/越南变体选择符等——数字中夹这些字符在渲染中不可见。
+_INVISIBLE_EXTRA = frozenset(
+    "\u115f\u1160\u17b4\u17b5\u2800\u3164\uffa0\ufffc"
+)
+
 #: 符号与数字之间的空白（`- 2400.0` → `-2400.0`；前缀非字词/点，且前两字符
 #: 不是「数字+空白」——"3 - 4 dB" 的区间连字符不误当负号）。
 _SIGN_SPACE_RE = re.compile(r"(?<![\d.])(?<!\d\s)-\s+(?=\d)")
 
-#: 数字千分位逗号（`2,400.0` → `2400.0`；仅「3 位 + 小数/单位」形态——CSV
-#: 字段分隔逗号不合并）。
-_THOUSANDS_RE = re.compile(
-    r"(?<=\d),(?=\d{3}(?:\.\d+|\s*(?:dBm|dBµV|dBuV|dB|MHz|GHz|Hz)))"
+#: 列表/引用项目符号（行首或 blockquote 后的 `- ` / `* ` / `+ `）——渲染为正数
+#: 条目，不得当负号（C3-04）。
+_BULLET_RE = re.compile(r"^(\s*(?:>\s*)*)[-*+]\s+(?=\S)")
+
+#: 合法千分位数字（可多组）：`2,400,000.0`；前后不得紧贴字词/逗号（CSV 字段
+#: 分隔不合并）。
+_GROUPED_NUMBER_RE = re.compile(
+    r"(?<![\w.,])\d{1,3}(?:,\d{3})+(?:\.\d+)?(?![\w,])"
+)
+
+#: 逗号+空白分隔的千分位（`1, 234.5`）——渲染为分组数字。
+_COMMA_SPACE_GROUP_RE = re.compile(
+    r"(?<=\d),\s+(?=\d{3}(?:\.\d+|\s*(?:dBm|dBµV|dBμV|dBuV|dB|MHz|GHz|Hz)|$))"
+)
+
+#: 松散千分位分隔（空格/下划线/撇号/NBSP；后随 3 位 + 小数/单位/行尾）。
+_LOOSE_GROUP_RE = re.compile(
+    r"(?<=\d)[ _'’\u00a0](?=\d{3}(?:\.\d+|\s*(?:dBm|dBµV|dBμV|dBuV|dB|MHz|GHz|Hz)|$))"
 )
 
 #: 数值+单位模式：符号仅在不紧跟在字词/点后时视为负号（"3-4 dB"/"3−4 dB" 取 4
@@ -58,32 +91,71 @@ _NUMBER_UNIT_RE = re.compile(
 
 
 def contains_thousands_number(text: str) -> bool:
-    """文本是否含「千分位逗号数字」（`2,400.0 dB`）——数据侧快路径判定。"""
-    return _THOUSANDS_RE.search(text) is not None
+    """文本是否含千分位/松散分组数字——数据侧快路径判定。"""
+    return (
+        _GROUPED_NUMBER_RE.search(text) is not None
+        or _COMMA_SPACE_GROUP_RE.search(text) is not None
+        or _LOOSE_GROUP_RE.search(text) is not None
+    )
 
 
-def normalize_number_text(text: str) -> str:
+def normalize_visible_text(text: str) -> str:
+    """可见文本归一：HTML 实体解码 + 去标签 + 换行折空格 + NFKC + 去不可见符。
+
+    结构识别（标题/表头/结论）与数字抽取共用，保证「浏览器看到的」与
+    「校验读到的」一致（C3-01/C3-05）。
+    """
+    text = html.unescape(text)
+    text = _TAG_RE.sub("", text)
+    text = _MARKDOWN_MARKUP_RE.sub("", text)
+    text = _LINEBREAK_RE.sub(" ", text)
+    text = unicodedata.normalize("NFKC", text)
+    return "".join(
+        char
+        for char in text
+        if unicodedata.category(char) not in ("Cf", "Mn", "Me")
+        and char not in _INVISIBLE_EXTRA
+    )
+
+
+def _strip_grouping(text: str) -> str:
+    """去除千分位分隔（多组/松散）直到稳定——CSV 字段逗号不命中。"""
+    previous = None
+    while previous != text:
+        previous = text
+        text = _GROUPED_NUMBER_RE.sub(
+            lambda match: match.group().replace(",", ""), text
+        )
+        text = _COMMA_SPACE_GROUP_RE.sub("", text)
+        text = _LOOSE_GROUP_RE.sub("", text)
+    return text
+
+
+def normalize_number_text(text: str, *, strip_grouping: bool = True) -> str:
     """数字抽取/数据 token 化共用的可见形态归一（不改行结构）。
 
-    NFKC + 去 Cf + 减号同形归一 + 符号后空白合并 + 千分位逗号去除。
-    纯 ASCII 且无「符号+空白」/无千分位数字的行直接返回（monitor.csv 等大
-    文件的快路径——CSV 字段分隔逗号不触发归一）。
+    可见文本归一（实体/标签/换行/NFKC/不可见符）+ 列表项目符号剥离 + 减号同形
+    归一 + 符号后空白合并 + 千分位去除。纯 ASCII 且无标签/实体/符号空白/
+    千分位的行直接返回（monitor.csv 等大文件快路径）。
     """
-    if text.isascii() and "- " not in text and _THOUSANDS_RE.search(text) is None:
+    if (
+        text.isascii()
+        and "<" not in text
+        and "&" not in text
+        and "- " not in text
+        and not contains_thousands_number(text)
+    ):
         return text
-    normalized = unicodedata.normalize("NFKC", text)
-    normalized = "".join(
-        char
-        for char in normalized
-        if unicodedata.category(char) not in ("Cf", "Mn", "Me")
-    )
+    normalized = normalize_visible_text(text)
+    normalized = _BULLET_RE.sub(lambda match: match.group(1), normalized)
     normalized = normalized.translate(_MINUS_TRANSLATION)
-    normalized = _SIGN_SPACE_RE.sub("-", normalized)
-    return _THOUSANDS_RE.sub("", normalized)
+    if strip_grouping:
+        normalized = _strip_grouping(normalized)
+    return _SIGN_SPACE_RE.sub("-", normalized)
 
 
 def _to_float(raw: str) -> float:
-    """数值文本 → float：U+2212 减号先归一为 ASCII '-'（float 不认 U+2212）。"""
+    """数值文本 → float（归一后已是 ASCII '-'；保留 U+2212 兜底）。"""
     return float(raw.replace(_UNICODE_MINUS, "-"))
 
 

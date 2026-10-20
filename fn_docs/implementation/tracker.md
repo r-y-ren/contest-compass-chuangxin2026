@@ -2272,7 +2272,7 @@ print('WIRED_OK_仓内形态_conflicts7_prewarm3键无refused')" && echo 双口�
 - [ ] B63 · 对抗审查 — 预告: 对抗发现表，Critical 清零
 - [ ] B63 · 用户裁决 — 预告: 继续下一批 / 修订 / 裁决 blocked
 
-> 注：tracker 中 verify_report_traceability 等改造函数存在旧周期同名行；B54 行的证据以 1881 行起的新节为准（readback head 可能显示旧行）。
+> 注：tracker 中 verify_report_traceability 等改造函数存在旧周期同名行；B54 行的证据以文末「B54-B″ — R105 定版」节为准（readback head 可能显示旧行）。
 
 ## B55 启动注记
 - Ruling: B54 未清零但用户 10-19 指示继续下一批——B54 留 blocked（batches 保留 ▶ B54 行+本注记），B55 按计划开工；B54 残余 Critical 在后续口径裁决（A/B/C）后回修。
@@ -2280,7 +2280,7 @@ print('WIRED_OK_仓内形态_conflicts7_prewarm3键无refused')" && echo 双口�
 ## B55 门收口备注
 - Ruling: B55 Important 留档（不阻断门）——distance 后置录制全零（编排顺序，非数据面随机）/selection 缺失 backend 回落场景声明/distance 用 jam:power_db 承载衰减/证据谓词需 start+count≤n；随后续批或 R106 修订处置。
 
-## B54 补录 — write_report_manifest（R105-B manifest 重做）
+## B54 补录 — write_report_manifest（R105-B manifest 重做；**已被 B″ 删除，以下为历史证据**）
 ### write_report_manifest
 - [x] write_report_manifest · implemented — 证据: bash -c ! grep -q unimplemented:fn:write_report_manifest fn_work/src/write_report_manifest/write_report_manifest.py && echo NO_STUB → NO_STUB (10-20)
 - [x] write_report_manifest · tested — 证据: bash -c env PYTHONPATH=fn_work fn_work/.venv/bin/python -m pytest fn_work/tests/write_report_manifest -q → 30 passed in 0.03s (10-20)
@@ -2289,10 +2289,10 @@ print('WIRED_OK_仓内形态_conflicts7_prewarm3键无refused')" && echo 双口�
 - [x] write_report_manifest · commit — 证据: bash -c git log -1 --format=%s | grep -qF B54 && git log --oneline -1 → 8a74cf1 fn(B54): R105-B manifest 重做——build_report 产出 report_ (10-20)
 - Ruling: B54 manifest 重做（用户裁决 B）— 删除读数行/注释行/关键词/不可见字符例外，派生值只认 report_derived.json — 代价=报告与清单必须同代 — 落点=requirements R105/ responsibility R105 块/本批
 
-## B54 manifest 复审 blocked（10-20）
+## B54 manifest 复审 blocked（10-20；该方案已废弃）
 - Ruling: B54 第二次 blocked——manifest 复审 8 Critical：①清单 key/formula/file 被信任；②样式/列/频点/line_no 语义不绑定；③EMC text token 弱校验；④删 EMC 清单不 fail-closed；⑤运行时 EMC result.json 未落盘假红；⑥报告/清单非同代原子。B54 留 blocked，B56 取消 ▶。
 
-## B54-B′ 复审 blocked（10-20）
+## B54-B′ 复审 blocked（10-20；该方案已废弃，B″ 见文末）
 - Ruling: B′ 4 Critical：A-01 结论同义/零宽数字未消费→普通回查；A-02 最薄弱语义未全局重算；A-03 清单行号可删+去结构化；A-04 Hz 整行豁免。B54 留 blocked；下一步建议 B″ 重生成比对或窄口径。
 
 ## B54-B″ — R105 定版（A 假红 + B″ 整节重生成 + 结构防伪）
@@ -2326,4 +2326,5 @@ print('WIRED_OK_仓内形态_conflicts7_prewarm3键无refused')" && echo 双口�
 - [x] run_demo(B54) · wired — 证据: env PYTHONPATH=fn_work fn_work/.venv/bin/python -m pytest fn_work/tests/run_demo/test_emc_scenario_envelope.py::test_emc_end_to_end_conduction_report_section_and_flow_label -q → 1 passed in 1.18s (10-20)
 - [x] run_demo(B54) · 清单进位 — 证据: bash -c grep -qE 'run_demo .*B51/B54.* wired 10-20' fn_docs/implementation/functions.md && echo ROW_OK → ROW_OK (10-20)
 - [x] run_demo(B54) · commit — 证据: bash -c git log --oneline -10 | grep -qF 4e9e08f && git log --oneline -1 → cb5209e docs(impl): B54 函数表回填门复审提交 4e9e08f (10-20)
-- Ruling: B54 二轮对抗（N-01/N-02/N-08 Critical + N-03/N-04/N-07/SELF-1 Important）——抽取/数据 token 同源归一、HTML 块/fence 闭合、plain/拆行表头、traceability 自证剔除、events 不可读/BOM、build_report 异常全修；N-05（单位不绑定）/N-06（跨文件同值复用）登记为普通回查已知限界。定向 184 绿 + run_demo 109；25 行五步证据为二轮修复前快照；最终实现提交 5bafc64（全量 3918 passed/7 skipped）
+- Ruling: B54 二轮对抗（N-01/N-02/N-08 Critical + N-03/N-04/N-07/SELF-1 Important）——抽取/数据 token 同源归一、HTML 块/fence 闭合、plain/拆行表头、traceability 自证剔除、events 不可读/BOM、build_report 异常全修；N-05（单位不绑定）/N-06（跨文件同值复用）登记为普通回查已知限界。定向 218 绿 + run_demo 109；25 行五步证据为二轮修复前快照；最终实现提交 5bafc64（全量 3918 passed/7 skipped）
+- Ruling: B54 三轮对抗（C3-01~C3-05 Critical + S-01~S-12）——数字按可见文本归一（实体/标签/Markdown/列表符号/多组千分位/不可见填充）、科学计数 17 位+数值严格比较、HTML 容器到闭合标签、简繁日同形结构标记、traceability 递归剔除、events 损坏/UTF-8 fail-closed、节尾空行/缩进标题、build_report 异常；N-05/N-06 维持已知限界。最终定向 218 绿 + run_demo 109（实现提交见下方回填）

@@ -2049,7 +2049,7 @@
 
 ## 功能块 verify_report_traceability（改造承载：整节重生成比对） ← R105
 
-（R105-B″：从 events.jsonl 的 failure_level 事件重建条目（去 type 键），用 shared render_failure_section 生成期望节正文，与报告 `## 失效电平对比` 节逐行逐字比对（仅容忍行尾空白）——不解析报告数值、不依赖清单。节锚只认顶层唯一定义形标题（忽略 fenced/缩进代码块、HTML 注释、script/style/pre/textarea 与块级 HTML；fence 闭合须同字符且长度≥开启、闭合行只空白；标题先 HTML 实体+NFKC+去 Cf），失效节外的失效表表头（含 plain 表/拆行两行标记）/结论行同样判红；行边界只按 `\n` 切。不一致/缺节/重复节/伪装标题→mismatches 点名；events 文件缺失/不可读（含有表/无失效注）→unverifiable；电平/频点 NaN/±inf、median 溢出、非有限读数文本、条目形状不可渲染→unverifiable；占位报告→unverifiable。EMC 段不再整段豁免（按数据文件回查）。普通回查的数据 token 与报告抽取同源归一（NFKC/去 Cf/减号同形/符号后空白/千分位），result.json 的 traceability 键先剔除（防失败值自证）；普通数字不绑定字段归属/单位（已知限界）。校验由 run_demo 在 result.json 落盘后调用。）
+（R105-B″：从 events.jsonl 的 failure_level 事件重建条目（去 type 键），用 shared render_failure_section 生成期望节正文，与报告 `## 失效电平对比` 节逐行逐字比对（仅容忍行尾空白）——不解析报告数值、不依赖清单。节锚只认顶层唯一定义形标题（忽略 fenced/缩进代码块、HTML 注释、script/style/pre/textarea/template/details/div 等 HTML 容器——持续到闭合标签或 EOF、空行不结束；fence 闭合须同字符且长度≥开启、闭合行只空白；标题先 HTML 实体+去标签+去 Markdown 记号+NFKC+去 Cf/Mn/Me），失效节外的失效表表头（含 plain 表/拆行 2–3 行标记/简繁日同形）/结论行同样判红；行边界只按 `\n` 切。不一致/缺节/重复节/伪装标题→mismatches 点名；events 文件缺失/不可读（含有表/无失效注）→unverifiable；电平/频点 NaN/±inf、median 溢出、非有限读数文本、条目形状不可渲染→unverifiable；占位报告→unverifiable。EMC 段不再整段豁免（按数据文件回查）。普通回查按可见文本归一（HTML 实体/标签、Markdown 记号、列表符号、NFKC/去 Cf/Mn/Me/不可见填充、多组千分位、减号同形），以数值严格相等+原文等值串双通道比较（无舍入）；数据侧同源归一但不去千分位（CSV 逗号不合成 token）；result.json 的 traceability 递归剔除（防失败值自证）；普通数字不绑定字段归属/单位（已知限界）。校验由 run_demo 在 result.json 落盘后调用。）
 
 - **verify_report_traceability** [L0|改造]
   - 职责：失效节整节重生成逐字比对（含结构防伪）+ 失效节外普通数字回查；输出六键+status。
