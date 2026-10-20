@@ -2059,47 +2059,47 @@ print('WIRED_OK_仓内形态_conflicts7_prewarm3键无refused')" && echo 双口�
 
 ## B59 — R104 总览
 ### build_overview_area
-- [ ] build_overview_area · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
-- [ ] build_overview_area · tested — 预告: 正负行为用例绿，预期 pytest passed
-- [ ] build_overview_area · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
-- [ ] build_overview_area · 清单进位 — 预告: functions.md 状态行改后读回
-- [ ] build_overview_area · commit — 预告: fn(build_overview_area): wired 含四文档变更
+- [x] build_overview_area · implemented — 证据: bash -c cd fn_work && ! grep -q 'unimplemented:fn:build_overview_area' src/build_overview_area/build_overview_area.py && .venv/bin/python -m py_compile src/build_overview_area/build_overview_area.py && echo IMPL_OK → IMPL_OK (10-20)
+- [x] build_overview_area · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/build_overview_area -q → 10 passed, 1 warning in 1.06s (10-20)
+- [x] build_overview_area · wired — 证据: bash -c grep -c "build_overview_area()" fn_work/src/serve_console/serve_console.py → 1 (10-20)
+- [x] build_overview_area · 清单进位 — 证据: bash -c grep -q 'build_overview_area | B59 | wired' fn_docs/implementation/functions.md && echo ROW_OK → ROW_OK (10-20)
+- [x] build_overview_area · commit — 证据: bash -c git log -1 --oneline → 3dc410d fn(B59): R104 总览页四块真实数据+状态两端点——只读探测/最近运行时钟口径+overvie (10-20)
 ### _render_backend_block
-- [ ] _render_backend_block · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
-- [ ] _render_backend_block · tested — 预告: 正负行为用例绿，预期 pytest passed
-- [ ] _render_backend_block · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
-- [ ] _render_backend_block · 清单进位 — 预告: functions.md 状态行改后读回
-- [ ] _render_backend_block · commit — 预告: fn(_render_backend_block): wired 含四文档变更
+- [x] _render_backend_block · implemented — 证据: bash -c cd fn_work && ! grep -q 'unimplemented:fn:_render_backend_block' src/build_overview_area/build_overview_area.py && .venv/bin/python -m py_compile src/build_overview_area/build_overview_area.py && echo IMPL_OK → IMPL_OK (10-20)
+- [x] _render_backend_block · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/build_overview_area -q → 10 passed, 1 warning in 1.04s (10-20)
+- [x] _render_backend_block · wired — 证据: bash -c grep -n _render_backend_block fn_work/src/build_overview_area/build_overview_area.py → 95:def _render_backend_block() -> str: (10-20)
+- [x] _render_backend_block · 清单进位 — 证据: bash -c grep -q '_render_backend_block | B59 | wired' fn_docs/implementation/functions.md && echo ROW_OK → ROW_OK (10-20)
+- [x] _render_backend_block · commit — 证据: bash -c git log -1 --oneline → 3dc410d fn(B59): R104 总览页四块真实数据+状态两端点——只读探测/最近运行时钟口径+overvie (10-20)
 ### _render_clock_block
-- [ ] _render_clock_block · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
-- [ ] _render_clock_block · tested — 预告: 正负行为用例绿，预期 pytest passed
-- [ ] _render_clock_block · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
-- [ ] _render_clock_block · 清单进位 — 预告: functions.md 状态行改后读回
-- [ ] _render_clock_block · commit — 预告: fn(_render_clock_block): wired 含四文档变更
+- [x] _render_clock_block · implemented — 证据: bash -c cd fn_work && ! grep -q 'unimplemented:fn:_render_clock_block' src/build_overview_area/build_overview_area.py && .venv/bin/python -m py_compile src/build_overview_area/build_overview_area.py && echo IMPL_OK → IMPL_OK (10-20)
+- [x] _render_clock_block · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/build_overview_area -q → 10 passed, 1 warning in 1.15s (10-20)
+- [x] _render_clock_block · wired — 证据: bash -c grep -n _render_clock_block fn_work/src/build_overview_area/build_overview_area.py → 150:def _render_clock_block() -> str: (10-20)
+- [x] _render_clock_block · 清单进位 — 证据: bash -c grep -q '_render_clock_block | B59 | wired' fn_docs/implementation/functions.md && echo ROW_OK → ROW_OK (10-20)
+- [x] _render_clock_block · commit — 证据: bash -c git log -1 --oneline → 3dc410d fn(B59): R104 总览页四块真实数据+状态两端点——只读探测/最近运行时钟口径+overvie (10-20)
 ### _render_ledger_block
-- [ ] _render_ledger_block · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
-- [ ] _render_ledger_block · tested — 预告: 正负行为用例绿，预期 pytest passed
-- [ ] _render_ledger_block · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
-- [ ] _render_ledger_block · 清单进位 — 预告: functions.md 状态行改后读回
-- [ ] _render_ledger_block · commit — 预告: fn(_render_ledger_block): wired 含四文档变更
+- [x] _render_ledger_block · implemented — 证据: bash -c cd fn_work && ! grep -q 'unimplemented:fn:_render_ledger_block' src/build_overview_area/build_overview_area.py && .venv/bin/python -m py_compile src/build_overview_area/build_overview_area.py && echo IMPL_OK → IMPL_OK (10-20)
+- [x] _render_ledger_block · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/build_overview_area -q → 10 passed, 1 warning in 1.07s (10-20)
+- [x] _render_ledger_block · wired — 证据: bash -c grep -n _render_ledger_block fn_work/src/build_overview_area/build_overview_area.py → 209:def _render_ledger_block() -> str: (10-20)
+- [x] _render_ledger_block · 清单进位 — 证据: bash -c grep -q '_render_ledger_block | B59 | wired' fn_docs/implementation/functions.md && echo ROW_OK → ROW_OK (10-20)
+- [x] _render_ledger_block · commit — 证据: bash -c git log -1 --oneline → 3dc410d fn(B59): R104 总览页四块真实数据+状态两端点——只读探测/最近运行时钟口径+overvie (10-20)
 ### _render_recent_runs_block
-- [ ] _render_recent_runs_block · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
-- [ ] _render_recent_runs_block · tested — 预告: 正负行为用例绿，预期 pytest passed
-- [ ] _render_recent_runs_block · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
-- [ ] _render_recent_runs_block · 清单进位 — 预告: functions.md 状态行改后读回
-- [ ] _render_recent_runs_block · commit — 预告: fn(_render_recent_runs_block): wired 含四文档变更
+- [x] _render_recent_runs_block · implemented — 证据: bash -c cd fn_work && ! grep -q 'unimplemented:fn:_render_recent_runs_block' src/build_overview_area/build_overview_area.py && .venv/bin/python -m py_compile src/build_overview_area/build_overview_area.py && echo IMPL_OK → IMPL_OK (10-20)
+- [x] _render_recent_runs_block · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/build_overview_area -q → 10 passed, 1 warning in 1.04s (10-20)
+- [x] _render_recent_runs_block · wired — 证据: bash -c grep -n _render_recent_runs_block fn_work/src/build_overview_area/build_overview_area.py → 265:def _render_recent_runs_block() -> str: (10-20)
+- [x] _render_recent_runs_block · 清单进位 — 证据: bash -c grep -q '_render_recent_runs_block | B59 | wired' fn_docs/implementation/functions.md && echo ROW_OK → ROW_OK (10-20)
+- [x] _render_recent_runs_block · commit — 证据: bash -c git log -1 --oneline → 3dc410d fn(B59): R104 总览页四块真实数据+状态两端点——只读探测/最近运行时钟口径+overvie (10-20)
 ### get_status_backend
-- [ ] get_status_backend · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
-- [ ] get_status_backend · tested — 预告: 正负行为用例绿，预期 pytest passed
-- [ ] get_status_backend · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
-- [ ] get_status_backend · 清单进位 — 预告: functions.md 状态行改后读回
-- [ ] get_status_backend · commit — 预告: fn(get_status_backend): wired 含四文档变更
+- [x] get_status_backend · implemented — 证据: bash -c cd fn_work && ! grep -q 'unimplemented:fn:get_status_backend' src/get_status_backend/get_status_backend.py && .venv/bin/python -m py_compile src/get_status_backend/get_status_backend.py && echo IMPL_OK → IMPL_OK (10-20)
+- [x] get_status_backend · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/get_status_backend -q → 8 passed, 1 warning in 0.20s (10-20)
+- [x] get_status_backend · wired — 证据: bash -c grep -n get_status_backend fn_work/src/localize_console_assets/mount_console_extensions.py → 1159:            return get_status_backend() (10-20)
+- [x] get_status_backend · 清单进位 — 证据: bash -c grep -q 'get_status_backend | B59 | wired' fn_docs/implementation/functions.md && echo ROW_OK → ROW_OK (10-20)
+- [x] get_status_backend · commit — 证据: bash -c git log -1 --oneline → 3dc410d fn(B59): R104 总览页四块真实数据+状态两端点——只读探测/最近运行时钟口径+overvie (10-20)
 ### get_status_clock
-- [ ] get_status_clock · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
-- [ ] get_status_clock · tested — 预告: 正负行为用例绿，预期 pytest passed
-- [ ] get_status_clock · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
-- [ ] get_status_clock · 清单进位 — 预告: functions.md 状态行改后读回
-- [ ] get_status_clock · commit — 预告: fn(get_status_clock): wired 含四文档变更
+- [x] get_status_clock · implemented — 证据: bash -c cd fn_work && ! grep -q 'unimplemented:fn:get_status_clock' src/get_status_clock/get_status_clock.py && .venv/bin/python -m py_compile src/get_status_clock/get_status_clock.py && echo IMPL_OK → IMPL_OK (10-20)
+- [x] get_status_clock · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/get_status_clock -q → 12 passed, 1 warning in 0.22s (10-20)
+- [x] get_status_clock · wired — 证据: bash -c grep -n get_status_clock fn_work/src/localize_console_assets/mount_console_extensions.py → 1195:            return get_status_clock(report_root=root, b (10-20)
+- [x] get_status_clock · 清单进位 — 证据: bash -c grep -q 'get_status_clock | B59 | wired' fn_docs/implementation/functions.md && echo ROW_OK → ROW_OK (10-20)
+- [x] get_status_clock · commit — 证据: bash -c git log -1 --oneline → 3dc410d fn(B59): R104 总览页四块真实数据+状态两端点——只读探测/最近运行时钟口径+overvie (10-20)
 
 ## B59 批间门
 - [ ] B59 · 评审三轴 — 预告: 规格/标准/档案同步（含 tracker 本批行核对）
