@@ -6,14 +6,18 @@ R88 验收指定口径扩展 tests/run_demo/test_sim_delivery_record_true.py（-
 """
 from __future__ import annotations
 
+import threading
 import time
 
 import pytest
 
+from src.shared.normalize_monitor_block import HOST_TS_NORMALIZED_KEY
 from src.tap_tx_window_blocks import tap_tx_window_blocks as tap_module
 from src.tap_tx_window_blocks.tap_tx_window_blocks import (
     _make_tick_dwell_cb,
     _pull_tick,
+    _start_b210_capture_thread,
+    _stop_capture_thread,
     tap_tx_window_blocks as tap_fn,
 )
 
@@ -230,11 +234,11 @@ class _AssemblyBackend:
         return self._read_result
 
 
-@pytest.mark.parametrize("kind", ["sim", "b210"])
+@pytest.mark.parametrize("kind", ["sim"])
 def test_tap_whitelist_kind_enabled_assembles_wiring(kind):
-    """①② 白名单启用（sim/b210）：返回恰 {'dwell_cb','blocks'} 两键、块缓冲挂
+    """①② 白名单启用（sim）：返回恰 {'dwell_cb','blocks','close'} 三键、块缓冲挂
     ctx['tx_window_blocks'] 且与返回 blocks 同引用、dwell_cb 可调用且经闭包写入
-    该缓冲；装配只探测不拉取（read_samples 零调用）。"""
+    该缓冲；装配只探测不拉取（read_samples 零调用）；close 空操作幂等。"""
     samples = [3j, 4j]
     backend = _AssemblyBackend(
         caps_return={"kind": kind}, read_result=[(samples, {"rx_ts": 2})]
@@ -242,8 +246,9 @@ def test_tap_whitelist_kind_enabled_assembles_wiring(kind):
     ctx = {"backend": backend}
     kit = tap_fn(ctx)
     assert isinstance(kit, dict)
-    assert set(kit) == {"dwell_cb", "blocks"}  # 恰两键
+    assert set(kit) == {"dwell_cb", "blocks", "close"}  # 恰三键（R98 增 close）
     assert callable(kit["dwell_cb"])
+    assert callable(kit["close"])
     assert "tx_window_blocks" in ctx  # 白名单通过才写键
     assert ctx["tx_window_blocks"] is kit["blocks"]  # 同引用（非副本）
     assert kit["blocks"] == []  # 只装配不拉取：缓冲起点为空
@@ -251,6 +256,179 @@ def test_tap_whitelist_kind_enabled_assembles_wiring(kind):
     kit["dwell_cb"](0)  # 接线验证：dwell=0 保底一 tick，块落入 ctx 挂的同一缓冲
     assert len(ctx["tx_window_blocks"]) == 1
     assert ctx["tx_window_blocks"][0]["samples"] is samples  # 归一后同引用
+    assert kit["close"]() is None  # sim close 空操作
+    assert kit["close"]() is None  # 幂等
+
+
+class _BlockingB210Backend:
+    """B210 并发采集替身：read_samples(1) 在 gate 上等待，测试逐次投喂块/异常。
+
+    pending 为 list[list[块]]（每次 read 弹一个）；error 在位则抛出（线程异常
+    暂存路径）；entered 置位表示线程已进入过 read；shutdown 置位后等待循环
+    返回空读（让 close 的 join 快速收敛，不真等 2s 超时）。
+    """
+
+    def __init__(self) -> None:
+        self.calls: list[int] = []
+        self.gate = threading.Event()
+        self.shutdown = threading.Event()
+        self.entered = threading.Event()
+        self.pending: list[list] = []
+        self.error: BaseException | None = None
+
+    def capabilities(self) -> dict:
+        return {"kind": "b210"}
+
+    def read_samples(self, max_blocks: int) -> object:
+        self.calls.append(max_blocks)
+        self.entered.set()
+        while not self.gate.wait(0.005):
+            if self.shutdown.is_set():
+                return []
+        self.gate.clear()
+        if self.error is not None:
+            raise self.error
+        return self.pending.pop(0) if self.pending else []
+
+    def feed(self, blocks: list) -> None:
+        self.pending.append(blocks)
+        self.gate.set()
+
+
+def _wait_until(predicate, timeout_s: float = 2.0) -> bool:
+    deadline = time.monotonic() + timeout_s
+    while time.monotonic() < deadline:
+        if predicate():
+            return True
+        time.sleep(0.005)
+    return bool(predicate())
+
+
+def test_tap_b210_assembly_starts_capture_thread_and_close_joins():
+    """R98② 装配即启动采集线程：read_samples 逐块以 1 为上限调用；块经 B210
+    门控归一（ts=主机单调毫秒、block_index 保留原序号、device_ts 原样、只盖
+    一次标记在位）入 ctx 挂缓冲；close 置停止旗并 join（线程退出）、幂等。"""
+    backend = _BlockingB210Backend()
+    ctx = {"backend": backend}
+    kit = tap_fn(ctx)
+    assert set(kit) == {"dwell_cb", "blocks", "close"}
+    assert backend.calls in ([], [1])  # 装配即启动（线程可能已进入首次 read）
+    assert backend.entered.wait(2.0)  # 采集线程已启动并进入 read_samples
+    assert backend.calls == [1]  # 并发线程按 read_samples(1) 拉取
+    block = {"samples": [1 + 2j], "ts": 7, "overflow": False, "device_ts": 123456}
+    backend.feed([block])
+    assert _wait_until(lambda: len(ctx["tx_window_blocks"]) >= 1)
+    got = ctx["tx_window_blocks"][0]
+    assert got is block  # dict 就地归一（同对象）
+    assert got["block_index"] == 7  # 后端块序号降级
+    assert got["device_ts"] == 123456  # 原样保留
+    assert isinstance(got["ts"], float) and got["ts"] > 1e7
+    assert got[HOST_TS_NORMALIZED_KEY] is True
+    stamped = got["ts"]
+    calls_before_dwell = list(backend.calls)
+    kit["dwell_cb"](0.06)  # B210：dwell 不再拉数据（仅切片停检）
+    assert backend.calls == calls_before_dwell  # 无新增拉取（采集线程在 gate 上等）
+    backend.shutdown.set()  # 让阻塞中的 read 返回空读，close join 快速收敛
+    kit["close"]()
+    assert kit["close"]() is None  # 幂等：重复 close 不抛
+    assert got["ts"] == stamped  # 未重盖
+    assert not kit["blocks"] == [] and kit["blocks"][0] is got
+
+
+def test_tap_b210_thread_error_reraised_by_close_then_idempotent():
+    """R98② 线程异常暂存→close 主线程重抛同对象（不吞）；再次 close 不重复抛。"""
+    backend = _BlockingB210Backend()
+    ctx = {"backend": backend}
+    kit = tap_fn(ctx)
+    assert backend.entered.wait(2.0)
+    boom = RuntimeError("rx stream lost")
+    backend.error = boom
+    backend.gate.set()
+    with pytest.raises(RuntimeError, match="rx stream lost") as excinfo:
+        kit["close"]()
+    assert excinfo.value is boom  # 原对象重抛
+    assert kit["close"]() is None  # 幂等：首抛后不再重复抛
+
+
+def test_start_capture_thread_caps_at_max_blocks_and_notes():
+    """R98③ 缓冲到顶：恰好 max_blocks 块后停拉（不再 read），capped 置位，
+    notes 注记 capture_capped（已采块保留、只少采）。"""
+
+    class _EagerBackend:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def read_samples(self, max_blocks: int) -> list:
+            self.calls += 1
+            return [
+                {
+                    "samples": [complex(self.calls, 0)],
+                    "ts": self.calls - 1,
+                    "overflow": False,
+                    "device_ts": self.calls,
+                }
+            ]
+
+    backend = _EagerBackend()
+    blocks: list = []
+    handle = _start_b210_capture_thread(backend, blocks, None, 2)
+    try:
+        assert _wait_until(lambda: handle["capped"])
+        assert len(blocks) == 2  # 恰上限，不多采
+        assert backend.calls == 2  # 到顶后不再 read
+        assert any("capture_capped" in note for note in handle["notes"])
+        assert blocks[0]["block_index"] == 0 and blocks[1]["block_index"] == 1
+        assert blocks[1]["ts"] > blocks[0]["ts"]  # 逐块严格递增
+    finally:
+        _stop_capture_thread(handle)
+
+
+def test_stop_capture_thread_join_timeout_notes_without_raising():
+    """R98② join 超时：不抛、如实注记 join_timeout（不吞成静默）；线程留在
+    daemon 后台（测试收尾自行 join 防泄漏）。"""
+    release = threading.Event()
+
+    def _slow() -> None:
+        release.wait(2.0)
+
+    thread = threading.Thread(target=_slow, daemon=True)
+    thread.start()
+    handle = {
+        "thread": thread,
+        "stop_event": threading.Event(),
+        "error": None,
+        "notes": [],
+        "closed": False,
+        "capped": False,
+        "log": None,
+    }
+    try:
+        _stop_capture_thread(handle, 0.05)
+        assert handle["join_timeout"] is True
+        assert handle["join_ms"] >= 50.0
+        assert any("join_timeout" in note for note in handle["notes"])
+        assert thread.is_alive()  # join 未成功也不强杀
+    finally:
+        release.set()
+        thread.join(2.0)
+
+
+def test_stop_capture_thread_stored_error_reraises_same_object():
+    """错误槽非空：close 重抛同一异常对象；closed 幂等不重复抛。"""
+    boom = RuntimeError("thread boom")
+    handle = {
+        "thread": None,
+        "stop_event": threading.Event(),
+        "error": boom,
+        "notes": [],
+        "closed": False,
+        "capped": False,
+        "log": None,
+    }
+    with pytest.raises(RuntimeError, match="thread boom") as excinfo:
+        _stop_capture_thread(handle)
+    assert excinfo.value is boom
+    assert _stop_capture_thread(handle) is None  # 幂等
 
 
 def test_tap_replay_kind_rejected_no_ctx_key():

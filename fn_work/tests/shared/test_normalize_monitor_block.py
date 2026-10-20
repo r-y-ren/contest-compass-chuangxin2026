@@ -1,18 +1,56 @@
-"""normalize_monitor_block 对抗测试（共享，R88 上提）：dict 直通同对象/二元组归一盖戳
-（ts 主机单调毫秒域、rx_ts→block_index 附注、overflow 透传、meta 缺键降级）/未知形状
-原样透传同一对象。"""
+"""normalize_monitor_block 对抗测试（共享，R88 上提；R98 B210 门控）：dict 直通同对象
+（replay 无 device_ts 逐字节不变）/B210 dict 盖主机毫秒戳+块序号降级+只盖一次/二元组
+归一盖戳（ts 主机单调毫秒域、rx_ts→block_index 附注、overflow 透传、meta 缺键降级）/
+未知形状原样透传同一对象。"""
 from __future__ import annotations
 
 import time
 
-from src.shared.normalize_monitor_block import normalize_monitor_block
+from src.shared.normalize_monitor_block import (
+    HOST_TS_NORMALIZED_KEY,
+    normalize_monitor_block,
+)
 
 
 def test_dict_block_passthrough_same_object():
-    """① dict 块（B210 契约）直通：返回同一对象引用，不复制不改键。"""
+    """① dict 块（replay 契约，无 device_ts）直通：返回同一对象引用，不复制
+    不改键（R98：replay dict 逐字节不变）。"""
     block = {"samples": [1 + 2j, 3 + 4j], "ts": 1234.5, "overflow": False}
     result = normalize_monitor_block(block)
     assert result is block
+    assert block == {"samples": [1 + 2j, 3 + 4j], "ts": 1234.5, "overflow": False}
+    assert set(block) == {"samples", "ts", "overflow"}  # 无新增标记/降级键
+
+
+def test_b210_dict_block_overrides_ts_and_keeps_block_index():
+    """R98 门控：含 device_ts 的 B210 dict 块 → ts 盖拉取时刻主机单调毫秒
+    （1e7 量级，落在调用前后窗内）、原块序号降级 block_index、device_ts
+    原样保留、归一标记置位（同一对象就地改写）。"""
+    block = {"samples": [1j], "ts": 3, "overflow": False, "device_ts": 1700000000.5}
+    before = time.monotonic() * 1000.0
+    result = normalize_monitor_block(block)
+    after = time.monotonic() * 1000.0
+    assert result is block  # 就地归一
+    assert before <= block["ts"] <= after  # 拉取时刻盖戳
+    assert block["ts"] > 1e7  # 毫秒域（块序号 3 已降级）
+    assert block["block_index"] == 3  # 原 ts 降级保留
+    assert block["device_ts"] == 1700000000.5  # 原样
+    assert block[HOST_TS_NORMALIZED_KEY] is True
+
+
+def test_b210_dict_block_stamped_only_once():
+    """R98 只盖一次：已盖过标记的块再次归一 ts/block_index 均不变（采集泵前置
+    消费/重复归一不重盖）；device_ts 仍在也不重盖。"""
+    block = {"samples": [1j], "ts": 9, "overflow": False, "device_ts": 42}
+    normalize_monitor_block(block)
+    first_ts = block["ts"]
+    first_index = block["block_index"]
+    time.sleep(0.002)
+    normalize_monitor_block(block)
+    assert block["ts"] == first_ts
+    assert block["block_index"] == first_index
+    assert block["device_ts"] == 42
+    assert block[HOST_TS_NORMALIZED_KEY] is True
 
 
 def test_empty_dict_passthrough():

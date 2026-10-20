@@ -808,6 +808,26 @@ def execute_gb42590_protocol(ctx: dict, scenario: dict | None = None) -> dict:
         except Exception:  # noqa: BLE001 - 落盘尽力而为：绝不掩盖原异常
             pass
         raise
+    finally:
+        # R98②：ladder 结束/异常/急停路径均已先停发射（ladder 收尾/except 路径
+        # 调 stop_transmit_safely）——finally 在此之后置停止旗并 join B210 采集
+        # 线程（close 内部 ≤1s；sim 为空操作）。RX 流句柄交接顺序由此保证：
+        # join 后主线程（后续 record_run_streams 采集泵）才继续 read_samples。
+        # close 内线程异常在主线程重抛（不吞）；幂等（重复调用无副作用）。
+        if tap_kit is not None:
+            # 防御性前置：ladder 的发射前校验异常（dwell/判据形态/计划域）按其
+            # 契约「透传不停发射」——本协议在 start_tx 之后才进 ladder，此路径
+            # 由本 finally 补一次安全停（正常/运行期异常路径 ladder 已停，
+            # 同 token 幂等返回 already_stopped，无额外动作）。
+            stop_transmit_safely(
+                backend,
+                context={
+                    "origin": "execute_gb42590_protocol",
+                    "reason": "tap_capture_close",
+                },
+                run_token=ctx.get("run_token"),
+            )
+            tap_kit["close"]()
 
     # ---------- ④ 失效登记（P_crit）——发射已由 ladder 收尾停止 ----------
     failure_levels: list[dict] = []
