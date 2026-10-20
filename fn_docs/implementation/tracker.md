@@ -2279,3 +2279,12 @@ print('WIRED_OK_仓内形态_conflicts7_prewarm3键无refused')" && echo 双口�
 
 ## B55 门收口备注
 - Ruling: B55 Important 留档（不阻断门）——distance 后置录制全零（编排顺序，非数据面随机）/selection 缺失 backend 回落场景声明/distance 用 jam:power_db 承载衰减/证据谓词需 start+count≤n；随后续批或 R106 修订处置。
+
+## B54 补录 — write_report_manifest（R105-B manifest 重做）
+### write_report_manifest
+- [x] write_report_manifest · implemented — 证据: bash -c ! grep -q unimplemented:fn:write_report_manifest fn_work/src/write_report_manifest/write_report_manifest.py && echo NO_STUB → NO_STUB (10-20)
+- [x] write_report_manifest · tested — 证据: bash -c env PYTHONPATH=fn_work fn_work/.venv/bin/python -m pytest fn_work/tests/write_report_manifest -q → 30 passed in 0.03s (10-20)
+- [x] write_report_manifest · wired — 证据: bash -c grep -q write_report_manifest fn_work/src/build_report/build_report.py && echo CALLED → CALLED (10-20)
+- [x] write_report_manifest · 清单进位 — 证据: bash -c grep -qE 'write_report_manifest.*B54.*wired 10-19' fn_docs/implementation/functions.md && echo ROW_OK → ROW_OK (10-20)
+- [ ] write_report_manifest · commit — 预告: fn(B54) 含四文档
+- Ruling: B54 manifest 重做（用户裁决 B）— 删除读数行/注释行/关键词/不可见字符例外，派生值只认 report_derived.json — 代价=报告与清单必须同代 — 落点=requirements R105/ responsibility R105 块/本批

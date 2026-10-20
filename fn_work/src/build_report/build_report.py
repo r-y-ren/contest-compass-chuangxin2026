@@ -33,13 +33,19 @@
   缺省占位口径「一期频点按 2.4G/5.8G 实有频点如实标注」+ monitor.csv 实测
   频点如实计位；
 - ⑧ 落盘 run_dir/report.md（标题+运行概要表+各节+缺项汇总+脚注），返回其
-  路径；缺项清单（'missing'——result 与文件双源核对）如实列出。
+  路径；缺项清单（'missing'——result 与文件双源核对）如实列出；
+- ⑧b 派生值清单（R105-B）：扫描最终报告文本（行号绝对）组
+  run_dir/report_derived.json——失效表 median/min/max、结论 median、最薄弱
+  频点 median（source kind='events' 指 events.jsonl 分组重算）与 EMC 模拟读数
+  （source kind='text' 指 result.json 原文 token）；无派生值写空 list，原子写。
 """
 from __future__ import annotations
 
 import csv
 import json
+import math
 import os
+import re
 
 from .assemble_frequency_plots import assemble_frequency_plots
 from .render_disclaimer_sections import render_disclaimer_sections
@@ -51,11 +57,18 @@ from src.predict_style.predict_style import predict_style
 from src.render_emc_flow_section.render_emc_flow_section import (
     render_emc_flow_section,
 )
+from src.verify_report_traceability.extract_report_numbers import (
+    extract_report_numbers,
+)
+from src.write_report_manifest.write_report_manifest import write_report_manifest
 
 __all__ = ["build_report"]
 
 #: 报告文件名（对齐 create_run_workspace 八件套）。
 REPORT_FILENAME = "report.md"
+
+#: 派生值清单文件名（与 report.md 同目录，R105-B）。
+REPORT_MANIFEST_FILENAME = "report_derived.json"
 
 #: 三路数据文件（存在才读回；缺失计缺项）。
 DATA_FILES = ("kpi.csv", "events.jsonl", "monitor.csv")
@@ -206,6 +219,201 @@ def _sanitize_cell(text: str) -> str:
 def _quoted_text_lines(text: str) -> list[str]:
     """多行文本 → 逐行 '|'-转义 + '> ' 引用行组（换行不逃出引用块——B18 中#8）。"""
     return [_quote_line(_sanitize_cell(part)) for part in text.splitlines()]
+
+
+#: 数值文本形（负号兼容 U+2212；与 extract_report_numbers 同域）。
+_NUMBER = r"[-−]?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?"
+
+#: 失效聚合表数据行：``> | <style> | <median> dB | <n_runs> | <min> dB | <max> dB |``
+#: （与 _failure_md 的渲染格式同源；style 允许转义竖线 ``\\|``）。
+_FAILURE_TABLE_ROW_RE = re.compile(
+    rf"^>\s*\|\s*(?P<style>(?:\\.|[^|])*?)\s*\|\s*"
+    rf"(?P<median>{_NUMBER})\s*dB\s*\|\s*"
+    rf"(?P<n_runs>\d+)\s*\|\s*"
+    rf"(?P<min>{_NUMBER})\s*dB\s*\|\s*"
+    rf"(?P<max>{_NUMBER})\s*dB\s*\|\s*$"
+)
+
+#: 单样式结论：``…样式 <style> 失效电平中位数 <median> dB…``。
+_SINGLE_STYLE_RE = re.compile(
+    rf"样式\s+(?P<style>.+?)\s+失效电平中位数\s+(?P<median>{_NUMBER})\s*dB"
+)
+
+#: 多样式最薄弱样式结论：``…最薄弱样式为 <style>（失效电平中位数 <median> dB）…``。
+_WEAKEST_STYLE_RE = re.compile(
+    rf"最薄弱样式为\s+(?P<style>.+?)\s*[（(]失效电平中位数\s+"
+    rf"(?P<median>{_NUMBER})\s*dB[）)]"
+)
+
+#: 最薄弱频点结论：``…最薄弱频点为 <freq> MHz（失效电平中位数 <median> dB）…``。
+_WEAKEST_FREQ_RE = re.compile(
+    rf"最薄弱频点为\s+(?P<freq>{_NUMBER})\s*MHz\s*[（(]失效电平中位数\s+"
+    rf"(?P<median>{_NUMBER})\s*dB[）)]"
+)
+
+#: EMC 读数表行（频点列以 Hz 族单位起头）。
+_EMC_READOUT_ROW_RE = re.compile(r"^>\s*.*(?:\bHz|\bkHz|\bMHz|\bGHz)\s*\|")
+
+
+def _parse_manifest_number(raw: str) -> float:
+    """报告数字文本 → float（U+2212 归一为 ASCII '-'）。"""
+    return float(raw.replace("−", "-"))
+
+
+def _finite_manifest_value(value: object) -> float | None:
+    """派生值 → float；非数值/布尔/非有限/溢出 → None（不写入非法清单）。"""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    try:
+        number = float(value)
+    except (OverflowError, ValueError):
+        return None
+    return number if math.isfinite(number) else None
+
+
+def _unescape_cell(text: str) -> str:
+    """表格单元格反转义：``\\|`` → ``|``（与 _sanitize_cell 对位）。"""
+    return text.replace("\\|", "|")
+
+
+def _manifest_entry(
+    value: object,
+    unit: str,
+    line_no: int,
+    source: dict,
+    formula: str,
+) -> dict | None:
+    """组一条清单条目；派生值非有限 → None（不写非法清单）。"""
+    number = _finite_manifest_value(value)
+    if number is None:
+        return None
+    return {
+        "value": number,
+        "unit": unit,
+        "line_no": line_no,
+        "source": source,
+        "formula": formula,
+    }
+
+
+def _failure_manifest_entries(lines: list[str]) -> list[dict]:
+    """从最终报告文本扫描失效表/结论行，组派生值清单条目（行号绝对、1-based）。
+
+    与 :func:`_failure_md` 的渲染格式同源：表格行逐出 median/min/max 三项；
+    结论行按样式/频点中位数逐值登记。``source`` 指向 events.jsonl 的
+    failure_level 事件分组（kind='events'，key=style 或 ``freq_mhz=<值>``），
+    由验证器按同口径重算回查。
+    """
+    entries: list[dict] = []
+    for line_no, line in enumerate(lines, start=1):
+        stripped = line.strip()
+
+        table_match = _FAILURE_TABLE_ROW_RE.match(stripped)
+        if table_match:
+            style = _unescape_cell(table_match.group("style"))
+            source = {"kind": "events", "file": "events.jsonl", "key": style}
+            for field_name, group, formula_name in (
+                ("median_db", "median", "median"),
+                ("min_db", "min", "min"),
+                ("max_db", "max", "max"),
+            ):
+                entry = _manifest_entry(
+                    _parse_manifest_number(table_match.group(group)),
+                    "dB",
+                    line_no,
+                    source,
+                    f"{formula_name}(failure_level_db) where style={style}",
+                )
+                if entry is not None:
+                    entries.append(entry)
+
+        for match in _SINGLE_STYLE_RE.finditer(stripped):
+            style = match.group("style")
+            entry = _manifest_entry(
+                _parse_manifest_number(match.group("median")),
+                "dB",
+                line_no,
+                {"kind": "events", "file": "events.jsonl", "key": style},
+                f"median(failure_level_db) where style={style}",
+            )
+            if entry is not None:
+                entries.append(entry)
+
+        for match in _WEAKEST_STYLE_RE.finditer(stripped):
+            style = match.group("style")
+            entry = _manifest_entry(
+                _parse_manifest_number(match.group("median")),
+                "dB",
+                line_no,
+                {"kind": "events", "file": "events.jsonl", "key": style},
+                f"median(failure_level_db) where style={style}",
+            )
+            if entry is not None:
+                entries.append(entry)
+
+        for match in _WEAKEST_FREQ_RE.finditer(stripped):
+            freq_value = _parse_manifest_number(match.group("freq"))
+            entry = _manifest_entry(
+                _parse_manifest_number(match.group("median")),
+                "dB",
+                line_no,
+                {
+                    "kind": "events",
+                    "file": "events.jsonl",
+                    "key": f"freq_mhz={freq_value}",
+                },
+                f"median(failure_level_db) where freq_mhz={freq_value}",
+            )
+            if entry is not None:
+                entries.append(entry)
+    return entries
+
+
+def _emc_manifest_entries(lines: list[str], result: dict) -> list[dict]:
+    """从最终报告文本的 EMC 读数表行组派生值清单条目。
+
+    仅当 ``result['emc']`` 为 dict（真有模拟读数段）时扫描 EMC 段落内
+    ``> … Hz | …`` 表行；每个「数值+单位」登记一条 source kind='text'、
+    file='result.json'、value=该数值的条目——验证器按 result.json 原文 token
+    回查（生成时 result.json 可能尚未落盘，事后验证时应已落盘）。
+    """
+    if not isinstance(result.get("emc"), dict):
+        return []
+    start = None
+    for idx, line in enumerate(lines):
+        if line.strip().startswith("## EMC"):
+            start = idx
+            break
+    if start is None:
+        return []
+    end = len(lines)
+    for idx in range(start + 1, len(lines)):
+        if lines[idx].startswith("## "):
+            end = idx
+            break
+
+    entries: list[dict] = []
+    for idx in range(start, end):
+        stripped = lines[idx].strip()
+        if not _EMC_READOUT_ROW_RE.match(stripped):
+            continue
+        for item in extract_report_numbers(stripped):
+            entry = _manifest_entry(
+                item["value"],
+                item["unit"],
+                idx + 1,
+                {"kind": "text", "file": "result.json", "value": item["value"]},
+                f"emc_readout({item['unit']})",
+            )
+            if entry is not None:
+                entries.append(entry)
+    return entries
+
+
+def _report_manifest_entries(report_md: str, result: dict) -> list[dict]:
+    """最终报告文本 → 派生值清单（失效聚合 + EMC 模拟读数；无派生值→空 list）。"""
+    lines = report_md.splitlines()
+    return _failure_manifest_entries(lines) + _emc_manifest_entries(lines, result)
 
 
 def _summary_md(
@@ -460,7 +668,8 @@ def build_report(run_dir: str, result: dict) -> str:
             （脚注模拟段清单覆写）。
 
     Returns:
-        report.md 路径（os.path.join(run_dir, 'report.md')）。
+        report.md 路径（os.path.join(run_dir, 'report.md')）；同目录另落
+        report_derived.json 派生值清单（R105-B，无派生值时为空 list）。
 
     Raises:
         ValueError: run_dir 非 str/os.PathLike，或 result 非 dict。各产物缺失/
@@ -554,4 +763,11 @@ def build_report(run_dir: str, result: dict) -> str:
     report_path = os.path.join(run_dir, REPORT_FILENAME)
     with open(report_path, "w", encoding="utf-8") as handle:
         handle.write(report_md)
+    # ⑧b 派生值清单（R105-B）：扫描最终文本（行号绝对）组清单并原子写同目录
+    # report_derived.json——失效表 median/min/max、结论 median、最薄弱频点
+    # median、EMC 模拟读数逐条登记；无派生值也写空 list（清单存在=生成代次戳）。
+    write_report_manifest(
+        _report_manifest_entries(report_md, result),
+        os.path.join(run_dir, REPORT_MANIFEST_FILENAME),
+    )
     return report_path

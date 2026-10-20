@@ -3,7 +3,7 @@
 
 | 批次 | 函数/任务清单 | 验收点 | 注 |
 |---|---|---|---|
-| ▶ B54 | R105 溯源（blocked：对抗 Critical 未清零） | recompute_failure_aggregates, verify_report_traceability, _is_static_footnote_line | 已知路径 220 绿/真实篡改/EMC 23 pass；残余 Critical=读数行/注释例外+min/max/平均 假绿 | 门停等用户裁决 |
+| ▶ B54 | R105 溯源（manifest 重做，待复门） | recompute_failure_aggregates, write_report_manifest, build_report（清单产出）, verify_report_traceability（清单消费） | 228 定向绿；报告/清单篡改/删清单均 fail；34+23 存量报告 pass | 用户裁决 B；旧例外解析已删除 |
 | ▶ B56 | R107 模型目录：resolve_models_dir, launch_classifier_training, list_model_files, infer_style_entry, view_cv_evaluation, build_report | 训练→列表→评测→报告同目录；两 cwd 一致 | shared 先建 |
 | B57 | R108+R109 衰减与距离：execute_scenario, _run_distance, simulate_link_degradation, run_demo, _apply_fixed_attenuation_baseline, set_channel_attenuation, _dispatch_backend, validate_scenario_schema | 1/3/7 档样本>0+PER 随距离；atten_db 0–50 叠加；未触碰功率不覆盖 | 8 函数上限满 |
 | B58 | R103 编辑器：read_scenario, guard_scenario_update, edit_scenario_ui(+JS _load_scenario_into_editor) | 多频段目标表单保存被阻；单频段编辑保字段；PUT 丢键 400 | 含 JS 叶子 |

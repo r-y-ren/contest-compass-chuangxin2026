@@ -1,17 +1,17 @@
 """verify_report_traceability 对抗测试（R46 顶层，slug=report_traceability；
-R105 改造：聚合值事件重算 + make_disclaimer_block 固定整句精确白名单）：
+R105-B：report_derived.json 清单消费 + 普通回查，固定整句精确白名单）：
 全可溯 passed、虚构数字（手改 99.9 dBm）检出、固定整句精确相等才 contextual
-（无通配/动态上下文/任意后缀；零宽/同义/伪标题不豁免）、数字词界回查（'5.0'
-不命中 '-5.0'/'15.03'，'2.4' 不命中 '2.4e9'，'1' 不命中 '1e-3'）、等值候选
-（整数形态/科学计数双形——无舍入变体，0.25≠0.2）、空报告 0 数字 passed、
-报告不存在/为目录拒绝、run_dir 不存在/为文件拒绝、输出键集合恰为六键（含
-status）、traced+contextual+mismatch 混合计数、无数据文件全差异、build_report
-生成报告全回路 passed（失效表/结论的 median/min/max 从 events 的 failure_level
-事件同源重算比对，计入 n_traced）、篡改 median/min/max → passed=False 且点名
-行号、events 缺失含聚合行 → status='unverifiable' 且 passed=False（不假绿）、
-NFKC + 全类 Cf/FE00–FE0F/U+00AD 剥离后的结构规则 fail-closed（任何非读数
-`>` 行带 dB/竖线均按聚合处理，未知标签/不可见变体不得走普通回查）、EMC 读数
-与稳定注释仅靠 result.json 命中通过（无 contextual 兜底）。"""
+（无通配/动态上下文/任意后缀）、数字词界回查（'5.0' 不命中 '-5.0'/'15.03'，
+'2.4' 不命中 '2.4e9'，'1' 不命中 '1e-3'）、等值候选（整数形态/科学计数双形
+——无舍入变体，0.25≠0.2）、空报告 0 数字 passed、报告不存在/为目录拒绝、
+run_dir 不存在/为文件拒绝、输出键集合恰为六键（含 status）、
+traced+contextual+mismatch 混合计数、无数据文件全差异、build_report 生成报告
++清单全回路 passed（失效表/结论 median/min/max、最薄弱频点 median 由清单
+source=events 分权重算；EMC 读数 source=text/result.json token 回查）、篡改报告
+而清单未改 → unverifiable、篡改清单与报告同步但 source 不符 → mismatch、
+清单缺失/损坏/缺行/行号漂移/来源越界 → unverifiable（不假绿）、清单缺失且
+报告含派生聚合行 → fail-closed（含零宽/同义标签变体）、清单空+无派生报告 →
+普通回查 passed。"""
 from __future__ import annotations
 
 import json
@@ -22,6 +22,9 @@ import pytest
 
 from src.build_report.build_report import build_report
 from src.shared.make_disclaimer_block import make_disclaimer_block
+from src.verify_report_traceability.extract_report_numbers import (
+    extract_report_numbers,
+)
 from src.verify_report_traceability.verify_report_traceability import (
     _is_static_footnote_line,
     _normalize_for_detection,
@@ -632,13 +635,14 @@ def _tone_row_line_no(report: str) -> int:
 def test_report_traceability_tampered_aggregate_value_detected(
     tmp_path, old, new, expected_value
 ):
-    """⑰ R105 负向：篡改聚合表 median/min/max → passed=False，mismatch 点名
-    篡改值与正确行号（逐值重算比对，不得假绿）。"""
+    """⑰ R105-B 负向：只改报告聚合表 median/min/max、清单未改 →
+    passed=False；篡改值按普通回查写 mismatch 点名行号，未消费的清单条目
+    使 status='unverifiable'（条目与报告不一致，不得假绿）。"""
     report = _build_aggregate_report(tmp_path, (old, new))
     result = verify_report_traceability(report, str(tmp_path))
 
     assert result["passed"] is False
-    assert result["status"] == "ok"
+    assert result["status"] == "unverifiable"
     assert result["mismatches"] == [
         {
             "value": expected_value,
@@ -666,9 +670,9 @@ def test_report_traceability_aggregate_row_with_conversion_suffix_not_exempt(tmp
 
 
 def test_report_traceability_real_line24_conclusion_tamper_with_conversion(tmp_path):
-    """⑰c F1：真实报告 line24 形态（单样式结论）改 -99.0 并追加「（换算）」：
-    聚合关键词命中优先于脚注分支 → 重算比对检出差值、点名 line_no=24；删除
-    events 后同样 → status='unverifiable'、passed=False（不假绿）。"""
+    """⑰c 真实报告 line24 形态（单样式结论）改 -99.0 并追加「（换算）」：
+    无清单时派生行 fail-closed → status='unverifiable'、passed=False；
+    不得因 -15.0 在 events 中而假绿。"""
     events = [
         {
             "type": "failure_level", "ts_ms": 1, "style": "tone",
@@ -688,15 +692,8 @@ def test_report_traceability_real_line24_conclusion_tamper_with_conversion(tmp_p
     result = verify_report_traceability(report, str(tmp_path))
 
     assert result["passed"] is False
-    assert result["status"] == "ok"
-    assert result["mismatches"] == [
-        {
-            "value": -99.0,
-            "unit": "dB",
-            "line_no": 24,
-            "context": tampered_line[:60],
-        }
-    ]
+    assert result["status"] == "unverifiable"
+    assert result["mismatches"] == []  # 派生行不虚构差异
 
     (tmp_path / "events.jsonl").unlink()
     ghost = verify_report_traceability(report, str(tmp_path))
@@ -751,8 +748,8 @@ def test_report_traceability_static_prefix_cannot_swallow_table_row(tmp_path, li
 
 
 def test_report_traceability_zero_width_aggregate_label_not_exempt(tmp_path):
-    """⑰f ZWS 注入：`失效电平中位\\u200b数` 经 NFKC+零宽剥离后仍识别为聚合
-    结论行——篡改 -99.0 走事件重算比对 → passed=False（不被脚注/正文旁路）。"""
+    """⑰f ZWS 注入：`失效电平中位\\u200b数` 经 NFKC+零宽剥离后仍识别为派生
+    结论行——无清单 → passed=False/status='unverifiable'，不得按普通回查假绿。"""
     events = [
         {"type": "failure_level", "ts_ms": 1, "style": "tone",
          "failure_level_db": -5.0, "freq_mhz": 2412.5},
@@ -770,10 +767,9 @@ def test_report_traceability_zero_width_aggregate_label_not_exempt(tmp_path):
     report = _write_report(tmp_path, line + "\n")
     result = verify_report_traceability(report, str(tmp_path))
 
-    assert result["status"] == "ok"
+    assert result["status"] == "unverifiable"
     assert result["passed"] is False
-    assert [item["value"] for item in result["mismatches"]] == [-99.0]
-    assert result["mismatches"][0]["line_no"] == 1
+    assert result["mismatches"] == []
     assert result["n_contextual"] == 0
 
 
@@ -859,9 +855,32 @@ def test_normalize_for_detection_nfkc_fullwidth_pipe():
     assert _normalize_for_detection("｜") == "|"
 
 
-def test_report_traceability_single_style_conclusion_median_recomputed(tmp_path):
-    """⑱b R105 b)：单样式结论行 median 走事件重算——合法值 passed、篡改后
-    mismatch 点名（结论行不再因 '>' 前缀豁免）。"""
+def _write_single_manifest(tmp_path: Path, line_no: int, value: float) -> None:
+    """单样式结论 median 清单（source events/style=tone、formula=median）。"""
+    (tmp_path / "report_derived.json").write_text(
+        json.dumps(
+            [
+                {
+                    "value": value,
+                    "unit": "dB",
+                    "line_no": line_no,
+                    "source": {
+                        "kind": "events",
+                        "file": "events.jsonl",
+                        "key": "tone",
+                    },
+                    "formula": "median(failure_level_db) where style=tone",
+                }
+            ],
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+
+
+def test_report_traceability_single_style_conclusion_manifest_traced(tmp_path):
+    """⑱b 单样式结论行 median：清单按 line_no+value+unit 命中后，source 按
+    events/style=tone 重算一致 → traced；篡改报告而清单未改 → unverifiable。"""
     events = [
         {"type": "failure_level", "ts_ms": 1, "style": "tone",
          "failure_level_db": -5.0, "freq_mhz": 2412.5},
@@ -877,6 +896,8 @@ def test_report_traceability_single_style_conclusion_median_recomputed(tmp_path)
         "{} dB（有效 2 条（按条目计））。"
     )
     report = _write_report(tmp_path, line.format("-6.0") + "\n")
+    _write_single_manifest(tmp_path, 1, -6.0)
+
     valid = verify_report_traceability(report, str(tmp_path))
     assert valid["passed"] is True
     assert valid["status"] == "ok"
@@ -886,7 +907,7 @@ def test_report_traceability_single_style_conclusion_median_recomputed(tmp_path)
     _write_report(tmp_path, tampered_line + "\n")
     result = verify_report_traceability(report, str(tmp_path))
     assert result["passed"] is False
-    assert result["status"] == "ok"
+    assert result["status"] == "unverifiable"
     assert result["mismatches"] == [
         {
             "value": -99.0,
@@ -897,9 +918,9 @@ def test_report_traceability_single_style_conclusion_median_recomputed(tmp_path)
     ]
 
 
-def test_report_traceability_weakest_freq_median_tamper_detected(tmp_path):
-    """⑱c R105 d)：最薄弱频点结论的 median 按 freq_mhz 分组重算——篡改后
-    必检出（可区分于最薄弱样式 median）。"""
+def test_report_traceability_weakest_freq_median_manifest_traced(tmp_path):
+    """⑱c 最薄弱频点结论：清单 freq_mhz 分组 median 命中 → traced；
+    篡改频点 median 且清单同步但 source（events）重算不符 → passed=False。"""
     events = [
         {"type": "failure_level", "ts_ms": 1, "style": "tone",
          "failure_level_db": -1.0, "freq_mhz": 2412.5},
@@ -924,16 +945,55 @@ def test_report_traceability_weakest_freq_median_tamper_detected(tmp_path):
         "（失效电平中位数 {} dB）。"
     )
     report = _write_report(tmp_path, line.format("-8.5") + "\n")
+    manifest = [
+        {
+            "value": -7.5,
+            "unit": "dB",
+            "line_no": 1,
+            "source": {"kind": "events", "file": "events.jsonl", "key": "pulse"},
+            "formula": "median(failure_level_db) where style=pulse",
+        },
+        {
+            "value": -8.5,
+            "unit": "dB",
+            "line_no": 1,
+            "source": {
+                "kind": "events",
+                "file": "events.jsonl",
+                "key": "freq_mhz=5760.0",
+            },
+            "formula": "median(failure_level_db) where freq_mhz=5760.0",
+        },
+    ]
+    (tmp_path / "report_derived.json").write_text(
+        json.dumps(manifest, ensure_ascii=False), encoding="utf-8"
+    )
+
     valid = verify_report_traceability(report, str(tmp_path))
     assert valid["passed"] is True
+    assert valid["status"] == "ok"
     assert valid["n_traced"] == 3  # 样式 median + 频点 median + 频点值 MHz
 
     tampered_line = line.format("-88.5")
     _write_report(tmp_path, tampered_line + "\n")
+    tampered_manifest = json.loads(
+        (tmp_path / "report_derived.json").read_text(encoding="utf-8")
+    )
+    tampered_manifest[1]["value"] = -88.5
+    (tmp_path / "report_derived.json").write_text(
+        json.dumps(tampered_manifest, ensure_ascii=False), encoding="utf-8"
+    )
     result = verify_report_traceability(report, str(tmp_path))
     assert result["passed"] is False
-    assert [item["value"] for item in result["mismatches"]] == [-88.5]
-    assert result["mismatches"][0]["line_no"] == 1
+    assert result["status"] == "ok"
+    assert result["mismatches"] == [
+        {
+            "value": -88.5,
+            "unit": "dB",
+            "line_no": 1,
+            "context": tampered_line[:60],
+        }
+    ]
 
 
 def test_report_traceability_aggregate_without_events_unverifiable(tmp_path):
@@ -965,7 +1025,7 @@ def test_report_traceability_aggregate_without_failure_level_events_unverifiable
 
 
 def test_report_traceability_valid_aggregate_report_passed(tmp_path):
-    """⑲ R105 正向（防收紧后误杀）：合法聚合报告 → passed=True、status='ok'。"""
+    """⑲ R105-B 正向（防收紧后误杀）：合法聚合报告+清单 → passed=True/status='ok'。"""
     report = _build_aggregate_report(tmp_path)
     result = verify_report_traceability(report, str(tmp_path))
 
@@ -973,6 +1033,210 @@ def test_report_traceability_valid_aggregate_report_passed(tmp_path):
     assert result["status"] == "ok"
     assert result["mismatches"] == []
     assert result["n_traced"] == 11
+
+
+def _manifest_of(report: str) -> list[dict]:
+    path = Path(report).with_name("report_derived.json")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _save_manifest(report: str, entries: list[dict]) -> None:
+    Path(report).with_name("report_derived.json").write_text(
+        json.dumps(entries, ensure_ascii=False), encoding="utf-8"
+    )
+
+
+def test_report_traceability_manifest_generated_matches_report_lines(tmp_path):
+    """⑲b 清单逐条与报告一致：line_no 指向报告行，value/unit 在该行可抽取；
+    失效表 median/min/max + 结论 median + 最薄弱频点 median 全覆盖。"""
+    report = _build_aggregate_report(tmp_path)
+    manifest = _manifest_of(report)
+    lines = Path(report).read_text(encoding="utf-8").splitlines()
+
+    assert manifest
+    assert len(manifest) == 8  # 表格 2 行 × 3 值 + 结论样式/频点 median 各 1
+    for entry in manifest:
+        line = lines[entry["line_no"] - 1]
+        extracted = extract_report_numbers(line)
+        assert any(
+            item["value"] == entry["value"] and item["unit"] == entry["unit"]
+            for item in extracted
+        ), entry
+        assert entry["source"]["kind"] in ("events", "text")
+        assert entry["source"]["file"] == "events.jsonl"
+        assert entry["formula"]
+    formulas = [entry["formula"].split("(")[0] for entry in manifest]
+    assert formulas.count("median") == 4  # 表格 2 + 结论样式 1 + 频点 1
+    assert formulas.count("min") == 2
+    assert formulas.count("max") == 2
+
+
+def test_report_traceability_manifest_deleted_unverifiable(tmp_path):
+    """⑲c 删除清单（报告含派生聚合行）→ unverifiable、passed=False（不假绿）。"""
+    report = _build_aggregate_report(tmp_path)
+    Path(report).with_name("report_derived.json").unlink()
+
+    result = verify_report_traceability(report, str(tmp_path))
+    assert result["status"] == "unverifiable"
+    assert result["passed"] is False
+    assert result["mismatches"] == []
+
+
+def test_report_traceability_manifest_missing_entry_unverifiable(tmp_path):
+    """⑲d 清单缺一条（报告仍含该派生值）→ unverifiable、passed=False。"""
+    report = _build_aggregate_report(tmp_path)
+    manifest = _manifest_of(report)
+    median_entry = next(
+        entry for entry in manifest if entry["formula"].startswith("median")
+    )
+    manifest.remove(median_entry)
+    _save_manifest(report, manifest)
+
+    result = verify_report_traceability(report, str(tmp_path))
+    assert result["status"] == "unverifiable"
+    assert result["passed"] is False
+
+
+def test_report_traceability_manifest_tampered_report_only_unverifiable(tmp_path):
+    """⑲e 只篡改报告 median、清单未改 → 清单条目未被报告消费 → unverifiable。"""
+    report = _build_aggregate_report(
+        tmp_path,
+        (
+            "> | tone | -6.0 dB | 2 | -7.0 dB | -5.0 dB |",
+            "> | tone | -99.0 dB | 2 | -7.0 dB | -5.0 dB |",
+        ),
+    )
+    result = verify_report_traceability(report, str(tmp_path))
+
+    assert result["passed"] is False
+    assert result["status"] == "unverifiable"
+    assert [item["value"] for item in result["mismatches"]] == [-99.0]
+
+
+def test_report_traceability_manifest_tampered_synced_source_mismatch(tmp_path):
+    """⑲f 篡改清单 median 且报告同步改 -99.0，但 source（events）重算仍 -6.0
+    → 来源不符 → passed=False、mismatch 点名 -99.0。"""
+    report = _build_aggregate_report(
+        tmp_path,
+        (
+            "> | tone | -6.0 dB | 2 | -7.0 dB | -5.0 dB |",
+            "> | tone | -99.0 dB | 2 | -7.0 dB | -5.0 dB |",
+        ),
+    )
+    manifest = _manifest_of(report)
+    tone_median = next(
+        entry
+        for entry in manifest
+        if entry["source"].get("key") == "tone"
+        and entry["formula"].startswith("median")
+        and entry["line_no"] == _tone_row_line_no(report)
+    )
+    tone_median["value"] = -99.0
+    _save_manifest(report, manifest)
+
+    result = verify_report_traceability(report, str(tmp_path))
+    assert result["passed"] is False
+    assert result["status"] == "ok"
+    assert result["mismatches"] == [
+        {
+            "value": -99.0,
+            "unit": "dB",
+            "line_no": _tone_row_line_no(report),
+            "context": "> | tone | -99.0 dB | 2 | -7.0 dB | -5.0 dB |",
+        }
+    ]
+
+
+def test_report_traceability_manifest_empty_without_derived_passed(tmp_path):
+    """⑲g 空清单 + 无派生报告 → 普通回查照常、passed=True。"""
+    _write_run_files(tmp_path)
+    report = _write_report(tmp_path, "电平 -10.0 dBm\n")
+    _save_manifest(report, [])
+
+    result = verify_report_traceability(report, str(tmp_path))
+    assert result["passed"] is True
+    assert result["status"] == "ok"
+    assert result["n_traced"] == 1
+
+
+def test_report_traceability_manifest_empty_with_derived_unverifiable(tmp_path):
+    """⑲h 空清单 + 报告含派生聚合行 → unverifiable（空清单不能给派生值背书）。"""
+    _write_aggregate_run(tmp_path)
+    report = _write_report(
+        tmp_path,
+        "> | 样式 | 失效电平中位数 (dB) | 有效条目数（按条目计） | 最小 (dB) | 最大 (dB) |\n"
+        "> | --- | --- | --- | --- | --- |\n"
+        "> | tone | -6.0 dB | 2 | -7.0 dB | -5.0 dB |\n",
+    )
+    _save_manifest(report, [])
+
+    result = verify_report_traceability(report, str(tmp_path))
+    assert result["status"] == "unverifiable"
+    assert result["passed"] is False
+
+
+def test_report_traceability_manifest_bad_json_unverifiable(tmp_path):
+    """⑲i 清单坏 JSON → unverifiable、passed=False（不抛、不假绿）。"""
+    _write_run_files(tmp_path)
+    report = _write_report(tmp_path, "电平 -10.0 dB\n")
+    Path(report).with_name("report_derived.json").write_text(
+        "{not valid json", encoding="utf-8"
+    )
+
+    result = verify_report_traceability(report, str(tmp_path))
+    assert result["status"] == "unverifiable"
+    assert result["passed"] is False
+
+
+def test_report_traceability_manifest_source_outside_run_dir_unverifiable(tmp_path):
+    """⑲j source.file 越出 run_dir（../）→ 来源不可回查 → unverifiable。"""
+    report = _build_aggregate_report(tmp_path)
+    manifest = _manifest_of(report)
+    manifest[0]["source"]["file"] = "../events.jsonl"
+    _save_manifest(report, manifest)
+
+    result = verify_report_traceability(report, str(tmp_path))
+    assert result["status"] == "unverifiable"
+    assert result["passed"] is False
+    assert result["mismatches"] == []
+
+
+def test_report_traceability_manifest_line_shift_unverifiable(tmp_path):
+    """⑲k 报告行号整体漂移（清单未同步）→ 条目未被消费 → unverifiable。"""
+    report = _build_aggregate_report(tmp_path)
+    text = Path(report).read_text(encoding="utf-8")
+    Path(report).write_text("\n" + text, encoding="utf-8")
+
+    result = verify_report_traceability(report, str(tmp_path))
+    assert result["status"] == "unverifiable"
+    assert result["passed"] is False
+
+
+def test_report_traceability_manifest_huge_int_no_crash_unverifiable(tmp_path):
+    """⑲l 清单超大字面 int（float 溢出）→ 不崩溃；条目无法消费 → unverifiable。"""
+    _write_run_files(tmp_path)
+    report = _write_report(tmp_path, "电平 -10.0 dB\n")
+    _save_manifest(
+        report,
+        [
+            {
+                "value": 10**400,
+                "unit": "dB",
+                "line_no": 1,
+                "source": {
+                    "kind": "events",
+                    "file": "events.jsonl",
+                    "key": "tone",
+                },
+                "formula": "median(failure_level_db) where style=tone",
+            }
+        ],
+    )
+
+    result = verify_report_traceability(report, str(tmp_path))
+    assert result["status"] == "unverifiable"
+    assert result["passed"] is False
+    assert result["n_traced"] == 1  # -10.0 普通回查仍可溯（不崩溃）
 
 
 def _write_emc_run(run_dir: Path, *, with_result_json: bool) -> dict:
@@ -1039,22 +1303,18 @@ def test_report_traceability_emc_report_with_result_json_traced(tmp_path):
 
 
 def test_report_traceability_emc_report_without_result_json_fails(tmp_path):
-    """⑳b 无兜底：result.json 缺失时 EMC 读数无可回查来源——4 个读数
-    如实 mismatch、passed=False（不 contextual 豁免）；monitor 频点仍可溯。"""
+    """⑳b 无兜底：清单存在但 source='text'/result.json 未落盘（生成时自校验
+    时序）→ 4 个 EMC 读数来源不可回查 → status='unverifiable'、passed=False；
+    不虚构差异、不 contextual 豁免；monitor 频点仍可溯。"""
     emc = _write_emc_run(tmp_path, with_result_json=False)
     report = build_report(str(tmp_path), _emc_result(emc))
     result = verify_report_traceability(report, str(tmp_path))
 
     assert result["passed"] is False
-    assert result["status"] == "ok"
+    assert result["status"] == "unverifiable"
     assert result["n_contextual"] == 0
     assert result["n_traced"] == 1  # monitor 频点照常回查
-    assert {item["value"] for item in result["mismatches"]} == {
-        100000000.0,
-        -99.20818753952375,
-        7.791812460476251,
-        52.20818753952375,
-    }
+    assert result["mismatches"] == []  # 来源缺失≠数值差异
 
 
 def test_report_traceability_forged_emc_section_row_not_exempt(tmp_path):
