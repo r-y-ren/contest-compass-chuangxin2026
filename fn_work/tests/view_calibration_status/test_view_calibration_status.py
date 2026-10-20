@@ -26,7 +26,10 @@ from src.view_calibration_status.calibration_area import (
     CALIBRATION_CARD_CLASS,
     build_calibration_status_area,
 )
-from src.view_calibration_status.view_calibration_status import view_calibration_status
+from src.view_calibration_status.view_calibration_status import (
+    _describe_empty_gain_status,
+    view_calibration_status,
+)
 
 needs_fastapi = pytest.mark.skipif(
     not _HAS_FASTAPI, reason="环境缺 fastapi/httpx——TestClient 不可用"
@@ -137,6 +140,66 @@ def test_calibration_view_corrupt_and_insufficient_honest(calib_dir):
     assert "样本不足" in leak["note"]
 
 
+def test_calibration_view_empty_gain_file_is_ok_not_placeholder(calib_dir):
+    """③b R101 空 `{}` gain 表：文件在位但 entries 为空 → status=ok、
+    placeholder=False、entry_count=0、note 明示"文件存在但 entries 为空"，
+    绝不显示【待实测】（区别于文件缺失）。"""
+    (calib_dir / "gain.json").write_text("{}", encoding="utf-8")
+    gain = view_calibration_status()["calibrations"]["gain"]
+    assert gain["status"] == "ok"
+    assert gain["present"] is True and gain["placeholder"] is False
+    assert gain["entry_count"] == 0
+    assert "entries 为空" in gain["note"] and "在位（0 条目" in gain["note"]
+    assert "【待实测】" not in gain["note"]
+    assert gain["source"].endswith("gain.json")
+
+
+def test_calibration_view_describe_empty_gain_status_boundaries():
+    """③c _describe_empty_gain_status 两边界（不抛）：缺失→placeholder/0；
+    空 entries→ok/0；非空→ok/N；不可识别形状→error/None。"""
+    missing = _describe_empty_gain_status(
+        {
+            "name": "gain",
+            "source": None,
+            "entries": {},
+            "placeholder": True,
+            "meta": {
+                "expected_path": "X/gain.json",
+                "note": "【待实测】标定表缺失，entries 为空占位",
+            },
+        }
+    )
+    assert missing == {
+        "status": "placeholder",
+        "note": "【待实测】标定表缺失，entries 为空占位（约定路径 X/gain.json）",
+        "entry_count": 0,
+    }
+    empty = _describe_empty_gain_status(
+        {"name": "gain", "source": "X/gain.json", "entries": {}, "placeholder": False}
+    )
+    assert empty["status"] == "ok" and empty["entry_count"] == 0
+    assert "entries 为空" in empty["note"]
+    filled = _describe_empty_gain_status(
+        {"name": "gain", "source": "X/gain.json", "entries": {"10": 1}, "placeholder": False}
+    )
+    assert filled == {
+        "status": "ok",
+        "note": "在位（1 条目）",
+        "entry_count": 1,
+    }
+    # 简化形态（present/entry_count）同样识别；不可识别形状不抛
+    assert _describe_empty_gain_status(
+        {"present": True, "entry_count": 0}
+    )["status"] == "ok"
+    assert _describe_empty_gain_status(
+        {"present": False, "note": "【待实测】缺失"}
+    )["status"] == "placeholder"
+    bad = _describe_empty_gain_status("not-a-dict")
+    assert bad["status"] == "error" and bad["entry_count"] is None
+    unknown = _describe_empty_gain_status({"present": True})
+    assert unknown["status"] == "error" and "entries" in unknown["note"]
+
+
 def test_calibration_view_section_filter_and_shape_errors(calib_dir):
     """④ section 过滤（归一+单件）与形状错 ValueError（未知件/非 bool demo）。"""
     view = view_calibration_status(section="COMPENSATION ")
@@ -167,6 +230,14 @@ def test_calibration_view_demo_branches(calib_dir):
     assert demo["ok"] is True and demo["kind"] == "synthetic"
     assert demo["wrote_real_table"] is False
     assert len(demo["branches"]) == 3
+    # R101 覆盖范围如实：仅 gain 三分支演示；leakage/compensation 仅状态读取
+    assert demo["coverage"] == {
+        "gain": "synthetic_build/non_monotonic_reject/insufficient_reject",
+        "leakage": "status_only",
+        "compensation": "status_only",
+    }
+    assert view["coverage"] == demo["coverage"]
+    assert "仅覆盖增益表三分支" in demo["note"]
 
     ok_branch = _branch(view, "synthetic_build")
     assert ok_branch["ok"] is True and ok_branch["rejected"] is False

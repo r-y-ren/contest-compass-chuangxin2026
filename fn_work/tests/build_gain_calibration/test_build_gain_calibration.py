@@ -218,6 +218,43 @@ def test_gain_calibration_default_out_path_under_cwd(tmp_path, monkeypatch):
     assert json.loads(expected.read_text(encoding="utf-8")) == _MONOTONE_FIVE_ENTRIES
 
 
+def test_gain_calibration_default_path_cwd_relative_mismatch_with_dashboard_root(
+    tmp_path, monkeypatch
+):
+    """⑭ R101 路径错位钉住（行为不改）：builder 缺省路径 cwd 相对——cwd=fn_work 时
+    落 `fn_work/fn_work/calibrations/gain.json`（双层），而 loader/看板锚定仓库根
+    `fn_work/calibrations`，两处互相读不到；cwd=仓库根时同一缺省路径才与看板同落点。"""
+    repo = tmp_path / "repo"
+    (repo / "fn_work" / "calibrations").mkdir(parents=True)
+    dashboard_path = repo / "fn_work" / "calibrations" / "gain.json"
+    doubled_path = repo / "fn_work" / "fn_work" / "calibrations" / "gain.json"
+
+    # cwd=fn_work（常见运行目录）：builder 写双层，看板锚定处仍缺失
+    monkeypatch.chdir(repo / "fn_work")
+    result = build_gain_calibration(_MONOTONE_FIVE)
+    assert result["table_path"] == os.path.join("fn_work", "calibrations", "gain.json")
+    assert doubled_path.is_file()
+    assert not dashboard_path.exists()
+    view = load_calibration_table(
+        "gain",
+        {"calibration_dir": str(repo / "fn_work" / "calibrations")},
+        placeholder=True,
+    )
+    assert view["placeholder"] is True
+
+    # cwd=仓库根：同一缺省路径与看板锚定处重合（对照——错位只在非仓库根 cwd）
+    monkeypatch.chdir(repo)
+    build_gain_calibration(_MONOTONE_FIVE)
+    assert dashboard_path.is_file()
+    view = load_calibration_table(
+        "gain",
+        {"calibration_dir": str(repo / "fn_work" / "calibrations")},
+        placeholder=False,
+    )
+    assert view["placeholder"] is False
+    assert dict(view["entries"]) == _MONOTONE_FIVE_ENTRIES
+
+
 # ---------------------------------------------------------------------------
 # B2 对抗审查缺陷回归（高#1/#6/中#8）
 # ---------------------------------------------------------------------------

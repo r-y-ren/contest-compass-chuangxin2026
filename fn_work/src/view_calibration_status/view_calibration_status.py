@@ -10,12 +10,13 @@
   自有表格式（kind/status/points 的 JSON），看板按约定路径 calibration_dir/
   leakage.json 探在位性+轻解析（status='ok'|'insufficient'——样本不足照实标注），
   缺失同为【待实测】占位；
-- 合成数据演示流程一键走（demo=True）：临时目录内以 build_gain_calibration
-  合成建表（单调测点→成功分支，经 load_calibration_table 回读核验 entry_count）
-  →非单调测点→CalibrationError 拒用分支（拒用发生在写表之前，如实验证未落盘）
-  →单测点→样本不足拒用分支；三分支结果如实上屏（ok/rejected/message），演示
-  失败亦如实记录不抛出；**只读红线**：一切演示 out_path 均在临时目录（用后即
-  清），绝不触碰真实标定表；
+- 合成数据演示流程（demo=True）：**仅覆盖 gain 三分支**——临时目录内以
+  build_gain_calibration 合成建表（单调测点→成功分支，经 load_calibration_table
+  回读核验 entry_count）→非单调测点→CalibrationError 拒用分支（拒用发生在写表
+  之前，如实验证未落盘）→单测点→样本不足拒用分支；三分支结果如实上屏
+  （ok/rejected/message），演示失败亦如实记录不抛出；leakage/compensation 两件
+  **仅状态读取、无演示分支**（返回 coverage 标注）；**只读红线**：一切演示
+  out_path 均在临时目录（用后即清），绝不触碰真实标定表；
 - section 看板查询过滤：None=三件全量；'gain'/'leakage'/'compensation' 单件
   （strip().lower() 归一，未知值 ValueError——端点层转 400 上屏）；demo 触发独立
   于 section；
@@ -25,6 +26,7 @@
 import json
 import os
 import tempfile
+from collections.abc import Mapping
 from pathlib import Path
 
 from src.build_gain_calibration.build_gain_calibration import (
@@ -63,6 +65,13 @@ _READ_ONLY_NOTE = (
     "演示读数为合成测点非实测"
 )
 
+#: R101 覆盖范围标注：演示只走 gain 三分支；leakage/compensation 仅状态读取。
+_DEMO_COVERAGE = {
+    "gain": "synthetic_build/non_monotonic_reject/insufficient_reject",
+    "leakage": "status_only",
+    "compensation": "status_only",
+}
+
 
 def _loader_table_view(table_name: str, config: dict) -> dict:
     """load_calibration_table 口径的单表状态（在位/【待实测】占位/损坏如实）。
@@ -97,26 +106,25 @@ def _loader_table_view(table_name: str, config: dict) -> dict:
             "note": f"标定表加载失败（load_calibration_table）: {exc}",
         }
     if view["placeholder"]:
-        meta = dict(view["meta"])
+        described = _describe_empty_gain_status(view)
         return {
             "label": _SECTION_LABELS[table_name],
-            "status": "placeholder",
+            "status": described["status"],
             "present": False,
             "placeholder": True,
             "source": None,
-            "entry_count": 0,
-            "note": str(meta.get("note", "【待实测】标定表缺失")) + (
-                f"（约定路径 {meta.get('expected_path', path)}）"
-            ),
+            "entry_count": described["entry_count"],
+            "note": described["note"],
         }
+    described = _describe_empty_gain_status(view)
     return {
         "label": _SECTION_LABELS[table_name],
-        "status": "ok",
+        "status": described["status"],
         "present": True,
         "placeholder": False,
         "source": view["source"],
-        "entry_count": int(dict(view["meta"]).get("entry_count", 0)),
-        "note": f"在位（{int(dict(view['meta']).get('entry_count', 0))} 条目）",
+        "entry_count": described["entry_count"],
+        "note": described["note"],
     }
 
 
@@ -266,9 +274,11 @@ def _run_synthetic_demo() -> dict:
         "kind": "synthetic",
         "wrote_real_table": False,
         "branches": branches,
+        "coverage": dict(_DEMO_COVERAGE),
         "note": (
-            "合成数据演示：三分支（合成建表/非单调拒用/样本不足拒用）结果如实上屏；"
-            "演示仅写临时目录（已清理），不改真实标定表"
+            "合成数据演示：仅覆盖增益表三分支（合成建表/非单调拒用/样本不足拒用），"
+            "leakage/compensation 仅状态读取无演示分支；演示仅写临时目录（已清理），"
+            "不改真实标定表"
         ),
     }
 
@@ -292,9 +302,10 @@ def view_calibration_status(section: str | None = None, demo: bool = False) -> d
         条目为 {label, status('ok'|'placeholder'|'error'|'insufficient'),
         present, placeholder, source, entry_count, note}（【待实测】占位如实、
         损坏原文如实），compensation 件为 {'link_loss': …, 'antenna': …} 两表
-        嵌套；demo=True 时另附 'demo': {ok, kind, wrote_real_table,
-        branches[…], note}（演示分支结果如实上屏，失败不抛）, 'read_only':
-        True, 'note': 诚实基注}。
+        嵌套；'coverage' 标注演示覆盖范围（gain 三分支/leakage 与
+        compensation 仅状态读取）；demo=True 时另附 'demo': {ok, kind,
+        wrote_real_table, branches[…], coverage, note}（演示分支结果如实上屏，
+        失败不抛）, 'read_only': True, 'note': 诚实基注}。
 
     错误:
         ValueError: section 未知/非 str|None、demo 非 bool（形状错先拒——端点层
@@ -331,6 +342,7 @@ def view_calibration_status(section: str | None = None, demo: bool = False) -> d
         "section": section,
         "calibration_dir": _CALIBRATION_DIR,
         "calibrations": calibrations,
+        "coverage": dict(_DEMO_COVERAGE),
         "read_only": True,
         "note": _READ_ONLY_NOTE,
     }
@@ -341,6 +353,73 @@ def view_calibration_status(section: str | None = None, demo: bool = False) -> d
 def _describe_empty_gain_status(read_result):
     """区分"文件不存在（待实测）"与"文件存在但 entries 为空（ok/0 条）"。
 
-    输入: 表读取结果 / 输出: {'status','note','entry_count'} / 错误: 不抛。
+    输入: 表读取结果（loader 视图 {name,source,entries,placeholder,meta} 或
+          {present,placeholder,entries/entry_count,note,expected_path} 形态）/
+    输出: {'status': 'placeholder'|'ok'|'error', 'note': str, 'entry_count': int|None}
+          / 错误: 不抛（形状不可识别时如实返回 status='error' 与原因文案）。
+
+    口径与 load_calibration_table 一致：
+    - 缺失/占位（placeholder=True 或 present=False）→ status='placeholder'、
+      entry_count=0、note 保持【待实测】语义并附约定路径；
+    - 文件在位但 entries 为空（如 build_gain_calibration(None) 写出的 `{}`）→
+      status='ok'、placeholder=False、entry_count=0、note 明确"文件存在但 entries
+      为空"——不是【待实测】；
+    - 在位且有条目 → status='ok'、entry_count=N、note "在位（N 条目）"。
+    同名保留（R101）：gain 边界用例命名，link_loss/antenna 同 loader 口径共用。
     """
-    raise NotImplementedError("unimplemented:fn:_describe_empty_gain_status")
+    if not isinstance(read_result, dict):
+        return {
+            "status": "error",
+            "note": (
+                "标定表读取结果形状异常（须为 dict），实际 "
+                f"{type(read_result).__name__}: {read_result!r}"
+            ),
+            "entry_count": None,
+        }
+
+    meta = read_result.get("meta")
+    meta = dict(meta) if isinstance(meta, Mapping) else {}
+    entries = read_result.get("entries")
+    if isinstance(entries, Mapping):
+        count = len(entries)
+    elif isinstance(read_result.get("entry_count"), int) and not isinstance(
+        read_result.get("entry_count"), bool
+    ):
+        count = int(read_result["entry_count"])
+    elif "entry_count" in meta and isinstance(meta["entry_count"], int) and not isinstance(
+        meta["entry_count"], bool
+    ):
+        count = int(meta["entry_count"])
+    else:
+        count = None
+
+    placeholder = read_result.get("placeholder")
+    present = read_result.get("present")
+    if present is None:
+        present = read_result.get("source") is not None or placeholder is False
+    if placeholder is True or present is False:
+        expected = (
+            meta.get("expected_path")
+            or read_result.get("expected_path")
+            or read_result.get("source")
+        )
+        note = str(
+            meta.get("note") or read_result.get("note") or "【待实测】标定表缺失，entries 为空占位"
+        )
+        if expected:
+            note = f"{note}（约定路径 {expected}）"
+        return {"status": "placeholder", "note": note, "entry_count": 0}
+
+    if count is None:
+        return {
+            "status": "error",
+            "note": "标定表读取结果无可识别的 entries/entry_count（无法判定空表）",
+            "entry_count": None,
+        }
+    if count == 0:
+        return {
+            "status": "ok",
+            "note": "在位（0 条目，文件存在但 entries 为空）",
+            "entry_count": 0,
+        }
+    return {"status": "ok", "note": f"在位（{count} 条目）", "entry_count": count}

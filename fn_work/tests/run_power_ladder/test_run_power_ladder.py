@@ -8,6 +8,7 @@ from unittest.mock import Mock, call
 import pytest
 
 import src.run_power_ladder.run_power_ladder as pl_module
+import src.set_channel_attenuation.set_channel_attenuation as sca
 from src.run_power_ladder.run_power_ladder import (
     AttenuationError,
     EventWriteError,
@@ -30,6 +31,23 @@ _POWER_STEP_KEYS = {
     "residual_db",
     "fine_from",
     "applied",
+}
+
+#: power_step 事件公共底盘（含 append_event 自然戳 ts/wallclock）。
+_POWER_STEP_BASE_KEYS = _POWER_STEP_KEYS | {"ts", "wallclock"}
+
+#: R99 六形态精确键集（2026-10-20 实跑采集写死；计数 17/18/18/15/15/15）。
+#: 条件键锚定：applied_detail=增益地板、cal_unused=cal_table 0 命中、reason=无 backend。
+_POWER_STEP_KEYSETS = {
+    "b210_normal": _POWER_STEP_BASE_KEYS
+    | {"tx_gain_db", "coarse_semantics", "applied_via"},
+    "b210_floor": _POWER_STEP_BASE_KEYS
+    | {"tx_gain_db", "coarse_semantics", "applied_via", "applied_detail"},
+    "b210_cal_unused": _POWER_STEP_BASE_KEYS
+    | {"tx_gain_db", "coarse_semantics", "applied_via", "cal_unused"},
+    "attenuator": _POWER_STEP_BASE_KEYS | {"applied_via"},
+    "sim": _POWER_STEP_BASE_KEYS | {"applied_via"},
+    "no_backend": _POWER_STEP_BASE_KEYS | {"reason"},
 }
 
 
@@ -609,3 +627,125 @@ def test_power_ladder_non_callable_dwell_cb_rejected_upfront(tmp_path):
     backend.set_attenuation.assert_not_called()  # 未发射
     backend.stop_tx.assert_not_called()
     assert not (tmp_path / "events.jsonl").exists()  # 未落事件
+
+
+# ---- R99 power_step 事件键集逐形态钉住（六形态 17/18/18/15/15/15） ----
+
+
+def _single_power_step(tmp_path, backend, params=None, **ctx_extra):
+    """跑单档阶梯并返回唯一 power_step 事件（形态键集钉住专用）。"""
+    run_dir = tmp_path / "run"
+    run_dir.mkdir(parents=True)
+    run_power_ladder(
+        {"backend": backend, "run_dir": str(run_dir), **ctx_extra},
+        params or {"start_db": -20.0, "stop_db": -20.0},
+        dwell_s=0.0,
+    )
+    steps = _power_steps(_read_events(run_dir))
+    assert len(steps) == 1
+    return steps[0]
+
+
+def test_power_ladder_r99_b210_keysets_normal_floor_cal_unused(tmp_path, monkeypatch):
+    """R99① B210 三形态精确键集：正常 17 / 地板 18（+applied_detail）/
+    cal_unused 18（+cal_unused）；条件键触发条件各自锚定。"""
+    backend = Mock(spec=["set_tx_gain", "get_tx_gain"])
+    backend.get_tx_gain.return_value = 60.0
+
+    normal = _single_power_step(tmp_path / "normal", backend)
+    assert set(normal) == _POWER_STEP_KEYSETS["b210_normal"]
+    assert len(normal) == 17
+    assert normal["applied"] is True and normal["applied_via"] == "tx_gain"
+    assert normal["coarse_semantics"] == "gain_budget"
+    assert "applied_detail" not in normal and "cal_unused" not in normal
+
+    # 增益地板：基准降到 40 → 请求衰减 46 > 基准 → target<0 → partial+gain_floor
+    monkeypatch.setattr(sca, "resolve_base_tx_gain", lambda: 40.0)
+    floored = _single_power_step(
+        tmp_path / "floor", backend, {"start_db": -46.0, "stop_db": -46.0}
+    )
+    assert set(floored) == _POWER_STEP_KEYSETS["b210_floor"]
+    assert len(floored) == 18
+    assert floored["applied"] == "partial"
+    assert floored["applied_detail"] == "gain_floor"
+    assert floored["tx_gain_db"] == 0.0
+    assert "cal_unused" not in floored
+
+    # cal_unused：标定表键与细档列表 0 命中 → plan 增 cal_unused=True
+    cal_unused = _single_power_step(
+        tmp_path / "cal_unused", backend, attenuator_cal={0.25: 0.2}
+    )
+    assert set(cal_unused) == _POWER_STEP_KEYSETS["b210_cal_unused"]
+    assert len(cal_unused) == 18
+    assert cal_unused["cal_unused"] is True
+    assert cal_unused["applied"] is True
+    assert "applied_detail" not in cal_unused
+
+
+def test_power_ladder_r99_attenuator_sim_no_backend_keysets(tmp_path):
+    """R99② 余三形态精确键集：attenuator 15 / sim 15 / 无 backend 15（+reason）。"""
+    attenuator = _single_power_step(
+        tmp_path / "attenuator", Mock(spec=["set_attenuation"])
+    )
+    assert set(attenuator) == _POWER_STEP_KEYSETS["attenuator"]
+    assert len(attenuator) == 15
+    assert attenuator["applied"] is True
+    assert attenuator["applied_via"] == "set_attenuation"
+
+    sim = _single_power_step(tmp_path / "sim", Mock(spec=["set_tx_gain"]))
+    assert set(sim) == _POWER_STEP_KEYSETS["sim"]
+    assert len(sim) == 15
+    assert sim["applied"] == "unknown_gain"
+    assert sim["applied_via"] == "set_tx_gain"
+
+    no_backend = _single_power_step(tmp_path / "no_backend", None)
+    assert set(no_backend) == _POWER_STEP_KEYSETS["no_backend"]
+    assert len(no_backend) == 15
+    assert no_backend["applied"] is False
+    assert no_backend["reason"] == "no_backend"
+    assert "applied_via" not in no_backend
+
+
+def test_power_ladder_r99_sim_anti_assertion_unchanged(tmp_path):
+    """R99③ sim 侧反断言（与 attenuation 12 键反断言对称）：键集与各值保持改造前
+    口径——unknown_gain/无 tx_gain_db/coarse_semantics/cal_unused/applied_detail/reason；
+    防"修 B210 顺手改 sim"。"""
+    event = _single_power_step(tmp_path, Mock(spec=["set_tx_gain"]))
+    assert set(event) == _POWER_STEP_KEYSETS["sim"]
+    assert event["type"] == "power_step"
+    assert event["step"] == 0
+    assert event["target_db"] == -20.0 and event["dwell_s"] == 0.0
+    assert event["coarse"] == "bypass" and event["coarse_db"] == 0.0
+    assert event["fine_step_db"] == 20.0 and event["fine_actual_db"] == 20.0
+    assert event["achieved_db"] == 20.0 and event["residual_db"] == 0.0
+    assert event["fine_from"] == "nominal"
+    assert event["applied"] == "unknown_gain"
+    assert event["applied_via"] == "set_tx_gain"  # 经返回组合摊入 power_step（非 attenuation 事件）
+    assert isinstance(event["ts"], int) and isinstance(event["wallclock"], str)
+    for absent in (
+        "tx_gain_db",
+        "coarse_semantics",
+        "cal_unused",
+        "applied_detail",
+        "reason",
+    ):
+        assert absent not in event
+
+
+def test_power_ladder_r99_keyset_mutation_selfproof(tmp_path):
+    """R99④ 变异自证（仓内可重放）：对六形态任一钉住键做"删一键/加一键"变异，
+    键集比较必红——证明 set(event)==钉住集合 的断言对漏键/杂键敏感。"""
+    backend = Mock(spec=["set_tx_gain", "get_tx_gain"])
+    backend.get_tx_gain.return_value = 60.0
+    observed = {
+        "b210_normal": _single_power_step(tmp_path / "m_normal", backend),
+    }
+    sim = _single_power_step(tmp_path / "m_sim", Mock(spec=["set_tx_gain"]))
+    observed["sim"] = sim
+    for form, event in observed.items():
+        expected = _POWER_STEP_KEYSETS[form]
+        assert set(event) == expected
+        for key in expected:
+            mutated = {k: v for k, v in event.items() if k != key}
+            assert set(mutated) != expected, f"{form} 删键 {key} 未被键集断言拦下"
+        assert set(event) | {"extra_key"} != expected, f"{form} 杂键未被键集断言拦下"
