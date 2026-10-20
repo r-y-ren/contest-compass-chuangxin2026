@@ -292,7 +292,7 @@
 | R102 | train_classifier（测试面：零匹配原文+缺省路径语义）+ index_dataset（DEFAULT_* 用例）——测试双函数承载 |
 | R103 | edit_scenario_ui（改造）+ read_scenario（新增 GET 端点）+ guard_scenario_update（新增 PUT 守卫） |
 | R104 | build_overview_area（新增 UI 区块）+ get_status_backend/get_status_clock（新增状态端点） |
-| R105 | verify_report_traceability（改造承载：聚合重算+豁免收窄；shared recompute_failure_aggregates） |
+| R105 | write_report_manifest（新增：派生值清单原子写）+ build_report（改造承载：清单产出）+ verify_report_traceability（改造承载：清单消费；shared recompute_failure_aggregates） |
 | R106 | record_run_streams（改造承载：facts 真值）+ write_sigmf_recording（改造：标注回填）；shared build_recording_facts |
 | R107 | resolve_models_dir（新增 shared；改造点 launch_classifier_training/list_model_files/infer_style_entry/view_cv_evaluation/build_report） |
 | R108 | execute_scenario（改造承载：距离档供给）+ simulate_link_degradation（改造：距离-JSR 耦合） |
@@ -2024,19 +2024,36 @@
   - tested 策略：自有单测（有值/无值/异常）
   - 核验命令：测试: pytest -k "status_clock"（R104 验收继承）
 
-## 功能块 verify_report_traceability（改造承载：聚合重算+豁免收窄） ← R105
+## 功能块 write_report_manifest ← R105
 
-（R105：不再整行豁免 `>`。失效表/结论行的 median/min/max 从 events 的 failure_level 事件按 shared recompute_failure_aggregates 同源重算并比对；静态脚注改固定文本精确白名单；events 缺失→unverifiable。报告页徽标注明生成时快照。）
+（R105 用户裁决 B：结构化清单替代自由文本白名单。build_report 生成报告时同步登记每个派生值：值/单位/行号/来源（文件+键或行）/公式；清单原子写（临时文件+os.replace），与 report.md 同代。验证器只认清单来源并回查，彻底消除“读数行/注释行/关键词/不可见字符”的解析例外。）
+
+- **write_report_manifest** [L0|新增]
+  - 职责：校验派生值清单条目形状（value 有限数值/unit 非空 str/line_no 正整数/source dict 含 kind+file）并原子写 `report_derived.json`；空清单合法；写失败清理临时件。
+  - 签名意图：输入: entries list[dict]+out_path / 输出: 清单路径 / 错误: 形状非法→ValueError；写失败→OSError（临时件清理）。
+  - 调用方：build_report
+  - tested 策略：自有单测（形状/原子写/空清单/写失败清理）
+  - 核验命令：测试: pytest -k "report_manifest"（R105 验收继承）
+
+## 功能块 verify_report_traceability（改造承载：清单消费） ← R105
+
+（R105-B：不再靠自由文本解析推断派生值。验证器加载 report_derived.json；对清单条目按 line_no 在报告中定位并校验 value/unit 一致，再回查 source（events.jsonl/result.json 的键或行）；清单外数字按 kpi/events/monitor/result.json 普通回查；清单缺失/损坏/条目不一致/来源不可回查→unverifiable；固定整句口径声明仍白名单；报告页徽标注明生成时快照。）
 
 - **verify_report_traceability** [L0|改造]
-  - 职责：抽数→分类回查：普通数字回查三文件；聚合值走重算比对；静态脚注精确白名单；events 缺失时返回 unverifiable。
-  - 签名意图：输入: report_path+run_dir / 输出: {n_numbers,n_traced,n_contextual,mismatches,passed,status} / 错误: 读失败→异常；缺 events→status=unverifiable。
+  - 职责：加载清单→按行号校验派生值→回查 source→清单外数字普通回查；输出六键+status；清单缺失/不一致→unverifiable。
+  - 签名意图：输入: report_path+run_dir / 输出: {n_numbers,n_traced,n_contextual,mismatches,passed,status} / 错误: 读失败异常；清单问题→unverifiable。
   - 调用方：run_demo 收尾 / CLI / 报告页
-  - tested 策略：自有单测（篡改 median/min/max 必 fail；合法聚合 pass；脚注不误报）
-  - 核验命令：测试: pytest -k "report_traceability"（R105 验收继承）
-  - **_is_static_footnote_line** [L1|改造]
-    - 职责：只把固定口径声明/脚注行判为豁免；失效表/结论行不再整行豁免。
-    - 签名意图：输入: 行文本 / 输出: bool / 错误: 不抛。
+  - tested 策略：自有单测（清单命中/篡改/缺失/source 不符/合法全回路）
+  - 核验命令：测试: pytest -k "report_traceability or report_manifest"（R105 验收继承）
+  - **_load_report_manifest** [L1|新增]
+    - 职责：读取并校验 report_derived.json 形状；缺失/损坏/非 list→返回 None 或抛 ValueError（由上层转 unverifiable）。
+    - 签名意图：输入: report 同目录路径 / 输出: entries list|None / 错误: JSON/形状错→ValueError。
+    - 调用方：verify_report_traceability
+    - tested 策略：上游覆盖: verify_report_traceability
+    - 核验命令：上游覆盖: verify_report_traceability
+  - **_verify_manifest_entry** [L1|新增]
+    - 职责：单条清单校验：报告行号处存在同值同单位数字；source.kind/file/key 在数据源中可回查且值一致；返回 (ok, mismatch|None)。
+    - 签名意图：输入: entry+报告行+数据源 / 输出: (bool, mismatch|None) / 错误: 不抛（形状由 load 先拒）。
     - 调用方：verify_report_traceability
     - tested 策略：上游覆盖: verify_report_traceability
     - 核验命令：上游覆盖: verify_report_traceability

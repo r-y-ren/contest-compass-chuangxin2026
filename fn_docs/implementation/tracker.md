@@ -2288,3 +2288,6 @@ print('WIRED_OK_仓内形态_conflicts7_prewarm3键无refused')" && echo 双口�
 - [x] write_report_manifest · 清单进位 — 证据: bash -c grep -qE 'write_report_manifest.*B54.*wired 10-19' fn_docs/implementation/functions.md && echo ROW_OK → ROW_OK (10-20)
 - [x] write_report_manifest · commit — 证据: bash -c git log -1 --format=%s | grep -qF B54 && git log --oneline -1 → 8a74cf1 fn(B54): R105-B manifest 重做——build_report 产出 report_ (10-20)
 - Ruling: B54 manifest 重做（用户裁决 B）— 删除读数行/注释行/关键词/不可见字符例外，派生值只认 report_derived.json — 代价=报告与清单必须同代 — 落点=requirements R105/ responsibility R105 块/本批
+
+## B54 manifest 复审 blocked（10-20）
+- Ruling: B54 第二次 blocked——manifest 复审 8 Critical：①清单 key/formula/file 被信任；②样式/列/频点/line_no 语义不绑定；③EMC text token 弱校验；④删 EMC 清单不 fail-closed；⑤运行时 EMC result.json 未落盘假红；⑥报告/清单非同代原子。B54 留 blocked，B56 取消 ▶。
