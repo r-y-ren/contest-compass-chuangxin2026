@@ -1,39 +1,43 @@
-"""报告数字溯源校验（R105-B：结构化清单消费 + 普通回查）。
+"""报告数字溯源校验（R105-B′：行号清单 + 结构重算 + 普通回查）。
 
 校验链：
 
-1. **派生值清单**（``report_derived.json``，与 report.md 同目录）：由
-   build_report 同步生成，逐条登记派生值 ``{value, unit, line_no, source,
-   formula}``。验证器对每个抽取数字按 ``line_no``+``value``+``unit`` 匹配清单
-   条目；匹配后校验报告行确有该值/单位，并回查 ``source``：
+1. **派生值行号清单**（``report_derived.json``，与 report.md 同目录）：由
+   build_report 同步生成，结构固定为
+   ``{"version": 1, "derived_lines": [<1-based 行号>...]}``——清单只登记行号，
+   不承载数值/单位/来源/公式。验证器先在报告全文中按固定结构识别派生行
+   （失效表数据行、单样式结论行、多样式最薄弱样式/频点结论行），再逐行号用
+   :func:`_verify_derived_line` 解析该行并从 events.jsonl 的 failure_level 事件
+   重算比对：
 
-   - ``kind='events'``：source.file 须在 run_dir 内且存在。带 ``key`` 时按
-     failure_level 事件同口径重算（``key=<style>`` 按样式分组；
-     ``key=freq_mhz=<值>`` 按频点分组），重算值须与清单/报告值一致；带
-     ``source.value`` 时按该原始数值 token 回查 events.jsonl 原文；key/value
-     均无时按清单值 token 回查文件原文。
-   - ``kind='text'``：source.file 须在 run_dir 内且存在，清单值 token 须在
-     文件原文中存在（EMC 模拟读数 → result.json）。
+   - 表格行：按 ``|`` 分列——第 1 列 style、第 2 列 median dB、第 3 列
+     n_runs、第 4 列 min dB、第 5 列 max dB；按 style 用共享
+     :func:`recompute_failure_aggregates` 重算 median/min/max/n_runs 比对。
+   - 单样式结论：``样式 <style> 失效电平中位数 <v> dB`` → 重算该 style median。
+   - 多样式结论：``最薄弱样式为 <style>（失效电平中位数 <v> dB）`` → 重算该
+     style median。
+   - 频点结论：``最薄弱频点为 <freq> MHz（失效电平中位数 <v> dB）`` → 按
+     ``freq_mhz`` 分组重算 median。
 
-   匹配条目一致计 n_traced；报告行/来源值不一致写 mismatch；来源文件缺失/
-   不可读/分组无从重算 → unverifiable（不虚构差异）。
+   结构不可解析/样式或频点查不到 → unverifiable；解析出的值与重算值不符 →
+   mismatch。清单行号超出报告、重复、指向非派生行，或报告派生行不在清单 →
+   status='unverifiable'（不得假绿）。清单缺失但报告含派生行 → unverifiable；
+   清单缺失且无派生行 → 按普通回查（旧报告兼容）。清单损坏（坏 JSON/非 dict/
+   非 list/非正整数）同样 unverifiable。
 
-2. **清单条目在报告中找不到**（按 line_no+value+unit 无法消费）→
-   ``status='unverifiable'`` 且 ``passed=False``。清单损坏（坏 JSON/非 list/
-   条目形状错）同样 unverifiable；清单缺失但报告含失效聚合行 → unverifiable；
-   清单缺失且无聚合行 → 按普通回查（旧报告兼容）；清单为空且报告含派生行 →
-   unverifiable。
+2. **EMC 段**：按标题 ``## EMC`` 到下一 ``## `` 为段；段内行若不在清单 →
+   跳过（不计 mismatch/contextual——模拟读数移出溯源承诺），清单行仍优先处理。
+   段外普通数字仍按 run_dir 数据文件（kpi.csv/events.jsonl/monitor.csv/
+   result.json，存在才读）回查。
 
-3. **普通回查**：清单外、非精确静态整句的所有数字，一律在 run_dir 数据文件
-   （kpi.csv/events.jsonl/monitor.csv/result.json，存在才读）原文中按数字词界
-   正则 ``(?<![\\d.\\-−+])<候选串>(?![\\d.eE])`` 找同值字符串→候选串集为等值
-   形态 ``{str(v), 整数形态（v.is_integer() 时）, 科学计数双形}``（不含
-   .1f/.2f/.3f 舍入形态）→命中计 traced，未命中写 mismatch；非有限数值显式
-   转 mismatch，不崩溃。
+3. **普通回查**：清单外、非精确静态整句的所有数字，一律在数据文件原文中按
+   数字词界找同值字符串——候选串集为等值形态 ``{str(v), 整数形态,
+   科学计数双形}``（不含舍入形态）→命中计 traced，未命中写 mismatch；非有限
+   数值显式转 mismatch，不崩溃。
 
 固定整句口径声明仍走 :data:`_STATIC_FOOTNOTE_LINES` **逐字相等**白名单，数字
-计 contextual；无通配/前缀/动态上下文/任意后缀。旧「读数行/EMC 注释行/关键词」
-解析例外与兜底全部删除——清单是派生值唯一通道。
+计 contextual；无通配/前缀/动态上下文/任意后缀。旧 manifest 的 value/formula/
+source 机制、读数行/注释/关键词/零宽例外全部删除——清单是派生值唯一通道。
 
 报告文件/运行目录不存在 → ValueError。输出六键不变：n_numbers/n_traced/
 n_contextual/mismatches/passed/status。
@@ -45,21 +49,31 @@ import math
 import os
 import re
 import statistics
-import unicodedata
+from collections import Counter
 
 from src.shared.recompute_failure_aggregates import recompute_failure_aggregates
 from src.verify_report_traceability.extract_report_numbers import (
     CONTEXT_MAX_CHARS,
     extract_report_numbers,
 )
-from src.write_report_manifest.write_report_manifest import _validate_entries
+from src.verify_report_traceability.report_structure import (
+    SINGLE_STYLE_RE,
+    WEAKEST_FREQ_RE,
+    WEAKEST_STYLE_RE,
+    derived_line_numbers,
+    is_conclusion_line,
+    is_table_data_line,
+    parse_count_cell,
+    parse_db_cell,
+    split_table_cells,
+)
 
 __all__ = ["verify_report_traceability"]
 
 #: 回查数据文件（存在才读；缺失文件不阻断——可回查面如实缩小）。
 _DATA_FILES = ("kpi.csv", "events.jsonl", "monitor.csv", "result.json")
 
-#: 派生值清单文件名（与 report.md 同目录）。
+#: 派生值行号清单文件名（与 report.md 同目录）。
 REPORT_MANIFEST_FILENAME = "report_derived.json"
 
 #: 静态脚注/口径声明**固定整句精确白名单**：逐句登记
@@ -77,28 +91,14 @@ _STATIC_FOOTNOTE_LINES: tuple[str, ...] = (
     "> 本测试为模拟演示，全部读数带 simulated 标记",
 )
 
-#: 数值文本形（负号兼容 U+2212；整数/小数/科学计数——与 extract_report_numbers 同域）。
-_NUMBER = r"[-−]?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?"
+#: 数据原文数字 token 扫描（普通回查的词界口径与 :func:`_token_in_blob` 对齐）。
+_BLOB_NUMBER_RE = re.compile(r"[-−+]?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?")
 
-#: 「数值+dB」结构检测（仅用于清单缺失时的 fail-closed 派生行识别）。
-_HAS_DB_VALUE_RE = re.compile(rf"{_NUMBER}\s*dB", re.IGNORECASE)
+#: 数字 token 前缀禁用字符（数字/点/正负号）。
+_PRECEDING_BLOCK = frozenset("0123456789.-−+")
 
-#: Hz 族单位（EMC 读数表行识别——带 Hz 的行不按失效聚合表误判）。
-_HZ_UNIT_RE = re.compile(r"(?:kHz|MHz|GHz|Hz)\b", re.IGNORECASE)
-
-#: 失效表行（`> | ... |`）与首单元格（表头/分隔行排除）。
-_TABLE_LINE_RE = re.compile(r"^>\s*\|")
-_TABLE_FIRST_CELL_RE = re.compile(r"^>\s*\|\s*([^|]*)")
-
-#: 聚合语义标记（fail-closed 识别用；ASCII median/min/max 需同时带 dB）。
-_AGGREGATE_MARKERS: tuple[str, ...] = (
-    "失效电平中位数",
-    "最薄弱样式",
-    "最薄弱频点",
-    "中位",
-    "最小值",
-    "最大值",
-)
+#: 数字 token 后缀禁用字符（数字/点/指数标记）。
+_FOLLOWING_BLOCK = frozenset("0123456789.eE")
 
 
 def _as_path_str(value: object, name: str) -> str:
@@ -171,69 +171,29 @@ def _token_in_blob(token: str, blob: str) -> bool:
     )
 
 
+def _number_tokens(blob: str) -> frozenset[str]:
+    """数据原文 → 数字 token 集合（词界口径与 :func:`_token_in_blob` 一致）。
+
+    预先 token 化避免逐个报告数字对整份数据文件跑正则（存量报告 monitor.csv
+    有数千频点）。签名扫描 ``[-−+]?数字[.数字][eE指数]``，前缀为数字/点/正负号
+    或后缀为数字/点/指数标记的命中丢弃——与 ``_token_in_blob`` 的前后向断言
+    同义。
+    """
+    tokens: set[str] = set()
+    length = len(blob)
+    for match in _BLOB_NUMBER_RE.finditer(blob):
+        start, end = match.span()
+        if start > 0 and blob[start - 1] in _PRECEDING_BLOCK:
+            continue
+        if end < length and blob[end] in _FOLLOWING_BLOCK:
+            continue
+        tokens.add(match.group())
+    return frozenset(tokens)
+
+
 def _is_static_footnote_line(line: str) -> bool:
     """静态脚注/口径声明行判定：**固定整句精确相等**（无通配/前缀/后缀）。"""
     return line.strip() in _STATIC_FOOTNOTE_LINES
-
-
-def _normalize_for_detection(text: str) -> str:
-    """派生行识别归一化：NFKC + 删除 Cf 格式字符 + FE00–FE0F + U+00AD。
-
-    仅用于清单缺失/为空时识别「这是派生聚合行」并 fail-closed；不是任何
-    豁免/回查旁路（豁免只有精确静态整句）。
-    """
-    normalized = unicodedata.normalize("NFKC", text)
-    return "".join(
-        char
-        for char in normalized
-        if unicodedata.category(char) != "Cf"
-        and not ("\ufe00" <= char <= "\ufe0f")
-        and char != "\u00ad"
-    )
-
-
-def _is_table_header_or_separator(line: str) -> bool:
-    """失效表表头/分隔行识别（结构行，不是派生数据行）。"""
-    match = _TABLE_FIRST_CELL_RE.match(line)
-    if match is None:
-        return False
-    first = match.group(1).strip()
-    if first == "样式":
-        return True
-    return bool(first) and set(first) <= set("-: ")
-
-
-def _looks_like_derived_line(line: str) -> bool:
-    """清单缺失时识别失效派生行（表数据行/结论行；EMC 读数行不算）。
-
-    这是 fail-closed 检测而非解析旁路：命中只导致「无清单 → unverifiable」。
-    表头/分隔行排除；带 Hz 的 EMC 读数表行排除（其数字走普通回查）。
-    """
-    normalized = _normalize_for_detection(line.strip())
-    if not normalized.startswith(">"):
-        return False
-    if _TABLE_LINE_RE.match(normalized):
-        if _is_table_header_or_separator(normalized):
-            return False
-        return True
-    if any(marker in normalized for marker in _AGGREGATE_MARKERS):
-        return True
-    if (
-        "|" in normalized
-        and _HAS_DB_VALUE_RE.search(normalized)
-        and _HZ_UNIT_RE.search(normalized) is None
-    ):
-        return True
-    return False
-
-
-def _derived_line_numbers(lines: list[str]) -> set[int]:
-    """报告中失效派生行的 1-based 行号集合（清单缺失/为空时 fail-closed）。"""
-    return {
-        line_no
-        for line_no, line in enumerate(lines, start=1)
-        if _looks_like_derived_line(line)
-    }
 
 
 def _manifest_path(report_path: str) -> str:
@@ -243,17 +203,17 @@ def _manifest_path(report_path: str) -> str:
     return os.path.join(os.path.dirname(report_path), REPORT_MANIFEST_FILENAME)
 
 
-def _load_report_manifest(report_path):
-    """读取并校验 report 同目录 report_derived.json。
+def _load_manifest_lines(report_path):
+    """读取并校验 report 同目录 report_derived.json 的 derived_lines。
 
     Args:
         report_path: report.md 路径（或报告目录）。
 
     Returns:
-        list|None: 清单条目；文件不存在 → None。
+        list[int]|None: 清单行号；文件不存在 → None。
 
     Raises:
-        ValueError: 读失败/JSON 坏/非 list/条目形状错（上层转 unverifiable）。
+        ValueError: 读失败/JSON 坏/非 dict/derived_lines 非 list/行号非正整数。
     """
     path = _manifest_path(_as_path_str(report_path, "report_path"))
     if not os.path.isfile(path):
@@ -265,65 +225,23 @@ def _load_report_manifest(report_path):
         raise ValueError(f"派生值清单读取失败: {path!r}: {exc}") from exc
     except ValueError as exc:
         raise ValueError(f"派生值清单 JSON 非法: {path!r}: {exc}") from exc
-    if not isinstance(data, list):
+    if not isinstance(data, dict):
         raise ValueError(
-            f"派生值清单必须为 list，实际 {type(data).__name__}: {data!r}"
+            f"派生值清单必须为 dict，实际 {type(data).__name__}: {data!r}"
         )
-    _validate_entries(data)
-    return data
-
-
-def _source_path(run_dir: str, file: str) -> str | None:
-    """清单 source.file → run_dir 下的绝对路径；绝对路径/越界/非法 → None。"""
-    if not isinstance(file, str) or not file:
-        return None
-    if os.path.isabs(file):
-        return None
-    base = os.path.realpath(os.path.abspath(run_dir))
-    path = os.path.realpath(os.path.abspath(os.path.join(run_dir, file)))
-    try:
-        if os.path.commonpath([base, path]) != base:
-            return None
-    except ValueError:
-        return None
-    return path
-
-
-def _read_source_text(run_dir: str, file: str) -> str | None:
-    """按清单 source.file 读 run_dir 内文件原文；缺失/越界/读失败 → None。"""
-    path = _source_path(run_dir, file)
-    if path is None or not os.path.isfile(path):
-        return None
-    try:
-        with open(path, encoding="utf-8") as handle:
-            return handle.read()
-    except OSError:
-        return None
-
-
-def _source_text(file: str, data_sources) -> str | None:
-    """从 data_sources 取 source 文件原文（带缓存；兼容 run_dir/路径/mapping）。
-
-    data_sources 由 verify_report_traceability 传
-    ``{'run_dir': str, 'texts': {...}}``；单测可直接传 run_dir str 或
-    ``{文件名: 原文}`` mapping。
-    """
-    if isinstance(data_sources, str):
-        return _read_source_text(data_sources, file)
-    if isinstance(data_sources, dict):
-        texts = data_sources.get("texts")
-        if isinstance(texts, dict) and file in texts:
-            return texts[file]
-        run_dir = data_sources.get("run_dir")
-        if isinstance(run_dir, str):
-            text = _read_source_text(run_dir, file)
-            if isinstance(texts, dict):
-                texts[file] = text
-            return text
-        value = data_sources.get(file)
-        if isinstance(value, str):
-            return value
-    return None
+    lines = data.get("derived_lines")
+    if not isinstance(lines, list):
+        raise ValueError(
+            f"派生值清单 derived_lines 必须为 list，实际 "
+            f"{type(lines).__name__}: {lines!r}"
+        )
+    for idx, line_no in enumerate(lines):
+        if isinstance(line_no, bool) or not isinstance(line_no, int) or line_no <= 0:
+            raise ValueError(
+                f"派生值清单 derived_lines[{idx}] 必须为正整数（非 bool），"
+                f"实际: {line_no!r}"
+            )
+    return list(lines)
 
 
 def _read_data_text(path: str) -> str:
@@ -360,22 +278,6 @@ def _is_finite_level(value: object) -> bool:
     return True
 
 
-def _eligible_failure_entries(events: list[dict]) -> list[dict]:
-    """回查输入：仅保留 type=failure_level、style 有效且电平有限的条目。"""
-    eligible: list[dict] = []
-    for item in events:
-        if item.get("type") != "failure_level":
-            continue
-        level = item.get("failure_level_db")
-        if not _is_finite_level(level):
-            continue
-        style = item.get("style")
-        if not isinstance(style, str) or not style.strip():
-            continue
-        eligible.append({"style": style, "failure_level_db": level})
-    return eligible
-
-
 def _normalize_freq_mhz(value: object) -> float | None:
     """freq_mhz 归一为 float（与 compare_failure_boundaries 同口径）。"""
     if isinstance(value, bool):
@@ -392,67 +294,26 @@ def _normalize_freq_mhz(value: object) -> float | None:
     return None
 
 
-def _manifest_field(entry: dict) -> str:
-    """清单公式 → 聚合字段（median/min/max；缺省 median）。"""
-    formula = entry.get("formula")
-    if isinstance(formula, str):
-        for name in ("median", "min", "max"):
-            if formula.startswith(name):
-                return name
-    return "median"
+def _eligible_failure_entries(events: list[dict]) -> list[dict]:
+    """回查输入：仅保留 type=failure_level、style 有效且电平有限的条目。"""
+    eligible: list[dict] = []
+    for item in events:
+        if not isinstance(item, dict) or item.get("type") != "failure_level":
+            continue
+        level = item.get("failure_level_db")
+        if not _is_finite_level(level):
+            continue
+        style = item.get("style")
+        if not isinstance(style, str) or not style.strip():
+            continue
+        eligible.append({"style": style, "failure_level_db": level})
+    return eligible
 
 
-def _reduce_levels(levels: list, field: str):
-    """按字段归约电平列表；空/溢出 → None。"""
-    if not levels:
-        return None
-    try:
-        if field == "min":
-            return min(levels)
-        if field == "max":
-            return max(levels)
-        return statistics.median(levels)
-    except (ValueError, OverflowError):
-        return None
-
-
-def _manifest_expected_from_events(events: list[dict], key: str, field: str):
-    """按 source.key 从 failure_level 事件重算期望值；无从重算 → None。
-
-    key 形态：``freq_mhz=<数值>``（或 ``freq:<数值>``）按频点分组；
-    ``style:<样式>`` 或裸样式名按样式分组。样式分组复用 shared
-    :func:`recompute_failure_aggregates`（与 compare_failure_boundaries 同口径）。
-    """
-    normalized_key = key.strip()
-    for prefix in ("freq_mhz=", "freq:"):
-        if normalized_key.startswith(prefix):
-            raw_freq = normalized_key[len(prefix) :]
-            try:
-                freq = float(raw_freq)
-            except ValueError:
-                return None
-            if not math.isfinite(freq):
-                return None
-            levels: list = []
-            for item in events:
-                if item.get("type") != "failure_level":
-                    continue
-                level = item.get("failure_level_db")
-                if not _is_finite_level(level):
-                    continue
-                if _normalize_freq_mhz(item.get("freq_mhz")) == freq:
-                    levels.append(level)
-            return _reduce_levels(levels, field)
-
-    style = (
-        normalized_key[len("style:") :]
-        if normalized_key.startswith("style:")
-        else normalized_key
-    )
+def _style_aggregate(events: list[dict], style: str):
+    """按 style 从 failure_level 事件重算聚合；无有效条目/重算失败 → None。"""
     eligible = [
-        entry
-        for entry in _eligible_failure_entries(events)
-        if entry["style"] == style
+        entry for entry in _eligible_failure_entries(events) if entry["style"] == style
     ]
     if not eligible:
         return None
@@ -460,154 +321,185 @@ def _manifest_expected_from_events(events: list[dict], key: str, field: str):
         aggregate = recompute_failure_aggregates(eligible)
     except (ValueError, OverflowError):
         return None
-    row = aggregate.get(style)
-    if row is None:
+    return aggregate.get(style)
+
+
+def _freq_median(events: list[dict], freq: float):
+    """按 freq_mhz 分组重算失效电平中位数；无条目/重算失败 → None。"""
+    levels: list = []
+    for item in events:
+        if not isinstance(item, dict) or item.get("type") != "failure_level":
+            continue
+        level = item.get("failure_level_db")
+        if not _is_finite_level(level):
+            continue
+        if _normalize_freq_mhz(item.get("freq_mhz")) != freq:
+            continue
+        levels.append(level)
+    if not levels:
         return None
-    return row.get(f"{field}_db")
-
-
-def _same_unit(left: object, right: object) -> bool:
-    """单位相等判定（dBµV/dBuV 双形等同；其余逐字）。"""
-    if left == right:
-        return True
-    return {left, right} <= {"dBµV", "dBuV"}
-
-
-def _is_db_unit(unit: object) -> bool:
-    """dB 族单位判定（dB/dBm/dBµV/dBuV/dBi/dBc——大小写不敏感）。"""
-    return isinstance(unit, str) and unit.lower().startswith("db")
-
-
-def _manifest_value_float(value: object) -> float | None:
-    """清单数值 → 有限 float；超大 int 溢出/非有限 → None（不崩溃）。"""
     try:
-        number = float(value)
-    except (TypeError, ValueError, OverflowError):
+        return statistics.median(levels)
+    except (ValueError, OverflowError):
         return None
-    return number if math.isfinite(number) else None
 
 
-def _manifest_mismatch(
-    entry: dict, value: float, unit: str, report_line: str
-) -> dict:
-    """清单条目差异记录（六键输出中的 mismatches 元素同形）。"""
+def _mismatch_record(value, unit: str, line_no: int, line: str) -> dict:
+    """结构重算差异记录（六键输出中的 mismatches 元素同形）。"""
     return {
         "value": value,
         "unit": unit,
-        "line_no": entry.get("line_no"),
-        "context": (report_line or "")[:CONTEXT_MAX_CHARS],
+        "line_no": line_no,
+        "context": line[:CONTEXT_MAX_CHARS],
     }
 
 
-def _verify_manifest_entry(entry, report_line, data_sources):
-    """单条清单校验：报告行同值同单位 + source 可回查。
+def _result_unverifiable() -> dict:
+    """结构不可解析/分组查不到的统一结果（不虚构差异）。"""
+    return {"unverifiable": True, "verified": [], "mismatches": []}
 
-    Args:
-        entry: 清单条目（形状已由 _load_report_manifest 校验）。
-        report_line: 该 line_no 的报告行原文。
-        data_sources: ``{'run_dir': run_dir, 'texts': {...}}``（或 run_dir str/
-            ``{文件名: 原文}`` mapping）。
+
+def _verify_table_line(line: str, line_no: int, events: list[dict]) -> dict:
+    """失效表数据行：解析五列并按 style 重算 median/min/max/n_runs 比对。"""
+    cells = split_table_cells(line)
+    if cells is None or len(cells) != 5:
+        return _result_unverifiable()
+    style = cells[0]
+    median = parse_db_cell(cells[1])
+    n_runs = parse_count_cell(cells[2])
+    min_db = parse_db_cell(cells[3])
+    max_db = parse_db_cell(cells[4])
+    if (
+        not style
+        or median is None
+        or n_runs is None
+        or min_db is None
+        or max_db is None
+    ):
+        return _result_unverifiable()
+    aggregate = _style_aggregate(events, style)
+    if aggregate is None:
+        return _result_unverifiable()
+
+    verified: list[tuple] = []
+    mismatches: list[dict] = []
+    for parsed, expected in (
+        (median, aggregate["median_db"]),
+        (min_db, aggregate["min_db"]),
+        (max_db, aggregate["max_db"]),
+    ):
+        if parsed == expected:
+            verified.append((parsed, "dB"))
+        else:
+            mismatches.append(_mismatch_record(parsed, "dB", line_no, line))
+    if n_runs != aggregate["n_runs"]:
+        mismatches.append(_mismatch_record(n_runs, "条", line_no, line))
+    return {"unverifiable": False, "verified": verified, "mismatches": mismatches}
+
+
+def _verify_conclusion_line(line: str, line_no: int, events: list[dict]) -> dict:
+    """结论行：解析单样式/最薄弱样式/最薄弱频点三类固定句式并重算比对。"""
+    verified: list[tuple] = []
+    mismatches: list[dict] = []
+    unverifiable = False
+    matched = False
+
+    for match in SINGLE_STYLE_RE.finditer(line):
+        matched = True
+        style = match.group("style").strip()
+        parsed = float(match.group("median").replace("−", "-"))
+        aggregate = _style_aggregate(events, style)
+        if aggregate is None:
+            unverifiable = True
+            continue
+        expected = aggregate["median_db"]
+        if parsed == expected:
+            verified.append((parsed, "dB"))
+        else:
+            mismatches.append(_mismatch_record(parsed, "dB", line_no, line))
+
+    for match in WEAKEST_STYLE_RE.finditer(line):
+        matched = True
+        style = match.group("style").strip()
+        parsed = float(match.group("median").replace("−", "-"))
+        aggregate = _style_aggregate(events, style)
+        if aggregate is None:
+            unverifiable = True
+            continue
+        expected = aggregate["median_db"]
+        if parsed == expected:
+            verified.append((parsed, "dB"))
+        else:
+            mismatches.append(_mismatch_record(parsed, "dB", line_no, line))
+
+    for match in WEAKEST_FREQ_RE.finditer(line):
+        matched = True
+        freq = float(match.group("freq").replace("−", "-"))
+        parsed = float(match.group("median").replace("−", "-"))
+        expected = _freq_median(events, freq)
+        if expected is None:
+            unverifiable = True
+            continue
+        if parsed == expected:
+            verified.append((parsed, "dB"))
+        else:
+            mismatches.append(_mismatch_record(parsed, "dB", line_no, line))
+        # 频点分组存在即频点值本身有 events 出处（非虚构频点）。
+        verified.append((freq, "MHz"))
+
+    if not matched:
+        return _result_unverifiable()
+    return {
+        "unverifiable": unverifiable,
+        "verified": verified,
+        "mismatches": mismatches,
+    }
+
+
+def _verify_derived_line(line: str, line_no: int, events: list[dict]) -> dict:
+    """单条派生行校验：按结构分派表格/结论解析，返回验证结果。
 
     Returns:
-        tuple[bool, dict|None]:
-        - ``(True, None)``：报告行与来源均可回查且一致；
-        - ``(False, mismatch)``：报告行/来源值不一致（写差异条目）；
-        - ``(False, None)``：来源文件缺失/不可读或分组无从重算
-          （上层转 unverifiable，不虚构差异）。
+        dict: ``{'unverifiable': bool, 'verified': [(value, unit)...],
+        'mismatches': [...]}``。verified 为结构重算一致的值（供主循环计
+        n_traced）；mismatches 为值不符条目；unverifiable 为结构不可解析/样式
+        或频点查不到（不虚构差异）。
     """
-    value = _manifest_value_float(entry["value"])
-    if value is None:
-        return False, None
-    unit = entry["unit"]
-    line_entries = (
-        extract_report_numbers(report_line)
-        if isinstance(report_line, str)
-        else []
-    )
-    if not any(
-        item["value"] == value and _same_unit(item["unit"], unit)
-        for item in line_entries
-    ):
-        return False, _manifest_mismatch(entry, value, unit, report_line)
-
-    source = entry.get("source")
-    if not isinstance(source, dict):
-        return False, None
-    kind = source.get("kind")
-    file = source.get("file")
-    if not isinstance(file, str):
-        return False, None
-    text = _source_text(file, data_sources)
-    if text is None:
-        return False, None
-
-    if kind == "text":
-        try:
-            candidates = _candidate_strings(value)
-        except ValueError:
-            return False, _manifest_mismatch(entry, value, unit, report_line)
-        if any(_token_in_blob(token, text) for token in candidates):
-            return True, None
-        return False, _manifest_mismatch(entry, value, unit, report_line)
-
-    if kind == "events":
-        key = source.get("key")
-        if isinstance(key, str) and key.strip():
-            expected = _manifest_expected_from_events(
-                _parse_jsonl_events(text), key, _manifest_field(entry)
-            )
-            if expected is None:
-                return False, None
-            try:
-                expected_value = float(expected)
-            except (TypeError, ValueError, OverflowError):
-                return False, None
-            if not math.isfinite(expected_value):
-                return False, None
-            if expected_value == value:
-                return True, None
-            return False, _manifest_mismatch(entry, value, unit, report_line)
-
-        raw_source_value = source.get("value")
-        if raw_source_value is not None:
-            try:
-                raw_value = float(raw_source_value)
-            except (TypeError, ValueError, OverflowError):
-                return False, None
-            if raw_value != value:
-                return False, _manifest_mismatch(
-                    entry, value, unit, report_line
-                )
-            try:
-                candidates = _candidate_strings(raw_value)
-            except ValueError:
-                return False, None
-            if any(_token_in_blob(token, text) for token in candidates):
-                return True, None
-            return False, _manifest_mismatch(entry, value, unit, report_line)
-
-        try:
-            candidates = _candidate_strings(value)
-        except ValueError:
-            return False, _manifest_mismatch(entry, value, unit, report_line)
-        if any(_token_in_blob(token, text) for token in candidates):
-            return True, None
-        return False, _manifest_mismatch(entry, value, unit, report_line)
-
-    return False, None
+    if is_table_data_line(line):
+        return _verify_table_line(line, line_no, events)
+    if is_conclusion_line(line):
+        return _verify_conclusion_line(line, line_no, events)
+    return _result_unverifiable()
 
 
-def _ordinary_hit(entry: dict, data_blob: str) -> bool:
-    """普通回查：报告数字候选串在数据文件原文按词界命中。"""
+def _emc_segment_line_numbers(lines: list[str]) -> frozenset[int]:
+    """EMC 段行号（1-based）：``## EMC`` 标题行到下一 ``## `` 之前（含标题）。"""
+    start = None
+    for idx, line in enumerate(lines):
+        if line.strip().startswith("## EMC"):
+            start = idx
+            break
+    if start is None:
+        return frozenset()
+    end = len(lines)
+    for idx in range(start + 1, len(lines)):
+        if lines[idx].lstrip().startswith("## "):
+            end = idx
+            break
+    return frozenset(range(start + 1, end + 1))
+
+
+def _ordinary_hit(entry: dict, data_tokens: frozenset[str]) -> bool:
+    """普通回查：报告数字候选串在数据文件 token 集合中命中。"""
     try:
         candidates = _candidate_strings(entry["value"])
     except ValueError:
         return False
-    return any(_token_in_blob(token, data_blob) for token in candidates)
+    return any(token in data_tokens for token in candidates)
 
 
 def verify_report_traceability(report_path: str, run_dir: str) -> dict:
-    """报告数字溯源校验（R105-B）：清单逐条回查 + 清单外数字普通回查。
+    """报告数字溯源校验（R105-B′）：清单行号结构重算 + 清单外普通回查。
 
     Args:
         report_path: report.md 路径（不存在或不是普通文件 → ValueError）。
@@ -620,9 +512,10 @@ def verify_report_traceability(report_path: str, run_dir: str) -> dict:
         [{'value','unit','line_no','context'}, ...], 'passed': status='ok'
         且 mismatches 为空, 'status': 'ok'|'unverifiable'}``。
 
-        清单缺失/损坏/条目未被报告消费/来源不可回查 → status='unverifiable'
-        且 passed=False（不得假绿）；清单缺失且报告含失效聚合行同样
-        unverifiable；清单缺失且无聚合行按普通回查（旧报告兼容）。
+        清单缺失/损坏/行号越界/重复/非派生/报告派生行未登记/结构不可解析 →
+        status='unverifiable' 且 passed=False（不得假绿）；清单缺失且报告无
+        派生行按普通回查（旧报告兼容）。EMC 段内非清单行数字跳过（不计
+        mismatch/contextual）。
     """
     report_path = _as_path_str(report_path, "report_path")
     run_dir = _as_path_str(run_dir, "run_dir")
@@ -642,9 +535,9 @@ def verify_report_traceability(report_path: str, run_dir: str) -> dict:
 
     manifest_invalid = False
     try:
-        manifest = _load_report_manifest(report_path)
+        manifest_lines = _load_manifest_lines(report_path)
     except ValueError:
-        manifest = None
+        manifest_lines = None
         manifest_invalid = True
 
     data_blob = "\n".join(
@@ -652,101 +545,103 @@ def verify_report_traceability(report_path: str, run_dir: str) -> dict:
         for name in _DATA_FILES
         if os.path.isfile(os.path.join(run_dir, name))
     )
-    data_sources = {"run_dir": run_dir, "texts": {}}
-    derived_lines = _derived_line_numbers(lines)
+    data_tokens = _number_tokens(data_blob)
+
+    events: list[dict] = []
+    events_path = os.path.join(run_dir, "events.jsonl")
+    if os.path.isfile(events_path):
+        events = _parse_jsonl_events(_read_data_text(events_path))
+
+    derived_lines = set(derived_line_numbers(report_md))
+    emc_lines = _emc_segment_line_numbers(lines)
+    manifest_counts = Counter(manifest_lines or ())
+    manifest_set = set(manifest_lines or ())
 
     n_traced = 0
     n_contextual = 0
     mismatches: list[dict] = []
     unverifiable = manifest_invalid
-    consumed: set[int] = set()
+    processed: set[int] = set()
 
-    manifest_by_line: dict[int, list[tuple[int, dict]]] = {}
-    if manifest is not None:
-        for idx, item in enumerate(manifest):
-            manifest_by_line.setdefault(item["line_no"], []).append((idx, item))
+    def _ordinary(entry: dict) -> None:
+        nonlocal n_traced
+        if _ordinary_hit(entry, data_tokens):
+            n_traced += 1
+        else:
+            mismatches.append(
+                {
+                    "value": entry["value"],
+                    "unit": entry["unit"],
+                    "line_no": entry["line_no"],
+                    "context": entry["context"],
+                }
+            )
 
     for line_no, full_line in enumerate(lines, start=1):
-        line_entries = list(entries_by_line.get(line_no, ()))
+        line_entries = entries_by_line.get(line_no, ())
         stripped_line = full_line.strip()
 
-        # ① 固定整句精确相等 → 静态（固定句本身无数字；有数字变体不命中）。
+        # ① 清单行优先：行号 → 结构解析 + 重算比对（EMC 段内同样优先）。
+        if manifest_lines is not None and manifest_counts.get(line_no, 0):
+            if line_no in processed:
+                continue  # 重复行号已在首次处理时判 unverifiable
+            processed.add(line_no)
+            if manifest_counts[line_no] > 1:
+                unverifiable = True
+            if line_no not in derived_lines:
+                unverifiable = True
+                continue
+            result = _verify_derived_line(full_line, line_no, events)
+            if result["unverifiable"]:
+                unverifiable = True
+            mismatches.extend(result["mismatches"])
+            if result["unverifiable"]:
+                continue
+            verified = list(result["verified"])
+            mismatch_keys = {
+                (item["value"], item["unit"]) for item in result["mismatches"]
+            }
+            for entry in line_entries:
+                key = (entry["value"], entry["unit"])
+                if key in mismatch_keys:
+                    continue
+                if key in verified:
+                    verified.remove(key)
+                    n_traced += 1
+                else:
+                    _ordinary(entry)
+            continue
+
+        # ② EMC 段内非清单行：模拟读数移出溯源承诺——跳过，不计差异/contextual。
+        if line_no in emc_lines:
+            continue
+
+        # ③ 固定整句精确相等 → 静态（固定句本身无数字；有数字变体不命中）。
         if _is_static_footnote_line(stripped_line):
             n_contextual += len(line_entries)
             continue
 
-        # ② 无清单：派生行一律 fail-closed（不按普通回查假绿）；其余行普通回查。
-        if manifest is None:
-            if line_no in derived_lines:
-                continue
-            for entry in line_entries:
-                if _ordinary_hit(entry, data_blob):
-                    n_traced += 1
-                else:
-                    mismatches.append(
-                        {
-                            "value": entry["value"],
-                            "unit": entry["unit"],
-                            "line_no": line_no,
-                            "context": entry["context"],
-                        }
-                    )
+        # ④ 派生行不在清单（或清单缺失）→ unverifiable；其数字不回流普通回查。
+        if line_no in derived_lines:
+            unverifiable = True
             continue
 
-        # ③ 有清单：按 line_no+value+unit 消费清单条目；匹配后校验报告行+source。
-        line_manifest = manifest_by_line.get(line_no, ())
-        used_on_line: set[int] = set()
+        # ⑤ 清单外普通数字：数据文件原文同值回查。
         for entry in line_entries:
-            matched_idx = None
-            for idx, item in line_manifest:
-                if idx in used_on_line or idx in consumed:
-                    continue
-                item_value = _manifest_value_float(item["value"])
-                if (
-                    item_value is not None
-                    and item_value == entry["value"]
-                    and _same_unit(item["unit"], entry["unit"])
-                ):
-                    matched_idx = idx
-                    break
-            if matched_idx is None:
-                # 派生行上的 dB 值必须由清单背书（清单缺行/报告注入派生值 →
-                # unverifiable，不得靠普通回查恰好命中而假绿）；非派生行及
-                # 结论行上的原始频点 MHz 等仍按普通回查。
-                if line_no in derived_lines and _is_db_unit(entry["unit"]):
-                    unverifiable = True
-                if _ordinary_hit(entry, data_blob):
-                    n_traced += 1
-                else:
-                    mismatches.append(
-                        {
-                            "value": entry["value"],
-                            "unit": entry["unit"],
-                            "line_no": line_no,
-                            "context": entry["context"],
-                        }
-                    )
-                continue
+            _ordinary(entry)
 
-            used_on_line.add(matched_idx)
-            consumed.add(matched_idx)
-            ok, mismatch = _verify_manifest_entry(
-                manifest[matched_idx], full_line, data_sources
-            )
-            if ok:
-                n_traced += 1
-            elif mismatch is not None:
-                mismatches.append(mismatch)
-            else:
-                unverifiable = True
-
-    if manifest is None:
+    if manifest_lines is None:
         if derived_lines:
             unverifiable = True
     else:
-        if any(idx not in consumed for idx in range(len(manifest))):
-            unverifiable = True
-        if any(not manifest_by_line.get(line_no) for line_no in derived_lines):
+        for line_no in manifest_set:
+            if line_no > len(lines):
+                unverifiable = True
+            if manifest_counts[line_no] > 1:
+                unverifiable = True
+            if line_no not in derived_lines:
+                unverifiable = True
+        if any(line_no not in manifest_counts for line_no in derived_lines):
             unverifiable = True
 
     status = "unverifiable" if unverifiable else "ok"

@@ -109,7 +109,7 @@
 | assemble_frequency_plots | B18 | wired 10-12 | 15 passed；≥5 位+缺额如实 | d92fac9 |
 | build_report | B18 | wired 10-12 | 17 passed；总装+缺项+PNG 复用 | e8b6f31 |
 | extract_report_numbers | B18 | wired 10-12 | 24 passed；单位家族+科学计数 | 1b0cdb4 |
-| verify_report_traceability | B18/B54 | wired 10-19（R105-B：结构化清单消费） | tests/verify_report_traceability+build_report+write_report_manifest → 228 passed；报告篡改→False；报告+清单同步篡改→source 不符 False；删清单→unverifiable；34 失效+23 EMC 报告全 pass | 8a74cf1 |
+| verify_report_traceability | B18/B54 | wired 10-19（R105-B：结构化清单消费） | tests/verify_report_traceability 184+build_report 66+write_report_manifest 19=269 passed；B′ 定位符：样式/列互换/中值篡改/删清单均 fail；34 失效+23 EMC 存量 pass | 待回填 |
 | create_console_app | B19 | wired 10-12 | 25 实跑；五路由+WS+400 指错 | 5c55ef3 |
 | serve_console | B19 | wired 10-12 | 25 passed；dry_run+延迟 uvicorn | 24c66e8 |
 | build_scenario_cards | B19 | wired 10-12 | 12 passed；损坏跳过+error 卡 | 2e01e28 |
@@ -194,7 +194,7 @@
 | validate_scenario_schema | B51 | wired 10-17（改造点 R95 顶层键 tx_gain_db） | tests/load_scenario → 135 passed（3 新：合法过含越界 95 与数字 str 宽容/非法形状 9 例拒/未知键+近形键仍拒）；_KNOWN_KEYS 63→64 键，audit 对账针同步（responsibility R1 块快速通道注记+audit 期望 64） | 338a10a |
 | run_demo | B51 | wired 10-17（改造点 R95 _backend_params 白名单+基准注入） | test_tx_gain_passthrough → 5 passed（显式 55 透传/无键 b210 注入 resolve_base_tx_gain()==60.0/sim·replay 不注入/越界 95 原样放行归工厂域校验）+tests/run_demo 101 绿（旧 b210→{} 断言随 R95 改写为注入口径）；sim 工厂消费 tx_gain_db（open_sim_backend.py:286 缺省 0 夹紧 [0,90]）故 sim 分支连显式键也不透传=零扰动机制面 | 338a10a |
 | _dispatch_backend | B52 | wired 10-17（改造承载 R97 记账如实化） | pytest -k attenuation_truthful → 4 passed（六档事件双列 tx_gain_db=60−achieved 逐档+coarse_semantics=gain_budget+applied_via='tx_gain' 入事件体（I1 承接）/地板 70→tx_gain_db=0·partial/sim 形态事件键集硬编码零变化反断言/形态① applied_via 对称入体）+attenuation 74 绿（4 处旧键集断言随 R97 语义改写——第六文件主会话追认，见批表申报） | 9321127 |
-| build_report | B52/B54 | wired 10-19（R105-B：report_derived.json 清单产出） | tests/build_report → 66 passed；清单覆盖失效表/结论/频点/EMC 读数，行号与 report.md 对齐，原子写 | 8a74cf1 |
+| build_report | B52/B54 | wired 10-19（R105-B：report_derived.json 清单产出） | tests/build_report → 66 passed；清单仅 derived_lines 行号（失效表/结论/频点），原子写；报告文本不变 | 待回填 |
 | recompute_failure_aggregates | B54 | wired 10-19 | pytest tests/shared/test_recompute_failure_aggregates.py → 36 passed；调用点 verify_report_traceability.py（B54 同批接入）；篡改 median/min/max 反例由 verifier 用例覆盖 | 15f1fcf |
 | build_recording_facts | B55 | wired 10-19 | tests/shared/test_build_recording_facts.py → 36 passed；调用点 record_run_streams._recording_ctx | a21eab9 |
 | resolve_models_dir | B56 | stub 10-19 | scaffold 占位（pytest 收集 9 skipped）；桩 unimplemented:fn:resolve_models_dir | 05ae7f9 |
@@ -218,4 +218,4 @@
 | _write_leakage_table | B62 | stub 10-19 | scaffold 占位（pytest 收集 9 skipped）；桩 unimplemented:fn:_write_leakage_table | 05ae7f9 |
 | _describe_empty_gain_status | B62 | stub 10-19 | scaffold 占位（pytest 收集 9 skipped）；桩 unimplemented:fn:_describe_empty_gain_status | 05ae7f9 |
 | _backfill_annotation_spans | B55 | wired 10-19 | tests/write_sigmf_recording/test_annotate_truth_labels.py → 63 passed；夹取标记用例在；调用点 write_sigmf_recording | a21eab9+fe9b351 |
-| write_report_manifest | B54 | wired 10-19 | tests/write_report_manifest → 30 passed；原子写/形状/空清单/失败清理；调用点 build_report | 8a74cf1 |
+| write_report_manifest | B54 | wired 10-19 | tests/write_report_manifest → 19 passed；derived_lines 形状/原子写/空清单/失败清理；调用点 build_report | 待回填 |

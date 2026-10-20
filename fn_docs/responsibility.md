@@ -292,7 +292,7 @@
 | R102 | train_classifier（测试面：零匹配原文+缺省路径语义）+ index_dataset（DEFAULT_* 用例）——测试双函数承载 |
 | R103 | edit_scenario_ui（改造）+ read_scenario（新增 GET 端点）+ guard_scenario_update（新增 PUT 守卫） |
 | R104 | build_overview_area（新增 UI 区块）+ get_status_backend/get_status_clock（新增状态端点） |
-| R105 | write_report_manifest（新增：派生值清单原子写）+ build_report（改造承载：清单产出）+ verify_report_traceability（改造承载：清单消费；shared recompute_failure_aggregates） |
+| R105 | write_report_manifest（新增：定位符清单原子写）+ build_report（改造：派生行定位）+ verify_report_traceability（改造：按报告结构+events 重算；shared recompute_failure_aggregates/report_structure） |
 | R106 | record_run_streams（改造承载：facts 真值）+ write_sigmf_recording（改造：标注回填）；shared build_recording_facts |
 | R107 | resolve_models_dir（新增 shared；改造点 launch_classifier_training/list_model_files/infer_style_entry/view_cv_evaluation/build_report） |
 | R108 | execute_scenario（改造承载：距离档供给）+ simulate_link_degradation（改造：距离-JSR 耦合） |
@@ -2026,34 +2026,69 @@
 
 ## 功能块 write_report_manifest ← R105
 
-（R105 用户裁决 B：结构化清单替代自由文本白名单。build_report 生成报告时同步登记每个派生值：值/单位/行号/来源（文件+键或行）/公式；清单原子写（临时文件+os.replace），与 report.md 同代。验证器只认清单来源并回查，彻底消除“读数行/注释行/关键词/不可见字符”的解析例外。）
+（R105-B′：清单只做定位，不携带值/公式/来源。build_report 生成 `report_derived.json`：`{version:1, derived_lines:[行号...]}`，列出失效表/结论/频点等派生值行；原子写。验证器不读清单语义，只按行号回报告解析结构并重算。）
 
 - **write_report_manifest** [L0|新增]
-  - 职责：校验派生值清单条目形状（value 有限数值/unit 非空 str/line_no 正整数/source dict 含 kind+file）并原子写 `report_derived.json`；空清单合法；写失败清理临时件。
-  - 签名意图：输入: entries list[dict]+out_path / 输出: 清单路径 / 错误: 形状非法→ValueError；写失败→OSError（临时件清理）。
+  - 职责：校验 derived_lines（正整数、升序去重）并原子写 `report_derived.json`；空清单合法；写失败清理临时件。
+  - 签名意图：输入: derived_lines list[int]+out_path / 输出: 清单路径 / 错误: 形状非法→ValueError；写失败→OSError。
   - 调用方：build_report
-  - tested 策略：自有单测（形状/原子写/空清单/写失败清理）
+  - tested 策略：自有单测（形状/原子写/空清单/失败清理）
   - 核验命令：测试: pytest -k "report_manifest"（R105 验收继承）
 
-## 功能块 verify_report_traceability（改造承载：清单消费） ← R105
+## 功能块 verify_report_traceability（改造承载：定位符重算） ← R105
 
-（R105-B：不再靠自由文本解析推断派生值。验证器加载 report_derived.json；对清单条目按 line_no 在报告中定位并校验 value/unit 一致，再回查 source（events.jsonl/result.json 的键或行）；清单外数字按 kpi/events/monitor/result.json 普通回查；清单缺失/损坏/条目不一致/来源不可回查→unverifiable；固定整句口径声明仍白名单；报告页徽标注明生成时快照。）
+（R105-B′：加载 derived_lines；逐行解析报告结构——表格行按表头列位取 style/median/min/max，结论行按角色取样式/频点；用 events 的 failure_level 事件按固定语义重算并比对；不读清单的 value/formula/source。派生行不在清单/清单行不可解析/清单缺失→unverifiable；EMC 固定读数行跳过（模拟读数不承诺）；其余数字普通回查；固定整句白名单保留。）
 
 - **verify_report_traceability** [L0|改造]
-  - 职责：加载清单→按行号校验派生值→回查 source→清单外数字普通回查；输出六键+status；清单缺失/不一致→unverifiable。
-  - 签名意图：输入: report_path+run_dir / 输出: {n_numbers,n_traced,n_contextual,mismatches,passed,status} / 错误: 读失败异常；清单问题→unverifiable。
+  - 职责：定位符清单→逐行结构解析→events 重算比对→清单外普通回查；输出六键+status。
+  - 签名意图：输入: report_path+run_dir / 输出: {n_numbers,n_traced,n_contextual,mismatches,passed,status} / 错误: 读失败异常；清单/结构问题→unverifiable。
   - 调用方：run_demo 收尾 / CLI / 报告页
-  - tested 策略：自有单测（清单命中/篡改/缺失/source 不符/合法全回路）
+  - tested 策略：自有单测（列/样式/频点/行号篡改；清单缺失/缺行；合法全回路）
   - 核验命令：测试: pytest -k "report_traceability or report_manifest"（R105 验收继承）
-  - **_load_report_manifest** [L1|新增]
-    - 职责：读取并校验 report_derived.json 形状；缺失/损坏/非 list→返回 None 或抛 ValueError（由上层转 unverifiable）。
-    - 签名意图：输入: report 同目录路径 / 输出: entries list|None / 错误: JSON/形状错→ValueError。
+  - **_load_manifest_lines** [L1|新增]
+    - 职责：读取 report_derived.json 的 derived_lines；缺失→None；坏 JSON/非 list/非正整数→ValueError。
+    - 签名意图：输入: report 同目录 / 输出: list[int]|None / 错误: 形状错→ValueError。
     - 调用方：verify_report_traceability
     - tested 策略：上游覆盖: verify_report_traceability
     - 核验命令：上游覆盖: verify_report_traceability
-  - **_verify_manifest_entry** [L1|新增]
-    - 职责：单条清单校验：报告行号处存在同值同单位数字；source.kind/file/key 在数据源中可回查且值一致；返回 (ok, mismatch|None)。
-    - 签名意图：输入: entry+报告行+数据源 / 输出: (bool, mismatch|None) / 错误: 不抛（形状由 load 先拒）。
+  - **_verify_derived_line** [L1|新增]
+    - 职责：解析单行结构（表头列位/结论角色）+events 重算比对；不可解析→unverifiable；不读清单语义。
+    - 签名意图：输入: line_no+line_text+events_aggregates / 输出: (ok, mismatch|None, unparseable:bool) / 错误: 不抛。
+    - 调用方：verify_report_traceability
+    - tested 策略：上游覆盖: verify_report_traceability
+    - 核验命令：上游覆盖: verify_report_traceability
+
+## 功能块 report_structure（结构识别共享） ← R105
+
+（R105-B′ 实现期结构件（快速通道登记）：build_report 收集派生行号与 verify 解析派生行共用同一套固定结构识别，防两侧句式漂移；只做文本结构识别/分列/单元格解析，不读数据、不做聚合。）
+
+- **derived_line_numbers** [L0|新增]
+  - 职责：扫描 report.md 全文，返回失效表数据行+三类结论行的 1-based 行号（升序）；供 build_report 写定位符清单。
+  - 签名意图：输入: report 文本 / 输出: list[int] / 错误: 不抛（不可解析行按结构规则判定）。
+  - 调用方：build_report
+  - tested 策略：上游覆盖: build_report 清单测试
+  - 核验命令：上游覆盖: build_report
+  - **split_table_cells** [L1|新增]
+    - 职责：拆分 `> | ... |` 表格行为单元格列表（无表结构→None）。
+    - 签名意图：输入: 行文本 / 输出: list[str]|None / 错误: 不抛。
+    - 调用方：derived_line_numbers, verify_report_traceability
+    - tested 策略：上游覆盖: verify_report_traceability
+    - 核验命令：上游覆盖: verify_report_traceability
+  - **is_table_data_line** [L1|新增]
+    - 职责：判定失效表数据行（排除表头/分隔行/Hz 读数表）。
+    - 签名意图：输入: 行文本 / 输出: bool / 错误: 不抛。
+    - 调用方：derived_line_numbers, verify_report_traceability
+    - tested 策略：上游覆盖: verify_report_traceability
+    - 核验命令：上游覆盖: verify_report_traceability
+  - **is_conclusion_line** [L1|新增]
+    - 职责：判定三类失效结论行（单样式/最薄弱样式/最薄弱频点）。
+    - 签名意图：输入: 行文本 / 输出: bool / 错误: 不抛。
+    - 调用方：derived_line_numbers, verify_report_traceability
+    - tested 策略：上游覆盖: verify_report_traceability
+    - 核验命令：上游覆盖: verify_report_traceability
+  - **parse_db_cell / parse_count_cell** [L1|新增]
+    - 职责：从表格单元格解析 dB 数值/条目计数（不可解析→None）。
+    - 签名意图：输入: 单元格文本 / 输出: float|int|None / 错误: 不抛。
     - 调用方：verify_report_traceability
     - tested 策略：上游覆盖: verify_report_traceability
     - 核验命令：上游覆盖: verify_report_traceability

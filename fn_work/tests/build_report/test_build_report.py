@@ -21,6 +21,7 @@ import pytest
 import src.build_report.build_report as build_report_module
 from src.build_report.build_report import build_report
 from src.shared.make_disclaimer_block import make_disclaimer_block
+from src.verify_report_traceability.report_structure import derived_line_numbers
 
 KPI_HEADER = "timestamp_ms,link,source,per,judge_per,rssi_dbm,retries,per_note"
 MONITOR_HEADER = "timestamp_ms,freq_mhz,power_db,confidence"
@@ -619,86 +620,68 @@ def test_report_builder_no_gain_footnote_for_sim_events(tmp_path):
 # ---------------------------------- R105-B 派生值清单（report_derived.json） ----
 
 
-def _load_manifest(tmp_path: Path) -> list[dict]:
+def _load_manifest(tmp_path: Path) -> dict:
     return json.loads(
         (tmp_path / "report_derived.json").read_text(encoding="utf-8")
     )
 
 
 def test_report_builder_writes_empty_manifest_without_derived_values(tmp_path):
-    """㉗ R105-B：无失效聚合/EMC 读数 → 仍写空 list（清单存在=生成代次戳）。"""
+    """㉗ R105-B′：无失效聚合/EMC 读数 → 仍写空清单（存在=生成代次戳）。"""
     _write_full_run(tmp_path)
     result = _full_result()
     result["failure_levels"] = []
     build_report(str(tmp_path), result)
 
     assert (tmp_path / "report_derived.json").is_file()
-    assert _load_manifest(tmp_path) == []
+    assert _load_manifest(tmp_path) == {"version": 1, "derived_lines": []}
 
 
 def test_report_builder_manifest_covers_failure_aggregates(tmp_path):
-    """㉘ 失效表 median/min/max + 结论样式/频点 median 逐条入清单，line_no
-    指向最终报告行（绝对 1-based），source 指 events.jsonl 分组。"""
+    """㉘ 失效表两数据行+结论行逐行入清单（1-based 行号、升序去重）；清单只含
+    version/derived_lines，不承载数值/来源/公式。"""
     _write_full_run(tmp_path)
     report = build_report(str(tmp_path), _full_result())
     manifest = _load_manifest(tmp_path)
     lines = Path(report).read_text(encoding="utf-8").splitlines()
 
-    assert len(manifest) == 8  # 表格 2 行 × 3 + 结论样式/频点 median 各 1
-    for entry in manifest:
-        assert entry["source"]["kind"] == "events"
-        assert entry["source"]["file"] == "events.jsonl"
-        assert entry["source"].get("key")
-        assert entry["formula"]
-        line = lines[entry["line_no"] - 1]
-        assert f"{entry['value']} {entry['unit']}" in line
-
-    tone_line_no = next(
-        idx
-        for idx, line in enumerate(lines, start=1)
-        if line.startswith("> | tone |")
-    )
-    tones = [
-        entry
-        for entry in manifest
-        if entry["source"].get("key") == "tone"
-        and entry["formula"].startswith("median")
-        and entry["line_no"] == tone_line_no
-    ]
-    assert tones and tones[0]["value"] == -5.0
-    assert any(
-        entry["source"].get("key") == "freq_mhz=2412.5" for entry in manifest
-    )
+    assert set(manifest) == {"version", "derived_lines"}
+    assert manifest["version"] == 1
+    assert len(manifest["derived_lines"]) == 3  # 表格 2 行 + 结论 1 行
+    assert manifest["derived_lines"] == sorted(set(manifest["derived_lines"]))
+    derived_text = [lines[line_no - 1] for line_no in manifest["derived_lines"]]
+    assert any(line.startswith("> | tone |") for line in derived_text)
+    assert any(line.startswith("> | pulse |") for line in derived_text)
+    assert any(line.startswith("> 结论：") for line in derived_text)
 
 
-def test_report_builder_manifest_covers_emc_readouts(tmp_path):
-    """㉙ EMC 读数表行（`Hz | … dBm …`）每个数值入清单：source kind='text'、
-    file='result.json'、value=该数值（验证时按 result.json 原文回查）。"""
+def test_report_builder_manifest_excludes_emc_readouts(tmp_path):
+    """㉙ EMC 模拟读数行不进派生值清单（B′：读数移出溯源承诺）；失效聚合行
+    照常登记，报告 EMC 段照常渲染。"""
     _write_full_run(tmp_path)
     result = _full_result()
     result["emc"] = _emc_result()
     report = build_report(str(tmp_path), result)
-    manifest = [
-        entry
-        for entry in _load_manifest(tmp_path)
-        if entry["source"]["kind"] == "text"
-    ]
-    lines = Path(report).read_text(encoding="utf-8").splitlines()
+    text = Path(report).read_text(encoding="utf-8")
+    lines = text.splitlines()
 
-    assert len(manifest) == 8  # 读数 2 行 × 4 数字
-    assert {entry["unit"] for entry in manifest} == {"Hz", "dBm", "dBµV", "dB"}
-    for entry in manifest:
-        assert entry["source"]["file"] == "result.json"
-        assert entry["source"]["value"] == entry["value"]
-        assert "Hz |" in lines[entry["line_no"] - 1]
-    values = {entry["value"] for entry in manifest}
-    assert values == {
-        150000.0,
-        -57.0,
-        50.0,
-        10.0,
-        500000.0,
-        -60.0,
-        47.0,
-        13.0,
-    }
+    assert "## EMC 传导摸底（模拟）" in text
+    assert "> 150000.0 Hz | -57.0 dBm | 50.0 dBµV | 10.0 dB" in text
+    manifest = _load_manifest(tmp_path)
+    assert set(manifest) == {"version", "derived_lines"}
+    assert manifest["derived_lines"] == derived_line_numbers(text)
+    emc_start = next(
+        idx for idx, line in enumerate(lines, start=1) if line.startswith("## EMC")
+    )
+    emc_end = next(
+        (
+            idx
+            for idx in range(emc_start + 1, len(lines) + 1)
+            if lines[idx - 1].startswith("## ")
+        ),
+        len(lines) + 1,
+    )
+    assert all(
+        not (emc_start <= line_no < emc_end)
+        for line_no in manifest["derived_lines"]
+    )
