@@ -2291,3 +2291,6 @@ print('WIRED_OK_仓内形态_conflicts7_prewarm3键无refused')" && echo 双口�
 
 ## B54 manifest 复审 blocked（10-20）
 - Ruling: B54 第二次 blocked——manifest 复审 8 Critical：①清单 key/formula/file 被信任；②样式/列/频点/line_no 语义不绑定；③EMC text token 弱校验；④删 EMC 清单不 fail-closed；⑤运行时 EMC result.json 未落盘假红；⑥报告/清单非同代原子。B54 留 blocked，B56 取消 ▶。
+
+## B54-B′ 复审 blocked（10-20）
+- Ruling: B′ 4 Critical：A-01 结论同义/零宽数字未消费→普通回查；A-02 最薄弱语义未全局重算；A-03 清单行号可删+去结构化；A-04 Hz 整行豁免。B54 留 blocked；下一步建议 B″ 重生成比对或窄口径。

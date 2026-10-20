@@ -3,7 +3,7 @@
 
 | 批次 | 函数/任务清单 | 验收点 | 注 |
 |---|---|---|---|
-| ▶ B54 | R105 溯源（blocked：manifest 复审 8 Critical） | recompute_failure_aggregates, write_report_manifest, build_report（清单产出）, verify_report_traceability（清单消费） | 228 定向绿；报告/清单篡改/删清单均 fail；34+23 存量报告 pass | 用户裁决 B；旧例外解析已删除 |
+| ▶ B54 | R105 溯源（blocked：B′ 复审 4 Critical） | recompute_failure_aggregates, write_report_manifest, build_report（清单产出）, verify_report_traceability（清单消费） | 228 定向绿；报告/清单篡改/删清单均 fail；34+23 存量报告 pass | 用户裁决 B；旧例外解析已删除 |
 | B56 | R107 模型目录：resolve_models_dir, launch_classifier_training, list_model_files, infer_style_entry, view_cv_evaluation, build_report | 训练→列表→评测→报告同目录；两 cwd 一致 | shared 先建 |
 | B57 | R108+R109 衰减与距离：execute_scenario, _run_distance, simulate_link_degradation, run_demo, _apply_fixed_attenuation_baseline, set_channel_attenuation, _dispatch_backend, validate_scenario_schema | 1/3/7 档样本>0+PER 随距离；atten_db 0–50 叠加；未触碰功率不覆盖 | 8 函数上限满 |
 | B58 | R103 编辑器：read_scenario, guard_scenario_update, edit_scenario_ui(+JS _load_scenario_into_editor) | 多频段目标表单保存被阻；单频段编辑保字段；PUT 丢键 400 | 含 JS 叶子 |
@@ -136,3 +136,4 @@
 | 10-19 | B54 门 blocked（环上限） | 对抗审查 5 轮仍有 Critical：读数行/EMC 注释例外可携带未列聚合标签（min/max/平均）经普通回查假绿；B54 已从 history 撤回（提前移入属流程过早），B55 取消 ▶；停等用户选择窄口径/manifest/继续修 |
 | 10-19 | B55 门收口（Critical 清零/Important 登记） | F-01 clamped 已修（fe9b351）；Important 留档：distance 后置录制全零/backend 回退/power 语义/证据谓词；B55 入 history；B56 ▶ |
 | 10-20 | B54 manifest 复审 blocked（8 Critical） | 清单可被篡改且验证器信任清单 key/formula/file→攻击者选证据；EMC source kind=text 只查 token；删 EMC 清单不 fail-closed；运行时 result.json 未落盘→EMC 合法轮 traceability=failed（post-hoc 才 pass）；报告/清单非同代原子；停止推进，待新设计/口径裁决 |
+| 10-20 | B54-B′ 复审 blocked（4 Critical） | 结论同义/零宽改写未消费数字回落普通回查；最薄弱样式/频点未与 compare 全局重算；删清单行号+去结构化即可摘除校验；Hz 整行豁免使含 MHz 的 style 行不登记。269/4038 全绿不覆盖。停推进待 B″（重生成比对）或窄口径裁决 |
