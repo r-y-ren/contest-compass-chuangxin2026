@@ -359,3 +359,111 @@ def test_sigmf_record_steps_without_window_zero_span_and_status(tmp_path):
         assert annotation["jam:style"] == "chirp"
         assert isinstance(annotation["jam:params"]["tags"], str)
     assert [a["jam:power_db"] for a in meta["annotations"]] == [-10.0, 0.0]
+
+
+# ---------------------------------------------------------------------------
+# N3（走查环 2）：ctx['tx_window_ts'] 发射窗块到达序接线
+# ---------------------------------------------------------------------------
+def test_sigmf_record_tx_window_ts_maps_annotations_by_block_arrival(tmp_path):
+    """N3 接线：ctx['tx_window_ts'] 在场 → 前 K 块为发射窗块，各档按块到达序
+    定位（窗区 [0,W)，窗后块不参与）——不再按窗口首末 ts 线性推到噪声区。
+
+    夹具：窗内 2 块×4 样本（ts=100/200）+ 窗后 3 噪声块×4 样本（num=20）。
+    两档 ts 恰为窗块拉取时刻 → span [0,4)/[4,8)，绝不落噪声区 [8,20)。
+    """
+    facts = {
+        **_FACTS,
+        "sample_rate": 1000.0,
+        "power_steps": [
+            {"step": 0, "target_db": -10.0, "ts": 100.0},
+            {"step": 1, "target_db": 0.0, "ts": 200.0},
+        ],
+    }
+    blocks = [
+        {"samples": [1j] * 4, "ts": 100.0},
+        {"samples": [2j] * 4, "ts": 200.0},
+        {"samples": [0j] * 4, "ts": 500.0},  # 窗后噪声块 ×3
+        {"samples": [0j] * 4, "ts": 600.0},
+        {"samples": [0j] * 4, "ts": 700.0},
+    ]
+    ctx = {
+        "run_dir": str(tmp_path),
+        "facts": facts,
+        "tx_window_ts": [100.0, 200.0],
+    }
+    result = write_sigmf_recording(blocks, ctx)
+    assert result["num_samples"] == 20
+    ann0, ann1 = _read_meta(result)["annotations"]
+    assert (ann0["core:sample_start"], ann0["core:sample_count"]) == (0, 4)
+    assert (ann1["core:sample_start"], ann1["core:sample_count"]) == (4, 4)
+    # 全部 span 终点 ≤ 窗区 W=8（窗后噪声块 [8,20) 无标注覆盖）
+    assert max(
+        ann["core:sample_start"] + ann["core:sample_count"] for ann in (ann0, ann1)
+    ) <= 8
+
+
+def test_sigmf_record_no_tx_window_ts_falls_back_to_linear(tmp_path):
+    """缺省 ctx 无 'tx_window_ts' 键 → 线性口径不变（直接 API 调用行为回归）。"""
+    facts = {
+        **_FACTS,
+        "sample_rate": 1000.0,
+        "power_steps": [
+            {"step": 0, "target_db": -10.0, "ts": 0.0},
+            {"step": 1, "target_db": 0.0, "ts": 1.0},
+        ],
+    }
+    blocks = [
+        {"samples": [1j, 2j], "ts": 0.0},
+        {"samples": [3j, 4j], "ts": 2.0},
+    ]
+    result = write_sigmf_recording(blocks, {"run_dir": str(tmp_path), "facts": facts})
+    ann0, ann1 = _read_meta(result)["annotations"]
+    assert (ann0["core:sample_start"], ann0["core:sample_count"]) == (0, 2)
+    assert (ann1["core:sample_start"], ann1["core:sample_count"]) == (2, 2)
+
+
+def test_sigmf_record_tx_window_ts_fewer_blocks_than_list(tmp_path):
+    """流提前结束（窗块清单长于实写块数）→ 按实际写入的前缀对回填，不抛不越界。"""
+    facts = {
+        **_FACTS,
+        "sample_rate": 1000.0,
+        "power_steps": [
+            {"step": 0, "target_db": -10.0, "ts": 100.0},
+            {"step": 1, "target_db": 0.0, "ts": 999.0},
+        ],
+    }
+    blocks = [{"samples": [1j] * 4, "ts": 100.0}]  # 清单 2 块但流只有 1 块
+    ctx = {
+        "run_dir": str(tmp_path),
+        "facts": facts,
+        "tx_window_ts": [100.0, 200.0],
+    }
+    result = write_sigmf_recording(blocks, ctx)
+    ann0, ann1 = _read_meta(result)["annotations"]
+    # 只有 1 个窗块 → W=4；第二档 ts=999 晚于末窗块 → no_overlap count=0
+    assert ann0["core:sample_start"] == 0
+    assert ann0["core:sample_count"] == 4
+    assert ann1["core:sample_count"] == 0
+    assert ann1["jam:annotation_status"] == "no_overlap"
+    for ann in (ann0, ann1):
+        assert 0 <= ann["core:sample_start"] <= result["num_samples"]
+        assert ann["core:sample_start"] + ann["core:sample_count"] <= result["num_samples"]
+
+
+@pytest.mark.parametrize("bad_ts", ["x", float("nan"), float("inf"), True, None])
+def test_sigmf_record_tx_window_ts_nonfinite_rejected(tmp_path, bad_ts):
+    """ctx['tx_window_ts'] 条目非有限数值 → ValueError（ctx 形状错不静默降级）。"""
+    with pytest.raises(ValueError):
+        write_sigmf_recording(
+            [{"samples": [1j]}],
+            {"run_dir": str(tmp_path), "facts": dict(_FACTS), "tx_window_ts": [bad_ts]},
+        )
+
+
+def test_sigmf_record_tx_window_ts_non_list_rejected(tmp_path):
+    """ctx['tx_window_ts'] 非 list → ValueError。"""
+    with pytest.raises(ValueError):
+        write_sigmf_recording(
+            [{"samples": [1j]}],
+            {"run_dir": str(tmp_path), "facts": dict(_FACTS), "tx_window_ts": "x"},
+        )

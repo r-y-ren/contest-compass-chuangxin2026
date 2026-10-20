@@ -151,6 +151,9 @@ _NOT_NOISE_FLOOR_DB = -80.0
 #: 窗内外功率分离阈（dB）：发射环回内容对底噪口径的最低可辨间隔。
 _WINDOW_POWER_GAP_DB = 20.0
 
+#: 窗尾噪声段长度（样本）：N3 验收断言的对照段（录音末段=发射窗外底噪区）。
+_TAIL_NOISE_SEGMENT = 2048
+
 #: 样式可分阈（dB）：tone 对 bandlimited_noise 的 FFT 峰均比差下限。
 _STYLE_SEPARABILITY_DB = 6.0
 
@@ -443,4 +446,81 @@ def test_sim_delivery_composite_weak_check(r91_composite_run):
     assert result["label"] in {"composite", "tone", "partial_band"}, (  # 弱判②：分量相容
         f"composite 混合识别为 {result['label']!r}——与两分量（tone/partial_band）"
         f"都矛盾的单一类"
+    )
+
+
+# ---------- N3 走查环 2 修复验收（标注窗对齐发射窗，2026-10-20 追加） ----------
+
+
+def _recording_meta(run_dir):
+    """SigMF meta JSON（与 _recording_samples 同一 stem 成对）。"""
+    rec_dir = os.path.join(run_dir, "recordings")
+    metas = sorted(n for n in os.listdir(rec_dir) if n.endswith(".sigmf-meta"))
+    assert metas, "recordings/ 无 .sigmf-meta（录制未落盘）"
+    with open(os.path.join(rec_dir, metas[0]), encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def _median_power_db(samples):
+    """样本段中位功率（dB）——对单个强音块鲁棒（均值会被单峰拉偏，中位反映主体）。"""
+    power = np.abs(samples) ** 2
+    return 10.0 * math.log10(float(np.median(power)) + 1e-300)
+
+
+def test_sim_delivery_annotation_windows_align_with_tx_signal(delivered_run):
+    """N3 验收②（行为级，真数据不 mock）：.sigmf-meta 标注窗与 .sigmf-data 实际
+    功率对齐——R88 布局（发射窗块在文件头+窗后噪声块在尾）下至少一个标注窗内
+    中位功率显著高于窗尾噪声段（>20dB）。
+
+    修复前缺陷：标注按窗口首末 ts 线性映射到全文件，被推到窗后噪声区（实测
+    标注窗内中位 -141dB=纯噪声、真信号在样本 [0,10000) 无标注覆盖）。
+    """
+    _, run_dir = delivered_run
+    meta = _recording_meta(run_dir)
+    samples = _recording_samples(run_dir)
+    num_samples = meta["global"]["core:num_samples"]
+    assert samples.size == num_samples  # meta/data 同源（成对完整性）
+
+    tail = samples[-_TAIL_NOISE_SEGMENT:]  # 窗尾噪声段（发射窗外底噪）
+    tail_db = _median_power_db(tail)
+    annotated = [a for a in meta["annotations"] if a.get("core:sample_count", 0) > 0]
+    assert annotated, "无正计数标注窗（N3 修复后窗内档应有 span）"
+
+    best_db = max(
+        _median_power_db(
+            samples[a["core:sample_start"] : a["core:sample_start"] + a["core:sample_count"]]
+        )
+        for a in annotated
+    )
+    assert best_db > tail_db + _WINDOW_POWER_GAP_DB, (
+        f"最强标注窗中位功率 {best_db:.1f}dB 未高出窗尾噪声 {tail_db:.1f}dB "
+        f"超过 {_WINDOW_POWER_GAP_DB}dB（标注窗仍与发射信号错位——N3 修复未生效）"
+    )
+
+
+def test_sim_delivery_annotation_spans_confined_to_tx_region(delivered_run):
+    """N3 验收补充：文件头发射信号区（tone 环回首块 [0,4096)）被正计数标注窗
+    大面积覆盖——修复前该区域无标注覆盖（首档 no_overlap count=0，标注被线性
+    推到中后段噪声区，实测覆盖率 ≈12%）。
+
+    sim 真值约束：tone 源单块 4096 点在首个 dwell 被消费，其后窗内块为底噪
+    ——故只断言「信号区被覆盖」（修复后 100%），不断言每个正计数窗皆为信号
+    （窗内底噪块上的档窗中位=底噪量级是 sim 环回真值，非缺陷）。
+    """
+    _, run_dir = delivered_run
+    meta = _recording_meta(run_dir)
+    samples = _recording_samples(run_dir)
+    tone_end = min(_TONE_N_SAMPLES, meta["global"]["core:num_samples"])
+    covered = np.zeros(tone_end, dtype=bool)
+    for annotation in meta["annotations"]:
+        if annotation.get("core:sample_count", 0) <= 0:
+            continue
+        start = annotation["core:sample_start"]
+        end = start + annotation["core:sample_count"]
+        assert 0 <= start <= end <= meta["global"]["core:num_samples"]  # 域内基本盘
+        covered[max(0, start) : min(end, tone_end)] = True
+    coverage = float(np.count_nonzero(covered)) / tone_end
+    assert coverage > 0.9, (
+        f"发射信号区 [0,{tone_end}) 标注覆盖率仅 {coverage:.0%}（>90% 为达标线）"
+        f"——信号区无标注覆盖即 N3 缺陷未修复（修复前实测 ≈12%）"
     )

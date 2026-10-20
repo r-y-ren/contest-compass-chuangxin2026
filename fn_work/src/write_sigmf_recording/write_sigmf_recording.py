@@ -322,6 +322,25 @@ def write_sigmf_recording(iq_stream, ctx: dict) -> dict:
     data_path = os.path.join(recordings_dir, stem + ".sigmf-data")
     meta_path = os.path.join(recordings_dir, stem + ".sigmf-meta")
 
+    # N3（走查环2）发射窗块到达序素材：ctx['tx_window_ts']=窗内块拉取时刻清单
+    # （record_run_streams._tx_window_ts 提取，到达序=文件头块序）。写入循环对
+    # 前 len(tx_window_ts) 块记 (ts, 实写样本数) 对，交 _backfill_annotation_spans
+    # 按块到达序回填标注（样本轴真值；缺省/空清单=回退线性口径，直接 API 调用
+    # 行为不变）。非 list 形状→ValueError（ctx 形状错不静默降级）。
+    tx_window_ts = ctx.get("tx_window_ts")
+    if tx_window_ts is None:
+        tx_window_ts = []
+    elif not isinstance(tx_window_ts, (list, tuple)):
+        raise ValueError(
+            f"ctx['tx_window_ts'] 必须为 list，实际为 {type(tx_window_ts).__name__}"
+        )
+    for ts in tx_window_ts:
+        if not _finite_ts(ts):
+            raise ValueError(
+                f"ctx['tx_window_ts'] 条目必须为有限数值 ts，实际为 {ts!r}"
+            )
+    tx_window_ts = [float(ts) for ts in tx_window_ts]
+
     # ② 流式写 .sigmf-data（cf32_le，逐块 flush）；异常路径（④孤儿清理）统一
     # 先 _cleanup_partial 删半截文件再重抛——正常返回的成对文件是产物非孤儿。
     num_samples = 0
@@ -329,6 +348,9 @@ def write_sigmf_recording(iq_stream, ctx: dict) -> dict:
     bytes_written = 0
     first_block_ts = None
     last_block_ts = None
+    # N3：窗内块 (ts, 样本数) 对——只收实际写入的前 len(tx_window_ts) 块
+    # （发射窗前置块在流头，与 _tee_backend_stream 前置消费序一致）。
+    tx_blocks: list = []
     try:
         os.makedirs(recordings_dir, exist_ok=True)
         with open(data_path, "wb") as data_file:
@@ -352,6 +374,10 @@ def write_sigmf_recording(iq_stream, ctx: dict) -> dict:
                 n_samples, n_invalid, written = _write_block(
                     data_file, block["samples"], index
                 )
+                if index < len(tx_window_ts):
+                    # N3：前 K 块=发射窗前置块（清单序=到达序）——记录 (ts, 样本数)
+                    # 对供标注块到达序回填；ts 取清单值（块自身 ts 已由提取层校验）。
+                    tx_blocks.append((tx_window_ts[index], n_samples))
                 num_samples += n_samples
                 invalid_samples += n_invalid
                 bytes_written += written
@@ -400,6 +426,9 @@ def write_sigmf_recording(iq_stream, ctx: dict) -> dict:
     global_meta["jam:invalid_samples"] = invalid_samples
     # ⑦ R106 录制后标注回填：以实际首末块 ts 为窗口，把各档 ts 映射到实录样本域
     # 重算 sample_start/sample_count（末档至窗口末），替换计划窗标注后再统一夹取。
+    # N3（走查环2）：发射窗块在场（tx_blocks 非空）时样本轴按**块到达序**回填
+    # （窗内块在文件头，窗后噪声块不参与——旧线性口径在此布局下把标注推到噪声区）；
+    # 缺省回退线性口径（直接 API 调用行为不变）。
     # 无档位事件 → 空标注 + no_steps；有档但无有效窗口 → 每档 0 起 0 计数 +
     # no_window（状态写在 global，消费者可明确区分降级的空标注）。
     if not enriched_steps:
@@ -412,7 +441,7 @@ def write_sigmf_recording(iq_stream, ctx: dict) -> dict:
             global_meta["jam:annotation_status"] = "no_window"
         else:
             meta["annotations"] = _backfill_annotation_spans(
-                enriched_steps, num_samples, window
+                enriched_steps, num_samples, window, tx_blocks=tx_blocks or None
             )
     _clamp_annotations(meta, num_samples)
     try:

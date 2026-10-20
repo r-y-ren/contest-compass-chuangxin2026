@@ -451,6 +451,30 @@ def append_kpi_rows(run_dir: object, rows: list) -> int:
     return written
 
 
+def _tx_window_ts(ctx: dict) -> list:
+    """发射窗块拉取时刻清单（到达序，N3）：ctx['tx_window_blocks'] 逐块取 ts。
+
+    块到达序即样本轴真值（R88 布局：窗内块在录制文件头、窗后噪声块在尾）——
+    录制写入层凭此把各档 ts 定位到窗内块区间回填标注（不再按窗口首末 ts 线性
+    映射到全文件；旧口径在该布局下把标注推到窗后噪声区，见 annotate_truth_labels
+    _backfill_annotation_spans 块口径 docstring）。只收**前缀连续**的有限 ts 块
+    （dict 形状+有限 ts；首个不合格块起截断——清单序=文件头块序，中途缺块后续
+    错位比截断更糟）；ctx 无键/非 list/全不合格 → []（写入层回退线性口径）。
+    """
+    blocks = ctx.get("tx_window_blocks")
+    if not isinstance(blocks, list):
+        return []
+    ts_values: list = []
+    for block in blocks:
+        if not isinstance(block, dict):
+            break
+        ts = block.get("ts")
+        if not _finite_number(ts):
+            break
+        ts_values.append(float(ts))
+    return ts_values
+
+
 def _recording_ctx(ctx: dict, run_dir: str, backend: object) -> dict:
     """录制路 ctx：run_dir + facts（显式 dict 直用，缺省按场景/选择/事件重建）。
 
@@ -461,6 +485,10 @@ def _recording_ctx(ctx: dict, run_dir: str, backend: object) -> dict:
     fs/sample_rate*）→ build_recording_facts 的 ValueError 如实上抛（录制失败
     走停发射语义，绝不落假采样率）。backend 参数保留签名兼容（实际后端名已由
     selection 承载）。
+
+    N3（走查环2）：ctx 增 'tx_window_ts'=发射窗块拉取时刻清单（到达序，
+    _tx_window_ts 提取，可空）——写入层按块到达序回填标注样本轴（旧「窗口
+    首末 ts 线性映射」在 R88 布局下把标注推到窗后噪声区）；空清单=回退线性。
     """
     facts = ctx.get("facts")
     if not isinstance(facts, dict):
@@ -474,7 +502,11 @@ def _recording_ctx(ctx: dict, run_dir: str, backend: object) -> dict:
         if not facts.get("run_id") or facts.get("run_id") == "run":
             facts = dict(facts)
             facts["run_id"] = os.path.basename(run_dir.strip(os.sep)) or "run"
-    return {"run_dir": run_dir, "facts": facts}
+    return {
+        "run_dir": run_dir,
+        "facts": facts,
+        "tx_window_ts": _tx_window_ts(ctx),
+    }
 
 
 def record_run_streams(

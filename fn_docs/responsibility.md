@@ -2120,6 +2120,8 @@
 
 （R106：SigMF 真值。facts 取 fs/实际 backend/clock_ref；从事件生成功率档；录制结束后按实际样本回填 annotation 起止并夹取；无档位事件时空标注+状态。shared build_recording_facts 承载组装。）
 
+〔实施注记 2026-10-20，走查环 2 N3：标注样本轴改以**块到达序**为真值（R88 布局「发射窗前置块在文件头+窗后噪声块在尾」下旧「窗口首末 ts 线性映射」把标注推到窗后噪声区——fresh sim 实证标注窗中位 -141.7dB=噪声、真信号 [0,4096) 无覆盖）。落点：record_run_streams 增 `_tx_window_ts`（ctx['tx_window_blocks'] 前缀连续有限 ts 提取）→ `_recording_ctx` 增键 'tx_window_ts' → write_sigmf_recording 写入循环对前 K 块记 (ts, 实写样本数) 对 → `_backfill_annotation_spans(tx_blocks=…)` 按块定位（档 ts→首个拉取 ts≥它的窗块，起点=块前累计样本数，末端=下一档定位点/末档至窗区 W，窗后噪声块不参与；早于首块贴 0、晚于末块 no_overlap；W>num_samples 仍夹取+clamped）。tx_blocks 缺省/空=线性口径逐字不变（直接 API 调用方零扰动）。E2E 实证：首档标注 [0,5120) 中位 0.0dB vs 窗尾噪声 -141.6dB。〕
+
 - **record_run_streams** [L0|改造]
   - 职责：录制阶段用 shared build_recording_facts 组 facts（不再只认 sample_rate）；把 facts 传给 write_sigmf_recording；保持采集泵行为不变。
   - 签名意图：输入: 既有 ctx（新增可选 facts）/ 输出: 既有状态 dict / 错误: 沿既有。

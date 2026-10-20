@@ -468,3 +468,155 @@ def test_backfill_clamped_span_marks_annotation_clamped():
     # 越窗档保持 no_overlap，不附 clamped。
     assert annotations[1]["jam:annotation_status"] == "no_overlap"
     assert "jam:annotation_clamped" not in annotations[1]
+
+
+# ---------------------------------------------------------------------------
+# N3（走查环 2）：块到达序映射——发射窗块在文件头，样本轴按块到达序定位
+# （R88 布局「窗内块前置+窗后噪声块在尾」下旧线性口径把标注推到噪声区）
+# ---------------------------------------------------------------------------
+def _block_mode_annotations(steps, tx_blocks, num_samples):
+    """块到达序回填便捷入口：窗口仅作有效性门（块口径不用其端点换算）。"""
+    return _backfill_annotation_spans(
+        steps, num_samples, {"start_ts": 0.0, "end_ts": 1e9}, tx_blocks=tx_blocks
+    )
+
+
+def test_backfill_tx_blocks_maps_step_into_containing_block_span():
+    """验收①核心：档 ts 落在某窗内块的拉取时刻 → span 落在 [块序号×B, 下一块×B)。
+
+    夹具：窗内 K=4 块×每块 B=100 样本 + 窗后 N=3 噪声块（num_samples=700）。
+    三档 ts 恰为块 0/2/3 的拉取时刻 → 起点 0/200/300、末端取下一档定位起点
+    （末档至窗区 W=400）——span 全在窗区 [0,400)，绝不被推到噪声区 [400,700)。
+    """
+    tx_blocks = [(100.0, 100), (200.0, 100), (300.0, 100), (400.0, 100)]
+    steps = [
+        {"step": 0, "target_db": -10.0, "ts": 100.0},  # 块0 拉取时刻
+        {"step": 1, "target_db": -5.0, "ts": 300.0},  # 块2 拉取时刻
+        {"step": 2, "target_db": 0.0, "ts": 400.0},  # 块3 拉取时刻
+    ]
+    annotations = _block_mode_annotations(steps, tx_blocks, num_samples=700)
+    assert [a["core:sample_start"] for a in annotations] == [0, 200, 300]
+    assert [a["core:sample_count"] for a in annotations] == [200, 100, 100]
+    # 全部 span 终点 ≤ 窗区样本总数 W=400（窗后噪声块不参与）
+    for annotation in annotations:
+        end = annotation["core:sample_start"] + annotation["core:sample_count"]
+        assert end <= 400 < 700
+        assert "jam:annotation_status" not in annotation
+
+
+def test_backfill_tx_blocks_step_ts_between_blocks_lands_in_next_block():
+    """档 ts 落在两块拉取时刻之间 → 定位到其后第一块（信号在该块内被捕获）。"""
+    tx_blocks = [(100.0, 64), (200.0, 64), (300.0, 64)]
+    steps = [
+        {"step": 0, "target_db": -3.0, "ts": 150.0},  # 块0/1 之间 → 块1
+        {"step": 1, "target_db": 0.0, "ts": 250.0},  # 块1/2 之间 → 块2
+    ]
+    annotations = _block_mode_annotations(steps, tx_blocks, num_samples=300)
+    assert [a["core:sample_start"] for a in annotations] == [64, 128]
+    assert [a["core:sample_count"] for a in annotations] == [64, 64]  # 末端至 W=192
+
+
+def test_backfill_tx_blocks_step_before_first_block_clamps_to_head():
+    """档 ts 早于首窗块拉取时刻（事件盖戳先于首块拉取，生产常态）→ 贴首块起点 0，
+    不判 no_overlap（信号确在文件头）。"""
+    tx_blocks = [(500.0, 100), (600.0, 100)]
+    steps = [
+        {"step": 0, "target_db": -10.0, "ts": 480.0},  # 早于首块 ts=500
+        {"step": 1, "target_db": 0.0, "ts": 600.0},
+    ]
+    annotations = _block_mode_annotations(steps, tx_blocks, num_samples=500)
+    assert [a["core:sample_start"] for a in annotations] == [0, 100]
+    assert [a["core:sample_count"] for a in annotations] == [100, 100]
+    assert all("jam:annotation_status" not in a for a in annotations)
+
+
+def test_backfill_tx_blocks_step_after_last_block_no_overlap_zero_count():
+    """档 ts 晚于末窗块拉取时刻（窗后噪声期事件）→ count=0 + no_overlap，
+    起点夹到窗区末端 W（该档信号未入录音，如实标注）。"""
+    tx_blocks = [(100.0, 100), (200.0, 100)]
+    steps = [
+        {"step": 0, "target_db": -10.0, "ts": 100.0},
+        {"step": 1, "target_db": 0.0, "ts": 900.0},  # 晚于末块 ts=200
+    ]
+    annotations = _block_mode_annotations(steps, tx_blocks, num_samples=800)
+    assert annotations[0]["core:sample_start"] == 0
+    assert annotations[0]["core:sample_count"] == 200  # 末端被下一档定位点夹到 W=200
+    assert annotations[1]["core:sample_start"] == 200
+    assert annotations[1]["core:sample_count"] == 0
+    assert annotations[1]["jam:annotation_status"] == "no_overlap"
+
+
+def test_backfill_tx_blocks_same_ts_first_zero_second_to_window_end():
+    """同毫秒档（块口径）：首档 count=0（下一档同定位起点），末档跨到窗区末端 W。"""
+    tx_blocks = [(100.0, 80), (200.0, 80)]
+    steps = [
+        {"step": 1, "target_db": 0.0, "ts": 150.0},
+        {"step": 2, "target_db": 3.0, "ts": 150.0},
+    ]
+    annotations = _block_mode_annotations(steps, tx_blocks, num_samples=600)
+    assert [a["core:sample_start"] for a in annotations] == [80, 80]
+    assert [a["core:sample_count"] for a in annotations] == [0, 80]  # 末端至 W=160
+
+
+def test_backfill_tx_blocks_window_samples_exceed_num_samples_clamped():
+    """夹取保留：窗块样本和 > num_samples（合成/截断入参）→ 起止夹进
+    [0, num_samples] 且附 jam:annotation_clamped。"""
+    tx_blocks = [(100.0, 60), (200.0, 60)]  # W=120 > num_samples=100
+    steps = [
+        {"step": 0, "target_db": -10.0, "ts": 100.0},
+        {"step": 1, "target_db": 0.0, "ts": 200.0},
+    ]
+    annotations = _block_mode_annotations(steps, tx_blocks, num_samples=100)
+    assert [a["core:sample_start"] for a in annotations] == [0, 60]
+    assert [a["core:sample_count"] for a in annotations] == [60, 40]  # 末端 120→夹 100
+    assert annotations[1]["jam:annotation_clamped"] is True
+
+
+def test_backfill_tx_blocks_empty_falls_back_to_linear():
+    """tx_blocks 缺省/空 → 线性口径不变（既有 R106 语义回归）。"""
+    steps = [
+        {"step": 1, "target_db": 0.0, "ts": 0.0},
+        {"step": 2, "target_db": 0.0, "ts": 500.0},
+    ]
+    window = {"start_ts": 0.0, "end_ts": 1000.0}
+    assert _backfill_annotation_spans(steps, 1000, window, tx_blocks=[]) == (
+        _backfill_annotation_spans(steps, 1000, window)
+    )
+
+
+@pytest.mark.parametrize(
+    "tx_blocks",
+    [
+        "not-a-list",
+        [(100.0, 10), "bogus"],
+        [(100.0,)],  # 非二元组
+        [("x", 10)],  # ts 非数值
+        [(float("nan"), 10)],  # ts 非有限
+        [(100.0, -1)],  # 负样本数
+        [(100.0, 10.5)],  # 非整数样本数
+        [(100.0, True)],  # bool 拒
+    ],
+)
+def test_backfill_malformed_tx_blocks_rejected_valueerror(tx_blocks):
+    """tx_blocks 形状坏（非 list/条目非二元组/ts 非有限/样本数非法）→ ValueError。"""
+    steps = [{"step": 0, "target_db": 0.0, "ts": 100.0}]
+    with pytest.raises(ValueError):
+        _backfill_annotation_spans(
+            steps, 1000, {"start_ts": 0.0, "end_ts": 1000.0}, tx_blocks=tx_blocks
+        )
+
+
+@pytest.mark.parametrize("steps", [None, []])
+def test_backfill_tx_blocks_no_steps_returns_empty(steps):
+    """块口径同样：无功率档（None/空）→ []（先于 tx_blocks 校验短路）。"""
+    assert _block_mode_annotations(steps, [(100.0, 10)], num_samples=100) == []
+
+
+def test_backfill_tx_blocks_malformed_steps_still_rejected():
+    """块口径不弱化既有拒错：坏条目/坏 ts 仍 ValueError。"""
+    with pytest.raises(ValueError):
+        _block_mode_annotations(["bogus"], [(100.0, 10)], num_samples=100)
+    with pytest.raises(ValueError):
+        _block_mode_annotations(
+            [{"step": 0, "target_db": 0.0, "ts": "x"}], [(100.0, 10)], num_samples=100
+        )

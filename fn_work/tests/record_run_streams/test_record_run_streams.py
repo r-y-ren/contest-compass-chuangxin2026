@@ -854,6 +854,81 @@ def test_align_streams_prewindow_blocks_tee_into_sigmf_recording(tmp_path):
 
 
 # ---------------------------------------------------------------------------
+# ㉑ N3（走查环 2）标注块到达序接线：record=True+tx_window_blocks+功率档 →
+# .sigmf-meta 标注 span 落在窗块区 [0, K×8)，窗后块不参与（不被推到噪声区）
+# ---------------------------------------------------------------------------
+def test_align_streams_prewindow_blocks_annotate_by_block_arrival(tmp_path):
+    """N3 端到端（编排级）：2 窗块（ts=100/200，各 8 样本）+1 后端块（ts=3000），
+    两档 ts 恰为窗块拉取时刻 → 标注 [0,8)/[8,16)，绝不落尾块区 [16,24)。"""
+    facts = {
+        "style": "tone",
+        "backend": "simu",
+        "freq_hz": 2.42e9,
+        "sample_rate": 1e6,
+        "run_id": "prewindow-annotate",
+        "power_steps": [
+            {"step": 0, "target_db": -10.0, "ts": 100.0},
+            {"step": 1, "target_db": 0.0, "ts": 200.0},
+        ],
+    }
+    backend = FakeMonitorBackend([iq_block(3000.0, seed=9)])
+    ctx = make_ctx(
+        tmp_path,
+        backend,
+        sim_events_src=sim_events(2),
+        dut={"source": "sim", "samples_per_event": 1},
+        record=True,
+        facts=facts,
+        tx_window_blocks=[iq_block(100.0, seed=40), iq_block(200.0, seed=41)],
+    )
+    result = record_run_streams(ctx)
+
+    recording = result["recording"]
+    assert recording is not None
+    assert recording["num_samples"] == 3 * 8  # 2 窗块 + 1 后端块
+    with open(recording["meta_path"], encoding="utf-8") as handle:
+        meta = json.load(handle)
+    annotations = meta["annotations"]
+    assert [a["core:sample_start"] for a in annotations] == [0, 8]
+    assert [a["core:sample_count"] for a in annotations] == [8, 8]
+    # 全部 span 终点 ≤ 窗区 W=16（尾块区 [16,24) 无标注覆盖——N3 修复核心）
+    assert max(
+        a["core:sample_start"] + a["core:sample_count"] for a in annotations
+    ) <= 16
+    assert all("jam:annotation_status" not in a for a in annotations)
+
+
+def test_recording_ctx_tx_window_ts_extracted_prefix_finite(tmp_path):
+    """_recording_ctx 增 'tx_window_ts'：ctx['tx_window_blocks'] 逐块取 ts（到达序），
+    首个不合格块（非 dict/非有限 ts）起截断；无键/非 list → []。"""
+    facts = {
+        "style": "tone",
+        "backend": "sim",
+        "freq_hz": 2.4e9,
+        "sample_rate": 1e6,
+        "run_id": "r",
+    }
+    ctx = {
+        "facts": facts,
+        "tx_window_blocks": [
+            {"samples": [1j], "ts": 10.5},
+            {"samples": [1j], "ts": 20.0},
+            {"samples": [1j], "ts": float("nan")},  # 非有限 → 此块起截断
+            {"samples": [1j], "ts": 99.0},
+        ],
+    }
+    out = _recording_ctx(ctx, str(tmp_path), object())
+    assert out["tx_window_ts"] == [10.5, 20.0]
+
+    no_key = _recording_ctx({"facts": facts}, str(tmp_path), object())
+    assert no_key["tx_window_ts"] == []
+    bad_type = _recording_ctx(
+        {"facts": facts, "tx_window_blocks": "not-a-list"}, str(tmp_path), object()
+    )
+    assert bad_type["tx_window_ts"] == []
+
+
+# ---------------------------------------------------------------------------
 # ⑳ R106 _recording_ctx：显式 facts 直用；缺省按 scenario/selection/
 # clock_ref/events.jsonl 重建（不再落 sample_rate=1.0）；必填缺失如实上抛
 # ---------------------------------------------------------------------------

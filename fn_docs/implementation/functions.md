@@ -72,10 +72,10 @@
 | compute_per | B11 | wired 10-12 | 17 passed；样本量警告口径 | 88d76f6 |
 | normalize_kpi | B11 | wired 10-12 | 20 passed；异源冲突拒+BER 口径声明 | 7198a3e |
 | compute_alignment_error | B12 | wired 10-12 | 28 passed；配对时延 p50/p95 | 48417e1 |
-| record_run_streams | B12/B55 | wired 10-19（R106 改造：facts 走 build_recording_facts） | tests/record_run_streams → 51 passed；E2E demo_record meta sample_rate=1e6/backend=sim/clock=software/run_id 正常/6 标注 | a21eab9 |
+| record_run_streams | B12/B55 | wired 10-19（R106 改造：facts 走 build_recording_facts）；10-20 N3：_recording_ctx 增 'tx_window_ts'（_tx_window_ts 前缀连续有限 ts 提取） | tests/record_run_streams → 53 passed（+2：㉑ 块到达序接线 meta 标注 [0,8)/[8,16) 不落尾块区、_recording_ctx tx_window_ts 提取/截断/缺省）；E2E demo_record meta sample_rate=1e6/backend=sim/clock=software/run_id 正常/6 标注 | PENDING |
 | run_baseline_check | B12 | wired 10-12 | 16 passed；保守拒+advice | 204e78c |
 | annotate_truth_labels | B12 | wired 10-12 | 21 passed；SigMF v1.2+jam 命名空间 | 39faa47 |
-| write_sigmf_recording | B12/B55 | wired 10-19（R106：首末块窗口+标注回填） | tests/write_sigmf_recording → 82 passed；E2E meta 6 标注且 start+count≤num_samples；夹取档带 jam:annotation_clamped | a21eab9+fe9b351 |
+| write_sigmf_recording | B12/B55 | wired 10-19（R106：首末块窗口+标注回填）；10-20 N3：消费 ctx['tx_window_ts']，前 K 块记 (ts,样本数) 对交 _backfill_annotation_spans 块到达序回填（缺省/空=线性回退，直接 API 行为不变；非 list/非有限 ts→ValueError） | tests/write_sigmf_recording → 109 passed（+9：tx_window_ts 块映射 meta [0,4)/[4,8) 不落噪声区、缺省线性回退、清单长于流截断、非 list/非有限拒）；E2E meta 6 标注且 start+count≤num_samples；夹取档带 jam:annotation_clamped | PENDING |
 | check_failure | B13 | wired 10-12 | 18 passed；≥口径+样本不足保守 | 045c456 |
 | record_failure_level | B13 | wired 10-12 | 11 passed；电平回退+missing 如实 | 8802c25 |
 | execute_gb42590_protocol | B13 | wired 10-12 | 13 passed；五阶段编排+带宽校验+判据接线 | 1c77700 |
@@ -227,7 +227,7 @@
 | _write_leakage_table | B62 | wired 10-20（R100 新增：会话格式落盘） | 上游覆盖: run_leakage_calibration（tests/run_leakage_calibration → 11 passed；kind/status/points/units/table+meta/0 点 insufficient/目录报错/calibrate_leakage 回读）；调用点 run_leakage_calibration.py:531 | 9c1c55a |
 | view_calibration_status | B62 | wired 10-20（R101 改造承载：空表/覆盖范围/口径如实） | pytest tests/view_calibration_status → 10 passed（空 `{}` gain→ok/0 非待实测、_describe 边界、演示仅 gain 三分支+coverage、真实表零写、端点）；调用点 mount_console_extensions.py:934 | 9c1c55a |
 | _describe_empty_gain_status | B62 | wired 10-20（R101 新增：缺失/空 entries 区分） | 上游覆盖: view_calibration_status（tests/view_calibration_status → 10 passed；placeholder/0 vs ok/0 vs ok/N vs error 不抛）；调用点 view_calibration_status.py:109/119 | 9c1c55a |
-| _backfill_annotation_spans | B55 | wired 10-19 | tests/write_sigmf_recording/test_annotate_truth_labels.py → 63 passed；夹取标记用例在；调用点 write_sigmf_recording | a21eab9+fe9b351 |
+| _backfill_annotation_spans | B55 | wired 10-19；10-20 N3 改造：增可选 tx_blocks（发射窗块 (ts,样本数) 到达序清单）——在场时档 ts 定位到首个拉取 ts≥档 ts 的窗块、起点=块前累计样本数、末端取下一档定位点（末档至窗区 W）、窗后噪声块不参与（旧「窗口首末 ts 线性映射」在 R88 布局下把标注推到窗后噪声区=走查实证缺陷）；缺省/空=线性口径逐字不变（B55 63 用例语义零改动）；夹取/no_overlap/空档拒错语义两口径共用 | tests/write_sigmf_recording/test_annotate_truth_labels.py → 81 passed（+18：块定位/块间 ts/早于首块贴 0/晚于末块 no_overlap/同 ts/窗块和越域夹取 clamped/空回退线性/8 形状坏拒 ValueError）；夹取标记用例在；调用点 write_sigmf_recording | PENDING |
 | train_classifier | B63 | wired 10-20（R102 测试补强：零匹配完整原文+缺省路径语义无行为改动） | pytest tests/train_classifier → 44 passed（零匹配断"样本不足拒训：查询匹配 0 条"；全部既有训练/拒训/远程路径绿）；调用点 launch_classifier_training.py:207 | c61a4d0 |
 | index_dataset | B63 | wired 10-20（R102：DEFAULT_* 双 cwd 语义钉住） | pytest tests/index_dataset → 37 passed（+1 `test_default_paths_are_cwd_relative_two_cwds`：仓库根→fn_work/dataset、fn_work 内→fn_work/fn_work/dataset；`_load_entries` 实参零 I/O）；调用点 train_classifier + browse_dataset_library.py:549 | c61a4d0 |
 | check_demo_manual | B63 | wired 10-20（R112 文档口径锚同步） | pytest tests/check_demo_manual → 25 passed（+1 `test_demo_manual_r112_r115_anchors_present`：第 8 章命令/双后端耗时/第 5 章 sim/第 13 章决策行/第 17 章 rounds=2/第 9 章动态 register/裸模型 note/RFF 两文案/第 26 章口径）；调用点 tests 真实手册冒烟 | c61a4d0 |

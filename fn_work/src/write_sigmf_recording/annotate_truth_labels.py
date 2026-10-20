@@ -226,20 +226,72 @@ def _span_annotation(step: dict, sample_start: int, sample_count: int) -> dict:
     }
 
 
-def _backfill_annotation_spans(power_steps, num_samples, window=None):
+def _normalize_tx_blocks(tx_blocks):
+    """发射窗块到达序素材归一：[(拉取ts, 样本数), ...] → [(float ts, int n), ...]。
+
+    N3（走查环2）：R88 录制布局是「发射窗前置块在文件头 + 窗后噪声块在尾」
+    （record_run_streams 先消费 ctx['tx_window_blocks'] 再采窗后底噪），样本轴
+    不是窗时间的均匀轴——窗口首末 ts 线性映射会把标注推到窗后噪声区（实证：
+    fresh record:true sim 录音标注窗内中位 -141dB=噪声、真信号在文件头无覆盖）。
+    块到达序是样本轴真值：本参数即窗内块清单（到达序），标注按块定位。
+
+    条目须为 (ts, 样本数) 二元组：ts 有限数值、样本数非负整数（bool 拒）。
+    非 list/tuple、条目形状坏、ts 非有限、样本数非法 → ValueError（不静默造映射）。
+    """
+    if not isinstance(tx_blocks, (list, tuple)):
+        raise ValueError(
+            f"tx_blocks 必须为 list，实际为 {type(tx_blocks).__name__}"
+        )
+    normalized = []
+    for item in tx_blocks:
+        if not (isinstance(item, (list, tuple)) and len(item) == 2):
+            raise ValueError(
+                f"tx_blocks 条目必须为 (ts, 样本数) 二元组，实际为 {item!r}"
+            )
+        ts, n_samples = item
+        if not _is_finite_real(ts):
+            raise ValueError(f"tx_blocks 条目 ts 必须为有限数值，实际为 {ts!r}")
+        if (
+            isinstance(n_samples, bool)
+            or not _is_finite_real(n_samples)
+            or n_samples < 0
+            or int(n_samples) != n_samples
+        ):
+            raise ValueError(
+                f"tx_blocks 条目样本数必须为非负整数，实际为 {n_samples!r}"
+            )
+        normalized.append((float(ts), int(n_samples)))
+    return normalized
+
+
+def _backfill_annotation_spans(power_steps, num_samples, window=None, tx_blocks=None):
     """按实际总样本数与各档 ts 计算/夹取 annotation sample_start/sample_count。
 
-    输入: 功率档+实际样本数+窗口 / 输出: annotations 列表 / 错误: 非有限/负值→ValueError。
+    输入: 功率档+实际样本数+窗口+可选发射窗块到达序素材 / 输出: annotations
+    列表 / 错误: 非有限/负值→ValueError。
 
-    映射口径（R106）：窗口首末 ts 线性映射到 [0, num_samples] 样本域——
-    sample_start = round((ts - start_ts) / (end_ts - start_ts) * num_samples)；
-    每档的跨度取**下一档 ts**（末档取窗口 end）映射后的样本号为末端，
-    count = end_idx - start_idx；起止均夹进 [0, num_samples]。ts 落在窗口外
-    （早于 start_ts 或晚于 end_ts）时该档 count=0、起点照夹取，并附
-    'jam:annotation_status': 'no_overlap'（保留条目，消费者可辨识无重叠档）。
+    映射口径（R106+N3）：
+    - **块到达序映射**（tx_blocks 在场，N3 走查修复——生产路 record_run_streams
+      传发射窗块清单）：样本轴真值=块到达序（发射窗块在文件头，窗后噪声块在尾，
+      样本轴不是窗时间的均匀轴）。各档 ts 定位到**首个拉取 ts ≥ 档 ts 的窗块**
+      （无则窗区末端），起点=该块之前的累计样本数；档跨度取下一档定位起点（末档
+      取窗区样本总数 W），count=end−start；档事件先于首块拉取属常态（事件盖戳在
+      档下发时刻、首块拉取在其后）→ 贴首块起点（0）。窗区末端=W，**窗后噪声块
+      不参与**（标注不被推到文件尾噪声区）。窗外语义：档 ts 晚于末窗块拉取时刻
+      → count=0+no_overlap（该档信号未入录音）；早于窗口起点不再判窗外（贴首块）。
+    - **线性映射**（tx_blocks 缺省/空，直接 API 调用行为不变）：窗口首末 ts 线性
+      映射到 [0, num_samples]——sample_start = round((ts - start_ts) /
+      (end_ts - start_ts) * num_samples)；每档跨度取下一档 ts（末档取窗口 end）
+      映射后的样本号为末端；ts 落窗口外（早于 start_ts 或晚于 end_ts）时该档
+      count=0、起点照夹取，并附 'jam:annotation_status': 'no_overlap'。
+
+    两种口径共同：起止均夹进 [0, num_samples]，被夹取的标注附
+    'jam:annotation_clamped'（保留条目，消费者可辨识）；count=0 且窗外的档保留
+    条目附 no_overlap（消费者可辨识无重叠档）。
 
     无窗口（缺/字段不全/非数值/end≤start）、无功率档或 num_samples≤0 → []；
-    功率档非序列/条目非 dict、ts 非有限数值 → ValueError（不静默造标注）。
+    功率档非序列/条目非 dict、ts 非有限数值、tx_blocks 形状坏 → ValueError
+    （不静默造标注）。
     """
     if power_steps is None:
         return []
@@ -266,6 +318,9 @@ def _backfill_annotation_spans(power_steps, num_samples, window=None):
     if not end_ts > start_ts:
         return []
 
+    # N3：tx_blocks 在场（非空）→ 块到达序映射；缺省/空 → 既有线性口径不变。
+    tx_blocks_norm = _normalize_tx_blocks(tx_blocks) if tx_blocks else None
+
     entries: list[tuple[float, dict]] = []
     for step in power_steps:
         if not isinstance(step, dict):
@@ -280,20 +335,40 @@ def _backfill_annotation_spans(power_steps, num_samples, window=None):
         entries.append((float(ts), step))
     entries.sort(key=lambda entry: entry[0])
 
-    span = float(end_ts) - float(start_ts)
-    raw_starts = []
-    for ts, _ in entries:
-        raw = (ts - float(start_ts)) / span * total_samples
-        if not math.isfinite(raw):
-            raw = float(total_samples) if raw > 0 else float(-total_samples)
-        raw_starts.append(int(round(raw)))
+    if tx_blocks_norm:
+        offsets = [0]
+        for _, n_samples in tx_blocks_norm:
+            offsets.append(offsets[-1] + n_samples)
+        window_samples = offsets[-1]  # 窗区样本总数 W（窗后噪声块不参与）
+        last_block_ts = tx_blocks_norm[-1][0]
+
+        def _locate(ts: float) -> int:
+            # 首个拉取 ts ≥ 档 ts 的窗块序号（块到达序=样本轴真值）；无 → W。
+            for index, (block_ts, _) in enumerate(tx_blocks_norm):
+                if block_ts >= ts:
+                    return offsets[index]
+            return window_samples
+
+        raw_starts = [_locate(ts) for ts, _ in entries]
+        default_end = window_samples
+        is_outside = lambda ts: ts > last_block_ts  # noqa: E731 - 局部口径谓词
+    else:
+        span = float(end_ts) - float(start_ts)
+        raw_starts = []
+        for ts, _ in entries:
+            raw = (ts - float(start_ts)) / span * total_samples
+            if not math.isfinite(raw):
+                raw = float(total_samples) if raw > 0 else float(-total_samples)
+            raw_starts.append(int(round(raw)))
+        default_end = total_samples
+        is_outside = lambda ts: ts < float(start_ts) or ts > float(end_ts)  # noqa: E731
 
     annotations = []
     for index, ((ts, step), raw_start) in enumerate(zip(entries, raw_starts)):
-        raw_end = raw_starts[index + 1] if index + 1 < len(raw_starts) else total_samples
+        raw_end = raw_starts[index + 1] if index + 1 < len(raw_starts) else default_end
         sample_start = min(max(raw_start, 0), total_samples)
         sample_end = min(max(raw_end, 0), total_samples)
-        outside = ts < float(start_ts) or ts > float(end_ts)
+        outside = is_outside(ts)
         sample_count = 0 if outside else max(0, sample_end - sample_start)
         annotation = _span_annotation(step, sample_start, sample_count)
         if outside:

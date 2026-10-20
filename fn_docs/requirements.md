@@ -700,6 +700,7 @@
 - 边界：录制时长小于/大于计划窗；同毫秒档；无事件；真链路。
 - 范围外：绝对时间对齐（沿用主机单调钟）；真机 monitor 时间戳（R98）。
 - 对应清单：无新条目。
+- 实施注记（2026-10-20，走查环 2 N3 修复）：③的映射口径在 R88 交错缝布局下有缺陷并已修——**缺陷根因**：`_backfill_annotation_spans` 把各档 ts 按 [窗口首 ts, 末 ts] 线性映射到 [0, num_samples]，但 R88 录制布局是「发射窗前置块在文件头 + 窗后噪声块在尾」（record_run_streams 先消费 ctx['tx_window_blocks'] 再采窗后底噪），样本轴不是窗时间的均匀轴——实证（fresh record:true sim 录音）：6 档标注被线性摊到全文件、唯一正计数标注窗内实测中位 -141.7dB（噪声）、真信号（tone 环回 4096 点在样本 [0,4096)）无标注覆盖（信号区覆盖率 ≈12%）；语料 run 20261019-235503 同构。**修法**：样本轴改以**块到达序**为真值——`_recording_ctx` 增 'tx_window_ts'（ctx['tx_window_blocks'] 前缀连续有限 ts 提取，到达序），write_sigmf_recording 对前 K 块记 (ts, 实写样本数) 对传 `_backfill_annotation_spans(tx_blocks=…)`：各档 ts 定位到首个拉取 ts ≥ 档 ts 的窗块（无→窗区末端 W），起点=块前累计样本数、末端取下一档定位点（末档至 W），窗后噪声块不参与；档 ts 早于首块拉取时刻（事件盖戳先于拉取，生产常态）贴首块起点，晚于末块→count=0+no_overlap；W>num_samples 仍夹取附 jam:annotation_clamped；tx_blocks 缺省/空=线性口径逐字不变（直接 API 调用行为不变）。E2E 实证（修后 fresh sim 录音）：首档标注 [0,5120) 中位 0.0dB vs 窗尾噪声 -141.6dB（差 141.6dB > 20dB 判据），信号区 [0,4096) 标注覆盖率 100%。
 
 **R107 模型目录统一 fn_work/models [P1]**（2026-10-19 走查 I3；用户裁决统一 fn_work/models）
 - 内容：新增 `shared/resolve_models_dir`，以**仓库根锚定**解析 `fn_work/models`（cwd 无关）；AI 训练默认 `out_path`、`/api/ai/models` 列表、infer 回落、evaluate 默认、`build_report` 查找（先 `run_dir/models`，再全局 `fn_work/models` 回退）全部改走它；旧 run 无自带模型时回退全局；多 `report_root` 共享同一模型目录登记为限界。
