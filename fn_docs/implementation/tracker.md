@@ -1936,41 +1936,41 @@ print('WIRED_OK_仓内形态_conflicts7_prewarm3键无refused')" && echo 双口�
 
 ## B56 — R107 模型目录
 ### resolve_models_dir
-- [ ] resolve_models_dir · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
-- [ ] resolve_models_dir · tested — 预告: 正负行为用例绿，预期 pytest passed
-- [ ] resolve_models_dir · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
-- [ ] resolve_models_dir · 清单进位 — 预告: functions.md 状态行改后读回
-- [ ] resolve_models_dir · commit — 预告: fn(resolve_models_dir): wired 含四文档变更
+- [x] resolve_models_dir · implemented — 证据: bash -c ! grep -rq --include='*.py' 'unimplemented:fn:resolve_models_dir' fn_work/src/ && echo NO_STUB_LEFT → NO_STUB_LEFT (10-20)
+- [x] resolve_models_dir · tested — 证据: bash -c set -o pipefail; cd fn_work && .venv/bin/python -m pytest tests/shared/test_resolve_models_dir.py -q 2>&1 | tail -1 → 5 passed in 0.03s (10-20)
+- [x] resolve_models_dir · wired — 证据: bash -c grep -c resolve_models_dir fn_work/src/launch_classifier_training/launch_classifier_training.py fn_work/src/infer_style_entry/infer_style_entry.py fn_work/src/view_cv_evaluation/view_cv_evaluation.py fn_work/src/build_report/build_report.py && echo WIRED_4_CONSUMERS → WIRED_4_CONSUMERS (10-20)
+- [x] resolve_models_dir · 清单进位 — 证据: bash -c grep -q '^| resolve_models_dir | B56 | wired' fn_docs/implementation/functions.md && echo LO_OK → LO_OK (10-20)
+- [x] resolve_models_dir · commit — 证据: bash -c git log -1 --format=%s | grep -qF B56 && echo C_resolve_models_dir && git log --format=%h -1 → 086e6ab (10-20)
 ### launch_classifier_training
-- [ ] launch_classifier_training · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
-- [ ] launch_classifier_training · tested — 预告: 正负行为用例绿，预期 pytest passed
-- [ ] launch_classifier_training · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
-- [ ] launch_classifier_training · 清单进位 — 预告: functions.md 状态行改后读回
-- [ ] launch_classifier_training · commit — 预告: fn(launch_classifier_training): wired 含四文档变更
+- [x] launch_classifier_training · implemented — 证据: bash -c ! grep -rq --include='*.py' 'unimplemented:fn:launch_classifier_training' fn_work/src/ && echo NO_STUB_LEFT → NO_STUB_LEFT (10-20)
+- [x] launch_classifier_training · tested — 证据: bash -c set -o pipefail; cd fn_work && .venv/bin/python -m pytest tests/launch_classifier_training -q 2>&1 | tail -1 → 14 passed, 1 warning in 0.69s (10-20)
+- [x] launch_classifier_training · wired — 证据: bash -c grep -c launch_classifier_training fn_work/src/localize_console_assets/mount_console_extensions.py && echo WIRED_MOUNT_ENDPOINT → WIRED_MOUNT_ENDPOINT (10-20)
+- [x] launch_classifier_training · 清单进位 — 证据: bash -c grep -q '^| launch_classifier_training | B27/B56 | wired' fn_docs/implementation/functions.md && echo LO_OK → LO_OK (10-20)
+- [x] launch_classifier_training · commit — 证据: bash -c git log -1 --format=%s | grep -qF B56 && echo C_launch_classifier_training && git log --format=%h -1 → 086e6ab (10-20)
 ### list_model_files
-- [ ] list_model_files · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
-- [ ] list_model_files · tested — 预告: 正负行为用例绿，预期 pytest passed
-- [ ] list_model_files · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
-- [ ] list_model_files · 清单进位 — 预告: functions.md 状态行改后读回
-- [ ] list_model_files · commit — 预告: fn(list_model_files): wired 含四文档变更
+- [x] list_model_files · implemented — 证据: bash -c ! grep -rq --include='*.py' 'unimplemented:fn:list_model_files' fn_work/src/ && echo NO_STUB_LEFT → NO_STUB_LEFT (10-20)
+- [x] list_model_files · tested — 证据: bash -c set -o pipefail; cd fn_work && .venv/bin/python -m pytest tests/launch_classifier_training -k 'model_listing or out_path' -q 2>&1 | tail -1 → 3 passed, 11 deselected, 1 warning in 0.38s (10-20)
+- [x] list_model_files · wired — 证据: bash -c grep -c list_model_files fn_work/src/localize_console_assets/mount_console_extensions.py && echo WIRED_MODELS_ENDPOINT → WIRED_MODELS_ENDPOINT (10-20)
+- [x] list_model_files · 清单进位 — 证据: bash -c grep -q '^| list_model_files | B56 | wired' fn_docs/implementation/functions.md && echo LO_OK → LO_OK (10-20)
+- [x] list_model_files · commit — 证据: bash -c git log -1 --format=%s | grep -qF B56 && echo C_list_model_files && git log --format=%h -1 → 086e6ab (10-20)
 ### infer_style_entry
-- [ ] infer_style_entry · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
-- [ ] infer_style_entry · tested — 预告: 正负行为用例绿，预期 pytest passed
-- [ ] infer_style_entry · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
-- [ ] infer_style_entry · 清单进位 — 预告: functions.md 状态行改后读回
-- [ ] infer_style_entry · commit — 预告: fn(infer_style_entry): wired 含四文档变更
+- [x] infer_style_entry · implemented — 证据: bash -c ! grep -rq --include='*.py' 'unimplemented:fn:infer_style_entry' fn_work/src/ && echo NO_STUB_LEFT → NO_STUB_LEFT (10-20)
+- [x] infer_style_entry · tested — 证据: bash -c set -o pipefail; cd fn_work && .venv/bin/python -m pytest tests/infer_style_entry -q 2>&1 | tail -1 → 15 passed, 1 warning in 0.31s (10-20)
+- [x] infer_style_entry · wired — 证据: bash -c grep -c infer_style_entry fn_work/src/localize_console_assets/mount_console_extensions.py && echo WIRED_INFER_ENDPOINT → WIRED_INFER_ENDPOINT (10-20)
+- [x] infer_style_entry · 清单进位 — 证据: bash -c grep -q '^| infer_style_entry | B27/B56 | wired' fn_docs/implementation/functions.md && echo LO_OK → LO_OK (10-20)
+- [x] infer_style_entry · commit — 证据: bash -c git log -1 --format=%s | grep -qF B56 && echo C_infer_style_entry && git log --format=%h -1 → 086e6ab (10-20)
 ### view_cv_evaluation
-- [ ] view_cv_evaluation · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
-- [ ] view_cv_evaluation · tested — 预告: 正负行为用例绿，预期 pytest passed
-- [ ] view_cv_evaluation · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
-- [ ] view_cv_evaluation · 清单进位 — 预告: functions.md 状态行改后读回
-- [ ] view_cv_evaluation · commit — 预告: fn(view_cv_evaluation): wired 含四文档变更
+- [x] view_cv_evaluation · implemented — 证据: bash -c ! grep -rq --include='*.py' 'unimplemented:fn:view_cv_evaluation' fn_work/src/ && echo NO_STUB_LEFT → NO_STUB_LEFT (10-20)
+- [x] view_cv_evaluation · tested — 证据: bash -c set -o pipefail; cd fn_work && .venv/bin/python -m pytest tests/view_cv_evaluation -q 2>&1 | tail -1 → 17 passed, 1 warning in 0.38s (10-20)
+- [x] view_cv_evaluation · wired — 证据: bash -c grep -c view_cv_evaluation fn_work/src/localize_console_assets/mount_console_extensions.py && echo WIRED_EVAL_ENDPOINT → WIRED_EVAL_ENDPOINT (10-20)
+- [x] view_cv_evaluation · 清单进位 — 证据: bash -c grep -q '^| view_cv_evaluation | B27/B48/B56 | wired' fn_docs/implementation/functions.md && echo LO_OK → LO_OK (10-20)
+- [x] view_cv_evaluation · commit — 证据: bash -c git log -1 --format=%s | grep -qF B56 && echo C_view_cv_evaluation && git log --format=%h -1 → 086e6ab (10-20)
 ### build_report
-- [ ] build_report · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
-- [ ] build_report · tested — 预告: 正负行为用例绿，预期 pytest passed
-- [ ] build_report · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
-- [ ] build_report · 清单进位 — 预告: functions.md 状态行改后读回
-- [ ] build_report · commit — 预告: fn(build_report): wired 含四文档变更
+- [x] build_report · implemented — 证据: bash -c ! grep -rq --include='*.py' 'unimplemented:fn:build_report' fn_work/src/ && echo NO_STUB_LEFT → NO_STUB_LEFT (10-20)
+- [x] build_report · tested — 证据: bash -c set -o pipefail; cd fn_work && .venv/bin/python -m pytest tests/build_report -q 2>&1 | tail -1 → 69 passed in 5.34s (10-20)
+- [x] build_report · wired — 证据: bash -c grep -c resolve_models_dir fn_work/src/build_report/build_report.py && echo WIRED_GLOBAL_FALLBACK → WIRED_GLOBAL_FALLBACK (10-20)
+- [x] build_report · 清单进位 — 证据: bash -c grep -q '^| build_report | B52/B54/B56 | wired' fn_docs/implementation/functions.md && echo LO_OK → LO_OK (10-20)
+- [x] build_report · commit — 证据: bash -c git log -1 --format=%s | grep -qF B56 && echo C_build_report && git log --format=%h -1 → 086e6ab (10-20)
 
 ## B56 批间门
 - [ ] B56 · 评审三轴 — 预告: 规格/标准/档案同步（含 tracker 本批行核对）

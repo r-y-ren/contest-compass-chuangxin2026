@@ -699,6 +699,7 @@
 - 边界：模型缺失时训练/评测/报告/推理的 `no_model` 提示一致；远程训练回收路径不在本条。
 - 范围外：模型版本管理；多 report_root 隔离。
 - 对应清单：无新条目。
+- 实施注记（2026-10-20，B56，提交 086e6ab）：五消费点+shared 全量落地——AI 训练默认经 launch_classifier_training（操控台路径）注入 `resolve_models_dir` 落点；**train_classifier 直连 CLI 调用的自身缺省 `out_path`（cwd 相对 `fn_work/models`）不在 B56 改造点**（train_classifier 归 B63 承载，仓内无直连调用方；手册第 8 章「out_path 显式给」提示在 CLI 路径仍适用，R112 手册同步口径）；infer 回落实现为 run 自带 `run_dir/models` 优先→全局（与「旧 run 无自带模型时回退全局」一致）；eval/infer 页区 JS 缺省值与提示文案已随全局口径同步（空=服务端全局缺省）。
 
 **R108 距离档样本供给与距离-JSR 耦合 [P1]**（2026-10-19 走查 I7）
 - 内容：①`_run_distance` 每档按需供给样本（sim 生成器容量按可达档数 × `judge_min_samples` 计算，或每档重开）；②样本不足落 `distance_step_insufficient`（reason 区分"源耗尽"与"衰减不可达"），KPI/result/events 三处一致；③sim 的 JSR 按该档 `loss_db`/`achieved_db` 计算（链路预算口径），使 PER 随距离变化；④真链路源不强行重开，耗尽即显式事件。

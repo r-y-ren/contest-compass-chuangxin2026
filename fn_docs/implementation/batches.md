@@ -3,7 +3,7 @@
 
 | 批次 | 函数/任务清单 | 验收点 | 注 |
 |---|---|---|---|
-| ▶ B56 | R107 模型目录：resolve_models_dir, launch_classifier_training, list_model_files, infer_style_entry, view_cv_evaluation, build_report | 训练→列表→评测→报告同目录；两 cwd 一致 | shared 先建；B54 已关批（history 10-20 行） |
+| ▶ B56 | R107 模型目录：resolve_models_dir, launch_classifier_training, list_model_files, infer_style_entry, view_cv_evaluation, build_report | 训练→列表→评测→报告同目录；两 cwd 一致 | shared 先建；B54 已关批（history 10-20 行）；10-20 实施验收全绿（086e6ab）：训练不传 out_path 产物落全局 fn_work/models、列表可见、评测默认 model_exists、报告无 run_dir/models 时全局回退不标无模型、infer run 自带→全局回落、两 cwd 解析同值——定向 262+全量 3991 passed/6 skipped（基线 3980/7，+11 用例）；train_classifier CLI 自身缺省归 B63（requirements R107 实施注记） |
 | B57 | R108+R109 衰减与距离：execute_scenario, _run_distance, simulate_link_degradation, run_demo, _apply_fixed_attenuation_baseline, set_channel_attenuation, _dispatch_backend, validate_scenario_schema | 1/3/7 档样本>0+PER 随距离；atten_db 0–50 叠加；未触碰功率不覆盖 | 8 函数上限满 |
 | B58 | R103 编辑器：read_scenario, guard_scenario_update, edit_scenario_ui(+JS _load_scenario_into_editor) | 多频段目标表单保存被阻；单频段编辑保字段；PUT 丢键 400 | 含 JS 叶子 |
 | B59 | R104 总览：build_overview_area, _render_backend_block, _render_clock_block, _render_ledger_block, _render_recent_runs_block, get_status_backend, get_status_clock | 四块非空且数字一致；无设备 unavailable | 7 函数 |

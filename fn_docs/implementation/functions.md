@@ -140,9 +140,9 @@
 | browse_dataset_library | B26 | wired 10-14 | pytest tests/browse_dataset_library/ → 14 passed；-k dataset_view_e2e → 2 passed（录制→建库→过滤真链）；端点 mount R63 块+dataset 页区（端点/页区/e2e 实落 9dc39e3——证据锚点勘误见 batches 10-14 Ruling） | 3885ed3 |
 | build_replay_scenario | B26 | wired 10-14 | pytest → 12 passed（组装契约/声明红线全查/损坏拒）；调用点 launch_replay_run | d755baa |
 | launch_replay_run | B26 | wired 10-14 | pytest tests/launch_replay_run/ → 21 passed；-k replay_run → 21 passed（录制→回放 exit 0 端到端含浏览器链）；挂载 mount_console_extensions.py:428；全套件 3296 | 9dc39e3 |
-| launch_classifier_training | B27 | wired 10-14 | -k ai_train_view → 11 passed（dry_run 端到端+拒训原文上屏+模型列表）；端点 mount R65 块+train 页区 | 6097ba7 |
+| launch_classifier_training | B27/B56 | wired 10-20（B56 改造承载 R107 全局模型目录） | pytest tests/launch_classifier_training → 14 passed（+2：⑥b 不传 out_path 产物落全局 fn_work/models（隔离锚 tmp，两 cwd 无关）+list 缺省同目录可见/⑥c 显式 out_path 不覆写；端点 ⑦⑨ 改全局锚闭环——models_dir 指隔离全局目录）；out_path 缺省注入 resolve_models_dir | 086e6ab |
 | view_cv_evaluation | B27 | wired 10-14 | -k ai_eval_view → 10 passed（矩阵/Macro-F1/三旗标/警告回显/EvalError 400）；端点 mount R66 块+eval 页区 | 6097ba7 |
-| infer_style_entry | B27 | wired 10-14 | -k ai_infer_view → 13 passed（tone 样本正确标签 hit=True+模型缺失提示态）；端点 mount R67 块+infer 页区 | 6097ba7 |
+| infer_style_entry | B27/B56 | wired 10-20（B56 改造承载 R107 缺省模型回落） | pytest tests/infer_style_entry → 15 passed（+2：②b 全局 fn_work/models 回落在位即用+②c run 自带 models/ 仍优先——predict_style model 参数捕获判据；②⑪ 改隔离锚确定性）；_default_model_fallback 回落序 run→全局，端点注入块移除归函数本体 | 086e6ab |
 | demo_emc_flows | B28 | wired 10-14 | -k emc_view → 10 passed（三流程真跑+声明+越域标注+端点）；改造点 execute_scenario emc_flow 分派+4 回归 | 7c6eb8d |
 | demo_instrument_panels | B28 | wired 10-14 | -k instruments_view → 10 passed（五仪表周期+超域+VISA+端点）；端点 mount R69 块 | 7c6eb8d |
 | view_calibration_status | B29 | wired 10-14 | -k calibration_view → 8 passed（三件状态/占位如实/演示三分支/真实表零写）；端点 mount R70 块+calibration 页区 | af44c40 |
@@ -185,7 +185,7 @@
 | predict_style | B47 | wired 10-15（改造承载 R91/R92 顶层） | R91 sim_delivery 识别器级族：六样式硬判全对（tone 0.943/sweep 0.700/chirp 0.750/bandlimited_noise 0.837/partial_band 0.550/pulse 0.901 兜底）+composite 弱判；R92 全链六类全对（合成 18 段→类均值模板→新种子测试段模板路 conf 1.000）；顶层实跑阶梯 tone→tone+gated 键；调用面 build_report/infer_style_entry；全套件 3684 绿 | 263c506 |
 | make_predict_style_callbacks | B48 | wired 10-16 | pytest tests/grouped_cv_evaluate → 53 passed（同源锚/窄化/集成锚等 6 例）；调用点 view_cv_evaluation 默认注入+tests 显式注入 | 3964f65+回补 |
 | grouped_cv_evaluate | B48 | wired 10-16（改造承载 R93 口径标注） | pytest tests/grouped_cv_evaluate → 53 passed（缺省 intrinsic_dummy 锚/aligned_template+对齐回调 macro_f1==1.0 矩阵全对角/类型先拒 3 例；既有键集合契约测试按 B14 先例同步第 9 键）+view_cv/train_classifier 族 106 绿；调用面=view_cv_evaluation.py:24+run_rff_pipeline.py:37（responsibility 旧块「train_classifier 训练后评测」为 c1 期失准——train_classifier 只产模型，勘误注记） | 5b88d6b |
-| view_cv_evaluation | B48 | wired 10-16（改造承载 R93 默认注入） | pytest tests/view_cv_evaluation → 14 passed（默认 aligned_template 注入锚/intrinsic_dummy 对照/非法值先拒/对齐回调可分 macro_f1==1.0 4 新例+既有 10 零改动）；全套件 3703 绿；调用点 mount_console_extensions | e33e80b |
+| view_cv_evaluation | B27/B48/B56 | wired 10-20（B56 改造承载 R107 评测默认模型路径） | pytest tests/view_cv_evaluation → 17 passed（+1：②b model_path 缺省 None→全局 fn_work/models/style_classifier.json（隔离锚 tmp）model_exists=True+显式传参口径不变）；端点 /api/ai/evaluate model_path 可省（缺省全局） | 086e6ab |
 | prepare_demo_assets | B46 | wired 10-15（改造点 R94 行细分） | 19 passed；报告 checklist=19 项（9a/9b 转接线细分）；下标锚位移同步 | c7e4369 |
 | prepare_demo_assets | B49 | wired 10-16（fn-close 走查环 F1 解耦改造） | 21 passed（交付形态新用例 conflicts=7+prewarm 非空+七场景字节不变 / ② ②b 按新契约改写：冲突照列且预跑照常 / 七键契约无 refused_conflicts）；顶层实跑双口径：仓内形态 conflicts=7+prewarm 9 轮+场景字节不变、空临时目录 written=7+prewarm 9 轮照旧 | 0e77e83 |
 | get_tx_gain | B50 | wired 10-17 | pytest tests/open_b210_backend/ -k get_tx_gain → 8 passed（mock UHD set(60)→回读 60.0/跟踪回退/异常透传非包装/bool 非数值拒/注册表反射链：_METHOD_NAMES 五名+_OPTIONAL_METHOD_NAMES 词汇表+契约直核+四名子集+lookup 取回）；调用点=set_channel_attenuation._dispatch_backend 的 getattr 鸭子探测（B51 消费）；register_backend 词汇表扩名=Ruling B50① | 22982f2 |
@@ -195,10 +195,11 @@
 | run_demo | B51/B54 | wired 10-20（R105：溯源后置 result.json 落盘后+六键异常契约） | test_tx_gain_passthrough → 12 passed；tests/run_demo → 109 passed（新增时序行为级：verify 调用时 result.json 已含 scenario_result；异常路径六键）；sim 工厂消费 tx_gain_db 零扰动口径不变 | （B54 收口 4 轮实现链：29c1790→4e9e08f→5bafc64→8573910→9b11385→收口提交） |
 | _verify_traceability | B54 | wired 10-20 | tests/run_demo → 109 passed（后置时序回调断言/异常六键/绝不反杀）；调用点 _execute_pipeline | （B54 收口 4 轮实现链：29c1790→4e9e08f→5bafc64→8573910→9b11385→收口提交） |
 | _dispatch_backend | B52 | wired 10-17（改造承载 R97 记账如实化） | pytest -k attenuation_truthful → 4 passed（六档事件双列 tx_gain_db=60−achieved 逐档+coarse_semantics=gain_budget+applied_via='tx_gain' 入事件体（I1 承接）/地板 70→tx_gain_db=0·partial/sim 形态事件键集硬编码零变化反断言/形态① applied_via 对称入体）+attenuation 74 绿（4 处旧键集断言随 R97 语义改写——第六文件主会话追认，见批表申报） | 9321127 |
-| build_report | B52/B54 | wired 10-20（R105-B″：消费 shared 失效节渲染） | tests/build_report → 68 passed；失效节由 render_failure_section 单一实现产出；不再写 report_derived.json | （B54 收口 4 轮实现链：29c1790→4e9e08f→5bafc64→8573910→9b11385→收口提交） |
+| build_report | B52/B54/B56 | wired 10-20（B56 改造承载 R107 全局模型回退） | pytest tests/build_report → 69 passed（+1：⑤b 无 run_dir/models 但全局 fn_work/models 在位（隔离锚 tmp）→识别段真识别不标「无模型」缺项；⑤⑬ 改隔离锚确定性）；_style_md 候选序 run_dir/models→resolve_models_dir 全局，失效节渲染（B54）零改动 | 086e6ab |
 | render_failure_section | B54 | wired 10-20 | tests/verify_report_traceability + tests/build_report → 246 passed（多/单/全 unknown/空四形）；build_report 与 verifier 两侧逐字一致；调用点 build_report._failure_md / verifier 重生成 | （B54 收口 4 轮实现链：29c1790→4e9e08f→5bafc64→8573910→9b11385→收口提交） |
 | build_recording_facts | B55 | wired 10-19 | tests/shared/test_build_recording_facts.py → 36 passed；调用点 record_run_streams._recording_ctx | a21eab9 |
-| resolve_models_dir | B56 | stub 10-19 | scaffold 占位（pytest 收集 9 skipped）；桩 unimplemented:fn:resolve_models_dir | 05ae7f9 |
+| resolve_models_dir | B56 | wired 10-20 | pytest tests/shared/test_resolve_models_dir.py → 5 passed（缺省锚=仓库根/fn_work/models 绝对 Path/仓库根与 fn_work 两 cwd 同值/repo_root 覆盖 str·Path 同值/多层目录自动建幂等/根被文件占→NotADirectoryError 透传）；调用点 launch_classifier_training+list_model_files+infer_style_entry+view_cv_evaluation+build_report 五消费（mount 端点经 launch 模块命名空间同缝） | 086e6ab |
+| list_model_files | B56 | wired 10-20 | pytest tests/launch_classifier_training -k "model_listing or out_path" → 3 passed（⑥ 显式目录+损坏 labels=None/⑥b 缺省 None=全局目录可见/⑥c 显式 out_path 不覆写）；models_root 缺省 None→resolve_models_dir 全局 fn_work/models；调用点 mount /api/ai/models | 086e6ab |
 | _apply_fixed_attenuation_baseline | B57 | stub 10-19 | scaffold 占位（pytest 收集 9 skipped）；桩 unimplemented:fn:_apply_fixed_attenuation_baseline | 05ae7f9 |
 | read_scenario | B58 | stub 10-19 | scaffold 占位（pytest 收集 9 skipped）；桩 unimplemented:fn:read_scenario | 05ae7f9 |
 | guard_scenario_update | B58 | stub 10-19 | scaffold 占位（pytest 收集 9 skipped）；桩 unimplemented:fn:guard_scenario_update | 05ae7f9 |
