@@ -727,6 +727,7 @@
 - 范围外：服务端动态渲染页面。
 - 对应清单：无新条目。
 - 实施注记（2026-10-20，B60，实现提交 85818a5）：edit_scenario_ui 在保存（POST/PUT）与删除（DELETE）**成功后**于同一 window 派发 `CustomEvent('scenarios-updated', {detail:{name}})`，失败分支（4xx/网络错误）不派发；运行页 `mounted` 挂一次监听→150ms 去抖→`_refresh_scenario_cards` fetch('/api/scenarios') 重设 cards；空态由 Vue `v-if` 绑定 `cards.length` 两向切换（初始空页 `#empty-state`／初始非空页动态 `#scenario-empty-state`，互斥注入不重复 id）；刷新只换数据、不重建 Vue、不整页 reload——WS 连接计数、已推送 KPI 曲线帧与页面哨兵在 e2e 中逐项断言保留。Playwright 载体：tests/render_console_pages/test_console_pages_e2e_scenario_cards_refresh.py（空态→新建出卡→新卡启动运行→删除卡消失→空态→再建重现；失败保存不派发事件）。
+- 实施注记（2026-10-20，B60 门禁补强）：旧口径标注收紧——时间界改为 **2026-10-15 15:53（R88 实现落地）前**（同日 15:53 后不标、无时刻不标）；数据能量改为 **cf32_le 全文件扫描**（>16 MiB 不判定、任何 NaN/±inf 不判定、非 cf32_le 不按 float32 误读、稀疏 noise 注解不再当作无发射证据）——消除「含发射段录音被误标旧口径」的路径；可回放判定补「meta 可解析 + data≥1 样本 + 双文件真实可读」；R110 卡片刷新补请求代次（旧响应不覆盖）与 200 形状校验；显式 sigmf_path 后缀不符不再回退目录另选。已知限界：符号链接指向 runs_root 外仍可出卡但回放端 400（安全围栏在回放侧）；hidden_count 为查询域口径（样式过滤后不二次收窄）。
 
 **R111 数据页录音过滤与旧录音标注 [P1]**（2026-10-19 走查 I2+M3）
 - 内容：①数据页只列**可回放**录音（SigMF `.sigmf-meta`+`.sigmf-data` 成对且数据非空）；②页脚如实显示"另有 N 条无录音记录未列出"；③R88 前 noise-only 录音标"旧口径（无发射段）"并保留回放但提示。

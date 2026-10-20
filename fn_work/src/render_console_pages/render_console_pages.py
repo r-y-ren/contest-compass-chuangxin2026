@@ -262,12 +262,21 @@ const app = Vue.createApp({
       // R110：编辑器保存/删除成功后重拉场景列表→重设 cards（空态由模板 v-if
       // 随 cards.length 自动切换）。只换数据不动 WS/曲线、不整页 reload；
       // 网络/HTTP 失败上屏状态行且保留现有 cards（不误清空）。
+      // 请求代次：慢的旧响应不得覆盖较新的卡片状态（B60 门禁 M2）。
+      this._cardsRefreshSeq = (this._cardsRefreshSeq || 0) + 1;
+      const seq = this._cardsRefreshSeq;
       try {
         const resp = await fetch('/api/scenarios');
         if (!resp.ok) throw new Error('HTTP ' + resp.status);
         const body = await resp.json();
-        this.cards = Array.isArray(body.cards) ? body.cards : [];
+        if (seq !== this._cardsRefreshSeq) return;  // 过期响应丢弃
+        if (!body || !Array.isArray(body.cards)) {
+          throw new Error('响应形状不符（/api/scenarios 缺 cards 列表）');
+        }
+        this.cards = body.cards;
+        if (!this.disconnected) this.connState = '实时已连接';  // 清刷新错误态
       } catch (err) {
+        if (seq !== this._cardsRefreshSeq) return;
         this.connState = '场景卡片刷新失败: ' + err.message;
       }
     },

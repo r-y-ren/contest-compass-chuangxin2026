@@ -3,8 +3,7 @@
 
 | 批次 | 函数/任务清单 | 验收点 | 注 |
 |---|---|---|---|
-| ▶ B60 | R110+R111 控制台数据：render_console_pages(+JS _refresh_scenario_cards), browse_dataset_library, _filter_replayable_cards, _mark_legacy_recording | 新建后运行页出现（e2e 16 绿：建卡→启动→删除→空态两向/WS 曲线保留）；数据页只列可回放+计数（24 绿：178/120/58 规模夹具+页脚/旧口径标注） | 含 JS 叶子；B59 已关批（history 10-20 行）；实施 10-20（85818a5）：四函数 wired+tracker 20 行已勾；全量 4143 passed/1 skipped（基线 4129/1，+14）；待 B60 门 |
-| B61 | R98 并发交窗：tap_tx_window_blocks, _start_b210_capture_thread, _stop_capture_thread, _make_tick_dwell_cb, normalize_monitor_block | 真机窗内行>0+每档≤1.2×dwell；sim 零回归；急停 join≤1s | 真机验收 |
+| ▶ B61 | R98 真机监测并发采集：tap_tx_window_blocks, _start_b210_capture_thread, _stop_capture_thread, _make_tick_dwell_cb, normalize_monitor_block | 真机窗内行>0+每档≤1.2×dwell；sim 零回归；急停 join≤1s | 真机验收（需用户现场确认设备空闲）；B60 已关批（history 10-20 行） |
 | B62 | R99+R100+R101 标定与键集：run_leakage_calibration, _capture_leakage_phase, _compute_coupling_db, _write_leakage_table, view_calibration_status, _describe_empty_gain_status, run_power_ladder | 自漏表≥3 点（用户现场跑）；键集逐形态钉住；口径如实 | 含用户实测 |
 | B63 | R102+R112–R115 测试/文档/小项：train_classifier, index_dataset, check_demo_manual, predict_style, serve_console, _port_in_use, demo_rff_pipeline | 文档逐处一致；零匹配原文/缺省路径；裸模型 note；端口提示；RFF 两文案 | 收尾批 |
 
@@ -141,3 +140,4 @@
 | 10-20 | B57 门双审 PASS+收口 | 三轴 0C/4I/2M（4I=函数表计数笔误 29→31/113→129/36→21 已勘正；M-1 requirements 注记载体措辞已改；M-2 serve_console 陈旧示例注释已改）；对抗 0C/0I/1M PASS（F1=distance 档 KPI/事件 attenuation.target_db 恒 None——**存量跨批问题（B56 前即在）转 B63 登记**；叠加恰一次/值域双防/急停退化/replay 假形态全部防御实证；判据不被基线顶死 --demo exit 1 复现）；全量 4032/6 复核一致；B57 关批转 B58 | 双审 0 Critical；计数勘正与注释当批清掉 |
 | 10-20 | B58 门双审处置（三轴 0C/2I/6M+对抗 1C/2I/5M） | **C1 前端目标一致性**：载入请求代次+应用前校验 target、切换目标清 textarea/作废在途；YAML 保存要求 loadedTarget===target（载入失败/乱序/切换后阻止）——真 chromium 乱序与失败复现转拦截；**I1 表单旁路**：已选目标一律禁表单保存（仅新建）；**I2 POST 同名**→409（新建路径不得绕守卫）；M1 混合键 400/M2 双后缀同删/M5 allow_drop 两路校验已修；M3 点号 stem/M4 嵌套键缩减登记已知限界；F-06 tracker 证据命令加引号/F-07 注释/F-08 责任文档措辞已改。定向 159 绿+全量 4098 passed/4 skipped（+6 门禁用例）；B58 关批转 B59 | 双审 1C 清零后过门；M3/M4 如实登记不扩批 |
 | 10-20 | B59 门双审处置（三轴 0C/1I/2M+对抗 0C/1I/2M） | **I1 状态端点阻塞事件循环**：`async def`→同步 `def`（Starlette 线程池），探测最坏 20.5s 不再停住其余请求；新增端点非协程守卫用例；M1 四块 200 空形状→明确错误态、M2 空清单注明「0 条」；F-02 隐藏 overview 骨架空挂载框；functions 调用点行号修正。定向 151+全量 4129 passed/1 skipped；B59 关批转 B60 | 双审 0 Critical；Important 当批修 |
+| 10-20 | B60 门双审处置（三轴 0C/0M+8M+对抗 0C/3I/7M） | **I1/I2/I3 旧口径误标**：时间界改 2026-10-15 15:53 前、cf32_le 全文件扫描（>16MiB/NaN/非 cf32 不判定）、稀疏 noise 注解不再当无发射证据；M5 可回放补真实可读/meta 可解析/≥1 样本；R110 补请求代次+200 形状校验+成功清错误态；显式 sigmf_path 后缀不符不回退；M4 hidden_count 为查询域口径登记；M1-M3/M6-M7 修或登记；定向 227+全量 4149 passed/1 skipped；B60 关批转 B61（真机） | 双审 0 Critical；Important 当批修 |

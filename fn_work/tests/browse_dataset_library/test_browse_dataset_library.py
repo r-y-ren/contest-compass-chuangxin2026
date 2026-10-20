@@ -76,7 +76,7 @@ def _make_run(
     if with_sigmf:
         stem = os.path.join(run_dir, "recordings", name)
         with open(stem + ".sigmf-meta", "w", encoding="utf-8") as handle:
-            handle.write("{}")
+            handle.write(json.dumps({"global": {"core:datatype": "cf32_le"}}))
         with open(stem + ".sigmf-data", "wb") as handle:
             handle.write(b"\x00" * 16)
     payload = {"status": "done", "backend": "sim"}
@@ -285,7 +285,12 @@ def _legacy_entry(tmp_path, run_id="20261014-093000", data=None, meta=None, date
     rec_dir = tmp_path / run_id / "recordings"
     rec_dir.mkdir(parents=True)
     (rec_dir / f"{run_id}.sigmf-meta").write_text(
-        json.dumps(meta if meta is not None else {}), encoding="utf-8"
+        json.dumps(
+            meta
+            if meta is not None
+            else {"global": {"core:datatype": "cf32_le"}}
+        ),
+        encoding="utf-8",
     )
     payload = data if data is not None else struct.pack("<4f", 0.0, 1e-6, -1e-6, 0.0)
     (rec_dir / f"{run_id}.sigmf-data").write_bytes(payload)
@@ -621,3 +626,53 @@ def test_dataset_area_zero_external_links_and_wiring():
     assert "dsla-legacy-note" in block
     assert "旧口径" in block
     assert "btn.disabled = !row.replayable" in block
+
+
+# ---- B60 门禁 I1/I2/I3：旧口径判据不得误标含发射段录音 ----
+
+
+def test_mark_legacy_sparse_noise_annotation_not_trusted(tmp_path):
+    """I1：稀疏 noise 注解不能证明全文件无发射段（能量含信号→不标）。"""
+    entry = _legacy_entry(
+        tmp_path,
+        meta={
+            "global": {"core:datatype": "cf32_le"},
+            "annotations": [{"synthetic": "noise_floor"}],
+        },
+        data=struct.pack("<4f", 0.0, 1.0, -1.0, 0.0),
+    )
+    assert _mark_legacy_recording(entry) is None
+
+
+def test_mark_legacy_non_cf32_datatype_not_marked(tmp_path):
+    """I2：ci16_le 等非 cf32_le 不按 float32 误读判旧口径。"""
+    entry = _legacy_entry(
+        tmp_path,
+        meta={"global": {"core:datatype": "ci16_le"}},
+        data=struct.pack("<4h", 0, 32767, -32768, 0),
+    )
+    assert _mark_legacy_recording(entry) is None
+
+
+def test_mark_legacy_full_scan_catches_mid_file_signal(tmp_path):
+    """I3：4 MiB 文件中间（1.2 MiB）的满幅信号不得被抽样盲区漏掉。"""
+    size = 4 * 1024 * 1024
+    payload = bytearray(size)
+    offset = 1200 * 1024
+    payload[offset : offset + 8] = struct.pack("<2f", 1.0, -1.0)
+    entry = _legacy_entry(tmp_path, data=bytes(payload))
+    assert _mark_legacy_recording(entry) is None
+
+
+def test_mark_legacy_nan_samples_not_marked(tmp_path):
+    """NaN 样本不可判定→不标（不得 max 忽略 nan 后误标）。"""
+    entry = _legacy_entry(
+        tmp_path, data=struct.pack("<4f", float("nan"), 0.0, 0.0, 0.0)
+    )
+    assert _mark_legacy_recording(entry) is None
+
+
+def test_mark_legacy_same_day_after_cutover_not_marked(tmp_path):
+    """M6：2026-10-15 15:53 之后的同日录音不算旧口径。"""
+    entry = _legacy_entry(tmp_path, run_id="20261015-180000")
+    assert _mark_legacy_recording(entry) is None

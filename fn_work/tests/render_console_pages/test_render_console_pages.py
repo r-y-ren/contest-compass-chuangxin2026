@@ -199,7 +199,7 @@ def test_console_ui_r110_scenario_cards_refresh_wiring(tmp_path):
     assert "refreshTimer = setTimeout(" in html
     assert "window.__CONSOLE_APP__ = app.mount('#app')" in html  # 不重建/可观察
     assert "window.__CONSOLE_WS_CONNECTS__" in html  # WS 连接计数（e2e 断言不被重建）
-    assert "this.cards = Array.isArray(body.cards) ? body.cards : []" in html
+    assert "this.cards = body.cards;" in html
 
 
 def test_console_ui_r110_empty_state_bound_both_directions(tmp_path):
@@ -257,3 +257,11 @@ def test_console_ui_emergency_stop_four_branch_copy_true_values_first(tmp_path):
     assert html.index("es.status === 'stop_failed'") < html.index(
         "tx.status === 'stopped'"
     )
+
+
+def test_console_page_cards_refresh_has_request_sequence_and_shape_guard(tmp_path):
+    """B60 门禁 M1/M2：刷新须有请求代次（旧响应不覆盖）与 200 形状校验。"""
+    html = render_console_pages(str(tmp_path), {})["pages"]["index.html"]
+    assert "_cardsRefreshSeq" in html
+    assert "seq !== this._cardsRefreshSeq" in html
+    assert "响应形状不符（/api/scenarios 缺 cards 列表）" in html

@@ -113,7 +113,7 @@
 | create_console_app | B19 | wired 10-12 | 25 实跑；五路由+WS+400 指错 | 5c55ef3 |
 | serve_console | B19 | wired 10-12 | 25 passed；dry_run+延迟 uvicorn | 24c66e8 |
 | build_scenario_cards | B19 | wired 10-12 | 12 passed；损坏跳过+error 卡 | 2e01e28 |
-| render_console_pages | B60 | wired 10-20（R110 改造：mounted 挂 scenarios-updated 一次→去抖 150ms→fetch /api/scenarios 重设 cards；空态 v-if 两向；WS/曲线不重建/不 reload） | pytest tests/render_console_pages → 43 passed（含新增静态接线+2 向空态）；-k "console_pages_e2e or scenario_editor_e2e" → 16 passed（新增空态→建卡启动→删除→再建全链路）；调用点 serve_console.py:365 | 85818a5 |
+| render_console_pages | B60 | wired 10-20（R110 改造：mounted 挂 scenarios-updated 一次→去抖 150ms→fetch /api/scenarios 重设 cards；空态 v-if 两向；WS/曲线不重建/不 reload） | pytest tests/render_console_pages → 44 passed（含新增静态接线+2 向空态）；-k "console_pages_e2e or scenario_editor_e2e" → 16 passed（新增空态→建卡启动→删除→再建全链路）；调用点 serve_console.py:365 | 85818a5 |
 | measure_refresh_latency | B19 | wired 10-12 | 8 passed；配对分位+pending | d6d4c07 |
 | trigger_emergency_stop | B19 | wired 10-12 | 7 passed；先停发射+永不抛 | 315fd8f |
 | push_realtime_kpi | B19 | wired 10-12 | 14 passed；广播+环形+降频 | 1344453 |
@@ -137,7 +137,7 @@
 | serve_run_artifacts | B25 | wired 10-14 | pytest tests/serve_run_artifacts/test_serve_run_artifacts.py → 40 passed；-k report_view → 2 passed（真 sim 运行报告页可读+三图+徽标+下载）；注册 mount_console_extensions.py:131；全套件 3196 | 7b4854f |
 | list_run_summaries | B25 | wired 10-14 | pytest tests/list_run_summaries/ → 13 passed（+e2e 3）；-k report_center_e2e → 3 passed（真跑两轮列表+钻取）；端点 mount_console_extensions R61 块+run-list 页区 | ad9eb38 |
 | view_failure_comparison | B25 | wired 10-14 | pytest -k boundary_view → 8 passed（通道修复后；含对比表/降级/结论）；端点 mount_console_extensions R62 块+comparison 页区 | 8148d85 |
-| browse_dataset_library | B60 | wired 10-20（R111 改造：cards 只从可回放条目生成；hidden_count+footer 页脚；卡片 note 旧口径标注；端点/页区透传） | pytest tests/browse_dataset_library → 24 passed（-k browse_dataset 同 24；含 178/120/58 规模夹具、四态过滤、旧口径矩阵、e2e 页脚/提示）；调用点 mount_console_extensions.py:382；页区注入 serve_console.py:410 | 85818a5 |
+| browse_dataset_library | B60 | wired 10-20（R111 改造：cards 只从可回放条目生成；hidden_count+footer 页脚；卡片 note 旧口径标注；端点/页区透传） | pytest tests/browse_dataset_library → 29 passed（-k browse_dataset 同 24；含 178/120/58 规模夹具、四态过滤、旧口径矩阵、e2e 页脚/提示）；调用点 mount_console_extensions.py:382；页区注入 serve_console.py:410 | 85818a5 |
 | build_replay_scenario | B26 | wired 10-14 | pytest → 12 passed（组装契约/声明红线全查/损坏拒）；调用点 launch_replay_run | d755baa |
 | launch_replay_run | B26 | wired 10-14 | pytest tests/launch_replay_run/ → 21 passed；-k replay_run → 21 passed（录制→回放 exit 0 端到端含浏览器链）；挂载 mount_console_extensions.py:428；全套件 3296 | 9dc39e3 |
 | launch_classifier_training | B27/B56 | wired 10-20（B56 改造承载 R107 全局模型目录） | pytest tests/launch_classifier_training → 14 passed（+2：⑥b 不传 out_path 产物落全局 fn_work/models（隔离锚 tmp，两 cwd 无关）+list 缺省同目录可见/⑥c 显式 out_path 不覆写；端点 ⑦⑨ 改全局锚闭环——models_dir 指隔离全局目录）；out_path 缺省注入 resolve_models_dir | 086e6ab |
@@ -217,8 +217,8 @@
 | _render_recent_runs_block | B59 | wired 10-20（R104 L1：近期运行块，多 run 取最近） | 上游覆盖: build_overview_area（tests/build_overview_area → 10 passed；/api/runs/summaries 首行=最近一轮+总轮数注明+状态/失效字段同源）；调用点 build_overview_area | 3dc410d |
 | get_status_backend | B59 | wired 10-20（R104 新增：GET /api/status/backend 只读探测） | pytest tests/get_status_backend → 8 passed（命中/无设备 unavailable/CLI 错误/矛盾态/探测异常/非 dict/端点形状两例；只读实证：探测命中时 open_b210_backend/open_sim_backend 零调用；复用 autodetect 的 probe_uhd_devices 读层）；调用点 mount_console_extensions.py:1159（R104 块） | 3dc410d |
 | get_status_clock | B59 | wired 10-20（R104 新增：GET /api/status/clock 最近运行/实时口径） | pytest tests/get_status_clock → 12 passed（多 run 取最近/software=degraded/无记录/最新缺 clock_ref 不回溯/无 result/读失败/形状/实时解析/异常/端点三例）；调用点 mount_console_extensions.py:1195（R104 块） | 3dc410d |
-| _filter_replayable_cards | B60 | wired 10-20 | pytest tests/browse_dataset_library → 24 passed（四态：成对非空/缺 data/空 data/缺 meta）；调用点 browse_dataset_library.py:529（候选条目→可回放+隐藏计数） | 85818a5 |
-| _mark_legacy_recording | B60 | wired 10-20 | pytest tests/browse_dataset_library → 24 passed（旧口径矩阵：日期上界/显式元数据/能量阈值/未知不标）；调用点 browse_dataset_library.py:451（_card note） | 85818a5 |
+| _filter_replayable_cards | B60 | wired 10-20 | pytest tests/browse_dataset_library → 29 passed（四态：成对非空/缺 data/空 data/缺 meta）；调用点 browse_dataset_library.py:529（候选条目→可回放+隐藏计数） | 85818a5 |
+| _mark_legacy_recording | B60 | wired 10-20 | pytest tests/browse_dataset_library → 29 passed（旧口径矩阵：日期上界/显式元数据/能量阈值/未知不标）；调用点 browse_dataset_library.py:451（_card note） | 85818a5 |
 | _start_b210_capture_thread | B61 | stub 10-19 | scaffold 占位（pytest 收集 9 skipped）；桩 unimplemented:fn:_start_b210_capture_thread | 05ae7f9 |
 | _stop_capture_thread | B61 | stub 10-19 | scaffold 占位（pytest 收集 9 skipped）；桩 unimplemented:fn:_stop_capture_thread | 05ae7f9 |
 | run_leakage_calibration | B62 | stub 10-19 | scaffold 占位（pytest 收集 9 skipped）；桩 unimplemented:fn:run_leakage_calibration | 05ae7f9 |

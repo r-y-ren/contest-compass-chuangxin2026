@@ -2227,7 +2227,7 @@
 
 - **browse_dataset_library** [L0|改造]
   - 职责：构建录音卡片时过滤不可回放条目并计数；对旧口径录音加标注；回放入口只对可回放卡启用。
-  - 签名意图：输入: 索引条目 / 输出: {cards, hidden_count, notes} / 错误: 索引缺失如实空态。
+  - 签名意图：输入: 索引条目 / 输出: {cards, hidden_count, footer, ...}（卡片 note 承载旧口径提示）/ 错误: 索引缺失如实空态。
   - 调用方：/api/dataset + 数据页
   - tested 策略：自有单测（178/120 过滤+计数+旧录音标注）
   - 核验命令：测试: pytest -k "browse_dataset"（R111 验收继承）
@@ -2238,7 +2238,7 @@
     - tested 策略：上游覆盖: browse_dataset_library
     - 核验命令：上游覆盖: browse_dataset_library
   - **_mark_legacy_recording** [L1|新增]
-    - 职责：按日期/后端/数据能量判定 R88 前 noise-only 并返回标注文本。
+    - 职责：按严格时间界（2026-10-15 15:53 前）+ meta 声明 + cf32_le 全文件能量判定 R88 前 noise-only 并返回标注文本（非 cf32/超大/非有限/同日无时刻→None 不误标）。
     - 签名意图：输入: 条目 / 输出: note|None / 错误: 不抛。
     - 调用方：browse_dataset_library
     - tested 策略：上游覆盖: browse_dataset_library

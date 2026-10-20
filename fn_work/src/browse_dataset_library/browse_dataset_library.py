@@ -65,6 +65,11 @@ _DATE_HIGH_BOUND = "99999999"
 #: 旧口径判定的日期上界——此日（含）之前的录音才可能属于「旧口径无发射段」；
 #: 之后的录音即使能量低也不标（新口径的静默录制/测试录音不冒充旧口径）。
 _R88_CUTOVER_DATE = "20261015"
+#: R88 实现落地时刻（2026-10-15 15:53 起）——同日 15:53 前的录音才算旧口径。
+_R88_CUTOVER_TIME = "155300"
+
+#: 旧口径能量判定最大全文件扫描量：超过则无法确认无发射段→不标注（宁缺勿滥）。
+_LEGACY_MAX_SCAN_BYTES = 16 * 1024 * 1024
 
 #: 旧口径能量判据：cf32_le 抽样峰值幅度低于此值 → 判定无发射段。依据——
 #: sim 底噪块 sigma≈3.4e-6（峰值≈2e-5），发射环回块幅度 0.1–1.0，两者相差
@@ -201,7 +206,11 @@ def _sigmf_paths(entry: object) -> "tuple[str | None, str | None]":
     if not isinstance(entry, dict):
         return None, None
     explicit = entry.get("sigmf_path")
-    if isinstance(explicit, str) and explicit.strip().endswith(".sigmf-meta"):
+    if explicit is not None and not (
+        isinstance(explicit, str) and explicit.strip().endswith(".sigmf-meta")
+    ):
+        return None, None  # 显式路径后缀不符→不可回放（不按目录另选一对，门禁 F3）
+    if isinstance(explicit, str):
         meta_path = explicit
     else:
         meta_path = _first_sigmf_meta(entry.get("path"))
@@ -221,7 +230,14 @@ def _is_replayable_entry(entry: object) -> bool:
     try:
         if not os.path.isfile(meta_path) or not os.path.isfile(data_path):
             return False
-        return os.path.getsize(data_path) > 0
+        if os.path.getsize(data_path) < 8:  # 至少一个 complex64 样本
+            return False
+        # R111 门禁 M5：真正读一次（权限 000/损坏目录不得算可回放）。
+        with open(meta_path, "rb") as handle:
+            handle.read(1)
+        with open(data_path, "rb") as handle:
+            handle.read(8)
+        return _read_sigmf_meta(meta_path) is not None
     except OSError:
         return False
 
@@ -260,6 +276,20 @@ def _recording_date(entry: dict) -> "str | None":
     return None
 
 
+def _recording_timestamp(entry: dict) -> "str | None":
+    """条目 → 'YYYYMMDDHHMMSS' 时间戳；同日无时刻/不可考→None（旧口径不标）。"""
+    run_id = entry.get("run_id")
+    if isinstance(run_id, str):
+        matched = re.match(r"^(\d{8})-(\d{6})", run_id)
+        if matched:
+            return matched.group(1) + matched.group(2)
+    date = entry.get("date")
+    if isinstance(date, str) and re.fullmatch(r"\d{8}", date):
+        if date < _R88_CUTOVER_DATE:
+            return date + "000000"
+    return None
+
+
 def _read_sigmf_meta(meta_path: str) -> "dict | None":
     """读 .sigmf-meta JSON → dict；缺失/不可读/非 JSON 对象→None（不抛）。"""
     try:
@@ -295,54 +325,50 @@ def _meta_declares_no_transmit(meta: dict) -> "bool | None":
             "legacy_noise",
         ):
             return True
-    annotations = meta.get("annotations")
-    if isinstance(annotations, list) and annotations:
-        if all(
-            isinstance(item, dict) and item.get("synthetic") == "noise_floor"
-            for item in annotations
-        ):
-            return True
+    # 稀疏/局部 noise 注解不能证明「全文件无发射段」——不据此判 True（B60 门禁
+    # I1：前 10 样本标 noise_floor、其后满幅信号的旧录音曾被误标）。
     return None
 
 
-def _data_peak_amplitude(data_path: str) -> "float | None":
-    """cf32_le 数据文件跨文件抽样 → 峰值幅度；读失败/空文件→None（不抛）。
+def _data_peak_amplitude(data_path: str, datatype: "str | None" = None) -> "float | None":
+    """cf32_le 数据全文件扫描 → 峰值幅度；读失败/空/非 cf32/超大/非有限→None。
 
-    抽样口：首/中/尾各至多 1 MiB（8 字节/复样本，按帧对齐），取绝对值最大；
-    发射段出现在任一位置即可被捕捉，避免只看文件头导致「前导静默」误判。
+    R111 门禁 I2/I3：非 cf32_le（ci16/cf32_be 等）不按 float32 误读；文件 >
+    16 MiB 无法全扫→不判定（宁缺勿滥）；任何样本 NaN/±inf→None（不可判定）。
+    全文件扫描消除首/中/尾抽样盲区。
     """
+    if not isinstance(datatype, str) or datatype.strip().lower() != "cf32_le":
+        return None
     try:
         size = os.path.getsize(data_path)
     except OSError:
         return None
-    if size <= 0:
+    if size <= 0 or size > _LEGACY_MAX_SCAN_BYTES:
         return None
     frame = 8  # complex64：两 float32
-    chunk = min(_ENERGY_SAMPLE_CHUNK_BYTES, size)
-    chunk -= chunk % frame
-    if chunk <= 0:
-        chunk = size - (size % frame)
-    if chunk <= 0:  # 不足一帧——按整文件读，unpack 自然为空
-        return None
-    offsets = [0]
-    if size > chunk:
-        offsets.append((size - chunk) // 2)
-        offsets.append(size - chunk)
+    usable = size - (size % frame)
     peak = 0.0
     try:
         with open(data_path, "rb") as handle:
-            for offset in dict.fromkeys(offsets):  # 去重且保持首/中/尾序
-                offset -= offset % frame  # 复样本帧对齐（非 8 字节整除的尾段亦不跨界）
-                handle.seek(offset)
-                raw = handle.read(chunk)
-                count = len(raw) // 4
-                if count <= 0:
-                    continue
-                values = struct.unpack(f"<{count}f", raw[: count * 4])
-                peak = max(peak, max(abs(value) for value in values))
+            remaining = usable
+            while remaining > 0:
+                raw = handle.read(min(_ENERGY_SAMPLE_CHUNK_BYTES, remaining))
+                if not raw:
+                    return None
+                raw = raw[: len(raw) - (len(raw) % 4)]
+                if not raw:
+                    return None
+                values = struct.unpack(f"<{len(raw) // 4}f", raw)
+                for value in values:
+                    if not math.isfinite(value):
+                        return None
+                    magnitude = abs(value)
+                    if magnitude > peak:
+                        peak = magnitude
+                remaining -= len(raw)
     except (OSError, struct.error):
         return None
-    return peak
+    return peak if usable > 0 else None
 
 
 def _mark_legacy_recording(entry):
@@ -364,8 +390,8 @@ def _mark_legacy_recording(entry):
     """
     if not isinstance(entry, dict):
         return None
-    date = _recording_date(entry)
-    if date is None or date > _R88_CUTOVER_DATE:
+    timestamp = _recording_timestamp(entry)
+    if timestamp is None or timestamp >= _R88_CUTOVER_DATE + _R88_CUTOVER_TIME:
         return None
     meta_path, data_path = _sigmf_paths(entry)
     if meta_path is None:
@@ -380,7 +406,9 @@ def _mark_legacy_recording(entry):
         return None
     if data_path is None:
         return None
-    peak = _data_peak_amplitude(data_path)
+    global_meta = meta.get("global") if isinstance(meta.get("global"), dict) else {}
+    datatype = global_meta.get("core:datatype")
+    peak = _data_peak_amplitude(data_path, datatype)
     if peak is None or peak >= _LEGACY_SIGNAL_PEAK:
         return None
     return LEGACY_RECORDING_NOTE

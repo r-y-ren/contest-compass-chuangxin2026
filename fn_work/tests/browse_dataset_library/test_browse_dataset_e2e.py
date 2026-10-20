@@ -61,7 +61,7 @@ def _make_run(runs_root, name, *, with_sigmf=True, data_payload=None):
     if with_sigmf:
         stem = os.path.join(recordings, name)
         with open(stem + ".sigmf-meta", "w", encoding="utf-8") as fh:
-            json.dump({"global": {"jam:backend": "sim"}}, fh)
+            json.dump({"global": {"jam:backend": "sim", "core:datatype": "cf32_le"}}, fh)
         with open(stem + ".sigmf-data", "wb") as fh:
             fh.write(
                 data_payload
