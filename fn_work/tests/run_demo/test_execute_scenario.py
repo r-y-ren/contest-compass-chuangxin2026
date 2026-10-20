@@ -268,6 +268,9 @@ def test_b21_mid2_distance_step_events_and_kpi_csv_written(tmp_path):
         set(("d_m", "loss_db", "attenuation", "judge_per_mean")) <= set(e) for e in steps
     )
     assert steps[0]["attenuation"]["achieved_db"] == pytest.approx(20.0)
+    # B63/F1：distance 事件 attenuation.target_db 不再是 None（=该档衰减请求）
+    assert steps[0]["attenuation"]["target_db"] == pytest.approx(20.0)
+    assert steps[1]["attenuation"]["target_db"] == pytest.approx(40.0)
 
     # b) kpi.csv：表头（裸目录自动补）+ 逐档行，列映射到 KPI_HEADER
     with open(tmp_path / "kpi.csv", encoding="utf-8") as handle:
@@ -788,6 +791,7 @@ def test_r109_distance_baseline_overlay_pushes_step_unreachable(tmp_path):
     att = rows[0]["attenuation"]
     assert att["achieved_db"] == pytest.approx(35.0)  # 实达=档位 20+基线 15（叠加口径）
     assert att["residual_db"] == pytest.approx(0.0)
+    assert att["target_db"] == pytest.approx(35.0)  # B63/F1：KPI 行亦有请求值（20+15）
     assert att["fixed_atten_db"] == pytest.approx(15.0)  # R109：基线列随档回溯
     assert out["result"]["insufficient_count"] == 1
     with open(tmp_path / "events.jsonl", encoding="utf-8") as handle:
@@ -803,3 +807,4 @@ def test_r109_distance_baseline_overlay_pushes_step_unreachable(tmp_path):
     # 可达档 distance_step 事件的 attenuation 子对象同样带基线列（0 也带口径的 >0 支）
     steps = [e for e in events if e.get("type") == "distance_step"]
     assert steps[0]["attenuation"]["fixed_atten_db"] == pytest.approx(15.0)
+    assert steps[0]["attenuation"]["target_db"] == pytest.approx(35.0)  # B63/F1

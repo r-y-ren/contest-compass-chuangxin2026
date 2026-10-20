@@ -39,7 +39,11 @@
   achieved_db=名义实达衰减 dB、tx_gain_db=物理下发增益 dB——物理列=resolve_base_
   tx_gain()−实达衰减 的换算值（未标定换算，非实测功率），仅形态②事件与返回携带。
   R109 叠加口径下 target_db=叠加后请求值（档位值+基线），基线分量经 fixed_atten_db
-  列可回溯（档位值=target_db−fixed_atten_db）。
+  列可回溯（档位值=target_db−fixed_atten_db）。**返回组合同携 target_db**
+  （B63/F1：此前仅事件体有该列，execute_scenario 的 _ATTENUATION_KEYS 从返回取
+  target_db 恒 None——组合补列后距离档 KPI/事件 attenuation.target_db 有真值）。
+  调用方如需自己的名义档位（如 run_power_ladder 的 dBm 档位），须在 `**combo`
+  之后显式覆盖，勿被本列改写。
 - 不可达（plan 返回 None，含 +inf target）→AttenuationError（本文件定义）附可达域
   [0, 粗档顶值+细档实际顶值]；target/domain/cal_table 形状错→ValueError 透传（plan 抛出）。
 """
@@ -221,8 +225,8 @@ def set_channel_attenuation(
     ——叠加后的请求择档/下发/记账，achieved/residual/tx_gain 随叠加值变化是正确
     语义；事件与返回增列 fixed_atten_db=基线值，0 也带；键不在场零扰动）。
     返回 combo（coarse/coarse_db/fine_step_db/fine_actual_db/achieved_db/residual_db/
-    fine_from；形态②另增 tx_gain_db+coarse_semantics——R97 名义/物理双列；基线键
-    在场另增 fixed_atten_db）+ applied（+applied_via 或 reason）；tx_gain 下发路径
+    fine_from/target_db；形态②另增 tx_gain_db+coarse_semantics——R97 名义/物理双列；
+    基线键在场另增 fixed_atten_db）+ applied（+applied_via 或 reason）；tx_gain 下发路径
     applied 另有 'partial'（附 applied_detail='gain_floor'——B210 形态请求实达超
     基准，实际衰减=基准，实达组合如实改写）与 'unknown_gain'（sim 形态无
     get_tx_gain 无法判定地板，旧路径有意保留）两态。
@@ -305,6 +309,9 @@ def set_channel_attenuation(
 
     # ⑤ 返回 实达组合+applied（成功附 applied_via、地板附 applied_detail、未下发附 reason）
     result = dict(dispatched)
+    # B63/F1：组合同携请求值（事件体本就有 target_db；返回补列供 KPI/事件
+    # attenuation 子对象消费——此前从返回取 target_db 恒 None）。
+    result["target_db"] = float(request_db)
     result["applied"] = applied
     if applied_via is not None:
         result["applied_via"] = applied_via

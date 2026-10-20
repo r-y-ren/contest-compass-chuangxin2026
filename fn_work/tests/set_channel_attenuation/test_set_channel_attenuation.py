@@ -2,7 +2,8 @@
 越界拒绝附可达域、事件落盘严格 JSON、纯计算模式、标定口径注入、返回键集）。
 R97 记账增列（2026-10-17）：形态②返回/事件增 tx_gain_db+coarse_semantics、形态①事件体
 补 applied_via——本文件精确键集断言随语义更新（B51 同款在案先例）；事件体逐档对拍与
-sim 零变化反断言另见 test_attenuation_truthful.py。"""
+sim 零变化反断言另见 test_attenuation_truthful.py。B63/F1：返回组合补 target_db（请求值）
+——_COMBO_KEYS 随之含该键（事件体本就显式携 target_db，键集断言口径不变）。"""
 from __future__ import annotations
 
 import json
@@ -24,6 +25,7 @@ _COMBO_KEYS = {
     "achieved_db",
     "residual_db",
     "fine_from",
+    "target_db",  # B63/F1：返回组合同携请求值（事件体本就显式携 target_db）
 }
 
 
@@ -46,6 +48,7 @@ def test_channel_ladder_35db_dispatches_set_attenuation_and_logs_event(tmp_path)
     assert result["coarse"] == "in" and result["coarse_db"] == 30.0
     assert result["fine_step_db"] == 5.0 and result["achieved_db"] == 35.0
     assert result["residual_db"] == 0.0
+    assert result["target_db"] == 35.0  # B63/F1：返回组合同携请求值
     assert result["applied"] is True and result["applied_via"] == "set_attenuation"
     (event,) = _read_events(tmp_path)
     assert event["type"] == "attenuation" and event["target_db"] == 35.0

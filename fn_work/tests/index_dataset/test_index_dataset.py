@@ -5,7 +5,10 @@ import os
 
 import pytest
 
+import src.index_dataset.index_dataset as index_module
 from src.index_dataset.index_dataset import (
+    DEFAULT_INDEX_PATH,
+    DEFAULT_RUNS_ROOT,
     IndexConflictError,
     IndexEntryError,
     IndexFormatError,
@@ -347,3 +350,39 @@ def test_dataset_index_rebuild_scenario_yml_alias_and_result_priority(tmp_path):
     assert entries["20260110-090000"]["freq_mhz"] == 900.0
     assert entries["20260111-090000"]["style"] == "tone"  # result 有效值优先
     assert entries["20260111-090000"]["freq_mhz"] == 123.0
+
+
+def test_default_paths_are_cwd_relative_two_cwds(monkeypatch):
+    """R102②：DEFAULT_INDEX_PATH/DEFAULT_RUNS_ROOT 是 **cwd 相对**字符串——
+    仓库根解析为 fn_work/dataset/*，在 fn_work 内解析为 fn_work/fn_work/dataset/*
+    （双层路径坑）。行为不改，只钉现语义：函数缺省参数原样传入相对串，由
+    调用时 cwd 决定落点。
+
+    以 monkeypatch 替换 _load_entries 记录实参（零 I/O、零真实索引读写），
+    分别在仓库根与 fn_work 各调一次 index_dataset('list')。
+    """
+    repo_root = os.path.dirname(
+        os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    )
+    fn_work = os.path.join(repo_root, "fn_work")
+    assert os.path.isfile(os.path.join(fn_work, "pytest.ini"))  # 锚定自检
+    calls: list[tuple[str, str]] = []
+
+    def _record_load(index_path, runs_root):
+        calls.append((index_path, runs_root))
+        return []
+
+    monkeypatch.setattr(index_module, "_load_entries", _record_load)
+    for cwd, expected_root in (
+        (repo_root, fn_work),
+        (fn_work, os.path.join(fn_work, "fn_work")),
+    ):
+        monkeypatch.chdir(cwd)
+        calls.clear()
+        assert index_dataset("list") == {"entries": [], "total": 0}
+        index_path, runs_root = calls[0]
+        # 缺省参数=相对串原样（不由模块文件位置锚定）；cwd 改变解析结果。
+        assert index_path == DEFAULT_INDEX_PATH == os.path.join("fn_work", "dataset", "index.json")
+        assert runs_root == DEFAULT_RUNS_ROOT == os.path.join("fn_work", "dataset", "runs")
+        assert os.path.abspath(index_path) == os.path.join(expected_root, "dataset", "index.json")
+        assert os.path.abspath(runs_root) == os.path.join(expected_root, "dataset", "runs")

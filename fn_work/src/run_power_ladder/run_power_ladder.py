@@ -161,9 +161,11 @@ def run_power_ladder(
             combo = set_channel_attenuation(ctx, abs(rung["target_db"]))
             record: dict = {
                 "step": rung["step"],
-                "target_db": rung["target_db"],
                 "dwell_s": dwell,
                 **combo,
+                # B63/F1：combo 现携 target_db=衰减请求值（正 dB）；power_step 的
+                # target_db 口径仍是名义档位 dBm（负值档），显式覆盖保既有语义。
+                "target_db": rung["target_db"],
             }
             executed.append(record)
             if run_dir is not None:

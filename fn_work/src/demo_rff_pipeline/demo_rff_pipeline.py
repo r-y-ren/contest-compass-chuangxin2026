@@ -17,8 +17,10 @@ L0；调用方 mount_console_extensions）。
 - 产物清单：model（最近质心分类器——labels/参数量/train_meta 蒸馏）、
   evaluation（混淆矩阵/macro_f1/per_fold）、deployment（endpoint+
   model_meta+latency_note='simulated' 缺位申报）；
-- 数据不足拒跑（TrainError 原样上抛——R55 口径：查询零匹配/有效样本不足/
-  类别覆盖 <2/分组不可行，消息附数与阈值；端点层转 400 拒跑提示上屏不静默）。
+- 数据不足拒跑（TrainError 上抛——R55 口径：查询零匹配/有效样本不足/
+  类别覆盖 <2/分组不可行，消息附数与阈值；R115 起前两类冠分支标签
+  「查询零匹配拒跑」/「有效样本不足拒跑（min_samples 门槛）」，端点层转 400
+  拒跑提示上屏不静默）。
 """
 from src.run_rff_pipeline.run_rff_pipeline import TrainError, run_rff_pipeline
 
@@ -41,6 +43,11 @@ DEMO_K = 3
 
 #: 演示阶段序（进度条目顺序契约——页区渲染锚点）。
 RFF_STAGES = ("fetch", "features", "grouped_cv", "deploy")
+
+#: R115 拒跑文案分支标签：查询零匹配 vs 有效样本 < min_samples（两类来源
+#: 在 UI 上必须一眼可分；原上游 TrainError 已区分原文，演示层再冠明确标签）。
+_LABEL_ZERO_MATCH = "查询零匹配拒跑"
+_LABEL_INSUFFICIENT = "有效样本不足拒跑"
 
 #: 演示视图的诚实基注（smoke 小样本+时延缺位申报口径）。
 _SIM_NOTE = (
@@ -73,7 +80,9 @@ def demo_rff_pipeline(params: dict | None = None) -> dict:
         ValueError: params/query/hyperparams 形状错（含 run_rff_pipeline 透传的
             超参域错）。
         TrainError: 数据不足拒跑（查询零匹配/有效样本 <min_samples/类别覆盖
-            <2/评测分组不可行——原文附数与阈值上抛）。
+            <2/评测分组不可行——原文附数与阈值上抛）。R115：零匹配冠
+            「查询零匹配拒跑」、有效样本不足冠「有效样本不足拒跑（min_samples
+            门槛）」；其余 TrainError 原样上抛。
     """
     if params is None:
         params = {}
@@ -110,7 +119,16 @@ def demo_rff_pipeline(params: dict | None = None) -> dict:
                 )
             dataset_config[key] = params[key].strip()
 
-    outcome = run_rff_pipeline(dataset_config, hp)
+    try:
+        outcome = run_rff_pipeline(dataset_config, hp)
+    except TrainError as exc:
+        # R115：两条拒跑路径给不同标签（原文保留在标签之后，数/阈值不丢）。
+        message = str(exc)
+        if "查询匹配 0 条" in message:
+            raise TrainError(f"{_LABEL_ZERO_MATCH}：{message}") from exc
+        if "有效样本" in message and "min_samples" in message:
+            raise TrainError(f"{_LABEL_INSUFFICIENT}（min_samples 门槛）：{message}") from exc
+        raise
     n_samples = int(outcome["n_samples"])
     skipped = int(outcome["skipped"])
     evaluation = outcome["evaluation"]

@@ -529,3 +529,36 @@ def test_b42_redo_html_comment_tier_spoof_ignored(tmp_path):
     r = check_demo_manual(manual_p, readme_p, _EXPECTED)
     assert r["tier_regression"] == [], "HTML 注释档词必须剥离（不触发防回潮）"
     assert r["ok"] is True
+
+
+def test_demo_manual_r112_r115_anchors_present():
+    """R112/R113/R115 文档口径锚（防回潮）：逐处修改必须在真实手册里可 grep。
+
+    R112：第 8 章报告选择过滤占位 + mtime；第 2 章 B210 77–78s/sim 2–7s；
+    第 5 章显式 --backend sim；第 13 章 auto 决策行观察口径；第 17 章 rounds=2
+    仍可能回退；第 9 章 register 动态取场景副本。R113：裸模型 note。R115：RFF
+    两分支拒跑文案。第 26 章 R101 口径保留。
+    """
+    if not REAL_MANUAL.is_file():
+        pytest.skip("docs/功能演示手册.md 尚未交付")
+    text = REAL_MANUAL.read_text(encoding="utf-8")
+    # 第 8 章：只选已生成正文的报告 + mtime；占位报告（无 ## 运行概要）跳过。
+    assert "'## 运行概要' in open(f, encoding='utf-8').read()" in text
+    assert "key=os.path.getmtime" in text
+    # 第 2 章：双后端耗时与真机谱可辨性限界。
+    assert "B210 真机每轮 77–78 秒" in text and "sim 每轮约 2–7 秒" in text
+    assert "真机谱可辨性限界" in text
+    # 第 5 章：auto 开真机、要 sim 必须显式。
+    assert "要纯模拟必须显式 --backend sim" in text
+    # 第 13 章：B210 在位无降级决策行（M12）。
+    assert "probe_hit" in text and "没有" in text and "降级 sim" in text
+    # 第 17 章：rounds=2 仍可能回退（M9）。
+    assert "rounds=2" in text and "仍可能" in text and "fallback_used=True" in text
+    # 第 9 章：register 示例动态取场景副本（M10），不再写死示例值。
+    assert "sc['style']" in text and "sc['freq_hz']" in text
+    assert "'style': 'sweep', 'freq_mhz': 2450.0, 'date': '20261015'" not in text
+    # 第 10 章裸模型 note（R113）与第 18 章 RFF 两分支（R115）。
+    assert "无模板数据（裸模型缺 weights/class_mean_spectra）" in text
+    assert "查询零匹配拒跑" in text and "有效样本不足拒跑" in text
+    # 第 26 章 R101 口径保留（B62 已改，R112④ 只核对不再改）。
+    assert "leakage/compensation 两件仅状态读取" in text

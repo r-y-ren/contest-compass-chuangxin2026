@@ -349,8 +349,10 @@ def _predict_one(
     weights 为非空 dict 但 class_mean_spectra 不合规（缺键/非 dict/空 dict）
     → 同口径回退规则路+note '模板路缺合规 class_mean_spectra，回退规则路'
     （B47 双审 I-2：原静默走规则路，现如实标注）。裸模型（weights 缺/None/
-    非 dict/空 dict——无模板承诺）→ 规则路 _classify_dummy 无 note（现状不变）。
-    model_version 恒 kind-sha256(weights)（有模板自然带指纹）；结果行结构不变。
+    非 dict/空 dict——无模板数据）→ 规则路 _classify_dummy 且 features 附
+    'note': '无模板数据（裸模型缺 weights/class_mean_spectra），回退规则路'
+    （R113：与模板缺失同口径，不静默冒充模板路）。model_version 恒
+    kind-sha256(weights)（有模板自然带指纹）；结果行结构不变。
     """
     if model_err is not None:  # ①② 模型缺失/不可读/缺 kind —— 最高优先级不阻塞
         return dict(model_err)
@@ -384,7 +386,7 @@ def _predict_one(
     # 模板路（门控感知骨架与 _classify_dummy 规则路同型）；weights 为非空 dict
     # 但 class_mean_spectra 不合规（缺键/非 dict/空 dict——B47 双审 I-2：原静默
     # 走规则路，现归回退路径带 note，与 ValueError 回退同口径）；裸模型
-    # （weights 缺/None/非 dict/空 dict——无模板承诺）规则路无 note 现状不变。
+    # （weights 缺/None/非 dict/空 dict——无模板数据）规则路补 note（R113）。
     weights = loaded.get("weights")
     templates = weights.get("class_mean_spectra") if isinstance(weights, dict) else None
     if isinstance(templates, dict) and templates:
@@ -444,7 +446,10 @@ def _predict_one(
         label, confidence, features = _classify_dummy(iq, spec_res)
         features["note"] = "模板路缺合规 class_mean_spectra，回退规则路"
     else:
-        label, confidence, features = _classify_dummy(iq, spec_res)  # 规则路（现状不变）
+        # R113：裸模型（无 weights/无 class_mean_spectra）走规则路——附 note，
+        # 与模板缺失同口径，不静默冒充模板路。
+        label, confidence, features = _classify_dummy(iq, spec_res)
+        features["note"] = "无模板数据（裸模型缺 weights/class_mean_spectra），回退规则路"
     return {
         "status": "ok",
         "recognized": True,
@@ -525,7 +530,9 @@ def predict_style(iq_source, model=None, nfft: int = 256) -> dict | list[dict]:
           '模板路形状异常回退规则路: …'（不新增错误类型）；weights 为非空
           dict 但 class_mean_spectra 不合规（缺键/非 dict/空 dict）→ 同口径
           回退规则路+note '模板路缺合规 class_mean_spectra，回退规则路'
-          （B47 双审 I-2）。
+          （B47 双审 I-2）；裸模型（无 weights/无 class_mean_spectra）→
+          规则路+note '无模板数据（裸模型缺 weights/class_mean_spectra），
+          回退规则路'（R113：与模板缺失同口径，不静默冒充模板路）。
         · 零能量退化段（谱全平坦且总能量<1e-12，如全零 IQ，双路同钳）：
           confidence 钳 ≤0.1 且 features 追加 'degenerate': 'zero_energy'
           （B14 低#4，不冒充高置信分类）。

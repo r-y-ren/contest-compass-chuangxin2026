@@ -176,13 +176,14 @@ def test_train_classifier_insufficient_samples_below_default_20(tmp_path):
 
 
 def test_train_classifier_zero_matched_rejected_with_count(tmp_path):
-    """①b 查询零匹配（未知样式）→ TrainError「样本不足」附 matched 0。"""
+    """①b 查询零匹配（未知样式）→ TrainError 完整原文「样本不足拒训：查询匹配 0 条」
+    （R102：改文案即红——原先仅断含 "0"）。"""
     index_path, _ = _dataset(tmp_path, per_class=12)
     with pytest.raises(TrainError) as excinfo:
         train_classifier(
             {"style": "no_such_style"}, hyperparams=_hp(tmp_path, index_path), where="local"
         )
-    assert "0" in str(excinfo.value)
+    assert "样本不足拒训：查询匹配 0 条" in str(excinfo.value)
 
 
 def test_train_classifier_all_segments_skipped_rejected(tmp_path):

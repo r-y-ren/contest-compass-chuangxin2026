@@ -16,7 +16,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from src.localize_console_assets.mount_console_extensions import VENDOR_VUE_PATH
-from src.serve_console.serve_console import ConsoleError, serve_console
+from src.serve_console.serve_console import ConsoleError, _port_in_use, serve_console
 
 try:  # TestClient 同源依赖 fastapi+httpx——任一缺失即整族 skip
     from fastapi.testclient import TestClient
@@ -50,6 +50,44 @@ def _free_port() -> int:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
         probe.bind(("127.0.0.1", 0))
         return probe.getsockname()[1]
+
+
+def _bind_ok(port: int, *, reuse: bool) -> bool:
+    """裸 bind 探测（测试侧自足，不复用被测函数）。"""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        if reuse:
+            probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            probe.bind(("127.0.0.1", port))
+        except OSError:
+            return False
+    return True
+
+
+def _time_wait_port() -> tuple[int, list[socket.socket]]:
+    """造一个真实 TIME_WAIT 端口：监听→接入→服务端先关（主动关闭方）→
+    等内核进入「无监听但无 SO_REUSEADDR 绑不上」的残留态。
+
+    返回 (port, 待清理 socket 列表)；socket 关闭只关本进程句柄，内核 TIME_WAIT
+    残留由测试期决定（不依赖跨进程）。
+    """
+    srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    srv.bind(("127.0.0.1", 0))
+    port = srv.getsockname()[1]
+    srv.listen(1)
+    client = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    client.connect(("127.0.0.1", port))
+    accepted, _ = srv.accept()
+    accepted.close()  # 服务端侧先关=主动关闭方
+    srv.close()
+    client.close()
+    deadline = time.monotonic() + 3.0
+    while time.monotonic() < deadline:
+        if not _bind_ok(port, reuse=False) and _bind_ok(port, reuse=True):
+            return port, [srv, client, accepted]
+        time.sleep(0.02)
+    pytest.fail(f"3s 内未进入 TIME_WAIT 残留态（port={port}）")
 
 
 # ---- dry_run：装配不出网 ----
@@ -431,8 +469,46 @@ def test_console_api_port_in_use_raises_console_error(tmp_path):
         with pytest.raises(ConsoleError) as ei:
             serve_console(cfg)
         assert str(cfg["port"]) in str(ei.value)
+        assert "已被占用" in str(ei.value)  # R114：活动监听仍按占用拒绝
     finally:
         blocker.close()
+
+
+def test_console_api_port_probe_three_states():
+    """R114 三态直测：free=(False,'free')；活动监听=(True,'occupied')。"""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        probe.bind(("127.0.0.1", 0))
+        free_port = probe.getsockname()[1]
+    assert _port_in_use("127.0.0.1", free_port) == (False, "free")
+
+    blocker = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    blocker.bind(("127.0.0.1", 0))
+    blocker.listen(1)
+    try:
+        assert _port_in_use("127.0.0.1", blocker.getsockname()[1]) == (True, "occupied")
+    finally:
+        blocker.close()
+
+
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="TIME_WAIT 语义按 Linux 验证")
+@needs_fastapi
+def test_console_api_time_wait_gives_wait_hint_not_occupied(tmp_path):
+    """R114：真实 socket 释放后立即重试——TIME_WAIT 不误报占用，给「等待数秒/
+    换端口」提示；活动监听路径仍拒绝（上一用例）。"""
+    port, sockets = _time_wait_port()
+    try:
+        occupied, state = _port_in_use("127.0.0.1", port)
+        assert occupied is False and state == "time_wait"
+        cfg = _base_config(tmp_path)
+        cfg["port"] = port
+        with pytest.raises(ConsoleError) as ei:
+            serve_console(cfg)
+        msg = str(ei.value)
+        assert "TIME_WAIT" in msg and "等待数秒" in msg
+        assert "已被占用" not in msg  # 区分于活动占用文案
+    finally:
+        for sock in sockets:
+            sock.close()
 
 
 @needs_fastapi

@@ -145,21 +145,29 @@ def test_rff_view_params_shape_errors(tmp_path):
 
 
 def test_rff_view_insufficient_data_refused(tmp_path):
-    """④ 数据不足拒跑：空索引（查询零匹配）→TrainError 原文上抛（附数与
-    提示——不静默不虚构）。"""
+    """④ 空索引（查询零匹配）→R115 分支文案「查询零匹配拒跑」+上游原文
+    「数据不足拒训：查询匹配 0 条」（不静默不虚构）。"""
     runs_root = tmp_path / "empty_root"
     runs_root.mkdir()
-    with pytest.raises(TrainError, match="数据不足拒训"):
+    with pytest.raises(TrainError) as excinfo:
         demo_rff_pipeline(
             {"index_path": str(tmp_path / "empty-index.json"), "runs_root": str(runs_root)}
         )
+    message = str(excinfo.value)
+    assert "查询零匹配拒跑" in message
+    assert "数据不足拒训：查询匹配 0 条" in message
+    assert "min_samples" not in message  # 不得串到样本不足分支文案
 
 
 def test_rff_view_min_samples_refused(tmp_path):
-    """⑤ 有效样本不足拒跑：min_samples 抬到样本量之上→TrainError 附阈值。"""
+    """⑤ 有匹配但有效样本 < min_samples→R115 分支文案「有效样本不足拒跑
+    （min_samples 门槛）」+上游原文附阈值（与零匹配文案互斥）。"""
     paths = _build_dataset(tmp_path, per_class=2)  # 4 样本
-    with pytest.raises(TrainError, match="min_samples=99"):
+    with pytest.raises(TrainError) as excinfo:
         demo_rff_pipeline({**paths, "hyperparams": {"min_samples": 99}})
+    message = str(excinfo.value)
+    assert "有效样本不足拒跑" in message and "min_samples=99" in message
+    assert "查询匹配 0 条" not in message  # 不得串到零匹配分支文案
 
 
 # ---- 端点合约：POST /api/demo/rff ----

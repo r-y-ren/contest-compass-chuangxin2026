@@ -303,15 +303,49 @@ def _validate_config(config: dict) -> "tuple[int, str, bool]":
     return port, host, dry_run
 
 
-def _port_in_use(host: str, port: int) -> bool:
-    """探测 (host, port) 是否已被占用（探测 bind 失败即占用；SO_REUSEADDR 不影响
-    与活动监听的冲突判定，只放宽 TIME_WAIT 复用）。"""
+_PORT_FREE = "free"  # 可直接 bind（无监听也无残留连接）
+_PORT_TIME_WAIT = "time_wait"  # 无活动监听，仅 TIME_WAIT 残留（SO_REUSEADDR 可绑）
+_PORT_OCCUPIED = "occupied"  # 活动监听占用（SO_REUSEADDR 也绑不上）
+
+
+def _probe_bind(host: str, port: int, *, reuse: bool) -> bool:
+    """单次 bind 探测：True=成功（端口可绑定），False=被占。
+
+    reuse=True 时置 SO_REUSEADDR——Linux 上它只放宽 TIME_WAIT 复用，活动监听
+    仍冲突，因此两探组合可区分「刚释放」与「仍被占用」。
+    """
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        if reuse:
+            probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
             probe.bind((host, port))
         except OSError:
-            return True
-    return False
+            return False
+    return True
+
+
+def _port_status(host: str, port: int) -> str:
+    """端口三态：free / time_wait / occupied（R114 两探判据）。
+
+    先按上游缺省 bind（无 SO_REUSEADDR）——成功即 free；失败再按 SO_REUSEADDR
+    探测——成功=仅 TIME_WAIT 残留（无活动监听），仍失败=活动占用。
+    """
+    if _probe_bind(host, port, reuse=False):
+        return _PORT_FREE
+    if _probe_bind(host, port, reuse=True):
+        return _PORT_TIME_WAIT
+    return _PORT_OCCUPIED
+
+
+def _port_in_use(host: str, port: int) -> tuple[bool, str]:
+    """探测 (host, port) 占用态：返回 (是否活动占用, 三态字符串)。
+
+    TIME_WAIT（刚退出进程的残留连接）不属「仍被占用」——bool 为 False 且
+    state='time_wait'，调用方据此给「等待数秒/换端口」提示；活动监听
+    (True, 'occupied') 拒绝；'free' 可启动（R114）。
+    """
+    state = _port_status(host, port)
+    return state == _PORT_OCCUPIED, state
 
 
 def serve_console(config: dict) -> dict:
@@ -334,8 +368,8 @@ def serve_console(config: dict) -> dict:
 
     Raises:
         ValueError: config 形状错（非 dict/键类型不符/端口越界）。
-        ConsoleError: scenario_dir 创建失败 / 端口被占用 / uvicorn 运行库缺失
-            （消息含 pip 提示）。
+        ConsoleError: scenario_dir 创建失败 / 端口被占用（活动监听拒绝；TIME_WAIT
+            给「等待数秒或换端口」提示）/ uvicorn 运行库缺失（消息含 pip 提示）。
         AppError: deps 装配失败或 fastapi 缺库（create_console_app 原样透传）。
     """
     port, host, dry_run = _validate_config(config)
@@ -534,7 +568,15 @@ def serve_console(config: dict) -> dict:
     if dry_run:  # 测试路径：不起服务不检端口，app 交由 TestClient 直接驱动
         return {"app": app, "launched": False, "port": port, "host": host}
 
-    if _port_in_use(host, port):
+    occupied, port_state = _port_in_use(host, port)
+    if port_state == _PORT_TIME_WAIT:
+        # R114：刚退出（Ctrl+C）的进程留下 TIME_WAIT 残留——不是「仍被占用」，
+        # 给明确等待/换端口提示，不再误报占用。
+        raise ConsoleError(
+            f"端口 {host}:{port} 处于 TIME_WAIT（进程刚退出，端口尚未完全释放）："
+            f"等待数秒后重试，或换 config['port']"
+        )
+    if occupied:
         raise ConsoleError(
             f"端口已被占用: {host}:{port}（换 config['port'] 或先释放占用进程）"
         )

@@ -170,10 +170,13 @@ def test_infer_service_confidence_within_unit_range():
 
 
 def test_infer_service_features_key_set_and_range():
-    """⑩ features 键集恰 {centroid_hz, bandwidth_3db}，相对量纲均在 [0,1]。"""
+    """⑩ features 键集={centroid_hz, bandwidth_3db}+裸模型 note（R113），
+    两个相对量纲值均在 [0,1]。"""
     result = predict_style(_tone_iq(), model=_dummy_model())
-    assert set(result["features"]) == {"centroid_hz", "bandwidth_3db"}
-    for value in result["features"].values():
+    assert set(result["features"]) == {"centroid_hz", "bandwidth_3db", "note"}
+    assert "无模板数据" in result["features"]["note"]
+    for key in ("centroid_hz", "bandwidth_3db"):
+        value = result["features"][key]
         assert isinstance(value, float)
         assert 0.0 <= value <= 1.0
 
@@ -772,12 +775,12 @@ def test_classify_dummy_two_layer_gating_still_pulse():
 
 def test_classify_dummy_continuous_tone_no_gated_keys_regression():
     """④ 连续 tone 回归锚：连续 IQ（duty_on=1.0 ≥0.9 连续判据）→ tone 且
-    features 键集恰 {centroid_hz, bandwidth_3db}（连续路零扩键——门控感知
-    不污染连续合成信号，与既有键集合断言口径互为镜像）。"""
+    features 无门控三键（连续路零扩键——门控感知不污染连续合成信号）；
+    R113 起裸模型恒带 note（无模板数据），键集={两基础键, note}。"""
     result = predict_style(_tone_iq(), model=_dummy_model())
     assert result["status"] == "ok"
     assert result["label"] == "tone"
-    assert set(result["features"]) == {"centroid_hz", "bandwidth_3db"}
+    assert set(result["features"]) == {"centroid_hz", "bandwidth_3db", "note"}
 
 
 def test_classify_dummy_short_pulse_train_still_pulse_with_gated_keys():
@@ -916,15 +919,33 @@ def test_predict_one_template_dimension_mismatch_falls_back_to_rule_path():
 
 
 def test_predict_one_bare_model_rule_path_regression_no_template_keys():
-    """④ 无 weights 模型走规则路回归锚：裸 cnn_dummy → 结果与改造前一致（连续
-    tone→tone、model_version 'cnn_dummy-dummy'、features 无模板路键——分流
-    不污染规则路）。"""
+    """④ 无 weights 模型走规则路回归锚：裸 cnn_dummy → 连续 tone→tone、
+    model_version 'cnn_dummy-dummy'、features 无模板路键且**有裸模型 note**
+    （R113：不静默冒充模板路；与模板缺失同口径）。"""
     result = predict_style(_tone_iq(), model=_dummy_model())
     assert result["status"] == "ok"
     assert result["label"] == "tone"
     assert result["model_version"] == "cnn_dummy-dummy"
     assert "template_path" not in result["features"]
     assert "confidence_note" not in result["features"]
+    assert "无模板数据" in result["features"]["note"]
+    assert "回退规则路" in result["features"]["note"]
+
+
+def test_predict_one_bare_model_empty_weights_also_gets_note():
+    """R113 边界：weights 为空 dict 的裸模型同样走规则路并带 note（无模板数据）；
+    带模板模型（class_mean_spectra 非空）无该 note。"""
+    bare_empty = predict_style(
+        _tone_iq(), model={"kind": "cnn_dummy", "labels": list(_LABELS), "weights": {}}
+    )
+    assert bare_empty["status"] == "ok" and "无模板数据" in bare_empty["features"]["note"]
+    templated = predict_style(
+        _tone_iq(),
+        model=_template_model(_seven_class_templates(_TEMPLATE_NBINS)),
+        nfft=_TEMPLATE_NFFT,
+    )
+    assert "note" not in templated["features"]  # 模板路正常：无回退 note
+    assert templated["features"]["template_path"] is True
 
 
 def test_predict_one_two_layer_gating_template_scope_full_segment_not_tone():
@@ -1180,8 +1201,8 @@ def test_predict_one_weights_dict_missing_class_mean_spectra_note_fallback():
     """I-2 形态一（缺键）：weights 为非空 dict 但缺 class_mean_spectra 键 →
     回退规则路+features 附 note（'模板路缺合规 class_mean_spectra，回退规则路'
     ——原静默走规则路，双审处置后与 ValueError 回退同口径）；label 与裸模型
-    规则路判定一致；对照锚：裸模型（无 weights）规则路**无** note（无模板
-    承诺——现状语义不变）。"""
+    规则路判定一致；对照锚：裸模型（无 weights）规则路带**另一条** note
+    （R113：'无模板数据…'，与模板缺失同口径，非静默）。"""
     model = {
         "kind": "cnn_dummy",
         "labels": list(_LABELS),
@@ -1195,7 +1216,7 @@ def test_predict_one_weights_dict_missing_class_mean_spectra_note_fallback():
     assert "模板路缺合规 class_mean_spectra" in result["features"]["note"]
     assert "回退规则路" in result["features"]["note"]
     assert "template_path" not in result["features"]
-    assert "note" not in rule["features"]  # 裸模型无 note（现状语义锚）
+    assert "无模板数据" in rule["features"]["note"]  # R113：裸模型也有 note（非静默）
 
 
 @pytest.mark.parametrize(

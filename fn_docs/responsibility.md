@@ -926,7 +926,7 @@
 （R30：七分类训练——谱图 CNN、remote-compute 派发/本地降级、样本不足拒训、Dry-run。）
 
 - **train_classifier** [L0|新增]
-  - 职责：训练入口：query_dataset 取数→make_spectrogram 出特征→样本量检查（不足拒训）→dispatch_remote_training 派发远程 GPU（显式参数才本地 CPU 降级）→回收模型文件+训练日志（指标入 metrics 记录，禁止预写）。
+  - 职责：训练入口：index_dataset('query') 取数→make_spectrogram 出特征→样本量检查（不足拒训）→dispatch_remote_training 派发远程 GPU（显式参数才本地 CPU 降级）→回收模型文件+训练日志（指标入 metrics 记录，禁止预写）。
   - 签名意图：输入: 数据查询条件+训练超参+执行地（remote/local）/ 输出: 模型文件+训练报告 / 错误: 样本不足→TrainError；远程不可达且未显式降级→TrainError。
   - 调用方：run_demo（训练场景）；CLI 入口
   - tested 策略：自有单测（小样本 sanity+拒训）；远程 Dry-run
