@@ -3,8 +3,7 @@
 
 | 批次 | 函数/任务清单 | 验收点 | 注 |
 |---|---|---|---|
-| ▶ B56 | R107 模型目录：resolve_models_dir, launch_classifier_training, list_model_files, infer_style_entry, view_cv_evaluation, build_report | 训练→列表→评测→报告同目录；两 cwd 一致 | shared 先建；B54 已关批（history 10-20 行）；10-20 实施验收全绿（086e6ab）：训练不传 out_path 产物落全局 fn_work/models、列表可见、评测默认 model_exists、报告无 run_dir/models 时全局回退不标无模型、infer run 自带→全局回落、两 cwd 解析同值——定向 262+全量 3991 passed/6 skipped（基线 3980/7，+11 用例）；train_classifier CLI 自身缺省归 B63（requirements R107 实施注记） |
-| B57 | R108+R109 衰减与距离：execute_scenario, _run_distance, simulate_link_degradation, run_demo, _apply_fixed_attenuation_baseline, set_channel_attenuation, _dispatch_backend, validate_scenario_schema | 1/3/7 档样本>0+PER 随距离；atten_db 0–50 叠加；未触碰功率不覆盖 | 8 函数上限满 |
+| ▶ B57 | R108+R109 衰减与距离：execute_scenario, _run_distance, simulate_link_degradation, run_demo, _apply_fixed_attenuation_baseline, set_channel_attenuation, _dispatch_backend, validate_scenario_schema | 1/3/7 档样本>0+PER 随距离；atten_db 0–50 叠加；未触碰功率不覆盖 | 8 函数上限满；B56 已关批（history 10-20 行） |
 | B58 | R103 编辑器：read_scenario, guard_scenario_update, edit_scenario_ui(+JS _load_scenario_into_editor) | 多频段目标表单保存被阻；单频段编辑保字段；PUT 丢键 400 | 含 JS 叶子 |
 | B59 | R104 总览：build_overview_area, _render_backend_block, _render_clock_block, _render_ledger_block, _render_recent_runs_block, get_status_backend, get_status_clock | 四块非空且数字一致；无设备 unavailable | 7 函数 |
 | B60 | R110+R111 控制台数据：render_console_pages(+JS _refresh_scenario_cards), browse_dataset_library, _filter_replayable_cards, _mark_legacy_recording | 新建后运行页出现；数据页只列可回放+计数 | 含 JS 叶子 |
@@ -141,3 +140,4 @@
 | 10-20 | B54 二轮对抗修复（N-01/N-02/N-08 Critical+N-03/N-04/N-07/SELF-1 Important） | 抽取/数据 token 同源归一（NFKC/去 Cf/减号同形/符号后空白/千分位）→ 零宽数字/全角负号/空格负号/千分位不漏抽不丢符号；HTML 原始块/块级 HTML/fence 长度与信息串纳入不可见结构；易名 plain/拆行表头结构检测；result.json traceability 剔除（失败值不自证）；events 不可读/BOM/N-11 build_report 异常；N-05 单位不绑定/N-06 跨文件同值复用登记已知限界。定向 221 绿+run_demo 109；N-01/N-02/N-03（含拆行）/N-04/N-07/N-08 全转红，N-05/N-06 按设计 pass |
 | 10-20 | B54 三轮对抗修复（C3-01~05 Critical+S-01~S-08） | 可见文本归一（HTML 实体/标签/Markdown/列表符号/多组千分位/不可见填充）+ 数值严格比较（17 位科学计数）；HTML 容器到闭合标签/EOF；结构标记简繁日同形+2–3 行窗口；traceability 递归剔除；events 坏行/非法 UTF-8；节尾空行/≤3 空格标题；build_report 异常。定向 221 绿+run_demo 109；C3/S 复现全转红；N-05/N-06 已知限界 |
 | 10-20 | B54 四轮对抗修复+收敛关批（用户裁决「收敛关批，转 B56」） | C4-1~8/T-01~04 全修（ASCII 可见归一/跨行跨列值-单位/嵌套列表/分数与罗马数字/尖括号数值/HTML 顺序栈+注释脚本假闭合/原始 HTML 整体 unverifiable/数据 token 原文直扫/同义结构标记+全局兜底/实体转义算符）；四份攻击脚本零 pass；定向 246 绿；长尾异形登记已知限界（同 N-05/N-06）；B54 关批 | 四轮证实解析长尾不可穷尽，真实威胁自 B″ 首轮未复发 |
+| 10-20 | B56 门双审 PASS+收口 | 三轴 0C/0I/3M（M-1 shared 真锚仅 mkdir 可接受/M-2 build_report 急切求值→已修惰性/M-3 docstring→已修）；对抗 0C/0I/3M（AT-1c repo_root 相对 str 文档化边界/AT-2a out_path 显式路径遍历=**存量问题转 R-登记（随 B63 train_classifier 批处置）**/AT-2c 只读 checkout 列表 PermissionError 部署边沿）；「定向 262」经三轴复现（tests/shared 全目录 147+14+15+17+69）；M-2/M-3 修复后 build_report 69 绿；B56 关批转 B57 | 双审 0 Critical；M-2/M-3 当批清掉，AT-2a 登记不在本批扩面 |

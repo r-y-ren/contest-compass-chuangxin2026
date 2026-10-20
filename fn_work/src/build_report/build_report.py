@@ -16,8 +16,8 @@
   events 的 failure_level 事件重建期望节并逐字比对；
 - ④ 样式识别：先查 run_dir/models/style_classifier.json，缺失再查全局
   fn_work/models/style_classifier.json（R107 回退——shared resolve_models_dir
-  仓库根锚定；旧 run 无自带模型时用全局模型）；两处都在位才载入 predict_style
-  （都不在→段标「未识别（无模型）」，R32 口径不阻塞；IQ 取 result
+  仓库根锚定；旧 run 无自带模型时用全局模型）；任一在位即载入 predict_style
+  （两处皆无→段标「未识别（无模型）」，R32 口径不阻塞；IQ 取 result
   ['iq_source']，缺则 recordings/ 首个 .sigmf-meta，再缺→no_iq 如实标注）；
 - ⑤ EMC 段：result 含 'emc' 键才嵌入，经 render_emc_flow_section 按段内
   'flow' 标签三流程分节（conduction 传导摸底/radiation 辐射摸底/sweep 步进
@@ -306,14 +306,20 @@ def _failure_md(failure_levels: list, missing: list[str]) -> str:
 
 
 def _style_md(result: dict, run_dir: str, missing: list[str]) -> str:
-    """样式识别段：run 自带模型优先，缺失回退全局 fn_work/models（R107）；
-    两处皆无→「未识别（无模型）」缺项口径不虚构；结果行如实。"""
-    candidates = (
-        os.path.join(run_dir, _MODEL_RELPATH),  # run 自带模型仍优先
-        os.path.join(str(resolve_models_dir()), "style_classifier.json"),  # 全局回退
+    """样式识别段：任一在位即载入 predict_style（run 自带优先→全局回退，
+    R107）；两处皆无→「未识别（无模型）」缺项口径不虚构；结果行如实。"""
+    model_path = os.path.isfile(os.path.join(run_dir, _MODEL_RELPATH)) and os.path.join(
+        run_dir, _MODEL_RELPATH
     )
-    model_path = next((path for path in candidates if os.path.isfile(path)), None)
-    has_model = model_path is not None
+    if not model_path:
+        # 惰性回退：run 自带模型未中才解析全局目录（resolve_models_dir 含
+        # mkdir 副作用——报告只读场景不应对真全局目录无谓建目录）。
+        global_path = os.path.join(
+            str(resolve_models_dir()), "style_classifier.json"
+        )
+        if os.path.isfile(global_path):
+            model_path = global_path
+    has_model = bool(model_path)
     if not has_model:
         missing.append(f"{_MODEL_RELPATH}（样式识别模型不存在——识别段未识别）")
 
