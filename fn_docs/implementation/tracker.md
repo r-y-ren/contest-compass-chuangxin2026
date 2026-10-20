@@ -2221,7 +2221,7 @@ print('WIRED_OK_仓内形态_conflicts7_prewarm3键无refused')" && echo 双口�
 ## B62 批间门
 - [x] B62 · 评审三轴 — 证据: 三轴 PASS 0C/1I/4M——I（README 超前宣称）已改；M（mutation 覆盖/CalibrationWarn/user-guide 限制 13/responsibility 异常措辞）修或登记；R99 生产键集门禁补强 18/19/19/16/16/16；全量复核绿 (10-20)
 - [x] B62 · 对抗审查 — 证据: 对抗 2C/4I/6M 全处置——C1/C2 TX 启动后中断不停止→起线程失败置停旗+join、全窗 try/finally+stop_transmit_safely；I1 耦合符号改 off−on、I2 生产键集含 fixed_atten_db、I3 锚定测试、I4 RX 增益 configure_report 回读；M1 原子写/M3 溢出校验/M6 README 已修；全量绿 (10-20)
-- [ ] B62 · 用户裁决 — 待用户现场跑 R100 自漏标定：`cd fn_work && PYTHONPATH=. .venv/bin/python -m src.run_leakage_calibration --band 2400 2420 --sample-rate 40000000 --dwell 1.0 --rx-gain-db 30 --setup-note "屏蔽盒；天线位置/间距按现场填写"`；跑后回报 rc/status/points/leakage.json
+- [x] B62 · 用户裁决 — 证据: 用户 2026-10-20 现场执行 `python -m src.run_leakage_calibration --band 2400 2420 --sample-rate 40000000 --dwell 1.0 --rx-gain-db 30` → status=ok/points=513/表 43802 字节；看板 leakage present=true/entry_count=513/placeholder=false；R100 验收②达成，B62 关批转 B63
 
 ## B63 — R102+R112–R115 测试/文档/小项
 ### train_classifier
