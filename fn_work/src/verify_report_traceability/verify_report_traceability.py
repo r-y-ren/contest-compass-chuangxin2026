@@ -38,6 +38,7 @@ n_contextual/mismatches/passed/status。
 from __future__ import annotations
 
 import json
+import html
 import math
 import os
 import re
@@ -49,7 +50,9 @@ from src.shared.render_failure_section import (
 )
 from src.verify_report_traceability.extract_report_numbers import (
     CONTEXT_MAX_CHARS,
+    contains_thousands_number,
     extract_report_numbers,
+    normalize_number_text,
 )
 
 __all__ = ["verify_report_traceability"]
@@ -131,6 +134,11 @@ def _candidate_strings(value: float) -> list[str]:
     candidates = [str(value)]
     if value.is_integer():
         candidates.append(str(int(value)))
+    if value > 0:
+        # 数据原文可能带显式正号（"+7.0"）而报告按无符号写（"7.0"）——等值。
+        candidates.append(f"+{value}")
+        if value.is_integer():
+            candidates.append(f"+{int(value)}")
     candidates.extend(_sci_forms(value))
     seen: set[str] = set()
     ordered: list[str] = []
@@ -141,23 +149,38 @@ def _candidate_strings(value: float) -> list[str]:
     return ordered
 
 
+def _tokens_in_text(text: str) -> frozenset[str]:
+    """单段文本 → 数字 token 集合（词界口径见 :func:`_number_tokens`）。"""
+    tokens: set[str] = set()
+    length = len(text)
+    for match in _BLOB_NUMBER_RE.finditer(text):
+        start, end = match.span()
+        if start > 0 and text[start - 1] in _PRECEDING_BLOCK:
+            continue
+        if end < length and text[end] in _FOLLOWING_BLOCK:
+            continue
+        tokens.add(match.group())
+    return frozenset(tokens)
+
+
 def _number_tokens(blob: str) -> frozenset[str]:
     """数据原文 → 数字 token 集合（普通回查词界：前后不得紧贴数字/点/符号）。
 
-    预先 token 化避免逐个报告数字对整份数据文件跑正则（存量报告 monitor.csv
-    有数千频点）。签名扫描 ``[-−+]?数字[.数字][eE指数]``，前缀为数字/点/正负号
-    或后缀为数字/点/指数标记的命中丢弃（'5.0' 不命中 '-5.0'、'2.4' 不命中
-    '2.4e9'）。
+    纯 ASCII 且无「符号+空白」/无千分位数字的 blob 直接整段扫描（monitor.csv
+    百万行快路径）；否则逐行做可见形态归一（NFKC/去 Cf/减号同形）后再扫描
+    ——与报告侧 :func:`extract_report_numbers` 同源。签名扫描
+    ``[-−+]?数字[.数字][eE指数]``；前缀为数字/点/正负号或后缀为数字/点/指数
+    标记的命中丢弃（'5.0' 不命中 '-5.0'、'2.4' 不命中 '2.4e9'）。
     """
+    if (
+        blob.isascii()
+        and "- " not in blob
+        and not contains_thousands_number(blob)
+    ):
+        return _tokens_in_text(blob)
     tokens: set[str] = set()
-    length = len(blob)
-    for match in _BLOB_NUMBER_RE.finditer(blob):
-        start, end = match.span()
-        if start > 0 and blob[start - 1] in _PRECEDING_BLOCK:
-            continue
-        if end < length and blob[end] in _FOLLOWING_BLOCK:
-            continue
-        tokens.add(match.group())
+    for line in blob.split("\n"):
+        tokens |= _tokens_in_text(normalize_number_text(line))
     return frozenset(tokens)
 
 
@@ -175,6 +198,32 @@ def _read_data_text(path: str) -> str:
         return ""
 
 
+def _read_text_or_none(path: str) -> "str | None":
+    """读文本；不存在/不可读 → None（与「空文件」区分——N-07 fail-closed）。"""
+    try:
+        with open(path, encoding="utf-8") as handle:
+            return handle.read()
+    except OSError:
+        return None
+
+
+def _result_json_blob(path: str) -> str:
+    """result.json 回查文本：剔除顶层 traceability（防失败结论自证——SELF-1）。
+
+    校验失败时 run_demo 会把 mismatches 值写回 result.json；若不剔除，下一次
+    重验会把失败值当成数据 token，失败→通过（非幂等）。其余键原样保留。
+    """
+    text = _read_data_text(path)
+    try:
+        payload = json.loads(text)
+    except ValueError:
+        return text
+    if not isinstance(payload, dict):
+        return text
+    payload.pop("traceability", None)
+    return json.dumps(payload, ensure_ascii=False)
+
+
 def _parse_jsonl_events(text: str) -> list[dict]:
     """JSONL 事件原文 → list[dict]（坏行/非 dict 跳过）。
 
@@ -183,7 +232,7 @@ def _parse_jsonl_events(text: str) -> list[dict]:
     """
     events: list[dict] = []
     for raw in text.split("\n"):
-        raw = raw.strip()
+        raw = raw.strip().lstrip("\ufeff")
         if not raw:
             continue
         try:
@@ -219,16 +268,33 @@ def _has_non_finite_failure_level(entries: list[dict]) -> bool:
     return False
 
 
-#: 期望节渲染文本中的非有限值 token（只扫我们自己生成的文本——style 里含
-#: 'infrared' 这类子串不会命中词界外形态）。
+#: 期望节渲染文本中的非有限值 token——必须紧跟单位（防 style 名恰为 inf/nan
+#: 造成假红；R105 复审 N-10）。
 _NON_FINITE_TOKEN_RE = re.compile(
-    r"(?<![\w.-])(?:nan|inf|-inf|infinity)(?![\w.])", re.IGNORECASE
+    r"(?<![\w.-])(?:nan|inf|-inf|infinity)\s*(?:dBm|dBµV|dBuV|dB|MHz|GHz|Hz)",
+    re.IGNORECASE,
 )
 
-#: 失效节伪装标题/节外表结构的识别锚（R105 复审 C-1~C-3）。
+#: 失效节伪装标题/节外表结构的识别锚（R105 复审 C-1~C-3 / N-03）。
 _FAILURE_PHRASE = "失效电平对比"
-_FAILURE_HEADER_MARKERS = ("失效电平中位数", "有效条目数（按条目计）")
+_FAILURE_HEADER_MARKERS = ("失效电平中位数", "有效条目数")
 _CONCLUSION_MARKERS = ("失效电平中位数", "最薄弱样式", "最薄弱频点")
+
+#: HTML 块起始标签（CommonMark 块级 HTML：内容不是 Markdown 标题）。
+_HTML_BLOCK_TAGS = (
+    "address|article|aside|base|basefont|blockquote|body|caption|center|col|"
+    "colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|"
+    "form|frame|frameset|h1|h2|h3|h4|h5|h6|head|header|hr|html|iframe|legend|li|"
+    "link|main|menu|menuitem|nav|noframes|ol|optgroup|option|p|param|section|"
+    "source|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul"
+)
+_HTML_BLOCK_RE = re.compile(
+    rf"^<(?P<tag>{_HTML_BLOCK_TAGS})\b", re.IGNORECASE
+)
+_RAW_HTML_RE = re.compile(r"^<(script|pre|style|textarea)\b", re.IGNORECASE)
+#: 任意独占一行的完整开放标签（CommonMark HTML block type 7：`<span hidden>` 等）——
+#: 其内容不是 Markdown 标题。
+_ANY_HTML_TAG_RE = re.compile(r"^<[A-Za-z][^>]*>\s*$")
 
 
 def _has_non_finite_expected(expected: list[str]) -> bool:
@@ -236,15 +302,40 @@ def _has_non_finite_expected(expected: list[str]) -> bool:
     return any(_NON_FINITE_TOKEN_RE.search(line) for line in expected)
 
 
-def _ignored_line_flags(lines: list[str]) -> list[bool]:
-    """Markdown 代码/注释行标记：fenced 代码块、HTML 注释、4 空格/制表缩进行。
+def _fence_marker(line: str):
+    """fence 行 → ``(marker, rest)``：最多 3 前导空格 + 3+ 反引号/波浪线。
 
-    这些行里的 ``## 失效电平对比`` 不是可见标题（浏览器渲染为代码/注释）——
-    不得充当节锚（R105 复审 C-2：把真节藏进代码块、可见处放伪造表）。
+    反引号 fence 的 info string 不得含反引号（CommonMark）；否则不是 fence。
+    """
+    stripped = line.lstrip(" ")
+    if len(line) - len(stripped) > 3:
+        return None
+    match = re.match(r"^(`{3,}|~{3,})(.*)$", stripped)
+    if match is None:
+        return None
+    marker, rest = match.group(1), match.group(2)
+    if marker[0] == "`" and "`" in rest:
+        return None
+    return marker, rest
+
+
+def _ignored_line_flags(lines: list[str]) -> list[bool]:
+    """Markdown 代码/HTML 注释/HTML 块行标记（内容不是可见标题）。
+
+    这些行里的 ``## 失效电平对比`` 不是可见标题（浏览器渲染为代码/注释/原始
+    HTML 文本或隐藏元素）——不得充当节锚（R105 复审 C-2/N-02/N-08）：
+
+    - fenced 代码块：开启=≤3 空格 + 3+ 同字符；闭合=同字符且长度 ≥ 开启、
+      闭合行只允许空白（```not-a-close`` 不闭合）；
+    - HTML 注释：``<!--`` 到 ``-->``（可跨行）；
+    - 原始 HTML 块：``<script>/<pre>/<style>/<textarea>`` 到对应闭合标签；
+    - 通用块级 HTML：``<div>`` 等（CommonMark type 6）到空行；
+    - 4 空格/制表缩进代码行。
     """
     flags = [False] * len(lines)
-    fence: str | None = None
+    fence: "tuple[str, int] | None" = None
     in_comment = False
+    html_block: "tuple[str, str | None] | None" = None  # ("raw"|"generic", tag)
     for idx, raw in enumerate(lines):
         stripped = raw.strip()
         if in_comment:
@@ -254,17 +345,46 @@ def _ignored_line_flags(lines: list[str]) -> list[bool]:
             continue
         if fence is not None:
             flags[idx] = True
-            if stripped.startswith(fence):
-                fence = None
+            marker = _fence_marker(raw)
+            if marker is not None:
+                token, rest = marker
+                if (
+                    token[0] == fence[0]
+                    and len(token) >= fence[1]
+                    and not rest.strip()
+                ):
+                    fence = None
             continue
-        if stripped.startswith("```") or stripped.startswith("~~~"):
+        if html_block is not None:
             flags[idx] = True
-            fence = stripped[:3]
+            kind, tag = html_block
+            if kind == "raw":
+                if tag is not None and f"</{tag}>" in stripped.lower():
+                    html_block = None
+            elif not stripped:
+                html_block = None
             continue
         if stripped.startswith("<!--"):
             flags[idx] = True
             if "-->" not in stripped:
                 in_comment = True
+            continue
+        marker = _fence_marker(raw)
+        if marker is not None:
+            flags[idx] = True
+            token, _rest = marker
+            fence = (token[0], len(token))
+            continue
+        raw_match = _RAW_HTML_RE.match(stripped)
+        if raw_match is not None:
+            flags[idx] = True
+            tag = raw_match.group(1).lower()
+            if f"</{tag}>" not in stripped.lower():
+                html_block = ("raw", tag)
+            continue
+        if _HTML_BLOCK_RE.match(stripped) or _ANY_HTML_TAG_RE.match(stripped):
+            flags[idx] = True
+            html_block = ("generic", None)
             continue
         if raw.startswith("    ") or raw.startswith("\t"):
             flags[idx] = True
@@ -272,8 +392,9 @@ def _ignored_line_flags(lines: list[str]) -> list[bool]:
 
 
 def _visible_heading_text(line: str) -> str:
-    """标题可见形态：NFKC + 去 Cf（零宽/双向控制）+ 去 blockquote 前缀。"""
-    text = unicodedata.normalize("NFKC", line)
+    """标题可见形态：HTML 实体解码 + NFKC + 去 Cf + 去 blockquote 前缀。"""
+    text = html.unescape(line)
+    text = unicodedata.normalize("NFKC", text)
     text = "".join(
         char for char in text if unicodedata.category(char) != "Cf"
     )
@@ -286,8 +407,11 @@ def _failure_heading_lines(
     """返回（唯一定义形标题行号, 伪装标题行号）。
 
     定义形 = 行文 rstrip 后逐字等于 ``## 失效电平对比``（构建器唯一产出形；
-    不允许前导缩进）；规范化后以 ``#`` 开头且含「失效电平对比」但非定义形
-    （``###``/后缀修订/零宽字符/blockquote 标题等）→ 伪装标题。
+    不允许前导缩进）；规范化后：
+    - 以 ``#`` 开头的标题含「失效/电平/对比」（含繁体/全角/实体/零宽变体）但
+      非定义形 → 伪装标题；
+    - 非标题行（Setext 标题/裸文本）含完整短语或「失效…对比」→ 伪装标题
+      （引用行 `> ` 与表格行排除——缺失注/结论正文不在此列）。
     """
     canonical: list[int] = []
     suspicious: list[int] = []
@@ -298,7 +422,22 @@ def _failure_heading_lines(
             canonical.append(idx)
             continue
         text = _visible_heading_text(line)
-        if text.startswith("#") and _FAILURE_PHRASE in text:
+        if text.startswith("#"):
+            if (
+                ("失效" in text and ("对比" in text or "對比" in text))
+                or "电平对比" in text
+                or "電平對比" in text
+            ):
+                suspicious.append(idx)
+            continue
+        if line[:1] in (">", "|", "-", "*", "#", " ", "\t"):
+            continue
+        # 非标题行只在「短行」时按 Setext/裸标题判定——长句（如固定缺失注
+        # 「无失效数据：…跳过失效电平对比段…」）是正文，不判伪装。
+        if len(text) <= 24 and (
+            _FAILURE_PHRASE in text
+            or ("失效" in text and ("对比" in text or "對比" in text))
+        ):
             suspicious.append(idx)
     return canonical, suspicious
 
@@ -306,23 +445,46 @@ def _failure_heading_lines(
 def _failure_structure_anomalies(
     lines: list[str], ignored: list[bool], section: "tuple[int, int] | None"
 ) -> list[int]:
-    """失效节外的失效表表头/结论行（伪造表或搬移节的结构性证据）。"""
+    """失效节外的失效表表头/结论行（伪造表或搬移节的结构性证据）。
+
+    表头判定先做可见形态归一（NFKC/去 Cf/HTML 实体/去 ``>``、``|`` 前缀），
+    因此 plain Markdown 表、``>|``、全角括号、拆行标记都能识别；结论行按
+    ``结论`` + 失效聚合标签识别。
+    """
     anomalies: list[int] = []
+    outside: list[tuple[int, str]] = []
     for idx, line in enumerate(lines):
         if ignored[idx]:
             continue
         if section is not None and section[0] <= idx < section[1]:
             continue
-        text = line.strip()
-        if text.startswith("> |") and all(
-            marker in text for marker in _FAILURE_HEADER_MARKERS
-        ):
+        text = _visible_heading_text(line).lstrip(">").strip()
+        compact = text.replace(" ", "")
+        if compact.startswith("|"):
+            compact = compact.lstrip("|")
+        outside.append((idx, compact))
+        if all(marker in compact for marker in _FAILURE_HEADER_MARKERS):
             anomalies.append(idx)
-        elif text.startswith("> 结论：") and any(
+        elif text.startswith("结论") and any(
             marker in text for marker in _CONCLUSION_MARKERS
         ):
             anomalies.append(idx)
-    return anomalies
+
+    # 拆行表头：两个标记分处相邻两行（N-03c）——窗口拼接后同时命中且至少
+    # 一行带表格/引用前缀，即判结构异常。
+    for pos in range(len(outside) - 1):
+        first_idx, first_text = outside[pos]
+        second_idx, second_text = outside[pos + 1]
+        if second_idx - first_idx > 2:
+            continue
+        joined = first_text + second_text
+        if not all(marker in joined for marker in _FAILURE_HEADER_MARKERS):
+            continue
+        if first_text.startswith(("|", ">", "样式")) or second_text.startswith(
+            ("|", ">", "有效")
+        ):
+            anomalies.append(second_idx)
+    return sorted(set(anomalies))
 
 
 def _failure_section_bounds(
@@ -469,20 +631,22 @@ def verify_report_traceability(report_path: str, run_dir: str) -> dict:
     for entry in entries:
         entries_by_line.setdefault(entry["line_no"], []).append(entry)
 
-    data_blob = "\n".join(
-        _read_data_text(os.path.join(run_dir, name))
-        for name in _DATA_FILES
-        if os.path.isfile(os.path.join(run_dir, name))
-    )
-    data_tokens = _number_tokens(data_blob)
+    data_parts: list[str] = []
+    for name in _DATA_FILES:
+        path = os.path.join(run_dir, name)
+        if not os.path.isfile(path):
+            continue
+        data_parts.append(
+            _result_json_blob(path) if name == "result.json" else _read_data_text(path)
+        )
+    data_tokens = _number_tokens("\n".join(data_parts))
 
     events_path = os.path.join(run_dir, "events.jsonl")
-    events_available = os.path.isfile(events_path)
-    events = (
-        _parse_jsonl_events(_read_data_text(events_path))
-        if events_available
-        else []
+    events_text = (
+        _read_text_or_none(events_path) if os.path.isfile(events_path) else None
     )
+    events_available = events_text is not None
+    events = _parse_jsonl_events(events_text) if events_text is not None else []
 
     n_traced = 0
     n_contextual = 0
@@ -599,6 +763,11 @@ def verify_report_traceability(report_path: str, run_dir: str) -> dict:
         # ② 固定整句精确相等 → 静态（固定句本身无数字；有数字变体不命中）。
         if _is_static_footnote_line(stripped_line):
             n_contextual += len(line_entries)
+            continue
+
+        # ②b 非有限读数文本（"nan dB"/"inf MHz"）无法验值——fail-closed。
+        if _NON_FINITE_TOKEN_RE.search(stripped_line):
+            unverifiable = True
             continue
 
         # ③ 失效节外普通数字（含 EMC 段）：数据文件原文同值回查。

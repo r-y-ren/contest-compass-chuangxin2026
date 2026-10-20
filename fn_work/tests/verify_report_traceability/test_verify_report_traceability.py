@@ -350,6 +350,21 @@ def test_verify_subheading_variant_fails(tmp_path):
     assert result["passed"] is False
 
 
+def test_verify_traditional_chinese_heading_variant_fails(tmp_path):
+    """繁体/同形变体标题（无定义形标题）不得充当节锚。"""
+    _write_run(tmp_path)
+    body = _valid_body()
+    path = tmp_path / "report.md"
+    path.write_text(
+        "# Run Report\n\n## 失效電平對比\n\n" + "\n".join(body) + "\n",
+        encoding="utf-8",
+    )
+
+    result = verify_report_traceability(str(path), str(tmp_path))
+
+    assert result["passed"] is False
+
+
 def test_verify_style_line_break_variants_roundtrip_passes(tmp_path):
     """F06–F08：style 含 CR/U+2028/NEL 时两侧同用 sanitize_cell → 不假红。"""
     entries = [
@@ -715,6 +730,287 @@ def test_verify_non_finite_number_mismatch_not_crash(tmp_path):
     result = verify_report_traceability(path, str(tmp_path))
 
     assert result["passed"] is False
+
+
+# ------------------------------ 复审 N 系列（第二轮对抗） ------------------------------
+
+
+def test_verify_zero_width_digits_normalized_and_missing_fails(tmp_path):
+    """N-01：`9\u200b9\u200b9\u200b3` 可见 9993、无出处 → 不得只抽末位数字放行。"""
+    _write_run(tmp_path)
+    path = _write_report(
+        tmp_path, _valid_body(), extra_sections="## 其他\n\n> 伪造 9\u200b9\u200b9\u200b3 dB"
+    )
+
+    result = verify_report_traceability(path, str(tmp_path))
+
+    assert result["passed"] is False
+    assert any(item["value"] == 9993.0 for item in result["mismatches"])
+
+
+def test_verify_zero_width_digits_traced_when_source_present(tmp_path):
+    _write_run(tmp_path, extra_events=[{"type": "note", "v": 9993}])
+    path = _write_report(
+        tmp_path, _valid_body(), extra_sections="## 其他\n\n> 读数 9\u200b9\u200b9\u200b3 dB"
+    )
+
+    result = verify_report_traceability(path, str(tmp_path))
+
+    assert result["passed"] is True
+
+
+def test_verify_section_inside_script_html_block_fails(tmp_path):
+    """N-02：<script> 块内的定义形标题不是可见节 → 缺失节 fail。"""
+    _write_run(tmp_path)
+    text = (
+        "# Run Report\n\n<script>\n"
+        + FAILURE_SECTION_TITLE
+        + "\n\n"
+        + "\n".join(_valid_body())
+        + "\n</script>\n"
+    )
+    path = tmp_path / "report.md"
+    path.write_text(text, encoding="utf-8")
+
+    result = verify_report_traceability(str(path), str(tmp_path))
+
+    assert result["passed"] is False
+
+
+def test_verify_inline_html_tag_block_hidden_section_fails(tmp_path):
+    """任意独占一行的开放标签（<span hidden>）内的标题也不是可见节。"""
+    _write_run(tmp_path)
+    text = (
+        "# Run Report\n\n<span hidden>\n"
+        + FAILURE_SECTION_TITLE
+        + "\n\n"
+        + "\n".join(_valid_body())
+        + "\n</span>\n"
+    )
+    path = tmp_path / "report.md"
+    path.write_text(text, encoding="utf-8")
+
+    result = verify_report_traceability(str(path), str(tmp_path))
+
+    assert result["passed"] is False
+
+
+def test_verify_fence_info_string_does_not_close_block(tmp_path):
+    """N-08：```not-a-close 不是闭合 fence；其后的标题仍在代码块内 → fail。"""
+    _write_run(tmp_path)
+    text = (
+        "# Run Report\n\n```text\n```not-a-close\n"
+        + FAILURE_SECTION_TITLE
+        + "\n\n"
+        + "\n".join(_valid_body())
+        + "\n"
+    )
+    path = tmp_path / "report.md"
+    path.write_text(text, encoding="utf-8")
+
+    result = verify_report_traceability(str(path), str(tmp_path))
+
+    assert result["passed"] is False
+
+
+def test_verify_plain_table_outside_section_fails(tmp_path):
+    """N-03：plain Markdown 失效表（无 > 前缀）也不得绕过结构检测。"""
+    _write_run(tmp_path, entries=[])
+    rows = [
+        "| 样式 | 失效电平中位数 (dB) | 有效条目数（按条目计） | 最小 (dB) | 最大 (dB) |",
+        "| --- | --- | --- | --- | --- |",
+        "| tone | 2400.0 dB | 9 | 2400.0 dB | 2400.0 dB |",
+    ]
+    path = _write_report(
+        tmp_path,
+        [NO_FAILURE_NOTE],
+        extra_sections="## 其他\n\n" + "\n".join(rows),
+    )
+
+    result = verify_report_traceability(path, str(tmp_path))
+
+    assert result["passed"] is False
+    assert any("结构可疑" in item["context"] for item in result["mismatches"])
+
+
+def test_verify_split_table_header_outside_section_fails(tmp_path):
+    """N-03c：表头两标记拆到相邻两行也不得绕过结构检测。"""
+    _write_run(tmp_path, entries=[])
+    rows = [
+        "| 样式 | 失效电平中位数 (dB) |",
+        "| 有效条目数（按条目计） | 最小 (dB) | 最大 (dB) |",
+        "| --- | --- | --- | --- | --- |",
+        "| tone | 2400.0 dB | 9 | 2400.0 dB | 2400.0 dB |",
+    ]
+    path = _write_report(
+        tmp_path,
+        [NO_FAILURE_NOTE],
+        extra_sections="## 其他\n\n" + "\n".join(rows),
+    )
+
+    result = verify_report_traceability(path, str(tmp_path))
+
+    assert result["passed"] is False
+    assert any("结构可疑" in item["context"] for item in result["mismatches"])
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["－2412.5 dB", "- 2412.5 dB", "-\u200b2412.5 dB", "–2412.5 dB"],
+)
+def test_verify_sign_variants_do_not_match_positive_token(tmp_path, text):
+    """N-04：全角/空格/零宽负号归一后仍按负数回查，不得命中正 token。"""
+    _write_run(tmp_path, extra_events=[{"type": "note", "v": 2412.5}])
+    path = _write_report(
+        tmp_path, _valid_body(), extra_sections="## 其他\n\n> 电平 " + text
+    )
+
+    result = verify_report_traceability(path, str(tmp_path))
+
+    assert result["passed"] is False
+
+
+def test_verify_sign_normalized_matches_negative_source(tmp_path):
+    _write_run(tmp_path, extra_events=[{"type": "note", "v": -2412.5}])
+    path = _write_report(
+        tmp_path, _valid_body(), extra_sections="## 其他\n\n> 电平 －2412.5 dB"
+    )
+
+    result = verify_report_traceability(path, str(tmp_path))
+
+    assert result["passed"] is True
+
+
+def test_verify_traceability_field_in_result_json_not_a_source(tmp_path):
+    """SELF-1：失败值写回 result.json 的 traceability 后重验不得自愈。"""
+    _write_run(tmp_path)
+    path = _write_report(tmp_path, _valid_body(), extra_sections="## 其他\n\n> 结果 123.25 dB")
+    first = verify_report_traceability(path, str(tmp_path))
+    assert first["passed"] is False
+
+    (tmp_path / "result.json").write_text(
+        json.dumps({"traceability": first}, ensure_ascii=False), encoding="utf-8"
+    )
+    second = verify_report_traceability(path, str(tmp_path))
+
+    assert second["passed"] is False
+
+
+def test_verify_events_jsonl_with_bom_passes(tmp_path):
+    """N-09：首行 BOM 不得把首条事件判坏。"""
+    _write_run(tmp_path)
+    raw = (tmp_path / "events.jsonl").read_text(encoding="utf-8")
+    (tmp_path / "events.jsonl").write_text("\ufeff" + raw, encoding="utf-8")
+    path = _write_report(tmp_path, _valid_body())
+
+    result = verify_report_traceability(path, str(tmp_path))
+
+    assert result["passed"] is True
+
+
+def test_verify_unreadable_events_unverifiable(tmp_path):
+    """N-07：events.jsonl 存在但不可读 → unverifiable（不得当空文件放行）。"""
+    _write_run(tmp_path)
+    path = _write_report(tmp_path, [NO_FAILURE_NOTE])
+    events = tmp_path / "events.jsonl"
+    events.chmod(0)
+    try:
+        result = verify_report_traceability(path, str(tmp_path))
+    finally:
+        events.chmod(0o600)
+
+    assert result["status"] == "unverifiable"
+    assert result["passed"] is False
+
+
+def test_verify_unrelated_heading_with_failure_word_not_flagged(tmp_path):
+    """N-13：合法标题只含「失效」但不含「对比」时不得误判为伪装节标题。"""
+    _write_run(tmp_path)
+    path = _write_report(
+        tmp_path, _valid_body(), extra_sections="## 失效原因分析\n\n见上表。"
+    )
+
+    result = verify_report_traceability(path, str(tmp_path))
+
+    assert result["passed"] is True
+
+
+def test_verify_nan_text_reading_unverifiable(tmp_path):
+    """N-14：可见 "nan dB" 文本无数字条目也不得放行。"""
+    _write_run(tmp_path)
+    path = _write_report(tmp_path, _valid_body(), extra_sections="## 其他\n\n> 读数 nan dB")
+
+    result = verify_report_traceability(path, str(tmp_path))
+
+    assert result["status"] == "unverifiable"
+    assert result["passed"] is False
+
+
+def test_verify_style_named_inf_or_nan_passes(tmp_path):
+    """N-10：style 名恰为 inf/nan 不得被有限性扫描误伤。"""
+    entries = [
+        {"step": 1, "style": "inf", "failure_level_db": -5.0},
+        {"step": 2, "style": "inf", "failure_level_db": -3.0},
+        {"step": 3, "style": "nan", "failure_level_db": -7.0},
+    ]
+    _write_run(tmp_path, entries=entries)
+    path = _write_report(tmp_path, _valid_body(entries))
+
+    result = verify_report_traceability(path, str(tmp_path))
+
+    assert result["passed"] is True
+
+
+def test_verify_setext_heading_variant_fails(tmp_path):
+    """Setext 标题（下划线式）同样不得充当节锚。"""
+    _write_run(tmp_path)
+    text = (
+        "# Run Report\n\n失效电平对比\n===\n\n"
+        + "\n".join(_valid_body())
+        + "\n"
+    )
+    path = tmp_path / "report.md"
+    path.write_text(text, encoding="utf-8")
+
+    result = verify_report_traceability(str(path), str(tmp_path))
+
+    assert result["passed"] is False
+
+
+def test_verify_entity_heading_variant_fails(tmp_path):
+    """HTML 实体拼写的标题变体不得充当节锚。"""
+    _write_run(tmp_path)
+    text = (
+        "# Run Report\n\n## &#22833;效电平对比\n\n"
+        + "\n".join(_valid_body())
+        + "\n"
+    )
+    path = tmp_path / "report.md"
+    path.write_text(text, encoding="utf-8")
+
+    result = verify_report_traceability(str(path), str(tmp_path))
+
+    assert result["passed"] is False
+
+
+def test_verify_data_explicit_plus_sign_traced(tmp_path):
+    """N-12：数据写 +7.0、报告写 7.0 → 等值命中。"""
+    _write_run(tmp_path, extra_events=[{"type": "note", "v": "+7.0"}])
+    path = _write_report(tmp_path, _valid_body(), extra_sections="## 其他\n\n> 电平 7.0 dB")
+
+    result = verify_report_traceability(path, str(tmp_path))
+
+    assert result["passed"] is True
+
+
+def test_verify_data_sign_space_normalized(tmp_path):
+    """数据写 '- 7.0'、报告写 -7.0 → 归一后命中。"""
+    _write_run(tmp_path, extra_events=[{"type": "note", "v": "- 7.0"}])
+    path = _write_report(tmp_path, _valid_body(), extra_sections="## 其他\n\n> 电平 -7.0 dB")
+
+    result = verify_report_traceability(path, str(tmp_path))
+
+    assert result["passed"] is True
 
 
 # ------------------------------ 输入形状 ------------------------------

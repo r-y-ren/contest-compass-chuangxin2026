@@ -753,7 +753,7 @@ print(f'对账一致: 责任文档函数 {len(names)} == src 桩文件 {len(stub
 - [x] verify_report_traceability · implemented — 证据: bash -c ! grep -rn --include='*.py' -q 'unimplemented:fn:verify_report_traceability' /mnt/data/Code/autoC/workspace/chuangxin2026/fn_work/src && echo 桩已归零 → 桩已归零 (10-12)
 - [x] verify_report_traceability · tested — 证据: bash -c cd /mnt/data/Code/autoC/workspace/chuangxin2026/fn_work && python3 -m pytest -k report_traceability -q 2>&1 | tail -1 → 41 passed, 2535 deselected in 1.90s (10-12)
 - [x] verify_report_traceability · wired — 证据: bash -c python3 /mnt/data/Code/autoC/workspace/chuangxin2026/fn_work/scripts/probes/probe_b18.py | grep -q 'passed=True' && echo 顶层实跑通过（溯源闭环） → 顶层实跑通过（溯源闭环） (10-12)
-- [x] verify_report_traceability · 清单进位 — 证据: bash -c grep -q '| verify_report_traceability | B18 | wired' /mnt/data/Code/autoC/workspace/chuangxin2026/fn_docs/implementation/functions.md && echo 已进位 → 已进位 (10-12)
+- [x] verify_report_traceability · 清单进位 — 证据: bash -c grep -qE 'verify_report_traceability .*B18/B54.* wired 10-20' fn_docs/implementation/functions.md && echo ROW_OK → ROW_OK (10-20)
 - [x] verify_report_traceability · commit — 证据: bash -c git -C /mnt/data/Code/autoC/workspace/chuangxin2026 log --format=%s | head -1 | grep -q 'fn(verify_report_traceability)' && echo commit在案 → commit在案 (10-12)
 
 ## B18 批间门
@@ -2294,3 +2294,36 @@ print('WIRED_OK_仓内形态_conflicts7_prewarm3键无refused')" && echo 双口�
 
 ## B54-B′ 复审 blocked（10-20）
 - Ruling: B′ 4 Critical：A-01 结论同义/零宽数字未消费→普通回查；A-02 最薄弱语义未全局重算；A-03 清单行号可删+去结构化；A-04 Hz 整行豁免。B54 留 blocked；下一步建议 B″ 重生成比对或窄口径。
+
+## B54-B″ — R105 定版（A 假红 + B″ 整节重生成 + 结构防伪）
+### render_failure_section
+- [x] render_failure_section · implemented — 证据: bash -c ! grep -q unimplemented:fn:render_failure_section fn_work/src/shared/render_failure_section.py && echo NO_STUB → NO_STUB (10-20)
+- [x] render_failure_section · tested — 证据: env PYTHONPATH=fn_work fn_work/.venv/bin/python -m pytest fn_work/tests/verify_report_traceability fn_work/tests/build_report -q → 153 passed in 5.29s (10-20)
+- [x] render_failure_section · wired — 证据: bash -c grep -q failure_section_body fn_work/src/build_report/build_report.py && grep -q failure_section_body fn_work/src/verify_report_traceability/verify_report_traceability.py && echo CALLED_BOTH → CALLED_BOTH (10-20)
+- [x] render_failure_section · 清单进位 — 证据: bash -c grep -qE 'render_failure_section .*B54.* wired 10-20' fn_docs/implementation/functions.md && echo ROW_OK → ROW_OK (10-20)
+- [x] render_failure_section · commit — 证据: bash -c git log --oneline -10 | grep -qF 4e9e08f && git log --oneline -1 → cb5209e docs(impl): B54 函数表回填门复审提交 4e9e08f (10-20)
+### verify_report_traceability
+- [x] verify_report_traceability · implemented — 证据: bash -c grep -q "def verify_report_traceability" fn_work/src/verify_report_traceability/verify_report_traceability.py && echo DEF_OK → DEF_OK (10-20)
+- [x] verify_report_traceability · tested — 证据: env PYTHONPATH=fn_work fn_work/.venv/bin/python -m pytest fn_work/tests/verify_report_traceability -q → 86 passed in 0.17s (10-20)
+- [x] verify_report_traceability · wired — 证据: bash -c grep -q verify_report_traceability fn_work/src/run_demo/run_demo.py && echo CALLED → CALLED (10-20)
+- [x] verify_report_traceability · 清单进位 — 证据: bash -c grep -qE '^| verify_report_traceability | B18/B54 | wired 10-20' fn_docs/implementation/functions.md && echo ROW_OK → ROW_OK (10-20)
+- [x] verify_report_traceability · commit — 证据: bash -c git log --oneline -10 | grep -qF 4e9e08f && git log --oneline -1 → cb5209e docs(impl): B54 函数表回填门复审提交 4e9e08f (10-20)
+### build_report
+- [x] build_report(B54) · implemented — 证据: bash -c grep -q failure_section_body fn_work/src/build_report/build_report.py && echo CALLED → CALLED (10-20)
+- [x] build_report(B54) · tested — 证据: env PYTHONPATH=fn_work fn_work/.venv/bin/python -m pytest fn_work/tests/build_report -q → 67 passed in 5.23s (10-20)
+- [x] build_report(B54) · wired — 证据: env PYTHONPATH=fn_work fn_work/.venv/bin/python -m pytest fn_work/tests/run_demo/test_run_demo.py::test_demo_pipeline_demo_full_run_criterion_fires_exit1 -q → 1 passed in 1.20s (10-20)
+- [x] build_report(B54) · 清单进位 — 证据: bash -c grep -qE 'build_report .*B52/B54.* wired 10-20' fn_docs/implementation/functions.md && echo ROW_OK → ROW_OK (10-20)
+- [x] build_report(B54) · commit — 证据: bash -c git log --oneline -10 | grep -qF 4e9e08f && git log --oneline -1 → cb5209e docs(impl): B54 函数表回填门复审提交 4e9e08f (10-20)
+### _verify_traceability
+- [x] _verify_traceability · implemented — 证据: bash -c grep -q "def _verify_traceability" fn_work/src/run_demo/run_demo.py && echo DEF_OK → DEF_OK (10-20)
+- [x] _verify_traceability · tested — 证据: env PYTHONPATH=fn_work fn_work/.venv/bin/python -m pytest fn_work/tests/run_demo/test_run_demo.py::test_demo_pipeline_traceability_runs_after_result_json_finalize -q → 1 passed in 0.13s (10-20)
+- [x] _verify_traceability · wired — 证据: bash -c grep -q "_verify_traceability(run_record, state)" fn_work/src/run_demo/run_demo.py && echo CALLED → CALLED (10-20)
+- [x] _verify_traceability · 清单进位 — 证据: bash -c grep -qE '_verify_traceability .*B54.* wired 10-20' fn_docs/implementation/functions.md && echo ROW_OK → ROW_OK (10-20)
+- [x] _verify_traceability · commit — 证据: bash -c git log --oneline -10 | grep -qF 4e9e08f && git log --oneline -1 → cb5209e docs(impl): B54 函数表回填门复审提交 4e9e08f (10-20)
+### run_demo
+- [x] run_demo(B54) · implemented — 证据: bash -c grep -q "_verify_traceability(run_record, state)" fn_work/src/run_demo/run_demo.py && echo CALLED → CALLED (10-20)
+- [x] run_demo(B54) · tested — 证据: env PYTHONPATH=fn_work fn_work/.venv/bin/python -m pytest fn_work/tests/run_demo -q → 109 passed in 26.38s (10-20)
+- [x] run_demo(B54) · wired — 证据: env PYTHONPATH=fn_work fn_work/.venv/bin/python -m pytest fn_work/tests/run_demo/test_emc_scenario_envelope.py::test_emc_end_to_end_conduction_report_section_and_flow_label -q → 1 passed in 1.18s (10-20)
+- [x] run_demo(B54) · 清单进位 — 证据: bash -c grep -qE 'run_demo .*B51/B54.* wired 10-20' fn_docs/implementation/functions.md && echo ROW_OK → ROW_OK (10-20)
+- [x] run_demo(B54) · commit — 证据: bash -c git log --oneline -10 | grep -qF 4e9e08f && git log --oneline -1 → cb5209e docs(impl): B54 函数表回填门复审提交 4e9e08f (10-20)
+- Ruling: B54 二轮对抗（N-01/N-02/N-08 Critical + N-03/N-04/N-07/SELF-1 Important）——抽取/数据 token 同源归一、HTML 块/fence 闭合、plain/拆行表头、traceability 自证剔除、events 不可读/BOM、build_report 异常全修；N-05（单位不绑定）/N-06（跨文件同值复用）登记为普通回查已知限界。定向 184 绿 + run_demo 109；25 行五步证据为二轮修复前快照（最终回归见本条）

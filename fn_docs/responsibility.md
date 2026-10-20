@@ -2049,7 +2049,7 @@
 
 ## 功能块 verify_report_traceability（改造承载：整节重生成比对） ← R105
 
-（R105-B″：从 events.jsonl 的 failure_level 事件重建条目（去 type 键），用 shared render_failure_section 生成期望节正文，与报告 `## 失效电平对比` 节逐行逐字比对（仅容忍行尾空白）——不解析报告数值、不依赖清单。节锚只认顶层唯一定义形标题（忽略代码块/HTML 注释/缩进；NFKC+去 Cf 后判伪装/重复标题），失效节外的失效表表头/结论行同样判红；行边界只按 `\n` 切。不一致/缺节/重复节/伪装标题→mismatches 点名；events 文件缺失（含有表/无失效注）→unverifiable（不诬告也不放行）；电平/频点 NaN/±inf、median 溢出、条目形状不可渲染→unverifiable；占位报告→unverifiable。EMC 段不再整段豁免（按数据文件回查）。校验由 run_demo 在 result.json 落盘后调用。）
+（R105-B″：从 events.jsonl 的 failure_level 事件重建条目（去 type 键），用 shared render_failure_section 生成期望节正文，与报告 `## 失效电平对比` 节逐行逐字比对（仅容忍行尾空白）——不解析报告数值、不依赖清单。节锚只认顶层唯一定义形标题（忽略 fenced/缩进代码块、HTML 注释、script/style/pre/textarea 与块级 HTML；fence 闭合须同字符且长度≥开启、闭合行只空白；标题先 HTML 实体+NFKC+去 Cf），失效节外的失效表表头（含 plain 表/拆行两行标记）/结论行同样判红；行边界只按 `\n` 切。不一致/缺节/重复节/伪装标题→mismatches 点名；events 文件缺失/不可读（含有表/无失效注）→unverifiable；电平/频点 NaN/±inf、median 溢出、非有限读数文本、条目形状不可渲染→unverifiable；占位报告→unverifiable。EMC 段不再整段豁免（按数据文件回查）。普通回查的数据 token 与报告抽取同源归一（NFKC/去 Cf/减号同形/符号后空白/千分位），result.json 的 traceability 键先剔除（防失败值自证）；普通数字不绑定字段归属/单位（已知限界）。校验由 run_demo 在 result.json 落盘后调用。）
 
 - **verify_report_traceability** [L0|改造]
   - 职责：失效节整节重生成逐字比对（含结构防伪）+ 失效节外普通数字回查；输出六键+status。
@@ -2074,6 +2074,12 @@
     - 签名意图：输入: 报告行列表+忽略标记 / 输出: 边界三元组或 [(行号, 文本)] / 错误: 不抛。
     - 调用方：verify_report_traceability
     - tested 策略：上游覆盖: verify_report_traceability（空正文行号回落标题行）
+    - 核验命令：上游覆盖: verify_report_traceability
+  - **_result_json_blob / _read_text_or_none** [L1|新增]
+    - 职责：result.json 回查文本剔除顶层 traceability（失败值不得自证）；文本读取区分「不可读」（None）与空文件。
+    - 签名意图：输入: 路径 / 输出: str（剔除后 JSON）/ str|None / 错误: 不抛（坏 JSON 原样返回）。
+    - 调用方：verify_report_traceability
+    - tested 策略：上游覆盖: verify_report_traceability（SELF-1/N-07）
     - 核验命令：上游覆盖: verify_report_traceability
   - **_compare_section** [L1|新增]
     - 职责：期望节 vs 报告节逐行逐字比对；差异行点名（有数字记数字，纯文字/结构差异记 value=None）；正文为空时行号回落节标题；返回逐字一致行号供 n_traced 计数。

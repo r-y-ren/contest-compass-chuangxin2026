@@ -296,7 +296,7 @@ def _failure_md(failure_levels: list, missing: list[str]) -> str:
     lines = [FAILURE_SECTION_TITLE, ""]
     try:
         lines.extend(failure_section_body(failure_levels))
-    except ValueError as exc:
+    except (ValueError, TypeError, OverflowError) as exc:
         missing.append(f"失效电平对比（输入形状错：{exc}）")
         lines.append(f"缺项：失效电平对比输入形状错（{exc}）——不虚构对比表。")
     return "\n".join(lines)

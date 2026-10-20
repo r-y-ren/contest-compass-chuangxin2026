@@ -688,3 +688,16 @@ def test_report_builder_emc_readouts_stay_outside_failure_section(tmp_path):
     failure_body = _failure_body_from_report(text)
     assert not any("150000.0" in line for line in failure_body)
     assert not any("dBµV" in line for line in failure_body)
+
+
+def test_report_builder_failure_section_unrenderable_shape_marks_missing(tmp_path):
+    """N-11：style 为 list（不可哈希）→ 失效节落缺项段，不抛异常。"""
+    _write_full_run(tmp_path)
+    result = _full_result()
+    result["failure_levels"] = [
+        {"step": 1, "style": ["x"], "failure_level_db": -5.0}
+    ]
+    report = build_report(str(tmp_path), result)
+    text = Path(report).read_text(encoding="utf-8")
+
+    assert "缺项：失效电平对比输入形状错" in text

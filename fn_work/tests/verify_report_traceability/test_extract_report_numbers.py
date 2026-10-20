@@ -187,3 +187,44 @@ def test_spacing_between_number_and_unit_both_forms():
     loose = extract_report_numbers("载波 2.4 GHz")
     assert tight[0]["value"] == loose[0]["value"] == 2.4
     assert tight[0]["unit"] == loose[0]["unit"] == "GHz"
+
+
+def test_zero_width_digits_joined_before_extraction():
+    """R105 复审 N-01：Cf 零宽字符夹在数字中不得把 9993 抽成末位 3。"""
+    entries = extract_report_numbers("伪造 9\u200b9\u200b9\u200b3 dB")
+    assert [e["value"] for e in entries] == [9993.0]
+
+
+def test_zero_width_between_digit_and_unit():
+    entries = extract_report_numbers("伪造 9993\u200bdB")
+    assert [e["value"] for e in entries] == [9993.0]
+
+
+def test_fullwidth_and_spaced_minus_normalized():
+    """R105 复审 N-04：全角负号/符号后空格归一为负值。"""
+    assert extract_report_numbers("电平 －20.5 dBm")[0]["value"] == -20.5
+    assert extract_report_numbers("电平 - 20.5 dBm")[0]["value"] == -20.5
+
+
+def test_range_with_spaces_stays_positive():
+    """'3 - 4 dB' 是区间不是负号（不因符号后空格归一误判）。"""
+    entries = extract_report_numbers("扫频 3 - 4 dB")
+    assert [e["value"] for e in entries] == [4.0]
+
+
+def test_thousands_separator_removed():
+    """R105 复审 N-01：`2,400.0` 不得只抽 400.0。"""
+    entries = extract_report_numbers("读数 2,400.0 dB")
+    assert [e["value"] for e in entries] == [2400.0]
+
+
+def test_superscript_digits_normalized():
+    """NFKC 把上标数字归一为普通数字（可见值不得成为抽取盲区）。"""
+    entries = extract_report_numbers("伪造 ²⁴⁰⁰.0 dB")
+    assert [e["value"] for e in entries] == [2400.0]
+
+
+def test_combining_marks_between_digits_joined():
+    """Cf/Mn/Me 去除后数字不得被组合附加符拆开（9́9́3 可见 993）。"""
+    entries = extract_report_numbers("伪造 9\u0301\u03019\u03013 dB")
+    assert [e["value"] for e in entries] == [993.0]
