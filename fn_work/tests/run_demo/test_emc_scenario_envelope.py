@@ -147,6 +147,8 @@ def test_emc_end_to_end_conduction_report_section_and_flow_label(tmp_path, monke
     inner = result_json["scenario_result"]["result"]
     assert isinstance(inner["readings"], list) and inner["readings"]
     assert inner["simulated"] is True
+    # R105 假红修复端到端：EMC 轮溯源在 result.json 落盘后运行且通过。
+    assert result_json["traceability"]["passed"] is True
 
 
 def test_emc_end_to_end_radiation_report_section_and_flow_label(tmp_path, monkeypatch):

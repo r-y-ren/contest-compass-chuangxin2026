@@ -537,4 +537,3 @@ def build_report(run_dir: str, result: dict) -> str:
     with open(report_path, "w", encoding="utf-8") as handle:
         handle.write(report_md)
     return report_path
-    return report_path

@@ -16,6 +16,8 @@ events.jsonl 的 ``failure_level`` 事件重建同一批条目，用**同一个�
 """
 from __future__ import annotations
 
+import re
+
 from src.compare_failure_boundaries.compare_failure_boundaries import (
     compare_failure_boundaries,
 )
@@ -27,6 +29,15 @@ __all__ = [
     "sanitize_cell",
 ]
 
+#: 单元格内全部换行族字符（含 CR/U+2028/U+2029/NEL/垂直制表等）——统一折叠为
+#: ' / '，防动态字段把表格/单行拆成多行（B18 中#8/#9；R105 复审 F06–F08）。
+_LINE_BREAK_RE = re.compile("[\r\n\v\f\x1c-\x1e\x85\u2028\u2029]")
+
+
+def sanitize_cell(text: str) -> str:
+    """表格/单行单元格消毒：换行族 → ' / '、'|' → '\\|'（注入字段不破坏结构）。"""
+    return _LINE_BREAK_RE.sub(" / ", text).replace("|", "\\|")
+
 #: 失效电平对比节标题（报告与验证器共用的唯一定位锚）。
 FAILURE_SECTION_TITLE = "## 失效电平对比"
 
@@ -37,8 +48,8 @@ NO_FAILURE_NOTE = (
 
 
 def sanitize_cell(text: str) -> str:
-    """表格/单行单元格消毒：'\\n' → ' / '、'|' → '\\|'（注入字段不破坏表格）。"""
-    return text.replace("\n", " / ").replace("|", "\\|")
+    """表格/单行单元格消毒：换行族 → ' / '、'|' → '\\|'（注入字段不破坏结构）。"""
+    return _LINE_BREAK_RE.sub(" / ", text).replace("|", "\\|")
 
 
 def failure_section_body(entries: list) -> list[str]:

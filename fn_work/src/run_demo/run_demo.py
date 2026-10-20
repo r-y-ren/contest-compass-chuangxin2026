@@ -51,6 +51,7 @@ import json
 import math
 import os
 import sys
+from datetime import datetime
 from numbers import Real
 from pathlib import Path
 
@@ -63,7 +64,6 @@ from src.load_scenario.load_scenario import ScenarioError as LoadScenarioError
 from src.load_scenario.normalize_scenario import DEFAULT_POWER_DBM, normalize_scenario
 from src.load_scenario.validate_scenario_schema import validate_scenario_schema
 from src.manage_backend_registry.lookup_backend import BackendError
-from src.manage_run.append_run_log import append_run_log
 from src.manage_run.manage_run import RunDirError, manage_run
 from src.resolve_clock_reference.resolve_clock_reference import resolve_clock_reference
 from src.update_ledger.update_ledger import LedgerError, update_ledger
@@ -636,17 +636,35 @@ def _verify_traceability(run_record: dict, state: dict) -> None:
     try:
         trace = verify_report_traceability(report_path, run_dir)
     except Exception as exc:  # noqa: BLE001 - 溯源绝不反杀运行（含报告缺失等 ValueError）
+        # 六键契约保持（mismatches 空、status=unverifiable），error 附原因。
         trace = {
-            "passed": False,
+            "n_numbers": 0,
+            "n_traced": 0,
+            "n_contextual": 0,
             "mismatches": [],
+            "passed": False,
+            "status": "unverifiable",
             "error": f"{type(exc).__name__}: {exc}",
         }
     state["traceability"] = trace
+    # finalize 已结束（drain 完毕）：此处不用 append_run_log——其写失败会把行
+    # 放进进程级缓冲等待下一次运行，而该行归属本 run、不会被他运行重放（长期
+    # 滞留）。直接 best-effort 追加，失败静默（result.json/摘要行仍是主载体）。
     try:
-        append_run_log(
-            run_dir, "INFO", f"溯源校验: passed={trace.get('passed')}"
-        )
-    except Exception:  # noqa: BLE001 - 日志尽力而为：不反杀已成功运行
+        record = {
+            "ts": datetime.now().isoformat(timespec="milliseconds"),
+            "level": "INFO",
+            "module": "run_demo",
+            "msg": f"溯源校验: passed={trace.get('passed')}",
+            "ctx": {},
+        }
+        with open(
+            os.path.join(run_dir, "run.log"), "a", encoding="utf-8"
+        ) as handle:
+            handle.write(
+                json.dumps(record, ensure_ascii=False, allow_nan=False) + "\n"
+            )
+    except OSError:  # 日志尽力而为：不反杀已成功运行，也不进降级缓冲
         pass
 
 
@@ -1025,7 +1043,7 @@ def run_scenario(
     与 CLI run_demo 同构的编排链（共享 _execute_pipeline/_execute_stage）：
     场景校验+规范化（validate→guard→normalize，load_scenario 三件套同口径）
     → 后端决策（backend 参数 > 场景 'backend' > 自动探测） → 时基 →
-    manage_run（执行分派+采集+报告+溯源）→ 附注 result.json；台账缺省不动
+    manage_run（执行分派+采集+报告）→ 收尾后场景结果/溯源附注 result.json；台账缺省不动
     （ledger=False；True 时同 CLI --no-ledger 未给口径：场景含 ledger_entry
     才更新，LedgerError 只降 warning）。
 
@@ -1189,7 +1207,7 @@ def run_demo(argv: list | None = None) -> int:
     if args.dwell is not None:  # CLI 覆盖透传（两级回落 scenario>ctx>缺省最高层）
         scenario["dwell_s"] = float(args.dwell)
 
-    # ---- ②③④ 共享执行管线（后端→时基→manage_run（执行+采集+报告+溯源）→附注） ----
+    # ---- ②③④ 共享执行管线（后端→时基→manage_run（执行+采集+报告）→收尾后附注/溯源） ----
     state: dict = {}
     try:
         run_record, completed = _execute_pipeline(

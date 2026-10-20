@@ -1128,6 +1128,12 @@
     - 调用方：run_demo；serve_console（启动运行）
     - tested 策略：上游覆盖: run_demo
     - 核验命令：上游覆盖: run_demo
+  - **_verify_traceability** [L1|新增·R105]
+    - 职责：manage_run 收尾 + scenario_result 附注后调用 verify_report_traceability；异常归一为六键 + error（passed=False/status=unverifiable），附 state 并 best-effort 直写 run.log 一行（不走 finalize 后降级缓冲）。
+    - 签名意图：输入: run_record+state（report_path/run_dir）/ 输出: 无（写 state['traceability']）/ 错误: 不抛（异常转 unverifiable）。
+    - 调用方：_execute_pipeline
+    - tested 策略：上游覆盖: run_demo（时序行为级断言：调用时 result.json 已含 scenario_result）
+    - 核验命令：测试: pytest -k "demo_pipeline"（R105 验收继承）
 
 ## 功能块 build_report ← R45
 
@@ -2043,13 +2049,13 @@
 
 ## 功能块 verify_report_traceability（改造承载：整节重生成比对） ← R105
 
-（R105-B″：从 events.jsonl 的 failure_level 事件重建条目（去 type 键），用 shared render_failure_section 生成期望节正文，与报告 `## 失效电平对比` 节逐行逐字比对（仅容忍行尾空白）——不解析报告数值、不依赖清单。不一致/缺节/重复节→mismatches 点名；events 文件缺失且有表→unverifiable（不诬告），占位报告→unverifiable；EMC 段整段移出承诺；失效节外普通数字照旧回查。校验由 run_demo 在 result.json 落盘后调用。）
+（R105-B″：从 events.jsonl 的 failure_level 事件重建条目（去 type 键），用 shared render_failure_section 生成期望节正文，与报告 `## 失效电平对比` 节逐行逐字比对（仅容忍行尾空白）——不解析报告数值、不依赖清单。节锚只认顶层唯一定义形标题（忽略代码块/HTML 注释/缩进；NFKC+去 Cf 后判伪装/重复标题），失效节外的失效表表头/结论行同样判红；行边界只按 `\n` 切。不一致/缺节/重复节/伪装标题→mismatches 点名；events 文件缺失（含有表/无失效注）→unverifiable（不诬告也不放行）；电平/频点 NaN/±inf、median 溢出、条目形状不可渲染→unverifiable；占位报告→unverifiable。EMC 段不再整段豁免（按数据文件回查）。校验由 run_demo 在 result.json 落盘后调用。）
 
 - **verify_report_traceability** [L0|改造]
-  - 职责：失效节整节重生成逐字比对 + 失效节外普通数字回查；输出六键+status。
-  - 签名意图：输入: report_path+run_dir / 输出: {n_numbers,n_traced,n_contextual,mismatches,passed,status} / 错误: 报告/目录缺失→ValueError；events 缺失且有表→unverifiable。
+  - 职责：失效节整节重生成逐字比对（含结构防伪）+ 失效节外普通数字回查；输出六键+status。
+  - 签名意图：输入: report_path+run_dir / 输出: {n_numbers,n_traced,n_contextual,mismatches,passed,status} / 错误: 报告/目录缺失→ValueError；events 缺失/非有限值/形状不可渲染→unverifiable。
   - 调用方：run_demo（manage_run 收尾 + scenario_result 附注后）
-  - tested 策略：自有单测（合法三降级/六类值篡改/行交换/删节/重复节/双向不一致/EMC/普通回查/占位）
+  - tested 策略：自有单测（合法三降级/七类值篡改/行交换/删节/重复节/零宽伪装/代码块/行分隔符/伪造表/双向不一致/EMC/普通回查/占位/非有限）
   - 核验命令：测试: pytest -k "report_traceability"（R105 验收继承）
   - **_failure_entries_from_events** [L1|新增]
     - 职责：events→failure_level 条目（去 type 键，其余原样）——与 build_report 消费的 result['failure_levels'] 同形。
@@ -2057,15 +2063,21 @@
     - 调用方：verify_report_traceability
     - tested 策略：上游覆盖: verify_report_traceability
     - 核验命令：上游覆盖: verify_report_traceability
-  - **_failure_section_bounds / _section_items** [L1|新增]
-    - 职责：精确标题（`## 失效电平对比`）定位 + 正文切片；去标题后空行/尾部空行、逐行 rstrip（唯一容忍的行尾空白）。
-    - 签名意图：输入: 报告行列表 / 输出: 边界三元组或 [(行号, 文本)] / 错误: 不抛。
+  - **_ignored_line_flags / _failure_heading_lines / _failure_structure_anomalies** [L1|新增]
+    - 职责：Markdown 可见结构判定——代码块/HTML 注释/4 空格缩进行不计标题；NFKC+去 Cf 后区分唯一定义形标题与伪装/重复标题；失效节外的失效表表头/结论行列为结构异常。
+    - 签名意图：输入: 报告行列表 / 输出: 忽略标记 / (定义形行号, 伪装行号) / 异常行号 / 错误: 不抛。
     - 调用方：verify_report_traceability
-    - tested 策略：上游覆盖: verify_report_traceability
+    - tested 策略：上游覆盖: verify_report_traceability（零宽/代码块/变体标题/伪造表）
+    - 核验命令：上游覆盖: verify_report_traceability
+  - **_failure_section_bounds / _section_items** [L1|新增]
+    - 职责：唯一定义形顶层标题定位 + 正文切片；去标题后空行/尾部空行、逐行 rstrip（唯一容忍的行尾空白）。
+    - 签名意图：输入: 报告行列表+忽略标记 / 输出: 边界三元组或 [(行号, 文本)] / 错误: 不抛。
+    - 调用方：verify_report_traceability
+    - tested 策略：上游覆盖: verify_report_traceability（空正文行号回落标题行）
     - 核验命令：上游覆盖: verify_report_traceability
   - **_compare_section** [L1|新增]
-    - 职责：期望节 vs 报告节逐行逐字比对；差异行点名（有数字记数字，纯文字/结构差异记 value=None）；返回逐字一致行号供 n_traced 计数。
-    - 签名意图：输入: items+expected+entries_by_line / 输出: (mismatches, traced_lines) / 错误: 不抛。
+    - 职责：期望节 vs 报告节逐行逐字比对；差异行点名（有数字记数字，纯文字/结构差异记 value=None）；正文为空时行号回落节标题；返回逐字一致行号供 n_traced 计数。
+    - 签名意图：输入: items+expected+entries_by_line+fallback_line_no / 输出: (mismatches, traced_lines) / 错误: 不抛。
     - 调用方：verify_report_traceability
     - tested 策略：上游覆盖: verify_report_traceability
     - 核验命令：上游覆盖: verify_report_traceability

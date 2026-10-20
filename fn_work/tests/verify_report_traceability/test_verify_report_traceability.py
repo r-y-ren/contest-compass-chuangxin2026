@@ -155,8 +155,10 @@ def test_verify_no_failure_note_passes_with_no_events(tmp_path):
         ("| -7.0 dB", "| -6.0 dB"),  # pulse 中位数
         ("| -5.0 dB | -3.0 dB |", "| -5.0 dB | -2.0 dB |"),  # tone min/max
         ("| 2 |", "| 3 |"),  # n_runs
+        ("| -5.0 dB | -3.0 dB |", "| -4.5 dB | -3.0 dB |"),  # min-only
         ("最薄弱样式为 pulse（失效电平中位数 -7.0 dB）", "最薄弱样式为 pulse（失效电平中位数 -6.0 dB）"),
         ("最薄弱频点为 5760.0 MHz（失效电平中位数 -7.0 dB）", "最薄弱频点为 5760.0 MHz（失效电平中位数 -5.0 dB）"),
+        ("最薄弱频点为 5760.0 MHz", "最薄弱频点为 888.8 MHz"),  # 频点值本身
     ],
 )
 def test_verify_tampered_section_value_fails_and_names_line(tmp_path, old, new):
@@ -176,8 +178,11 @@ def test_verify_tampered_section_value_fails_and_names_line(tmp_path, old, new):
 def test_verify_swapped_rows_fails(tmp_path):
     _write_run(tmp_path)
     body = _valid_body()
-    row_indexes = [idx for idx, line in enumerate(body) if line.startswith("> | ")]
-    row_indexes = [idx for idx in row_indexes if "---" not in body[idx]]
+    row_indexes = [
+        idx
+        for idx, line in enumerate(body)
+        if line.startswith("> | ") and "---" not in line and "| 样式 |" not in line
+    ]
     body[row_indexes[0]], body[row_indexes[1]] = body[row_indexes[1]], body[row_indexes[0]]
     path = _write_report(tmp_path, body)
 
@@ -248,6 +253,168 @@ def test_verify_renamed_heading_fails(tmp_path):
 
     result = verify_report_traceability(str(path), str(tmp_path))
 
+    assert result["passed"] is False
+
+
+def test_verify_zwsp_duplicate_visible_section_fails(tmp_path):
+    """C-1：定义形 decoy + 零宽字符伪装的可见重复节（数字已改）→ fail。"""
+    _write_run(tmp_path)
+    body = _valid_body()
+    tampered = [line.replace("-7.0 dB", "-2400.0 dB") for line in body]
+    text = (
+        "# Run Report\n\n"
+        + FAILURE_SECTION_TITLE
+        + "\n\n"
+        + "\n".join(body)
+        + "\n\n"
+        + FAILURE_SECTION_TITLE
+        + "\u200b\n\n"
+        + "\n".join(tampered)
+        + "\n"
+    )
+    path = tmp_path / "report.md"
+    path.write_text(text, encoding="utf-8")
+
+    result = verify_report_traceability(str(path), str(tmp_path))
+
+    assert result["passed"] is False
+
+
+def test_verify_section_hidden_in_code_fence_fails(tmp_path):
+    """C-2：真节搬进 fenced code block（可见处无失效节）→ fail。"""
+    _write_run(tmp_path)
+    body = _valid_body()
+    text = (
+        "# Run Report\n\n```text\n"
+        + FAILURE_SECTION_TITLE
+        + "\n\n"
+        + "\n".join(body)
+        + "\n## 结束\n```\n"
+    )
+    path = tmp_path / "report.md"
+    path.write_text(text, encoding="utf-8")
+
+    result = verify_report_traceability(str(path), str(tmp_path))
+
+    assert result["passed"] is False
+
+
+def test_verify_fabricated_table_outside_section_fails(tmp_path):
+    """C-3：失效节外出现失效表表头（伪造表）→ 结构 mismatch。"""
+    _write_run(tmp_path, entries=[])
+    fabricated = [
+        "> | 样式 | 失效电平中位数 (dB) | 有效条目数（按条目计） | 最小 (dB) | 最大 (dB) |",
+        "> | --- | --- | --- | --- | --- |",
+        "> | tone | 2400.0 dB | 9 | 2400.0 dB | 2400.0 dB |",
+    ]
+    path = _write_report(
+        tmp_path,
+        [NO_FAILURE_NOTE],
+        extra_sections="## 其他\n\n" + "\n".join(fabricated),
+    )
+
+    result = verify_report_traceability(path, str(tmp_path))
+
+    assert result["passed"] is False
+    assert any("结构可疑" in item["context"] for item in result["mismatches"])
+
+
+def test_verify_u2028_line_separator_fails(tmp_path):
+    """C-4：用 U+2028 替换节内换行（splitlines 会还原、Markdown 不还原）→ fail。"""
+    _write_run(tmp_path)
+    body = _valid_body()
+    merged = "\u2028".join(body)
+    path = tmp_path / "report.md"
+    path.write_text(
+        "# Run Report\n\n" + FAILURE_SECTION_TITLE + "\n\n" + merged + "\n",
+        encoding="utf-8",
+    )
+
+    result = verify_report_traceability(str(path), str(tmp_path))
+
+    assert result["passed"] is False
+
+
+def test_verify_subheading_variant_fails(tmp_path):
+    """### 标题 / blockquote 标题等变体不得充当节锚。"""
+    _write_run(tmp_path)
+    body = _valid_body()
+    path = tmp_path / "report.md"
+    path.write_text(
+        "# Run Report\n\n### 失效电平对比\n\n" + "\n".join(body) + "\n",
+        encoding="utf-8",
+    )
+
+    result = verify_report_traceability(str(path), str(tmp_path))
+
+    assert result["passed"] is False
+
+
+def test_verify_style_line_break_variants_roundtrip_passes(tmp_path):
+    """F06–F08：style 含 CR/U+2028/NEL 时两侧同用 sanitize_cell → 不假红。"""
+    entries = [
+        {"step": 1, "style": "to\rne", "failure_level_db": -5.0},
+        {"step": 2, "style": "to\u2028ne", "failure_level_db": -3.0},
+        {"step": 3, "style": "to\x85ne", "failure_level_db": -7.0},
+    ]
+    _write_run(tmp_path, entries=entries)
+    path = _write_report(tmp_path, _valid_body(entries))
+
+    result = verify_report_traceability(path, str(tmp_path))
+
+    assert result["passed"] is True
+
+
+def test_verify_handwritten_expected_multi_style_passes(tmp_path):
+    """独立手写期望文本（不经渲染器）→ pass——防两侧同源漂移自证。"""
+    _write_run(tmp_path)
+    body = [
+        "> | 样式 | 失效电平中位数 (dB) | 有效条目数（按条目计） | 最小 (dB) | 最大 (dB) |",
+        "> | --- | --- | --- | --- | --- |",
+        "> | pulse | -7.0 dB | 1 | -7.0 dB | -7.0 dB |",
+        "> | tone | -4.0 dB | 2 | -5.0 dB | -3.0 dB |",
+        "",
+        "> 结论：跨样式对比（按失效电平中位数升序）：最薄弱样式为 pulse"
+        "（失效电平中位数 -7.0 dB）；最薄弱频点为 5760.0 MHz"
+        "（失效电平中位数 -7.0 dB）。",
+    ]
+    path = _write_report(tmp_path, body)
+
+    result = verify_report_traceability(path, str(tmp_path))
+
+    assert result["passed"] is True
+
+
+def test_verify_empty_section_body_names_title_line(tmp_path):
+    """节标题在位、正文清空 → 差异行号指向节标题（不是报告第 1 行）。"""
+    _write_run(tmp_path)
+    path = tmp_path / "report.md"
+    text = "# Run Report\n\n" + FAILURE_SECTION_TITLE + "\n\n## 其他\n\n无\n"
+    path.write_text(text, encoding="utf-8")
+
+    result = verify_report_traceability(str(path), str(tmp_path))
+
+    assert result["passed"] is False
+    assert any(item["line_no"] == 3 for item in result["mismatches"])
+
+
+def test_verify_non_hashable_style_unverifiable_not_crash(tmp_path):
+    """events style 为 dict（不可哈希）→ unverifiable，不抛 TypeError。"""
+    _write_run(
+        tmp_path,
+        extra_events=[
+            {
+                "type": "failure_level",
+                "style": {"x": 1},
+                "failure_level_db": -5.0,
+            }
+        ],
+    )
+    path = _write_report(tmp_path, [NO_FAILURE_NOTE])
+
+    result = verify_report_traceability(path, str(tmp_path))
+
+    assert result["status"] == "unverifiable"
     assert result["passed"] is False
 
 
@@ -323,11 +490,42 @@ def test_verify_malformed_event_lines_skipped(tmp_path):
     assert result["passed"] is True
 
 
-def test_verify_non_finite_failure_level_unverifiable(tmp_path):
-    """events 含 NaN 电平 → 不可验证（fail-closed），不因报告逐字一致而 pass。"""
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), float("-inf")])
+def test_verify_non_finite_failure_level_unverifiable(tmp_path, bad):
+    """events 含 NaN/±inf 电平 → 不可验证（fail-closed），逐字一致也不 pass。"""
     entries = [
-        {"step": 1, "style": "tone", "failure_level_db": float("nan")},
+        {"step": 1, "style": "tone", "failure_level_db": bad},
         {"step": 2, "style": "pulse", "failure_level_db": -3.0},
+    ]
+    _write_run(tmp_path, entries=entries)
+    path = _write_report(tmp_path, _valid_body(entries))
+
+    result = verify_report_traceability(path, str(tmp_path))
+
+    assert result["status"] == "unverifiable"
+    assert result["passed"] is False
+
+
+def test_verify_extreme_level_median_overflow_unverifiable(tmp_path):
+    """有限极端值导致 median 溢出 inf → 不可验证（不放行）。"""
+    entries = [
+        {"step": 1, "style": "tone", "failure_level_db": 1e308},
+        {"step": 2, "style": "tone", "failure_level_db": 1e308},
+    ]
+    _write_run(tmp_path, entries=entries)
+    path = _write_report(tmp_path, _valid_body(entries))
+
+    result = verify_report_traceability(path, str(tmp_path))
+
+    assert result["status"] == "unverifiable"
+    assert result["passed"] is False
+
+
+def test_verify_non_finite_freq_unverifiable(tmp_path):
+    """freq_mhz 为 NaN → 不可验证（频点维不可比）。"""
+    entries = [
+        {"step": 1, "style": "tone", "failure_level_db": -5.0, "freq_mhz": float("nan")},
+        {"step": 2, "style": "tone", "failure_level_db": -3.0, "freq_mhz": 2412.5},
     ]
     _write_run(tmp_path, entries=entries)
     path = _write_report(tmp_path, _valid_body(entries))
@@ -375,7 +573,8 @@ def test_verify_section_internal_whitespace_change_fails(tmp_path):
 # ------------------------------ EMC 与静态白名单 ------------------------------
 
 
-def test_verify_emc_section_numbers_skipped(tmp_path):
+def test_verify_emc_numbers_checked_and_missing_fails(tmp_path):
+    """R105 复审 C-01：EMC 不再整段豁免——无出处的 EMC 读数照常 mismatch。"""
     _write_run(tmp_path)
     path = _write_report(
         tmp_path,
@@ -388,7 +587,57 @@ def test_verify_emc_section_numbers_skipped(tmp_path):
 
     result = verify_report_traceability(path, str(tmp_path))
 
+    assert result["passed"] is False
+    assert any(item["value"] == 150000.0 for item in result["mismatches"])
+
+
+def test_verify_emc_numbers_traced_from_result_json(tmp_path):
+    """EMC 读数在 result.json（scenario_result.emc）有出处 → pass。"""
+    _write_run(
+        tmp_path,
+        result={
+            "scenario_result": {
+                "result": {
+                    "emc": {
+                        "readings": [
+                            {
+                                "freq_hz": 150000.0,
+                                "power_dbm": -57.0,
+                                "power_dbuv": 50.0,
+                                "margin_db": 10.0,
+                            }
+                        ]
+                    }
+                }
+            }
+        },
+    )
+    path = _write_report(
+        tmp_path,
+        _valid_body(),
+        extra_sections=(
+            "## EMC 传导摸底（模拟）\n\n"
+            "> 150000.0 Hz | -57.0 dBm | 50.0 dBµV | 10.0 dB"
+        ),
+    )
+
+    result = verify_report_traceability(path, str(tmp_path))
+
     assert result["passed"] is True
+
+
+def test_verify_renamed_ordinary_section_to_emc_still_checked(tmp_path):
+    """把普通节改名为 ## EMC ... 不能跳过回查（C-01 回归）。"""
+    _write_run(tmp_path)
+    path = _write_report(
+        tmp_path,
+        _valid_body(),
+        extra_sections="## EMC 其他\n\n> 结果 123.25 dB",
+    )
+
+    result = verify_report_traceability(path, str(tmp_path))
+
+    assert result["passed"] is False
 
 
 def test_verify_static_footnote_exact_line_not_whitelisted_when_extended(tmp_path):

@@ -11,15 +11,21 @@
    报告与 events 任何一侧被改都会在逐字比对中暴露。整节被删/标题被改 →
    缺失节，``passed=False``（events 文件本身缺失时无法重算 → ``unverifiable``）。
 
-2. **EMC 段**（``## EMC`` 到下一 ``## ``）：模拟读数移出溯源承诺——段内数字
-   整段跳过（不计 mismatch/contextual）；该边界由文档写明，而非靠读数行形态
-   例外。
+   **结构防伪**（R105 复审 C-1~C-4）：节锚只认**顶层真实标题**——忽略
+   fenced/缩进代码块与 HTML 注释内的行（防止把真节藏进代码块、可见处放伪造
+   表）；标题前先做 NFKC + 去除 Unicode Cf（零宽/双向控制）再判定，任何
+   「看起来像失效节标题但非唯一定义形」的行（``###``/后缀修订/零宽字符/
+   blockquote 标题）→ 结构性 mismatch；失效节外出现失效表表头或
+   ``> 结论：…失效电平中位数…`` → 同样 mismatch。行边界只按 ``\n`` 切
+   （U+2028/U+2029/NEL 等不得充当校验行界——与 Markdown 渲染口径不一致）。
 
-3. **普通回查**：失效节外、非精确静态整句的所有数字，一律在数据文件原文
-   （kpi.csv/events.jsonl/monitor.csv/result.json，存在才读）中按数字词界找
-   同值字符串——候选串集为等值形态 ``{str(v), 整数形态, 科学计数双形}``
-   （不含舍入形态）→命中计 traced，未命中写 mismatch；非有限数值显式转
-   mismatch，不崩溃。
+2. **普通回查（含 EMC 段）**：失效节外、非精确静态整句的所有数字，一律在
+   数据文件原文（kpi.csv/events.jsonl/monitor.csv/result.json，存在才读）中按
+   数字词界找同值字符串——候选串集为等值形态 ``{str(v), 整数形态, 科学计数
+   双形}``（不含舍入形态）→命中计 traced，未命中写 mismatch；非有限数值显式
+   转 mismatch，不崩溃。EMC 模拟读数**不再整段豁免**：溯源已后置到
+   result.json 落盘之后，读数按其数据文件照常回查——消除「把任意节改名为
+   ``## EMC …`` 即可跳过校验」的标题绕过（复审 C-01）。
 
 固定整句口径声明走 :data:`_STATIC_FOOTNOTE_LINES` **逐字相等**白名单，
 数字计 contextual；无通配/前缀/动态上下文/任意后缀。校验须在 result.json
@@ -35,6 +41,7 @@ import json
 import math
 import os
 import re
+import unicodedata
 
 from src.shared.render_failure_section import (
     FAILURE_SECTION_TITLE,
@@ -169,9 +176,13 @@ def _read_data_text(path: str) -> str:
 
 
 def _parse_jsonl_events(text: str) -> list[dict]:
-    """JSONL 事件原文 → list[dict]（坏行/非 dict 跳过）。"""
+    """JSONL 事件原文 → list[dict]（坏行/非 dict 跳过）。
+
+    只按 ``\n`` 切行——JSON 字符串里的 U+2028/U+2029/NEL 不是行界，用
+    ``str.splitlines()`` 会把一条事件劈成两半（R105 复审 F07）。
+    """
     events: list[dict] = []
-    for raw in text.splitlines():
+    for raw in text.split("\n"):
         raw = raw.strip()
         if not raw:
             continue
@@ -199,30 +210,138 @@ def _failure_entries_from_events(events: list[dict]) -> list[dict]:
 
 
 def _has_non_finite_failure_level(entries: list[dict]) -> bool:
-    """失效电平含 NaN/±inf → 无法验证数值真值（fail-closed，不当作可比对值）。"""
+    """失效电平/频点含 NaN/±inf → 无法验证数值真值（fail-closed）。"""
     for entry in entries:
-        level = entry.get("failure_level_db")
-        if isinstance(level, float) and not math.isfinite(level):
-            return True
+        for key in ("failure_level_db", "freq_mhz"):
+            value = entry.get(key)
+            if isinstance(value, float) and not math.isfinite(value):
+                return True
     return False
 
 
-def _failure_section_bounds(lines: list[str]):
-    """定位失效节：``(title_idx, body_start_idx, body_end_idx)``（0-based，半开）。
+#: 期望节渲染文本中的非有限值 token（只扫我们自己生成的文本——style 里含
+#: 'infrared' 这类子串不会命中词界外形态）。
+_NON_FINITE_TOKEN_RE = re.compile(
+    r"(?<![\w.-])(?:nan|inf|-inf|infinity)(?![\w.])", re.IGNORECASE
+)
 
-    标题按 ``line.strip() == '## 失效电平对比'`` 精确匹配（标题被改写/加零宽
-    字符即视为缺失节——不猜）；正文止于下一条 ``## `` 标题或文末。
+#: 失效节伪装标题/节外表结构的识别锚（R105 复审 C-1~C-3）。
+_FAILURE_PHRASE = "失效电平对比"
+_FAILURE_HEADER_MARKERS = ("失效电平中位数", "有效条目数（按条目计）")
+_CONCLUSION_MARKERS = ("失效电平中位数", "最薄弱样式", "最薄弱频点")
+
+
+def _has_non_finite_expected(expected: list[str]) -> bool:
+    """期望节文本含 nan/inf（含极端值 median 溢出）→ 不可验证。"""
+    return any(_NON_FINITE_TOKEN_RE.search(line) for line in expected)
+
+
+def _ignored_line_flags(lines: list[str]) -> list[bool]:
+    """Markdown 代码/注释行标记：fenced 代码块、HTML 注释、4 空格/制表缩进行。
+
+    这些行里的 ``## 失效电平对比`` 不是可见标题（浏览器渲染为代码/注释）——
+    不得充当节锚（R105 复审 C-2：把真节藏进代码块、可见处放伪造表）。
     """
-    title_idx = None
+    flags = [False] * len(lines)
+    fence: str | None = None
+    in_comment = False
+    for idx, raw in enumerate(lines):
+        stripped = raw.strip()
+        if in_comment:
+            flags[idx] = True
+            if "-->" in stripped:
+                in_comment = False
+            continue
+        if fence is not None:
+            flags[idx] = True
+            if stripped.startswith(fence):
+                fence = None
+            continue
+        if stripped.startswith("```") or stripped.startswith("~~~"):
+            flags[idx] = True
+            fence = stripped[:3]
+            continue
+        if stripped.startswith("<!--"):
+            flags[idx] = True
+            if "-->" not in stripped:
+                in_comment = True
+            continue
+        if raw.startswith("    ") or raw.startswith("\t"):
+            flags[idx] = True
+    return flags
+
+
+def _visible_heading_text(line: str) -> str:
+    """标题可见形态：NFKC + 去 Cf（零宽/双向控制）+ 去 blockquote 前缀。"""
+    text = unicodedata.normalize("NFKC", line)
+    text = "".join(
+        char for char in text if unicodedata.category(char) != "Cf"
+    )
+    return text.strip().lstrip(">").strip()
+
+
+def _failure_heading_lines(
+    lines: list[str], ignored: list[bool]
+) -> "tuple[list[int], list[int]]":
+    """返回（唯一定义形标题行号, 伪装标题行号）。
+
+    定义形 = 行文 rstrip 后逐字等于 ``## 失效电平对比``（构建器唯一产出形；
+    不允许前导缩进）；规范化后以 ``#`` 开头且含「失效电平对比」但非定义形
+    （``###``/后缀修订/零宽字符/blockquote 标题等）→ 伪装标题。
+    """
+    canonical: list[int] = []
+    suspicious: list[int] = []
     for idx, line in enumerate(lines):
-        if line.strip() == FAILURE_SECTION_TITLE:
-            title_idx = idx
-            break
-    if title_idx is None:
+        if ignored[idx]:
+            continue
+        if line.rstrip(" \t") == FAILURE_SECTION_TITLE:
+            canonical.append(idx)
+            continue
+        text = _visible_heading_text(line)
+        if text.startswith("#") and _FAILURE_PHRASE in text:
+            suspicious.append(idx)
+    return canonical, suspicious
+
+
+def _failure_structure_anomalies(
+    lines: list[str], ignored: list[bool], section: "tuple[int, int] | None"
+) -> list[int]:
+    """失效节外的失效表表头/结论行（伪造表或搬移节的结构性证据）。"""
+    anomalies: list[int] = []
+    for idx, line in enumerate(lines):
+        if ignored[idx]:
+            continue
+        if section is not None and section[0] <= idx < section[1]:
+            continue
+        text = line.strip()
+        if text.startswith("> |") and all(
+            marker in text for marker in _FAILURE_HEADER_MARKERS
+        ):
+            anomalies.append(idx)
+        elif text.startswith("> 结论：") and any(
+            marker in text for marker in _CONCLUSION_MARKERS
+        ):
+            anomalies.append(idx)
+    return anomalies
+
+
+def _failure_section_bounds(
+    lines: list[str], ignored: list[bool]
+) -> "tuple[int, int, int] | None":
+    """唯一定义形失效节：``(title_idx, body_start_idx, body_end_idx)``（半开）。
+
+    标题必须唯一且是顶层真实标题（代码/注释/缩进内的不算）；正文止于下一条
+    顶层 ``## `` 标题或文末。多标题/零标题的处置由调用方按结构异常报告。
+    """
+    canonical, _ = _failure_heading_lines(lines, ignored)
+    if len(canonical) != 1:
         return None
+    title_idx = canonical[0]
     body_end = len(lines)
     for idx in range(title_idx + 1, len(lines)):
-        if lines[idx].lstrip().startswith("## "):
+        if ignored[idx]:
+            continue
+        if lines[idx].rstrip(" \t").startswith("## "):
             body_end = idx
             break
     return title_idx, title_idx + 1, body_end
@@ -256,11 +375,13 @@ def _compare_section(
     items: list[tuple[int, str]],
     expected: list[str],
     entries_by_line: dict[int, list[dict]],
+    fallback_line_no: int,
 ) -> "tuple[list[dict], list[int]]":
     """节正文逐字比对：返回 (差异记录, 逐字一致行号)。
 
     差异行有点名数字则逐数字记 mismatch；纯文字/结构差异（无数字）记一条
-    value=None 记录（行号指向最短可定位行）——绝不静默。
+    value=None 记录——绝不静默。正文为空时定位行回落到节标题行（不是报告
+    第一行，R105 复审 M-02）。
     """
     mismatches: list[dict] = []
     traced_lines: list[int] = []
@@ -271,7 +392,11 @@ def _compare_section(
         if actual is not None and expected_text is not None and actual[1] == expected_text:
             traced_lines.append(actual[0])
             continue
-        line_no = actual[0] if actual is not None else (items[-1][0] if items else 1)
+        line_no = (
+            actual[0]
+            if actual is not None
+            else (items[-1][0] if items else fallback_line_no)
+        )
         actual_text = actual[1] if actual is not None else ""
         line_entries = entries_by_line.get(line_no, ())
         if line_entries:
@@ -294,23 +419,6 @@ def _compare_section(
                 )
             )
     return mismatches, traced_lines
-
-
-def _emc_segment_line_numbers(lines: list[str]) -> frozenset[int]:
-    """EMC 段行号（1-based）：``## EMC`` 标题行到下一 ``## `` 之前（含标题）。"""
-    start = None
-    for idx, line in enumerate(lines):
-        if line.strip().startswith("## EMC"):
-            start = idx
-            break
-    if start is None:
-        return frozenset()
-    end = len(lines)
-    for idx in range(start + 1, len(lines)):
-        if lines[idx].lstrip().startswith("## "):
-            end = idx
-            break
-    return frozenset(range(start + 1, end + 1))
 
 
 def _ordinary_hit(entry: dict, data_tokens: frozenset[str]) -> bool:
@@ -337,11 +445,12 @@ def verify_report_traceability(report_path: str, run_dir: str) -> dict:
         [{'value','unit','line_no','context'}, ...], 'passed': status='ok'
         且 mismatches 为空, 'status': 'ok'|'unverifiable'}``。
 
-        失效节与 events 重生成不一致/缺失节 → mismatches 点名且 passed=False；
-        events.jsonl 缺失（含报告写「无失效数据」的情形）或失效电平含
-        NaN/±inf → status='unverifiable'（无法重算/无法验值，不诬告也不放行）；
-        占位报告（未生成正文）→ unverifiable。EMC 段内数字整段跳过（模拟读数
-        移出承诺）。
+        失效节与 events 重生成不一致/缺失节/重复节/伪装标题/节外表结构 →
+        mismatches 点名且 passed=False；events.jsonl 缺失（含报告写「无失效
+        数据」的情形）或失效电平/频点含 NaN/±inf、median 溢出 →
+        status='unverifiable'（无法重算/无法验值，不诬告也不放行）；占位报告
+        （未生成正文）→ unverifiable。EMC 模拟读数不再整段豁免，按数据文件
+        照常回查（消除标题改名绕过）。
     """
     report_path = _as_path_str(report_path, "report_path")
     run_dir = _as_path_str(run_dir, "run_dir")
@@ -352,7 +461,8 @@ def verify_report_traceability(report_path: str, run_dir: str) -> dict:
 
     with open(report_path, encoding="utf-8") as handle:
         report_md = handle.read()
-    lines = report_md.splitlines()
+    # 只按 '\n' 切行：U+2028/U+2029/NEL 等不得充当校验行界（复审 C-4）。
+    lines = report_md.split("\n")
 
     entries = extract_report_numbers(report_md)
     entries_by_line: dict[int, list[dict]] = {}
@@ -379,19 +489,54 @@ def verify_report_traceability(report_path: str, run_dir: str) -> dict:
     mismatches: list[dict] = []
     unverifiable = False
 
-    bounds = _failure_section_bounds(lines)
-    titles = [
-        idx for idx, line in enumerate(lines) if line.strip() == FAILURE_SECTION_TITLE
-    ]
-    if len(titles) > 1:
+    ignored = _ignored_line_flags(lines)
+    canonical, suspicious = _failure_heading_lines(lines, ignored)
+
+    # 结构防伪：伪装/变体标题与重复定义形标题都不得静默（复审 C-1/C-1b）。
+    for idx in suspicious:
         mismatches.append(
             _mismatch_record(
                 None,
                 "",
-                titles[1] + 1,
+                idx + 1,
+                "失效节标题伪装/变体（规范化后像定义形但非唯一合法标题）",
+            )
+        )
+    for idx in canonical[1:]:
+        mismatches.append(
+            _mismatch_record(
+                None,
+                "",
+                idx + 1,
                 "报告存在重复失效电平对比节（无法唯一判定哪一节为准）",
             )
         )
+
+    bounds = _failure_section_bounds(lines, ignored)
+    skip_range: "tuple[int, int] | None" = None
+    if bounds is not None:
+        skip_range = (bounds[0], bounds[2])
+    elif canonical:
+        # 重复标题：仍按第一处划定跳过区（其数字不回流普通回查）。
+        first_end = len(lines)
+        for idx in range(canonical[0] + 1, len(lines)):
+            if ignored[idx]:
+                continue
+            if lines[idx].rstrip(" \t").startswith("## "):
+                first_end = idx
+                break
+        skip_range = (canonical[0], first_end)
+
+    for idx in _failure_structure_anomalies(lines, ignored, skip_range):
+        mismatches.append(
+            _mismatch_record(
+                None,
+                "",
+                idx + 1,
+                "失效节外出现失效表表头/结论行（结构可疑：伪造表或搬移节）",
+            )
+        )
+
     section_line_nos: set[int] = set()
     if bounds is not None:
         title_idx, _, body_end = bounds
@@ -401,22 +546,37 @@ def verify_report_traceability(report_path: str, run_dir: str) -> dict:
         if not events_available:
             # 事件源缺失：无从重生成期望节——unverifiable（不把「无法验证」当通过）。
             unverifiable = True
-        elif _has_non_finite_failure_level(failure_entries):
-            # NaN/±inf 电平不可验证（渲染成 nan/inf 也不能算有出处）。
-            unverifiable = True
         else:
-            expected = [
-                line.rstrip() for line in failure_section_body(failure_entries)
-            ]
-            section_mismatches, traced_lines = _compare_section(
-                items, expected, entries_by_line
-            )
-            mismatches.extend(section_mismatches)
-            for line_no in traced_lines:
-                n_traced += len(entries_by_line.get(line_no, ()))
+            expected = None
+            try:
+                expected = [
+                    line.rstrip() for line in failure_section_body(failure_entries)
+                ]
+            except (ValueError, TypeError, OverflowError):
+                # 条目形状不可渲染（如 style 为 dict）——不崩溃，判不可验证。
+                unverifiable = True
+            if expected is not None:
+                if _has_non_finite_failure_level(
+                    failure_entries
+                ) or _has_non_finite_expected(expected):
+                    # NaN/±inf/median 溢出不可验证（渲染成 nan/inf 也不算有出处）。
+                    unverifiable = True
+                else:
+                    section_mismatches, traced_lines = _compare_section(
+                        items, expected, entries_by_line, title_idx + 1
+                    )
+                    mismatches.extend(section_mismatches)
+                    for line_no in traced_lines:
+                        n_traced += len(entries_by_line.get(line_no, ()))
     else:
-        section_line_nos = set()
-        if any(line.strip() == _PLACEHOLDER_REPORT_LINE for line in lines):
+        if canonical and skip_range is not None:
+            # 重复标题已记 mismatch；第一处正文不回流普通回查。
+            section_line_nos = set(
+                range(skip_range[0] + 1, skip_range[1] + 1)
+            )
+        elif any(
+            line.strip() == _PLACEHOLDER_REPORT_LINE for line in lines
+        ):
             # 报告未生成（create_run_workspace 占位）——无可校验正文。
             unverifiable = True
         elif events_available:
@@ -428,8 +588,6 @@ def verify_report_traceability(report_path: str, run_dir: str) -> dict:
         else:
             unverifiable = True
 
-    emc_lines = _emc_segment_line_numbers(lines)
-
     for line_no, full_line in enumerate(lines, start=1):
         line_entries = entries_by_line.get(line_no, ())
         stripped_line = full_line.strip()
@@ -438,16 +596,12 @@ def verify_report_traceability(report_path: str, run_dir: str) -> dict:
         if line_no in section_line_nos:
             continue
 
-        # ② EMC 段：模拟读数移出溯源承诺——整段跳过。
-        if line_no in emc_lines:
-            continue
-
-        # ③ 固定整句精确相等 → 静态（固定句本身无数字；有数字变体不命中）。
+        # ② 固定整句精确相等 → 静态（固定句本身无数字；有数字变体不命中）。
         if _is_static_footnote_line(stripped_line):
             n_contextual += len(line_entries)
             continue
 
-        # ④ 失效节外普通数字：数据文件原文同值回查。
+        # ③ 失效节外普通数字（含 EMC 段）：数据文件原文同值回查。
         for entry in line_entries:
             if _ordinary_hit(entry, data_tokens):
                 n_traced += 1

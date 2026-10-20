@@ -100,6 +100,11 @@ def wire(
             "log": lambda level, message, context=None: None,
         }
         execute(ctx)
+        # finalize 语义：result.json 只在 execute 回调返回后落盘——回调内调用
+        # _verify_traceability 会读不到该文件（R105 时序行为级断言的前提）。
+        (run_dir / "result.json").write_text(
+            json.dumps({"finalized": True}), encoding="utf-8"
+        )
         return {"run_dir": str(run_dir), "result": {"finalized": True}, "status": "done"}
 
     def fake_execute_scenario(ctx, scen=None):
@@ -132,6 +137,8 @@ def wire(
     def fake_verify(report_path, run_dir):
         if isinstance(verify, Exception):
             raise verify
+        if callable(verify):
+            return verify(report_path, run_dir)
         return verify if verify is not None else {"passed": True, "mismatches": []}
 
     def fake_update(entry_id, anchor, **kwargs):
@@ -431,6 +438,29 @@ def test_demo_pipeline_report_failure_is_run_failure(tmp_path, monkeypatch, caps
     assert caps["update"] == []  # 失败路径不触台账
 
 
+def test_demo_pipeline_traceability_runs_after_result_json_finalize(
+    tmp_path, monkeypatch, capsys
+):
+    """R105 假红修复：溯源调用时 result.json 已落盘且 scenario_result 已附注。
+
+    行为级钉住「校验后置」——若把 verify 移回 execute 回调（finalize 之前），
+    本用例的校验回调读不到 result.json，seen 为空 → 断言失败。
+    """
+    seen = {}
+
+    def check_verify(report_path, run_dir):
+        payload = json.loads(
+            (Path(run_dir) / "result.json").read_text(encoding="utf-8")
+        )
+        seen["finalized"] = payload.get("finalized")
+        seen["scenario_result"] = "scenario_result" in payload
+        return {"passed": True, "mismatches": []}
+
+    wire(monkeypatch, tmp_path, verify=check_verify)
+    assert run_demo([str(tmp_path / "scene.yaml")]) == 0
+    assert seen == {"finalized": True, "scenario_result": True}
+
+
 def test_demo_pipeline_traceability_mismatch_not_fatal(tmp_path, monkeypatch, capsys):
     # a) mismatch：passed=False 附注——run 仍成功
     wire(
@@ -444,6 +474,20 @@ def test_demo_pipeline_traceability_mismatch_not_fatal(tmp_path, monkeypatch, ca
     wire(monkeypatch, tmp_path, verify=ValueError("报告文件不存在"))
     assert run_demo([str(tmp_path / "scene.yaml")]) == 0
     assert _summary_of(capsys)["trace"] == "failed"
+    payload = json.loads(
+        (tmp_path / "run-0001" / "result.json").read_text(encoding="utf-8")
+    )
+    # 六键契约保持（异常路径也带全字段），status 明示不可验证。
+    assert set(payload["traceability"]) == {
+        "n_numbers",
+        "n_traced",
+        "n_contextual",
+        "mismatches",
+        "passed",
+        "status",
+        "error",
+    }
+    assert payload["traceability"]["status"] == "unverifiable"
 
 
 def test_demo_pipeline_scenario_failed_status_exit1(tmp_path, monkeypatch, capsys):

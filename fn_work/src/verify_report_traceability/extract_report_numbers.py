@@ -51,7 +51,9 @@ def extract_report_numbers(report_md: str) -> list:
         )
 
     entries: list[dict] = []
-    for line_no, line in enumerate(report_md.splitlines(), start=1):
+    # 只按 '\n' 切行（不用 str.splitlines——U+2028/U+2029/NEL 等会被它当行界，
+    # 与 Markdown 渲染口径不一致，可被用来把多行伪装成校验行；R105 复审 C-4）。
+    for line_no, line in enumerate(report_md.split("\n"), start=1):
         context = line[:CONTEXT_MAX_CHARS]
         for match in _NUMBER_UNIT_RE.finditer(line):
             entries.append(
