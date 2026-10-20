@@ -2268,9 +2268,9 @@ print('WIRED_OK_仓内形态_conflicts7_prewarm3键无refused')" && echo 双口�
 - [x] demo_rff_pipeline · commit — 证据: bash -c git log -1 --format=%h → c61a4d0 (10-20)
 
 ## B63 批间门
-- [ ] B63 · 评审三轴 — 预告: 规格/标准/档案同步（含 tracker 本批行核对）
-- [ ] B63 · 对抗审查 — 预告: 对抗发现表，Critical 清零
-- [ ] B63 · 用户裁决 — 预告: 继续下一批 / 修订 / 裁决 blocked
+- [x] B63 · 评审三轴 — 证据: 三轴 PASS 0C/2I/2M——I-01 计数 4179→4185 勘正、I-02 AT-2a 边界措辞改「CLI/操控台 API」；M-02 手册 .venv、M-03 register backend 动态已修；全量 4185/0 (10-20)
+- [x] B63 · 对抗审查 — 证据: 对抗 0C/2I/3M——I-1 R115 标签伪造→TrainError 机读 reason+反例；I-2 AT-2a 标定边界措辞；M-1 计数/M-2 半开端口登记/M-3 tracker 口径注记；全量 4185/0 (10-20)
+- [x] B63 · 用户裁决 — 证据: 用户 2026-10-20 连续推进（「请继续」→「设备空闲，跑 B61」→现场跑 B62 标定）；B63 双审 0C+2I 修复后关批；R87 修复轮十批全部完成，待 fn-close c9 终验 (10-20)
 
 > 注：tracker 中 verify_report_traceability 等改造函数存在旧周期同名行；B54 行的证据以文末「B54-B″ — R105 定版」节为准（readback head 可能显示旧行）。
 

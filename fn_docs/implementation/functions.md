@@ -234,6 +234,6 @@
 | predict_style | B63 | wired 10-20（R113 裸模型 note） | pytest tests/predict_style → 75 passed（裸模型/空 weights 带"无模板数据…回退规则路"note；带模板无 note；既有模板/规则路全绿）；调用点 infer_style_entry.py:241 + build_report.py:336 | c61a4d0 |
 | serve_console | B63 | wired 10-20（R114 TIME_WAIT 提示） | pytest tests/serve_console → 102 passed（+2：活动监听仍拒"已被占用"；TIME_WAIT 给"等待数秒/换端口"且不误报；三态直测）；入口 README/user-guide 服务命令 | c61a4d0 |
 | _port_in_use | B63 | wired 10-20（R114 两探三态） | 上游覆盖: serve_console（tests/serve_console 102 passed：`(False,'free')`/`(True,'occupied')`/`(False,'time_wait')` 真实 socket 形态）；调用点 serve_console.py:571 | c61a4d0 |
-| demo_rff_pipeline | B63 | wired 10-20（R115 两拒跑文案） | pytest tests/demo_rff_pipeline → 7 passed（零匹配→"查询零匹配拒跑"+原文；样本不足→"有效样本不足拒跑（min_samples 门槛）"+阈值；两文案互斥）；调用点 mount_console_extensions.py:1135 | c61a4d0 |
+| demo_rff_pipeline | B63 | wired 10-20（R115 两拒跑文案） | pytest tests/demo_rff_pipeline → 8 passed（零匹配→"查询零匹配拒跑"+原文；样本不足→"有效样本不足拒跑（min_samples 门槛）"+阈值；两文案互斥）；调用点 mount_console_extensions.py:1135 | c61a4d0 |
 | set_channel_attenuation | B63 | wired 10-20（B57/F1 遗留：返回组合补 target_db） | pytest tests/set_channel_attenuation → 75 passed（返回含 target_db=请求值；事件键集不变）+ tests/run_demo/test_execute_scenario.py → 31 passed（distance KPI/事件 target_db=20/40、R109 叠加=35）；调用点 run_power_ladder.py:161 + execute_scenario.py:332 | c61a4d0 |
 | run_power_ladder | B63 | wired 10-20（B57/F1 配套：名义档位不被 combo 覆盖） | pytest tests/run_power_ladder → 77 passed（power_step target_db 仍为负值名义档位；executed/事件逐档绿）；调用点 execute_gb42590_protocol.py:804 | c61a4d0 |

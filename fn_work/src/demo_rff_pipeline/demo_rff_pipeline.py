@@ -124,10 +124,13 @@ def demo_rff_pipeline(params: dict | None = None) -> dict:
     except TrainError as exc:
         # R115：两条拒跑路径给不同标签（原文保留在标签之后，数/阈值不丢）。
         message = str(exc)
-        if "查询匹配 0 条" in message:
-            raise TrainError(f"{_LABEL_ZERO_MATCH}：{message}") from exc
-        if "有效样本" in message and "min_samples" in message:
-            raise TrainError(f"{_LABEL_INSUFFICIENT}（min_samples 门槛）：{message}") from exc
+        reason = getattr(exc, "reason", None)
+        if reason == "zero_matched":
+            raise TrainError(f"{_LABEL_ZERO_MATCH}：{message}", reason=reason) from exc
+        if reason == "insufficient_samples":
+            raise TrainError(
+                f"{_LABEL_INSUFFICIENT}（min_samples 门槛）：{message}", reason=reason
+            ) from exc
         raise
     n_samples = int(outcome["n_samples"])
     skipped = int(outcome["skipped"])

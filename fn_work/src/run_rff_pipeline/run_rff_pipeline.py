@@ -55,6 +55,12 @@ _EMPTY_IQ = np.zeros(0, dtype=np.complex128)
 
 
 class TrainError(Exception):
+    """数据不足/检索失败；reason 为机读分支（R115 门禁 I-1）。"""
+
+    def __init__(self, message: str, reason: "str | None" = None):
+        super().__init__(message)
+        self.reason = reason
+
     """RFF 管道训练失败：查询零匹配/有效样本不足/类别覆盖不足（附原因与关键数）。"""
 
 
@@ -159,11 +165,11 @@ def run_rff_pipeline(dataset_config: dict, hyperparams: dict) -> dict:
     try:
         found = index_dataset("query", query=query, **index_kwargs)
     except QueryError as exc:
-        raise TrainError(f"数据集检索失败（query 条件非法）: {exc}") from exc
+        raise TrainError(f"数据集检索失败（query 条件非法）: {exc}", reason="query_invalid") from exc
     entries = found.get("entries", [])
     matched = int(found.get("matched", len(entries)))
     if matched == 0:
-        raise TrainError(f"数据不足拒训：查询匹配 0 条（query={query!r}）")
+        raise TrainError(f"数据不足拒训：查询匹配 0 条（query={query!r}）", reason="zero_matched")
 
     # ② 谱特征：逐条目 SigMF cf32 → make_spectrogram → 时间平均谱向量；
     #    batch_key=run_id（每个 run 自成一组——分组 CV 防段级泄漏的组键）。
@@ -209,13 +215,15 @@ def run_rff_pipeline(dataset_config: dict, hyperparams: dict) -> dict:
         )
         raise TrainError(
             f"数据不足拒训：有效样本 {len(samples)} < min_samples={min_samples}"
-            f"（matched {matched} 条，跳段 {skipped} 条）{hint}"
+            f"（matched {matched} 条，跳段 {skipped} 条）{hint}",
+            reason="insufficient_samples",
         )
     labels = sorted({sample["label"] for sample in samples})
     if len(labels) < 2:
         raise TrainError(
             f"数据不足拒训：类别覆盖仅 {len(labels)} 类 {labels!r}"
-            f"（RFF 分类至少需 2 类可分；matched {matched} 条，跳段 {skipped} 条）"
+            f"（RFF 分类至少需 2 类可分；matched {matched} 条，跳段 {skipped} 条）",
+            reason="insufficient_classes",
         )
 
     # ④ 评测：grouped_cv_evaluate（batch_key=run_id 分组，防段级泄漏）——

@@ -225,3 +225,16 @@ def test_rff_view_area_zero_external_links_and_anchors():
     assert RFF_STAGE_CLASS in block  # 阶段进度条目 class 锚点
     assert "阶段进度" in block and "产物清单" in block
     assert "拒跑" in block  # 数据不足拒跑提示文案锚点
+
+
+def test_rff_query_field_name_spoofing_not_labelled(tmp_path):
+    """R115 门禁 I-1：查询字段名里含文案子串不得被误冠数据不足标签。"""
+    paths = _build_dataset(tmp_path, per_class=2)
+    with pytest.raises(TrainError) as excinfo:
+        demo_rff_pipeline(
+            {**paths, "query": {"查询匹配 0 条": 1}, "hyperparams": {}}
+        )
+    message = str(excinfo.value)
+    assert "查询零匹配拒跑" not in message
+    assert "有效样本不足拒跑" not in message
+    assert getattr(excinfo.value, "reason", None) == "query_invalid"

@@ -73,7 +73,15 @@ _CF32 = np.dtype("<c8")
 
 
 class TrainError(Exception):
-    """训练入口失败：样本不足/类别单类/远程不可达/模型 IO（附原因与关键数）。"""
+    """训练入口失败：样本不足/类别单类/远程不可达/模型 IO（附原因与关键数）。
+
+    ``reason`` 为机读分支（zero_matched/insufficient_samples/insufficient_classes/
+    query_invalid/...）——消费方按 reason 分类，不按消息子串猜（R115 门禁 I-1）。
+    """
+
+    def __init__(self, message: str, reason: "str | None" = None):
+        super().__init__(message)
+        self.reason = reason
 
 
 def _resolve_data_file(path: object) -> str | None:
@@ -228,11 +236,11 @@ def train_classifier(
     try:
         found = index_dataset("query", query=query, **index_kwargs)
     except QueryError as exc:
-        raise TrainError(f"数据集检索失败（query 条件非法）: {exc}") from exc
+        raise TrainError(f"数据集检索失败（query 条件非法）: {exc}", reason="query_invalid") from exc
     entries = found.get("entries", [])
     matched = int(found.get("matched", len(entries)))
     if matched == 0:
-        raise TrainError(f"样本不足拒训：查询匹配 0 条（query={query!r}）")
+        raise TrainError(f"样本不足拒训：查询匹配 0 条（query={query!r}）", reason="zero_matched")
 
     # ② 谱特征：逐条目 make_spectrogram；跳段计数分列归因（style 缺失 vs
     # 段长不足/数据不可读/脏 IQ——走查 I4：style 缺失不得误报为段长问题）。
@@ -277,7 +285,8 @@ def train_classifier(
         raise TrainError(
             f"样本不足拒训：有效谱样本 {len(samples)} < min_samples={min_samples}"
             f"（matched {matched} 条，跳段 {skipped} 条）"
-            f"{_skip_reasons_note(skipped, skipped_no_style)}"
+            f"{_skip_reasons_note(skipped, skipped_no_style)}",
+            reason="insufficient_samples",
         )
     labels: list[str] = []
     for style, _prof in samples:
@@ -287,7 +296,8 @@ def train_classifier(
         raise TrainError(
             f"类别覆盖不足拒训：有效样本仅覆盖 {len(labels)} 类 {labels!r}"
             f"（七分类训练至少需 2 类可分；matched {matched} 条，跳段 {skipped} 条）"
-            f"{_skip_reasons_note(skipped, skipped_no_style)}"
+            f"{_skip_reasons_note(skipped, skipped_no_style)}",
+            reason="insufficient_classes",
         )
     per_class = {label: sum(1 for style, _ in samples if style == label) for label in labels}
     train_meta = {"n_samples": len(samples), "nfft": nfft, "per_class": per_class}

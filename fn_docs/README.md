@@ -181,4 +181,4 @@ baseline_samples: 10         # 体检窗口样本数
 
 ## 验收与交付状态
 
-119 个函数全部实现并接线、全库自动测试通过（计数以 acceptance.md 与 tracker 为准：acceptance.md 为 c8 走查快照 3782 项；B63 收尾批全量 **4179 passed/0 skipped**——真机在位时另含实机用例）、GB 42590 全链路/训练评测识别管道/报告溯源在真机与模拟两侧均实测通过、主清单 100/100 条 ✅。完整核验事实见同目录 acceptance.md（fn-close 验收报告）。
+119 个函数全部实现并接线、全库自动测试通过（计数以 acceptance.md 与 tracker 为准：acceptance.md 为 c8 走查快照 3782 项；B63 收尾批全量 **4185 passed/0 skipped**——真机在位时另含实机用例）、GB 42590 全链路/训练评测识别管道/报告溯源在真机与模拟两侧均实测通过、主清单 100/100 条 ✅。完整核验事实见同目录 acceptance.md（fn-close 验收报告）。

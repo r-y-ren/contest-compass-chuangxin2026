@@ -750,7 +750,7 @@
 - 边界：手册为用户演示主文档；本次直接改并留痕。
 - 范围外：手册结构调整；第 26 章（R101）。
 - 对应清单：无新条目。
-- 实施注记（2026-10-20，B63）：①第 8 章命令改为「只选含 `report.md` 且已生成正文（`## 运行概要`）的目录 + `max(..., key=os.path.getmtime)`」——同时跳过 `runs/models` 与收尾中的 3 行占位报告；实跑选中 `runs/20261020-195238/` → `{'n_numbers': 2048, 'n_traced': 2048, 'n_contextual': 0, 'mismatches': [], 'passed': True, 'status': 'ok'}`（现有报告，不占设备）。②第 2 章改双后端耗时（sim 2–7s、B210 77–78s）+2450MHz 真机谱可辨性限界（环境峰 -47.2 vs tone max/mean -56.53/-77.35）。③第 5 章命令改 `--backend sim` 并注明 auto 有 B210 时开真机。④第 26 章核对 R101 口径在位、未改。⑤杂项逐处：README 计数改「以 acceptance/tracker 为准（c8 3782；B63 4179）」；user-guide M1（原 1000 帧/ts 0–3 块序号）、M7（+67dB 标实验内、复测峰均比 57.6dB）；手册 M5 首轮 partial、M8 NRF 清缓冲、M9 rounds=2 仍可能回退、M10 register 动态取场景副本、M12 auto 决策行观察口径（B210 在位无降级行）。新增 `test_demo_manual_r112_r115_anchors_present` 防回潮。
+- 实施注记（2026-10-20，B63）：①第 8 章命令改为「只选含 `report.md` 且已生成正文（`## 运行概要`）的目录 + `max(..., key=os.path.getmtime)`」——同时跳过 `runs/models` 与收尾中的 3 行占位报告；实跑选中 `runs/20261020-195238/` → `{'n_numbers': 2048, 'n_traced': 2048, 'n_contextual': 0, 'mismatches': [], 'passed': True, 'status': 'ok'}`（现有报告，不占设备）。②第 2 章改双后端耗时（sim 2–7s、B210 77–78s）+2450MHz 真机谱可辨性限界（环境峰 -47.2 vs tone max/mean -56.53/-77.35）。③第 5 章命令改 `--backend sim` 并注明 auto 有 B210 时开真机。④第 26 章核对 R101 口径在位、未改。⑤杂项逐处：README 计数改「以 acceptance/tracker 为准（c8 3782；B63 4184）」；user-guide M1（原 1000 帧/ts 0–3 块序号）、M7（+67dB 标实验内、复测峰均比 57.6dB）；手册 M5 首轮 partial、M8 NRF 清缓冲、M9 rounds=2 仍可能回退、M10 register 动态取场景副本、M12 auto 决策行观察口径（B210 在位无降级行）。新增 `test_demo_manual_r112_r115_anchors_present` 防回潮。
 - 偏差（如实）：第 8 章命令在「mtime/过滤 report.md」基础上额外过滤未完成正文（3 行占位报告），否则最新占位报告会 `unverifiable`、无法满足验收 `passed=True`。
 
 **R113 裸模型回退 note [P1]**（2026-10-19 走查 M4）
