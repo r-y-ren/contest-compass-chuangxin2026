@@ -367,6 +367,7 @@ def mount_console_extensions(app, deps: dict):
         from src.index_dataset.index_dataset import QueryError
 
         from src.browse_dataset_library.browse_dataset_library import (
+            DateQueryError,
             browse_dataset_library,
         )
 
@@ -382,6 +383,8 @@ def mount_console_extensions(app, deps: dict):
             return browse_dataset_library(
                 query or None, index_path=index_path, runs_root=runs_root
             )
+        except DateQueryError as exc:  # 日期形状非 YYYYMMDD（走查 M4）→400 指错字段
+            raise AppError(str(exc), field=exc.field) from exc
         except QueryError as exc:  # 条件非法（未知键/日期反序等）→400 带指错
             raise AppError(str(exc), field="query") from exc
 

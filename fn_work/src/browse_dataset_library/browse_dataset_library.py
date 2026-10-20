@@ -19,7 +19,9 @@
   /api/dataset/rebuild）执行——本函数只浏览不重建；
 - 样式过滤按卡片真值判定（副本补全后的 style；索引侧仅承载日期条件——rebuild
   重建的条目常缺 style，索引侧过滤会漏真值命中的卡，此口径保证过滤语义跟卡片
-  真值一致）；日期过滤经索引 date_range（闭区间，字典序比较）。
+  真值一致）；日期过滤经索引 date_range（闭区间，字典序比较）——date_from/
+  date_to 形状（8 位数字 'YYYYMMDD'）在 _normalize_query 校验，非法→
+  DateQueryError（走查 M4：防 '2026-10-19' 静默错滤返回全量/0）。
 """
 import json
 import math
@@ -39,9 +41,25 @@ __all__ = [
     "HIDDEN_RECORDS_FOOTER",
     "LEGACY_RECORDING_NOTE",
     "UNKNOWN_LABEL",
+    "DateQueryError",
     "browse_dataset_library",
     "dataset_index_path",
 ]
+
+
+class DateQueryError(QueryError):
+    """日期条件形状非法：date_from/date_to 须 8 位数字 'YYYYMMDD'。
+
+    QueryError 子类（库层错误口径不变，ValueError 族）；field 属性携指错字段名
+    （'date_from'/'date_to'）——端点层据此转 400 AppError（走查 M4：此前非
+    YYYYMMDD 值如 '2026-10-19' 经字典序比较静默过滤，返回全量/0 不报错）。
+    """
+
+    def __init__(self, field: str, value: str) -> None:
+        super().__init__(
+            f"{field} 必须为 8 位数字日期（YYYYMMDD，如 20261019），得到 {value!r}"
+        )
+        self.field = field
 
 #: 操控台侧数据集索引落点名（置于 report_root 下——console 的运行目录根即
 #: index_dataset 的 runs_root 口径，索引随之按服务域自包含；GET /api/runs 与
@@ -120,8 +138,10 @@ def _normalize_query(query: object) -> dict:
 
     - 非 dict / 未知键 → QueryError（附支持清单）；
     - style: 非空 str（空白剥离）；
-    - date_from/date_to: 非空 str（'YYYYMMDD' 字典序口径，值域校验归索引侧
-      date_range 比较）；单边界→另一端以开区间兜底边界补全。
+    - date_from/date_to: 非空 str 且形状须为 8 位数字 'YYYYMMDD'（走查 M4：
+      非法→DateQueryError 指错字段——防 '2026-10-19' 经字典序比较静默错滤；
+      值域/反序校验仍归索引侧 date_range 比较）；单边界→另一端以开区间兜底
+      边界补全。
     """
     if query is None:
         query = {}
@@ -144,6 +164,10 @@ def _normalize_query(query: object) -> dict:
                 f"query[{key!r}] 必须为非空 str，得到 {value!r}"
             )
         conditions[key] = value.strip()
+    for key in ("date_from", "date_to"):
+        value = conditions[key]
+        if value is not None and not re.fullmatch(r"\d{8}", value):
+            raise DateQueryError(key, value)
     return conditions
 
 
@@ -497,8 +521,9 @@ def browse_dataset_library(
 
     输入:
         query: 浏览条件 dict（均可选）——'style'（非空 str，按卡片真值判定）、
-            'date_from'/'date_to'（'YYYYMMDD'，经索引 date_range 闭区间过滤；
-            单边界时另一端开放）；None=不过滤全量。未知键→QueryError。
+            'date_from'/'date_to'（8 位数字 'YYYYMMDD'，经索引 date_range 闭
+            区间过滤；单边界时另一端开放；形状非法→DateQueryError，走查 M4）；
+            None=不过滤全量。未知键→QueryError。
         index_path: 索引 JSON 落点（None=DEFAULT_INDEX_PATH）。
         runs_root: 运行目录根（None=DEFAULT_RUNS_ROOT——索引损坏读路径自愈与
             场景副本定位的数据源口径）。
@@ -515,8 +540,10 @@ def browse_dataset_library(
     错误:
         索引缺失→**不报错**（状态提示+重建入口的 missing 返回）；QueryError:
             query 形状错（未知键/值非 str）或索引侧 date_range 反序等条件非法
-            （index_dataset 透传）；IndexFormatError/IndexWriteError: 索引损坏
-            且无法自愈/读 IO 失败（index_dataset 透传）。
+            （index_dataset 透传）；DateQueryError（QueryError 子类，携 field
+            ='date_from'/'date_to'）: 日期形状非 8 位数字 YYYYMMDD（走查 M4）；
+            IndexFormatError/IndexWriteError: 索引损坏且无法自愈/读 IO 失败
+            （index_dataset 透传）。
     """
     conditions = _normalize_query(query)
     if index_path is None:

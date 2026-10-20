@@ -24,6 +24,7 @@ except ImportError:  # pragma: no cover - 环境相关
 from src.browse_dataset_library.browse_dataset_library import (
     LEGACY_RECORDING_NOTE,
     UNKNOWN_LABEL,
+    DateQueryError,
     _filter_replayable_cards,
     _mark_legacy_recording,
     browse_dataset_library,
@@ -458,6 +459,39 @@ def test_browse_library_date_filters_via_index(tmp_path):
         )
 
 
+def test_browse_library_date_shape_rejected_and_valid_kept(tmp_path):
+    """日期形状非 8 位数字 YYYYMMDD → DateQueryError 指错字段（走查 M4：防静默错滤）；
+    合法 '20260102' 照旧过滤正确。"""
+    index_path, runs_root = _paths(tmp_path)
+    os.makedirs(runs_root)
+    _make_run(runs_root, "20260101-000000")
+    _make_run(runs_root, "20260102-000000")
+    index_dataset("rebuild", index_path=index_path, runs_root=runs_root)
+
+    with pytest.raises(DateQueryError, match="date_from") as excinfo:
+        browse_dataset_library(
+            {"date_from": "2026-10-19"}, index_path=index_path, runs_root=runs_root
+        )
+    assert excinfo.value.field == "date_from"
+    assert "2026-10-19" in str(excinfo.value)  # 收到的坏值上屏（可读指错）
+
+    with pytest.raises(DateQueryError, match="date_to") as excinfo:
+        browse_dataset_library(
+            {"date_to": "2026-10-19"}, index_path=index_path, runs_root=runs_root
+        )
+    assert excinfo.value.field == "date_to"
+
+    # 非法形状是 QueryError 子类（未知键/非 str 等既有错误口径不变）
+    assert issubclass(DateQueryError, QueryError)
+
+    # 合法 8 位数字行为不变：'20260102' 照旧过滤正确
+    ok = browse_dataset_library(
+        {"date_from": "20260102"}, index_path=index_path, runs_root=runs_root
+    )
+    assert ok["count"] == 1
+    assert ok["cards"][0]["run_id"] == "20260102-000000"
+
+
 def test_browse_library_style_and_date_combined(tmp_path):
     """样式+日期组合过滤（多条件 AND）。"""
     index_path, runs_root = _paths(tmp_path)
@@ -583,6 +617,30 @@ def test_endpoint_dataset_rebuild_then_cards_and_filters(tmp_path):
     )
     assert bad.status_code == 400
     assert bad.json()["detail"]["field"] == "query"
+
+
+@needs_fastapi
+def test_endpoint_dataset_rejects_non_yyyymmdd_dates(tmp_path):
+    """日期形状非 YYYYMMDD（走查 M4）→400 field=date_from/date_to 指错+可读消息；
+    合法 '20260102' 照旧过滤正确。"""
+    client, _ = _client(tmp_path)
+    client.post("/api/dataset/rebuild")
+
+    bad_from = client.get("/api/dataset", params={"date_from": "2026-10-19"})
+    assert bad_from.status_code == 400
+    detail = bad_from.json()["detail"]
+    assert detail["field"] == "date_from"
+    assert "YYYYMMDD" in detail["error"] and "2026-10-19" in detail["error"]
+
+    bad_to = client.get("/api/dataset", params={"date_to": "2026-10-19"})
+    assert bad_to.status_code == 400
+    assert bad_to.json()["detail"]["field"] == "date_to"
+
+    # 合法 8 位数字行为不变（照旧过滤正确）
+    ok = client.get("/api/dataset", params={"date_from": "20260102"})
+    assert ok.status_code == 200
+    assert ok.json()["count"] == 1
+    assert ok.json()["cards"][0]["run_id"] == "20260102-000000"
 
 
 @needs_fastapi

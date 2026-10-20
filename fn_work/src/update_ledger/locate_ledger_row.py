@@ -44,7 +44,7 @@ _SEP_CELL_RE = re.compile(r"^:?-+:?$")
 
 
 def _split_md_cells(line: str) -> list[str]:
-    """Markdown 感知列切分：`\|`（转义管道）先占位再按 '|' 切分。
+    """Markdown 感知列切分：`\\|`（转义管道）先占位再按 '|' 切分。
 
     返回的各段仍含占位符——改写单元格后须以 _join_md_cells 回拼还原。
     """
