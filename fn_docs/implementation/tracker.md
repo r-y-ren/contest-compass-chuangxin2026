@@ -2108,29 +2108,29 @@ print('WIRED_OK_仓内形态_conflicts7_prewarm3键无refused')" && echo 双口�
 
 ## B60 — R110+R111 控制台数据
 ### render_console_pages
-- [ ] render_console_pages · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
-- [ ] render_console_pages · tested — 预告: 正负行为用例绿，预期 pytest passed
-- [ ] render_console_pages · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
-- [ ] render_console_pages · 清单进位 — 预告: functions.md 状态行改后读回
-- [ ] render_console_pages · commit — 预告: fn(render_console_pages): wired 含四文档变更
+- [x] render_console_pages · implemented — 证据: bash -c cd fn_work && ! grep -q 'unimplemented:fn:render_console_pages' src/render_console_pages/render_console_pages.py && .venv/bin/python -m py_compile src/render_console_pages/render_console_pages.py && echo IMPL_OK → IMPL_OK (10-20)
+- [x] render_console_pages · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/render_console_pages -q → 43 passed in 5.17s (10-20)
+- [x] render_console_pages · wired — 证据: bash -c grep -n 'render_console_pages(scenario_dir' fn_work/src/serve_console/serve_console.py → 365:            render_console_pages(scenario_dir, {})["page (10-20)
+- [x] render_console_pages · 清单进位 — 证据: bash -c grep -q 'render_console_pages | B60 | wired' fn_docs/implementation/functions.md && echo ROW_OK → ROW_OK (10-20)
+- [x] render_console_pages · commit — 证据: bash -c git log -1 --oneline → 85818a5 fn(B60): R110+R111 控制台数据——场景卡事件刷新（去抖重拉/空态两向/WS 曲线保留） (10-20)
 ### browse_dataset_library
-- [ ] browse_dataset_library · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
-- [ ] browse_dataset_library · tested — 预告: 正负行为用例绿，预期 pytest passed
-- [ ] browse_dataset_library · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
-- [ ] browse_dataset_library · 清单进位 — 预告: functions.md 状态行改后读回
-- [ ] browse_dataset_library · commit — 预告: fn(browse_dataset_library): wired 含四文档变更
+- [x] browse_dataset_library · implemented — 证据: bash -c cd fn_work && ! grep -q 'unimplemented:fn:browse_dataset_library' src/browse_dataset_library/browse_dataset_library.py && .venv/bin/python -m py_compile src/browse_dataset_library/browse_dataset_library.py && echo IMPL_OK → IMPL_OK (10-20)
+- [x] browse_dataset_library · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/browse_dataset_library -q → 24 passed, 1 warning in 1.03s (10-20)
+- [x] browse_dataset_library · wired — 证据: bash -c grep -n 'browse_dataset_library(' fn_work/src/localize_console_assets/mount_console_extensions.py → 382:            return browse_dataset_library( (10-20)
+- [x] browse_dataset_library · 清单进位 — 证据: bash -c grep -q 'browse_dataset_library | B60 | wired' fn_docs/implementation/functions.md && echo ROW_OK → ROW_OK (10-20)
+- [x] browse_dataset_library · commit — 证据: bash -c git log -1 --oneline → 85818a5 fn(B60): R110+R111 控制台数据——场景卡事件刷新（去抖重拉/空态两向/WS 曲线保留） (10-20)
 ### _filter_replayable_cards
-- [ ] _filter_replayable_cards · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
-- [ ] _filter_replayable_cards · tested — 预告: 正负行为用例绿，预期 pytest passed
-- [ ] _filter_replayable_cards · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
-- [ ] _filter_replayable_cards · 清单进位 — 预告: functions.md 状态行改后读回
-- [ ] _filter_replayable_cards · commit — 预告: fn(_filter_replayable_cards): wired 含四文档变更
+- [x] _filter_replayable_cards · implemented — 证据: bash -c cd fn_work && ! grep -q 'unimplemented:fn:_filter_replayable_cards' src/browse_dataset_library/browse_dataset_library.py && .venv/bin/python -m py_compile src/browse_dataset_library/browse_dataset_library.py && echo IMPL_OK → IMPL_OK (10-20)
+- [x] _filter_replayable_cards · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/browse_dataset_library -q → 24 passed, 1 warning in 1.03s (10-20)
+- [x] _filter_replayable_cards · wired — 证据: bash -c grep -n '_filter_replayable_cards(outcome' fn_work/src/browse_dataset_library/browse_dataset_library.py → 529:    replayable_entries, hidden_count = _filter_replayabl (10-20)
+- [x] _filter_replayable_cards · 清单进位 — 证据: bash -c grep -q '_filter_replayable_cards | B60 | wired' fn_docs/implementation/functions.md && echo ROW_OK → ROW_OK (10-20)
+- [x] _filter_replayable_cards · commit — 证据: bash -c git log -1 --oneline → 85818a5 fn(B60): R110+R111 控制台数据——场景卡事件刷新（去抖重拉/空态两向/WS 曲线保留） (10-20)
 ### _mark_legacy_recording
-- [ ] _mark_legacy_recording · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
-- [ ] _mark_legacy_recording · tested — 预告: 正负行为用例绿，预期 pytest passed
-- [ ] _mark_legacy_recording · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
-- [ ] _mark_legacy_recording · 清单进位 — 预告: functions.md 状态行改后读回
-- [ ] _mark_legacy_recording · commit — 预告: fn(_mark_legacy_recording): wired 含四文档变更
+- [x] _mark_legacy_recording · implemented — 证据: bash -c cd fn_work && ! grep -q 'unimplemented:fn:_mark_legacy_recording' src/browse_dataset_library/browse_dataset_library.py && .venv/bin/python -m py_compile src/browse_dataset_library/browse_dataset_library.py && echo IMPL_OK → IMPL_OK (10-20)
+- [x] _mark_legacy_recording · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/browse_dataset_library -q → 24 passed, 1 warning in 1.04s (10-20)
+- [x] _mark_legacy_recording · wired — 证据: bash -c grep -n '_mark_legacy_recording(entry)' fn_work/src/browse_dataset_library/browse_dataset_library.py → 451:        "note": _mark_legacy_recording(entry), (10-20)
+- [x] _mark_legacy_recording · 清单进位 — 证据: bash -c grep -q '_mark_legacy_recording | B60 | wired' fn_docs/implementation/functions.md && echo ROW_OK → ROW_OK (10-20)
+- [x] _mark_legacy_recording · commit — 证据: bash -c git log -1 --oneline → 85818a5 fn(B60): R110+R111 控制台数据——场景卡事件刷新（去抖重拉/空态两向/WS 曲线保留） (10-20)
 
 ## B60 批间门
 - [ ] B60 · 评审三轴 — 预告: 规格/标准/档案同步（含 tracker 本批行核对）

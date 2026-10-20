@@ -3,7 +3,7 @@
 
 | 批次 | 函数/任务清单 | 验收点 | 注 |
 |---|---|---|---|
-| ▶ B60 | R110+R111 控制台数据：render_console_pages(+JS _refresh_scenario_cards), browse_dataset_library, _filter_replayable_cards, _mark_legacy_recording | 新建后运行页出现；数据页只列可回放+计数 | 含 JS 叶子；B59 已关批（history 10-20 行） |
+| ▶ B60 | R110+R111 控制台数据：render_console_pages(+JS _refresh_scenario_cards), browse_dataset_library, _filter_replayable_cards, _mark_legacy_recording | 新建后运行页出现（e2e 16 绿：建卡→启动→删除→空态两向/WS 曲线保留）；数据页只列可回放+计数（24 绿：178/120/58 规模夹具+页脚/旧口径标注） | 含 JS 叶子；B59 已关批（history 10-20 行）；实施 10-20（85818a5）：四函数 wired+tracker 20 行已勾；全量 4143 passed/1 skipped（基线 4129/1，+14）；待 B60 门 |
 | B61 | R98 并发交窗：tap_tx_window_blocks, _start_b210_capture_thread, _stop_capture_thread, _make_tick_dwell_cb, normalize_monitor_block | 真机窗内行>0+每档≤1.2×dwell；sim 零回归；急停 join≤1s | 真机验收 |
 | B62 | R99+R100+R101 标定与键集：run_leakage_calibration, _capture_leakage_phase, _compute_coupling_db, _write_leakage_table, view_calibration_status, _describe_empty_gain_status, run_power_ladder | 自漏表≥3 点（用户现场跑）；键集逐形态钉住；口径如实 | 含用户实测 |
 | B63 | R102+R112–R115 测试/文档/小项：train_classifier, index_dataset, check_demo_manual, predict_style, serve_console, _port_in_use, demo_rff_pipeline | 文档逐处一致；零匹配原文/缺省路径；裸模型 note；端口提示；RFF 两文案 | 收尾批 |

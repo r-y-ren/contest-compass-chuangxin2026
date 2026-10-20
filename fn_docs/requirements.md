@@ -726,6 +726,7 @@
 - 边界：事件时序；重复请求去抖。
 - 范围外：服务端动态渲染页面。
 - 对应清单：无新条目。
+- 实施注记（2026-10-20，B60，实现提交 85818a5）：edit_scenario_ui 在保存（POST/PUT）与删除（DELETE）**成功后**于同一 window 派发 `CustomEvent('scenarios-updated', {detail:{name}})`，失败分支（4xx/网络错误）不派发；运行页 `mounted` 挂一次监听→150ms 去抖→`_refresh_scenario_cards` fetch('/api/scenarios') 重设 cards；空态由 Vue `v-if` 绑定 `cards.length` 两向切换（初始空页 `#empty-state`／初始非空页动态 `#scenario-empty-state`，互斥注入不重复 id）；刷新只换数据、不重建 Vue、不整页 reload——WS 连接计数、已推送 KPI 曲线帧与页面哨兵在 e2e 中逐项断言保留。Playwright 载体：tests/render_console_pages/test_console_pages_e2e_scenario_cards_refresh.py（空态→新建出卡→新卡启动运行→删除卡消失→空态→再建重现；失败保存不派发事件）。
 
 **R111 数据页录音过滤与旧录音标注 [P1]**（2026-10-19 走查 I2+M3）
 - 内容：①数据页只列**可回放**录音（SigMF `.sigmf-meta`+`.sigmf-data` 成对且数据非空）；②页脚如实显示"另有 N 条无录音记录未列出"；③R88 前 noise-only 录音标"旧口径（无发射段）"并保留回放但提示。
@@ -733,6 +734,7 @@
 - 边界：索引缺失；单文件缺失；空目录。
 - 范围外：自动清理空目录/重建索引语义变更。
 - 对应清单：无新条目。
+- 实施注记（2026-10-20，B60，实现提交 85818a5）：①可回放判定=recordings 下同名 `.sigmf-meta`+`.sigmf-data` 成对存在且 data 大小>0（显式 sigmf_path 须以 `.sigmf-meta` 结尾；文件系统读失败按不可回放，不抛）；不可回放条目不出卡、计入 `hidden_count`，响应 `footer`=「另有 N 条无录音记录未列出」，数据页 `#dsla-hidden-footer` 页脚消费、卡片 `note` 提示行展示旧口径、回放入口仅对可回放卡启用（在列卡全部可点）。②旧口径判据**保守三条件**：日期可考且不晚于 R88 交付日 20261015（entry.date 或 run_id 前缀）+ meta 可读且未显式 `jam:has_tx=True` + 以下任一——meta 显式无发射标记（`jam:has_tx=False` / `jam:recording_kind` ∈ noise_only|noise_floor|legacy_noise / annotations 全带 `synthetic: noise_floor`），或 cf32_le 跨首/中/尾三段抽样峰值 < 1e-4（sim 底噪峰值≈2e-5、发射环回块 0.1–1.0，四个数量级间隔）；日期不可考/晚于交付日/meta 缺失/显式 has_tx=True/能量不满足 → None 不误标（**无法百分百判定即不标**，docstring 已写明）。③偏差：178 卡/120 无录音/58 可回放为**用户数据集实数**，仓内以同规模合成夹具承载过滤与页脚计数（tests/browse_dataset_library：178 条索引/120 无录音/58 可回放），另以仓内 fn_work/runs 实数据抽查判据（203 条索引→64 可回放/139 隐藏；旧口径命中 20261015-094250）；用户数据集未入仓，真实 178/120/58 现场复核待用户数据环境。
 
 **R112 演示手册与文档口径全修 [P1]**（2026-10-19 走查 I8/I9/I10+C3+文档 Minor）
 - 内容：①第 8 章溯源命令改 `max(glob('runs/*/'), key=os.path.getmtime)` 或过滤 `report.md`（C3）；②第 2 章标 B210 每轮 77–78s、sim 2–7s 与谱可辨性限界（I8）；③第 5 章明确 `--backend auto` 开 B210、要 sim 须 `--backend sim`（I9）；④第 26 章标定演示口径由 R101 承载；⑤杂项：500 帧/36ms→1000 帧/ts 0–3（M1）、README 测试数 3713→3782/以 acceptance 为准（M2）、首轮报告 partial 注记（M5）、+67dB 标实验内读数（M7）、NRF 首读清缓冲提示（M8）、rounds=2 仍回退说明（M9）、register 示例改动态值（M10）、auto 决策行观察口径（M12）。
