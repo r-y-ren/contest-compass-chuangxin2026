@@ -403,6 +403,55 @@ _VALID_SCENARIO_YAML = (
 #: 红线违例文本：power_dbm 5dBm 超上限（guard [power] 条款拒）。
 _REDLINE_SCENARIO_YAML = _VALID_SCENARIO_YAML.replace("power_dbm: -10", "power_dbm: 5")
 
+#: 双频段合法场景（R103 丢带守卫：新内容只留一个频段即拒绝）。
+_MULTI_BAND_SCENARIO_YAML = """\
+style: tone
+fs: 1000000
+power_dbm: -20
+duration_s: 1
+backend: sim
+bands:
+  - [2400.0, 2483.5]
+  - [5725.0, 5829.0]
+shielded_box: true
+dut_scope: self_built
+"""
+
+#: 表单不表达键齐全的合法场景（R103 丢键守卫：components/tx_gain_db/
+#: judge_per_threshold/record 等不得被表单保存静默抹掉）。
+_RICH_SCENARIO_YAML = """\
+# desc: 富字段场景
+style: composite
+fs: 1000000
+power_dbm: -20
+duration_s: 1
+components:
+  - style: tone
+    fs: 1000000
+    power_dbm: -20
+tx_gain_db: 12.5
+judge_per_threshold: 0.1
+record: true
+backend: sim
+bands:
+  - [2400.0, 2483.5]
+shielded_box: true
+dut_scope: self_built
+"""
+
+#: 表单模式等价产物（只含表单字段）——对富字段场景 PUT 即丢键。
+_FORM_STYLE_YAML = """\
+style: tone
+fs: 1000000
+power_dbm: -20
+duration_s: 1
+backend: sim
+bands:
+  - [2400.0, 2483.5]
+shielded_box: true
+dut_scope: self_built
+"""
+
 
 @needs_fastapi
 def test_post_scenario_saves_valid_yaml(tmp_path):
@@ -510,6 +559,233 @@ def test_delete_scenario_removes_and_missing_404(tmp_path):
         again = client.delete("/api/scenarios/gone_soon")
         assert again.status_code == 404
     assert not target.exists()
+
+
+# ---- R103：单场景原文读取 + PUT 丢失频段/键守卫（服务端第二道防线） ----
+
+
+@needs_fastapi
+def test_get_scenario_returns_raw_text_yaml_and_yml(tmp_path):
+    """R103-1 GET /api/scenarios/{name}：.yaml/.yml 双后缀均返回原文（逐字相等，
+    CRLF/注释不重排），响应 {'name','content'}。"""
+    sdir = tmp_path / "scenarios"
+    sdir.mkdir()
+    raw = "# desc: 原样\r\nstyle: tone\r\nfs: 1.0e6\r\n"
+    (sdir / "raw_one.yaml").write_bytes(raw.encode("utf-8"))
+    (sdir / "legacy_one.yml").write_text("style: sweep\nfs: 2000000\n", encoding="utf-8")
+    app = create_console_app(_base_deps(tmp_path))
+    with TestClient(app) as client:
+        yaml_resp = client.get("/api/scenarios/raw_one")
+        yml_resp = client.get("/api/scenarios/legacy_one")
+    assert yaml_resp.status_code == 200
+    assert yaml_resp.json() == {"name": "raw_one", "content": raw}
+    assert yml_resp.status_code == 200
+    assert yml_resp.json()["content"] == "style: sweep\nfs: 2000000\n"
+
+
+@needs_fastapi
+def test_get_scenario_yaml_preferred_and_missing_404(tmp_path):
+    """R103-2 双后缀并存取 .yaml；不存在→404；非法名→400；非 UTF-8→500 如实。"""
+    sdir = tmp_path / "scenarios"
+    sdir.mkdir()
+    (sdir / "both.yaml").write_text("style: tone\n", encoding="utf-8")
+    (sdir / "both.yml").write_text("style: sweep\n", encoding="utf-8")
+    (sdir / "broken.yaml").write_bytes(b"style: tone\n\xff\xfe\n")
+    app = create_console_app(_base_deps(tmp_path))
+    with TestClient(app) as client:
+        both = client.get("/api/scenarios/both")
+        missing = client.get("/api/scenarios/no_such")
+        bad = client.get("/api/scenarios/demo.yaml")
+        broken = client.get("/api/scenarios/broken")
+    assert both.json()["content"] == "style: tone\n"  # .yaml 优先
+    assert missing.status_code == 404
+    assert "no_such" in missing.json()["detail"]
+    assert bad.status_code == 400 and bad.json()["detail"]["field"] == "name"
+    assert broken.status_code == 500
+    assert "UTF-8" in broken.json()["detail"]
+
+
+@needs_fastapi
+def test_put_scenario_dropped_band_400_with_detail(tmp_path):
+    """R103-3 PUT 丢频段（双带→单带）→400 且 error 列丢失频段；旧件原样。"""
+    sdir = tmp_path / "scenarios"
+    sdir.mkdir()
+    target = sdir / "multi.yaml"
+    target.write_text(_MULTI_BAND_SCENARIO_YAML, encoding="utf-8")
+    app = create_console_app(_base_deps(tmp_path))
+    one_band = _MULTI_BAND_SCENARIO_YAML.replace("  - [5725.0, 5829.0]\n", "")
+    with TestClient(app) as client:
+        resp = client.put("/api/scenarios/multi", json={"content": one_band})
+    assert resp.status_code == 400
+    detail = resp.json()["detail"]
+    assert detail["field"] == "content"
+    assert "丢失频段" in detail["error"]
+    assert "5725" in detail["error"]  # 丢失频段原值可读
+    assert target.read_text(encoding="utf-8") == _MULTI_BAND_SCENARIO_YAML
+
+
+@needs_fastapi
+def test_put_scenario_dropped_keys_400_lists_keys(tmp_path):
+    """R103-4 PUT 表单产物（丢 components/tx_gain_db/judge_per_threshold/record）
+    →400 且逐键列出；旧件原样（表单不认识的字段不被静默抹掉）。"""
+    sdir = tmp_path / "scenarios"
+    sdir.mkdir()
+    target = sdir / "rich.yaml"
+    target.write_text(_RICH_SCENARIO_YAML, encoding="utf-8")
+    app = create_console_app(_base_deps(tmp_path))
+    with TestClient(app) as client:
+        resp = client.put("/api/scenarios/rich", json={"content": _FORM_STYLE_YAML})
+    assert resp.status_code == 400
+    error = resp.json()["detail"]["error"]
+    for key in ("components", "tx_gain_db", "judge_per_threshold", "record"):
+        assert key in error
+    assert "丢失顶层键" in error
+    assert target.read_text(encoding="utf-8") == _RICH_SCENARIO_YAML
+
+
+@needs_fastapi
+@pytest.mark.parametrize("via", ["query", "body"])
+def test_put_scenario_allow_drop_explicit_true_writes(tmp_path, via):
+    """R103-5 allow_drop 显式 true（?allow_drop=true 或 body 布尔）→200 放行并落盘。"""
+    sdir = tmp_path / "scenarios"
+    sdir.mkdir()
+    target = sdir / "rich.yaml"
+    target.write_text(_RICH_SCENARIO_YAML, encoding="utf-8")
+    app = create_console_app(_base_deps(tmp_path))
+    url = "/api/scenarios/rich"
+    payload = {"content": _FORM_STYLE_YAML}
+    if via == "query":
+        url += "?allow_drop=true"
+    else:
+        payload["allow_drop"] = True
+    with TestClient(app) as client:
+        resp = client.put(url, json=payload)
+    assert resp.status_code == 200
+    assert target.read_text(encoding="utf-8") == _FORM_STYLE_YAML
+
+
+@needs_fastapi
+def test_put_scenario_allow_drop_not_explicit_rejected(tmp_path):
+    """R103-6 allow_drop 缺省/false/非法字面量/非布尔 body 一律不放行（仅显式 true）。"""
+    sdir = tmp_path / "scenarios"
+    sdir.mkdir()
+    target = sdir / "rich.yaml"
+    target.write_text(_RICH_SCENARIO_YAML, encoding="utf-8")
+    app = create_console_app(_base_deps(tmp_path))
+    with TestClient(app) as client:
+        default = client.put("/api/scenarios/rich", json={"content": _FORM_STYLE_YAML})
+        explicit_false = client.put(
+            "/api/scenarios/rich?allow_drop=false", json={"content": _FORM_STYLE_YAML}
+        )
+        bad_query = client.put(
+            "/api/scenarios/rich?allow_drop=maybe", json={"content": _FORM_STYLE_YAML}
+        )
+        bad_body = client.put(
+            "/api/scenarios/rich",
+            json={"content": _FORM_STYLE_YAML, "allow_drop": "true"},
+        )
+    assert default.status_code == 400
+    assert explicit_false.status_code == 400
+    assert bad_query.status_code == 400
+    assert bad_query.json()["detail"]["field"] == "allow_drop"
+    assert bad_body.status_code == 400
+    assert bad_body.json()["detail"]["field"] == "allow_drop"
+    assert target.read_text(encoding="utf-8") == _RICH_SCENARIO_YAML
+
+
+@needs_fastapi
+def test_put_scenario_normal_edit_preserves_unknown_fields(tmp_path):
+    """R103-7 正常编辑（保留原字段，只改值）→200；落盘件含原 record/tx_gain_db 等。"""
+    sdir = tmp_path / "scenarios"
+    sdir.mkdir()
+    target = sdir / "rich.yaml"
+    target.write_text(_RICH_SCENARIO_YAML, encoding="utf-8")
+    app = create_console_app(_base_deps(tmp_path))
+    updated = _RICH_SCENARIO_YAML.replace("power_dbm: -20", "power_dbm: -21")
+    with TestClient(app) as client:
+        resp = client.put("/api/scenarios/rich", json={"content": updated})
+    assert resp.status_code == 200
+    disk = target.read_text(encoding="utf-8")
+    assert disk == updated
+    for needle in ("record: true", "tx_gain_db: 12.5", "judge_per_threshold: 0.1",
+                   "components:", "bands:"):
+        assert needle in disk
+    assert load_scenario(str(target))["style"] == "composite"
+
+
+@needs_fastapi
+def test_put_scenario_missing_target_404_not_upsert(tmp_path):
+    """R103-8 PUT 旧文缺失→404（不再 upsert 建新；新建走 POST），目录零落盘。"""
+    app = create_console_app(_base_deps(tmp_path))
+    with TestClient(app) as client:
+        resp = client.put(
+            "/api/scenarios/absent", json={"content": _VALID_SCENARIO_YAML}
+        )
+        listing = client.get("/api/scenarios")
+    assert resp.status_code == 404
+    assert "absent" in resp.json()["detail"]
+    assert listing.json()["count"] == 0
+    assert list((tmp_path / "scenarios").iterdir()) == []
+
+
+@needs_fastapi
+def test_put_scenario_corrupt_old_file_400_unchanged(tmp_path):
+    """R103-9 旧文损坏（YAML 语法错/非 UTF-8）→400 如实报错，不静默放行、不写盘。"""
+    sdir = tmp_path / "scenarios"
+    sdir.mkdir()
+    bad_yaml = sdir / "bad_yaml.yaml"
+    bad_yaml.write_text("style: [unclosed\n", encoding="utf-8")
+    bad_utf8 = sdir / "bad_utf8.yaml"
+    bad_utf8.write_bytes(b"style: tone\n\xff\xfe\n")
+    app = create_console_app(_base_deps(tmp_path))
+    with TestClient(app) as client:
+        resp_yaml = client.put(
+            "/api/scenarios/bad_yaml", json={"content": _VALID_SCENARIO_YAML}
+        )
+        resp_utf8 = client.put(
+            "/api/scenarios/bad_utf8", json={"content": _VALID_SCENARIO_YAML}
+        )
+    assert resp_yaml.status_code == 400
+    assert "旧场景" in resp_yaml.json()["detail"]["error"]
+    assert resp_utf8.status_code == 400
+    assert "UTF-8" in resp_utf8.json()["detail"]["error"]
+    assert bad_yaml.read_text(encoding="utf-8") == "style: [unclosed\n"
+    assert bad_utf8.read_bytes() == b"style: tone\n\xff\xfe\n"
+
+
+@needs_fastapi
+def test_put_scenario_yml_overwritten_in_place_and_deletable(tmp_path):
+    """R103-10 .yml 场景 PUT 覆写原文件（不新建同名 .yaml），DELETE 同口径可删。"""
+    sdir = tmp_path / "scenarios"
+    sdir.mkdir()
+    target = sdir / "legacy.yml"
+    target.write_text(_MULTI_BAND_SCENARIO_YAML, encoding="utf-8")
+    app = create_console_app(_base_deps(tmp_path))
+    updated = _MULTI_BAND_SCENARIO_YAML.replace("power_dbm: -20", "power_dbm: -22")
+    with TestClient(app) as client:
+        resp = client.put("/api/scenarios/legacy", json={"content": updated})
+        assert resp.status_code == 200
+        assert resp.json()["path"].endswith("legacy.yml")
+        assert not (sdir / "legacy.yaml").exists()
+        deleted = client.delete("/api/scenarios/legacy")
+    assert deleted.status_code == 200
+    assert not target.exists()
+
+
+@needs_fastapi
+def test_put_scenario_sequential_writes_last_wins(tmp_path):
+    """R103-11 顺序两次 PUT：后写覆盖前写（无锁口径——并发交错回退由 R103 注记登记）。"""
+    sdir = tmp_path / "scenarios"
+    sdir.mkdir()
+    target = sdir / "tone_seq.yaml"
+    target.write_text(_VALID_SCENARIO_YAML, encoding="utf-8")
+    app = create_console_app(_base_deps(tmp_path))
+    first = _VALID_SCENARIO_YAML.replace("duration_s: 2.5", "duration_s: 3.5")
+    second = _VALID_SCENARIO_YAML.replace("duration_s: 2.5", "duration_s: 4.5")
+    with TestClient(app) as client:
+        assert client.put("/api/scenarios/tone_seq", json={"content": first}).status_code == 200
+        assert client.put("/api/scenarios/tone_seq", json={"content": second}).status_code == 200
+    assert target.read_text(encoding="utf-8") == second
 
 
 # ---- run 状态可查（B19 对抗中#1：202 只给 run_id，终态凭此端点轮询） ----

@@ -59,6 +59,37 @@ shielded_box: true
 dut_scope: self_built
 """
 
+#: R103：多频段目标——选中载入原文后表单保存必须被阻止（表单只表达单频段）。
+_MULTI_BAND_YAML = """\
+# desc: 双频段场景
+style: tone
+fs: 1000000
+power_dbm: -20
+duration_s: 1
+backend: sim
+bands:
+  - [2400.0, 2483.5]
+  - [5725.0, 5829.0]
+shielded_box: true
+dut_scope: self_built
+"""
+
+#: R103：单频段 + 表单不表达键（record）——编辑保存后原字段必须原样保留。
+_RECORD_YAML = """\
+# desc: 带录音场景
+style: sweep
+fs: 1000000
+power_dbm: -20
+duration_s: 0.5
+record: true
+dwell_s: 0.5
+backend: sim
+bands:
+  - [2400.0, 2483.5]
+shielded_box: true
+dut_scope: self_built
+"""
+
 
 def _free_port() -> int:
     """取一个当前空闲的本地端口（bind(0) 后立即释放，随机端口化解占用冲突）。"""
@@ -76,6 +107,8 @@ def console_server(tmp_path_factory):
     sdir = tmp_path / "scenarios"
     sdir.mkdir()
     (sdir / "seed_tone.yaml").write_text(_SEED_YAML, encoding="utf-8")
+    (sdir / "multi_band.yaml").write_text(_MULTI_BAND_YAML, encoding="utf-8")
+    (sdir / "record_one.yaml").write_text(_RECORD_YAML, encoding="utf-8")
     rroot = tmp_path / "reports"
     rroot.mkdir()
     result = serve_console(
@@ -181,10 +214,13 @@ def test_scenario_editor_e2e_full_flow(console_server, editor_page):
     assert "e2e_created" in _api_card_names(page, base)
     assert (sdir / "e2e_created.yaml").is_file()
 
-    # ---- ④ 编辑：目标下拉选中 e2e_created → 改描述 → PUT 覆写落盘 ----
+    # ---- ④ 编辑：目标选中即载入原文（R103）→ 改 YAML → PUT 覆写落盘 ----
     page.select_option("#editor-target", "e2e_created")
-    page.fill("#editor-f-desc", "edited-by-e2e")
-    page.click("#editor-btn-form-save")
+    page.wait_for_selector("#editor-panel-yaml:not([hidden])", timeout=5_000)
+    original = page.input_value("#editor-yaml")
+    assert "style:" in original and "bands:" in original  # 选中即拉原文填入
+    page.fill("#editor-yaml", "# desc: edited-by-e2e\n" + original)
+    page.click("#editor-btn-yaml-save")
     page.wait_for_selector("#editor-status.ok", timeout=5_000)
     deadline = time.monotonic() + 5
     while time.monotonic() < deadline:
@@ -208,7 +244,10 @@ def test_scenario_editor_e2e_full_flow(console_server, editor_page):
     # ---- ⑥ 删除目标场景 → 卡片消失+服务端文件移除 ----
     page.select_option("#editor-target", "e2e_created")
     page.click("#editor-btn-delete")
-    page.wait_for_selector("#editor-status.ok", timeout=5_000)
+    page.wait_for_function(
+        "document.getElementById('editor-status').textContent.includes('已删除')",
+        timeout=5_000,
+    )
     deadline = time.monotonic() + 5
     while time.monotonic() < deadline and page.locator(
         "#editor-cards .sce-card", has_text="e2e_created"
@@ -219,3 +258,99 @@ def test_scenario_editor_e2e_full_flow(console_server, editor_page):
     assert not (sdir / "e2e_created.yaml").exists()
 
     assert errors == []  # 全程无 console error 级 JS 报错
+
+
+@needs_e2e
+def test_scenario_editor_e2e_multiband_target_form_save_blocked(console_server, editor_page):
+    """R103：多频段目标选中→原文载入+切 YAML；切回表单保存被阻止（不落盘）。"""
+    page, errors = editor_page
+    base = console_server["base"]
+    sdir = console_server["sdir"]
+    before = (sdir / "multi_band.yaml").read_text(encoding="utf-8")
+
+    page.goto(f"{base}/pages/index", wait_until="load", timeout=10_000)
+    page.select_option("#editor-target", "multi_band")
+    page.wait_for_selector("#editor-panel-yaml:not([hidden])", timeout=5_000)
+    loaded = page.input_value("#editor-yaml")
+    assert loaded == before  # 选中即载入原文，逐字一致
+    assert "[2400.0, 2483.5]" in loaded and "[5725.0, 5829.0]" in loaded
+
+    # 切回表单模式并尝试保存：前端多频段守门阻止（不会发 PUT）
+    page.click("#editor-btn-mode-form")
+    page.click("#editor-btn-form-save")
+    page.wait_for_selector("#editor-errors li", timeout=5_000)
+    items = page.locator("#editor-errors li").all_text_contents()
+    assert any("多频段" in item for item in items)
+    assert "已阻止保存" in page.locator("#editor-status").text_content()
+    assert (sdir / "multi_band.yaml").read_text(encoding="utf-8") == before
+    assert errors == []
+
+
+@needs_e2e
+def test_scenario_editor_e2e_single_band_edit_preserves_fields(console_server, editor_page):
+    """R103：单频段目标 YAML 编辑保存→原 power_dbm/fs/bands/record 等字段保留。"""
+    page, errors = editor_page
+    base = console_server["base"]
+    sdir = console_server["sdir"]
+    target = sdir / "record_one.yaml"
+
+    page.goto(f"{base}/pages/index", wait_until="load", timeout=10_000)
+    page.select_option("#editor-target", "record_one")
+    page.wait_for_selector("#editor-panel-yaml:not([hidden])", timeout=5_000)
+    loaded = page.input_value("#editor-yaml")
+    assert loaded == target.read_text(encoding="utf-8")  # 原文逐字载入
+    assert "record: true" in loaded
+
+    updated = loaded.replace("power_dbm: -20", "power_dbm: -23")
+    page.fill("#editor-yaml", updated)
+    page.click("#editor-btn-yaml-save")
+    page.wait_for_selector("#editor-status.ok", timeout=5_000)
+    page.wait_for_function(
+        "document.getElementById('editor-status').textContent.includes('已保存')",
+        timeout=5_000,
+    )
+    disk = target.read_text(encoding="utf-8")
+    assert "power_dbm: -23" in disk
+    for needle in ("fs: 1000000", "record: true", "dwell_s: 0.5", "bands:",
+                   "[2400.0, 2483.5]", "shielded_box: true", "dut_scope: self_built"):
+        assert needle in disk
+    assert errors == []
+
+
+@needs_e2e
+def test_scenario_editor_e2e_target_load_failure_blocks_form_save(
+    console_server, editor_page
+):
+    """R103 前端防线补证：目标原文载入失败→loadedTarget 清空→表单保存被阻止。"""
+    page, errors = editor_page
+    base = console_server["base"]
+    sdir = console_server["sdir"]
+    before = (sdir / "record_one.yaml").read_text(encoding="utf-8")
+
+    def _fail_get(route):
+        if route.request.method == "GET":
+            route.fulfill(
+                status=500,
+                content_type="application/json",
+                body='{"detail": "injected load failure"}',
+            )
+        else:  # pragma: no cover - 本用例不应发 PUT
+            route.continue_()
+
+    page.route("**/api/scenarios/record_one", _fail_get)
+    page.goto(f"{base}/pages/index", wait_until="load", timeout=10_000)
+    page.select_option("#editor-target", "record_one")
+    page.wait_for_selector("#editor-errors li", timeout=5_000)
+    load_items = page.locator("#editor-errors li").all_text_contents()
+    assert any("injected load failure" in item for item in load_items)
+
+    page.click("#editor-btn-mode-form")
+    page.click("#editor-btn-form-save")
+    page.wait_for_function(
+        "document.getElementById('editor-status').textContent.includes('目标原文未载入')",
+        timeout=5_000,
+    )
+    items = page.locator("#editor-errors li").all_text_contents()
+    assert any("尚未载入原文" in item for item in items)
+    assert (sdir / "record_one.yaml").read_text(encoding="utf-8") == before
+    assert errors == []

@@ -161,3 +161,37 @@ def test_scenario_editor_stale_errors_cleared_on_mode_switch_and_yaml_input():
     assert yaml_input in block
     handler = block.split(yaml_input, 1)[1].split(";", 1)[0]
     assert "showErrors([])" in handler
+
+
+def test_scenario_editor_loads_raw_text_on_target_change():
+    """⑩ R103：目标 change → GET /api/scenarios/{name} 原文→textarea+切 YAML
+    （_load_scenario_into_editor 叶子在位；loadedTarget 记录；失败清载入态）。"""
+    block = edit_scenario_ui([])
+    assert "function _load_scenario_into_editor(name)" in block
+    loader = block.split("function _load_scenario_into_editor", 1)[1].split(
+        "targetSel.addEventListener", 1
+    )[0]
+    assert "fetch('/api/scenarios/' + encodeURIComponent(name))" in loader
+    assert "$('editor-yaml').value = body.content" in loader
+    assert "loadedTarget = name" in loader
+    assert "setMode('yaml')" in loader
+    assert "loadedTarget = ''" in loader  # 失败路径清载入态
+    change_handler = block.split(
+        "targetSel.addEventListener('change', function () {", 1
+    )[1].split("});", 1)[0]
+    assert "_load_scenario_into_editor(next)" in change_handler
+
+
+def test_scenario_editor_form_save_blocked_when_target_not_loaded():
+    """⑪ R103 前端第一道防线：已选目标且 loadedTarget 不符→表单保存先于
+    countBands/save 阻止并上屏提示；新建（无目标）不受影响。"""
+    block = edit_scenario_ui([])
+    form_save = block.split("function saveFromForm", 1)[1].split("function ", 1)[0]
+    unloaded = form_save.index("loadedTarget !== target")
+    assert "表单模式仅用于新建" in form_save
+    assert unloaded < form_save.index("countBands")
+    assert unloaded < form_save.index("save(formToYaml(), target)")
+    assert "表单模式已阻止保存（目标原文未载入）" in form_save
+    # 无目标（新建）分支：loadedTarget 检查以 target 为前置——target 空不触发。
+    assert "if (target && loadedTarget !== target)" in form_save
+    assert "表单模式仅能表达单一频段" in block  # 既有表单提示保留

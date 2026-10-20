@@ -13,6 +13,10 @@
   编辑→PUT /api/scenarios/{name} {'content'}（目标取场景下拉）、删除→DELETE
   /api/scenarios/{name}；表单模式提交前在浏览器内组装等价 YAML 文本，校验
   以服务端 load_scenario 全口径为准（前端不做影子校验）；
+- R103 双防线（前端第一道）：目标下拉 change 即 GET /api/scenarios/{name}
+  拉原文填入 YAML textarea 并切 YAML 模式（loadedTarget 记录）；已选目标但
+  原文未载入时表单保存一律阻止；表单不认识的字段经原文载入+YAML 保存自然
+  保留，若仍以表单覆盖则服务端 guard_scenario_update 400 列丢失键；
 - 校验失败不吞错：400 响应体 detail.error 为多行错误清单（schema 编号清单或
   guard 红线条款），逐行成 <li> 上屏指明条目；404/网络错误同样入清单；
 - 成功后刷新场景卡片：区块自带 #editor-cards 卡片视图，GET /api/scenarios
@@ -130,7 +134,7 @@ _BLOCK_TEMPLATE = r"""<section id="scenario-editor" aria-label="场景编辑器"
   <label>场景 YAML 全文（服务端 load_scenario 全口径校验：schema+红线）
     <textarea id="editor-yaml" spellcheck="false" placeholder="style: tone&#10;fs: 1000000&#10;power_dbm: -10&#10;bands:&#10;  - [2400.0, 2483.5]&#10;shielded_box: true&#10;dut_scope: self_built"></textarea>
   </label>
-  <p class="sce-hint">提示：编辑已有场景时先在上方「目标场景」选中名字（PUT 覆写），再粘贴修改后的全文。</p>
+  <p class="sce-hint">提示：在上方「目标场景」选中名字即自动载入原文并切到本模式（PUT 覆写）；表单模式仅用于新建，避免表单不认识的字段被静默丢弃。</p>
 </div>
 
 <div class="sce-actions">
@@ -155,6 +159,10 @@ window.__EDITOR_CARDS__ = __CARDS_JSON__;
   var statusBox = $('editor-status');
   var errorList = $('editor-errors');
   var cardsBox = $('editor-cards');
+  // R103：已载入原文的目标名与原文快照——表单保存前核验「目标已选但原文未载入」
+  // （前端第一道防线）；loadedText 用于清目标时判断 textarea 是否仍是原文副本。
+  var loadedTarget = '';
+  var loadedText = '';
 
   // ---- 消息与错误清单（逐条上屏，textContent 防 XSS；不吞错） ----
   function setStatus(text, ok) {
@@ -197,6 +205,63 @@ window.__EDITOR_CARDS__ = __CARDS_JSON__;
     showErrors([]);
     if (isForm) { warnMultiBandInForm(); }
   }
+
+  // ---- R103：目标选中即拉原文（_load_scenario_into_editor 叶子）----
+  // GET /api/scenarios/{name} → textarea 原文 + 切 YAML 模式 + 记录 loadedTarget。
+  // 失败逐条上屏且不保留 loadedTarget（表单保存随后会被「原文未载入」拦下）。
+  function _load_scenario_into_editor(name) {
+    return fetch('/api/scenarios/' + encodeURIComponent(name))
+      .then(function (resp) {
+        return resp.text().then(function (raw) {
+          var body = null;
+          try { body = JSON.parse(raw); } catch (e) { body = null; }
+          if (!resp.ok) {
+            showErrors(errorLinesFromBody(body, '载入场景原文失败: HTTP ' + resp.status));
+            setStatus('场景原文载入失败（' + name + '）——未切换模式', false);
+            loadedTarget = '';
+            loadedText = '';
+            return false;
+          }
+          if (!body || typeof body.content !== 'string') {
+            showErrors(['载入场景原文失败：响应缺少 content 文本']);
+            setStatus('场景原文载入失败（' + name + '）——响应形状不符', false);
+            loadedTarget = '';
+            loadedText = '';
+            return false;
+          }
+          $('editor-yaml').value = body.content;
+          loadedTarget = name;
+          loadedText = body.content;
+          setMode('yaml');  // 选中即切 YAML：表单不再用于既有场景编辑
+          setStatus('已载入场景 ' + name + ' 原文（YAML 模式）', true);
+          return true;
+        });
+      })
+      .catch(function (err) {
+        showErrors(['载入场景原文失败（网络/服务不可达）: ' + err.message]);
+        setStatus('场景原文载入失败（' + name + '）——请求未完成', false);
+        loadedTarget = '';
+        loadedText = '';
+        return false;
+      });
+  }
+  targetSel.addEventListener('change', function () {
+    var next = targetSel.value;
+    if (next === loadedTarget) { return; }
+    showErrors([]);
+    if (!next) {  // 回到新建：若 textarea 仍是上一目标的原文副本则清空（不留旧文冒名新建）
+      if (loadedText && $('editor-yaml').value === loadedText) {
+        $('editor-yaml').value = '';
+      }
+      loadedTarget = '';
+      loadedText = '';
+      setStatus('未选目标——表单模式将新建场景', true);
+      return;
+    }
+    loadedTarget = '';
+    loadedText = '';
+    _load_scenario_into_editor(next);
+  });
   $('editor-btn-mode-form').addEventListener('click', function () { setMode('form'); });
   $('editor-btn-mode-yaml').addEventListener('click', function () { setMode('yaml'); });
   // B24 观察②（B31 随批顺修）：YAML 重贴/编辑即清陈旧警示——多带丢带警示与
@@ -268,6 +333,11 @@ window.__EDITOR_CARDS__ = __CARDS_JSON__;
     if (keep) {
       var rest = Array.prototype.some.call(targetSel.options, function (o) { return o.value === keep; });
       targetSel.value = rest ? keep : '';
+    }
+    // 刷新后目标被移除/清空：载入态一并失效（表单保存须重新载入原文）。
+    if (targetSel.value !== loadedTarget) {
+      loadedTarget = '';
+      loadedText = '';
     }
   }
   function renderCards(cards) {
@@ -356,6 +426,14 @@ window.__EDITOR_CARDS__ = __CARDS_JSON__;
   function saveFromForm() {
     var target = targetSel.value;
     if (!target && !requireNewName()) { return; }
+    // R103 前端第一道防线：目标已选但原文尚未载入（加载中/失败）→表单保存一律拒绝。
+    // 表单只能新建（或表达已载入原文的子集，丢字段由服务端守卫 400 兜底）。
+    if (target && loadedTarget !== target) {
+      showErrors(['[target] 已选目标场景「' + target + '」但尚未载入原文——表单保存已阻止；'
+        + '请重新选择目标载入原文，或改用 YAML 模式（表单模式仅用于新建）']);
+      setStatus('表单模式已阻止保存（目标原文未载入）', false);
+      return;
+    }
     if (countBands($('editor-yaml').value) > 1) {  // B24 N2：多频段丢带防护
       showErrors([MULTI_BAND_WARNING]);
       setStatus('表单模式已阻止保存（多频段场景不可由表单表达）', false);

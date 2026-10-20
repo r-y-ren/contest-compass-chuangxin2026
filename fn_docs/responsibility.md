@@ -2001,6 +2001,32 @@
     - tested 策略：上游覆盖: edit_scenario_ui
     - 核验命令：上游覆盖: edit_scenario_ui
 
+实施注记（2026-10-20，B58）：
+- GET `/api/scenarios/{name}` 选型 JSON `{'name','content'}`（与既有 CRUD/前端
+  errorLinesFromBody 同口径，前端最简消费）；content 按 UTF-8 + newline='' 读取，
+  原文逐字（CRLF/注释不翻译不重排）。`.yaml` 优先、`.yml` 次之（双后缀并存时
+  列表侧会各出一卡——存量歧义，读取侧取 .yaml 确定性消解）；缺失→404、非
+  UTF-8/不可读→500 含原因、name 非法→400。
+- PUT 从磁盘读旧文后调 guard_scenario_update：丢带/丢键→400 field='content'，
+  error 含「丢失频段 N 个: [...]」「丢失顶层键 N 个: [...]」；`allow_drop` 只认
+  显式真值（query `true/1/yes/on` 或 body 布尔 true，任一路显式 true 即放行；
+  false/缺省/非法字面量不放行，body 非布尔 400 field='allow_drop'）。
+- 守卫输出 `{'ok','dropped_bands','dropped_keys'}`：频段按结构等价多重集比较
+  （int/float 同带、重排不误报；同数量换带也算丢带）；`bands` 键不重复计入
+  dropped_keys（丢失全部频段由 dropped_bands 报告）；旧文缺 bands→按零带处理
+  （保留坏场景修复路径）；旧文解析失败/顶层非映射/bands 形状错→ValueError 点名
+  侧别，路由转 400（不静默放行）。
+- 语义变更（R103 边界）：PUT 旧文缺失→404，不再 upsert（新建仍走 POST）；
+  `.yml` 场景 PUT 原文件覆写（不回写成第二份 .yaml）；DELETE 同步解析双后缀
+  （小随修，避免 .yml 可读可改却不可删）。
+- 并发写边界：_write_scenario 仍为普通 open('w') 直写、无锁——守卫读旧文与写盘
+  之间存在 TOCTOU 窗，并发 PUT 为「最后完成写入者生效」（顺序两次 PUT 用例钉住
+  last-wins）；本批不加锁（不扩批），如实登记。
+- 前端：目标 change→_load_scenario_into_editor 拉原文填 textarea+切 YAML+
+  记 loadedTarget；载入失败/加载中清 loadedTarget，表单保存以「已选目标且
+  loadedTarget 不符」阻止并上屏；无目标（新建）表单路径不变；表单不认识的
+  字段经原文载入+YAML 保存保留，绕回表单覆盖则由服务端 400 列键兜底。
+
 ## 功能块 build_overview_area + get_status_backend + get_status_clock ← R104
 
 （R104：总览页四块真实数据。新增两个状态端点与 overview 区块注入；时钟标明"最近运行/实时"口径；探测不打开/占用设备。）

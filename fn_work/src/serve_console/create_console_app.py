@@ -35,10 +35,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from src.guard_scenario_update.guard_scenario_update import guard_scenario_update
 from src.harden_emergency_stop.harden_emergency_stop import harden_emergency_stop
 from src.load_scenario.load_scenario import load_scenario
 from src.load_scenario.validate_scenario_schema import ScenarioError
 from src.localize_console_assets.mount_console_extensions import mount_console_extensions
+from src.read_scenario.read_scenario import read_scenario
 from src.render_console_pages.build_scenario_cards import build_scenario_cards
 
 if TYPE_CHECKING:  # 仅类型标注用——运行时延迟 import（缺库不炸模块装载）
@@ -158,8 +160,91 @@ def _count_ledger(path: str) -> dict:
 #: 场景名 stem 禁含字符（路径分隔/点号[穿越与双后缀]/NUL）——落盘统一 <name>.yaml。
 _FORBIDDEN_NAME_CHARS = ("/", "\\", ".", "\x00")
 
-#: 场景文件后缀（与 GET /api/scenarios 的 *.yaml|*.yml 扫描口径一致）。
+#: 场景文件后缀（与 GET /api/scenarios 的 *.yaml|*.yml 扫描口径一致；
+#: 读取/覆写按此优先级解析既有文件，POST 新建固定落 .yaml）。
 _SCENARIO_SUFFIX = ".yaml"
+_SCENARIO_SUFFIXES = (".yaml", ".yml")
+
+
+def _resolve_scenario_path(scenario_dir: str, name: str) -> str | None:
+    """按 .yaml→.yml 优先级解析既有场景文件；双后缀并存取 .yaml（确定性）。"""
+    for suffix in _SCENARIO_SUFFIXES:
+        path = os.path.join(scenario_dir, name + suffix)
+        if os.path.isfile(path):
+            return path
+    return None
+
+
+def _read_scenario_text(path: str) -> str:
+    """读取既有场景全文（newline='' 保原文换行）——供 PUT 守卫比较新旧。
+
+    不可读→AppError(field='scenario_dir')；非 UTF-8→AppError(field='content')
+    （损坏旧文件如实报错，绝不当作「无丢失」放行）。
+    """
+    try:
+        with open(path, "r", encoding="utf-8", newline="") as fh:
+            return fh.read()
+    except UnicodeDecodeError as exc:
+        raise AppError(
+            f"旧场景不是合法 UTF-8（损坏文件，无法比较）：{path}（{exc}）",
+            field="content",
+        ) from exc
+    except OSError as exc:
+        raise AppError(
+            f"旧场景读取失败（scenario_dir 不可读）: {path}（{exc}）",
+            field="scenario_dir",
+        ) from exc
+
+
+#: allow_drop 查询参数/JSON 体接受的显式真值与假值（其余值→400 指错，不猜）。
+_ALLOW_DROP_TRUE = frozenset({"true", "1", "yes", "on"})
+_ALLOW_DROP_FALSE = frozenset({"false", "0", "no", "off", ""})
+
+
+def _allow_drop_from_query(value: str | None) -> bool:
+    """解析 ?allow_drop= 查询参数：缺省 False；非法字面量→AppError(field='allow_drop')。"""
+    if value is None:
+        return False
+    token = value.strip().lower()
+    if token in _ALLOW_DROP_TRUE:
+        return True
+    if token in _ALLOW_DROP_FALSE:
+        return False
+    raise AppError(
+        f"allow_drop 查询参数非法: {value!r}（只接受 true/false/1/0/yes/no/on/off）",
+        field="allow_drop",
+    )
+
+
+def _allow_drop_from_body(body: dict) -> bool:
+    """解析 JSON 体 allow_drop：缺省 False；非布尔（含 'true'/1）→AppError 指错。"""
+    if "allow_drop" not in body:
+        return False
+    value = body["allow_drop"]
+    if not isinstance(value, bool):
+        raise AppError(
+            f"allow_drop 必须为 JSON 布尔 true/false（显式放行才合法），实际: {value!r}",
+            field="allow_drop",
+        )
+    return value
+
+
+def _format_guard_rejection(verdict: dict) -> str:
+    """守卫拒绝→400 detail.error 多行明细（丢失频段+丢失键逐项可读）。"""
+    parts = []
+    if verdict["dropped_bands"]:
+        parts.append(
+            f"丢失频段 {len(verdict['dropped_bands'])} 个: {verdict['dropped_bands']!r}"
+        )
+    if verdict["dropped_keys"]:
+        parts.append(
+            f"丢失顶层键 {len(verdict['dropped_keys'])} 个: {verdict['dropped_keys']!r}"
+        )
+    return (
+        "场景更新被拒绝（新内容将丢失原有频段/字段）："
+        + "；".join(parts)
+        + "——如确属有意删减，请显式加 allow_drop=true 后重试"
+    )
 
 
 def _validate_scenario_name(name: object) -> str:
@@ -211,12 +296,17 @@ def _check_scenario_content(content: object) -> str:
     return content
 
 
-def _write_scenario(deps: dict, name: str, content: str) -> str:
-    """把已校验的场景文本写盘 scenario_dir/<name>.yaml，返回落盘路径。
+def _write_scenario(
+    deps: dict, name: str, content: str, *, path: str | None = None
+) -> str:
+    """把已校验的场景文本写盘，返回落盘路径。
 
+    path 缺省 scenario_dir/<name>.yaml（POST 新建口径）；PUT 传入既有路径以
+    覆写原后缀（.yml 场景不回写成第二份 .yaml）。
     scenario_dir 缺失/不可写→AppError(field='scenario_dir')（与 GET 列表同口径）。
     """
-    path = os.path.join(deps["scenario_dir"], name + _SCENARIO_SUFFIX)
+    if path is None:
+        path = os.path.join(deps["scenario_dir"], name + _SCENARIO_SUFFIX)
     try:
         with open(path, "w", encoding="utf-8") as fh:
             fh.write(content)
@@ -234,14 +324,22 @@ def create_console_app(deps: dict) -> "FastAPI":
     路由合约（R47）：
       - GET  /api/scenarios——扫 scenario_dir 下 *.yaml|*.yml→build_scenario_cards
         卡片数据（损坏场景以 error 卡占位，不炸请求）；目录缺失→400 field='scenario_dir'；
+      - GET  /api/scenarios/{name}——读取单场景原文（R103）：JSON
+        {'name','content'}，content 与落盘字节逐字一致（不解析/不重排，UTF-8；
+        .yaml 优先、.yml 次之）；不存在→404，读取/解码失败→500 含原因，name
+        非法→400（选型：JSON 与既有 CRUD/前端 errorLinesFromBody 同口径，最简消费）；
       - POST /api/scenarios——保存场景：body {'name', 'content'}→写
         scenario_dir/<name>.yaml；name 非法（路径穿越/空/非纯 stem 名）→400
         field='name'；content 写前经 load_scenario 全口径校验（schema+guard 红线，
         临时文件承载）——失败 400 field='content' 附原因，目录不落盘；成功 201；
-      - PUT  /api/scenarios/{name}——覆写同名场景（校验同 POST：name 消毒+内容
-        红线把关；upsert 语义，不存在即建）；失败 400 同 POST 口径；
-      - DELETE /api/scenarios/{name}——删除 <name>.yaml（不存在→404；name 非法
-        →400 同 POST 口径）；
+      - PUT  /api/scenarios/{name}——覆写既有场景（R103 双防线）：name 消毒+内容
+        红线把关同 POST；再从磁盘读旧文经 guard_scenario_update 比较——新内容
+        丢频段/丢表单不表达的顶层键→400 field='content' 且 error 列出丢失明细，
+        除非显式 allow_drop（?allow_drop=true 或 body {'allow_drop': true}，
+        缺省/非法值不放行）；正常编辑保留原后缀（.yml 覆写 .yml）；旧文缺失→404
+        （PUT 不再 upsert，新建走 POST）；旧文损坏/不可解析→400 如实报错；
+      - DELETE /api/scenarios/{name}——删除既有场景（.yaml 优先、.yml 次之；
+        不存在→404；name 非法→400 同 POST 口径）；
       - POST /api/run——JSON body {'scenario': dict}→后台线程调 runner，202 {'run_id'}；
         启动即复位 stop_flag（flag 置 False+清遗留 'backend' 旧句柄——新 run 不吃
         旧停机信号、不误停旧后端，B24 观察① B31 随批）；body 非 JSON 对象→400
@@ -337,6 +435,27 @@ def create_console_app(deps: dict) -> "FastAPI":
         cards = build_scenario_cards(files)
         return {"cards": cards, "count": len(cards)}
 
+    @app.get("/api/scenarios/{name}")
+    async def get_scenario(name: str) -> dict:
+        # R103：场景编辑器「选中即载入原文」的读取端点——返回原文而非卡片摘要；
+        # content 与落盘字节逐字一致（read_scenario 不解析/不重排）。
+        name = _validate_scenario_name(name)
+        try:
+            return read_scenario(deps["scenario_dir"], name)
+        except FileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except UnicodeDecodeError as exc:
+            raise HTTPException(
+                status_code=500,
+                detail=f"场景读取失败（非 UTF-8 损坏文件）: {name}（{exc}）",
+            ) from exc
+        except ValueError as exc:
+            raise AppError(str(exc), field="name") from exc
+        except OSError as exc:
+            raise HTTPException(
+                status_code=500, detail=f"场景读取失败: {name}（{exc}）"
+            ) from exc
+
     @app.post("/api/scenarios", status_code=201)
     async def save_scenario(request: Request) -> JSONResponse:
         try:
@@ -358,7 +477,10 @@ def create_console_app(deps: dict) -> "FastAPI":
         )
 
     @app.put("/api/scenarios/{name}")
-    async def overwrite_scenario(name: str, request: Request) -> dict:
+    async def overwrite_scenario(
+        name: str, request: Request, allow_drop: str | None = None
+    ) -> dict:
+        # R103 服务端双防线：内容红线（load_scenario）+ 更新守卫（丢频段/丢键）。
         name = _validate_scenario_name(name)  # 与 POST 同口径消毒（URL 侧穿越也拒）
         try:
             body = await request.json()
@@ -372,14 +494,35 @@ def create_console_app(deps: dict) -> "FastAPI":
                 f"请求体须为 JSON 对象，实际 {type(body).__name__}: {body!r}", field="body"
             )
         content = _check_scenario_content(body.get("content"))
-        path = _write_scenario(deps, name, content)  # upsert：不存在即建，存在即覆写
+        # allow_drop 仅显式真值放行：query 与 body 任一显式 true 即放行（缺省 False；
+        # 非法字面量/非布尔 400 指错，绝不按 Python 真值宽松猜测）。
+        allow_drop_flag = _allow_drop_from_query(allow_drop) or _allow_drop_from_body(body)
+
+        old_path = _resolve_scenario_path(deps["scenario_dir"], name)
+        if old_path is None:
+            raise HTTPException(
+                status_code=404,
+                detail=f"场景不存在: {name}（PUT 只覆写既有场景；新建请用 POST）",
+            )
+        old_text = _read_scenario_text(old_path)
+        try:
+            verdict = guard_scenario_update(old_text, content, allow_drop=allow_drop_flag)
+        except ValueError as exc:
+            raise AppError(
+                f"场景更新守卫无法比较（旧文损坏或新内容形状错误）: {exc}",
+                field="content",
+            ) from exc
+        if not verdict["ok"]:
+            raise AppError(_format_guard_rejection(verdict), field="content")
+        # 覆写原后缀（.yml 场景不回写成第二份 .yaml）；无锁边界见 R103 实施注记。
+        path = _write_scenario(deps, name, content, path=old_path)
         return {"saved": True, "name": name, "path": path}
 
     @app.delete("/api/scenarios/{name}")
     async def delete_scenario(name: str) -> dict:
         name = _validate_scenario_name(name)
-        path = os.path.join(deps["scenario_dir"], name + _SCENARIO_SUFFIX)
-        if not os.path.isfile(path):
+        path = _resolve_scenario_path(deps["scenario_dir"], name)
+        if path is None:
             raise HTTPException(status_code=404, detail=f"场景不存在: {name}")
         try:
             os.remove(path)

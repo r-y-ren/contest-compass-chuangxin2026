@@ -3,7 +3,7 @@
 
 | 批次 | 函数/任务清单 | 验收点 | 注 |
 |---|---|---|---|
-| ▶ B58 | R103 编辑器：read_scenario, guard_scenario_update, edit_scenario_ui(+JS _load_scenario_into_editor) | 多频段目标表单保存被阻；单频段编辑保字段；PUT 丢键 400 | 含 JS 叶子；B57 已关批（history 10-20 行） |
+| ▶ B58 | R103 编辑器：read_scenario, guard_scenario_update, edit_scenario_ui(+JS _load_scenario_into_editor) | 多频段目标表单保存被阻；单频段编辑保留 power_dbm/fs/bands/record；PUT 丢带/丢键 400 列明细；allow_drop 仅显式放行；GET 原文 .yaml/.yml 双后缀 | 含 JS 叶子；实施完成 10-20（定向 153 passed；全量 4092/4，基线 4032/6）；待批间门 |
 | B59 | R104 总览：build_overview_area, _render_backend_block, _render_clock_block, _render_ledger_block, _render_recent_runs_block, get_status_backend, get_status_clock | 四块非空且数字一致；无设备 unavailable | 7 函数 |
 | B60 | R110+R111 控制台数据：render_console_pages(+JS _refresh_scenario_cards), browse_dataset_library, _filter_replayable_cards, _mark_legacy_recording | 新建后运行页出现；数据页只列可回放+计数 | 含 JS 叶子 |
 | B61 | R98 并发交窗：tap_tx_window_blocks, _start_b210_capture_thread, _stop_capture_thread, _make_tick_dwell_cb, normalize_monitor_block | 真机窗内行>0+每档≤1.2×dwell；sim 零回归；急停 join≤1s | 真机验收 |

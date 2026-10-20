@@ -669,6 +669,7 @@
 - 内容：①新增 `GET /api/scenarios/{name}` 返回原始 YAML 文本（`.yaml`/`.yml` 口径与列表一致）；②目标下拉选中即拉原文填入 YAML textarea 并切 YAML 模式；表单模式只用于新建，目标已选且 textarea 未加载原文时表单保存一律拒绝；③服务端 PUT 守卫：比较新旧场景 `bands` 数量与键集，新内容丢失频段或表单不表达的键（`components`/`tx_gain_db`/`judge_per_threshold`/执行信封键等）→ 400 并列出丢失键，除非显式 `allow_drop=true`；④表单不认识的字段必须原样保留。
 - 验收：TestClient：GET 单场景返回原文；PUT 丢频段/丢键 → 400 且列键；`allow_drop=true` 放行；Playwright：多频段目标选中后表单保存被阻止、单频段编辑保留原 `power_dbm`/`fs`/`bands`/`record` 等字段；新建路径仍可用。
 - 边界：`.yml`/`.yaml` 双后缀；并发写；`allow_drop` 仅显式；原文件缺失/损坏如实报错。
+- 实施注记（2026-10-20，B58）：①GET 选型 JSON `{'name','content'}`（非 text/plain，前端与既有 CRUD 同口径最简消费），content UTF-8+newline='' 原文逐字；`.yaml` 优先、`.yml` 次之。②PUT 旧文缺失→404（R103 起不再 upsert，新建仍走 POST）；`.yml` 原文件覆写；DELETE 同步双后缀（小随修）。③allow_drop 仅显式真值：query true/1/yes/on 或 body 布尔 true 任一放行；false/缺省/非法字面量不放行，body 非布尔 400 指错。④守卫丢失明细=「丢失频段 N 个: [...]」+「丢失顶层键 N 个: [...]」；频段按结构等价多重集比较（同数量换带也拒）；bands 不重复计入键清单。⑤并发写如实登记：直写无锁、守卫读旧与写盘间有 TOCTOU 窗，并发 PUT 最后完成者生效（本批不加锁）。⑥测试：read 19+guard 24+serve_console 新增 12+编辑器 11 单测/4 e2e（chromium 真起）；全量 4092 passed/4 skipped（基线 4032/6，净增 60 passed、2 skipped 转真值）。
 - 范围外：把任意 YAML 反解析成完整表单（复杂场景仍用 YAML）。
 - 对应清单：无新条目。
 
