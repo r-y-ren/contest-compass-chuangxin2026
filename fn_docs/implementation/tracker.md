@@ -2326,4 +2326,4 @@ print('WIRED_OK_仓内形态_conflicts7_prewarm3键无refused')" && echo 双口�
 - [x] run_demo(B54) · wired — 证据: env PYTHONPATH=fn_work fn_work/.venv/bin/python -m pytest fn_work/tests/run_demo/test_emc_scenario_envelope.py::test_emc_end_to_end_conduction_report_section_and_flow_label -q → 1 passed in 1.18s (10-20)
 - [x] run_demo(B54) · 清单进位 — 证据: bash -c grep -qE 'run_demo .*B51/B54.* wired 10-20' fn_docs/implementation/functions.md && echo ROW_OK → ROW_OK (10-20)
 - [x] run_demo(B54) · commit — 证据: bash -c git log --oneline -10 | grep -qF 4e9e08f && git log --oneline -1 → cb5209e docs(impl): B54 函数表回填门复审提交 4e9e08f (10-20)
-- Ruling: B54 二轮对抗（N-01/N-02/N-08 Critical + N-03/N-04/N-07/SELF-1 Important）——抽取/数据 token 同源归一、HTML 块/fence 闭合、plain/拆行表头、traceability 自证剔除、events 不可读/BOM、build_report 异常全修；N-05（单位不绑定）/N-06（跨文件同值复用）登记为普通回查已知限界。定向 184 绿 + run_demo 109；25 行五步证据为二轮修复前快照（最终回归见本条）
+- Ruling: B54 二轮对抗（N-01/N-02/N-08 Critical + N-03/N-04/N-07/SELF-1 Important）——抽取/数据 token 同源归一、HTML 块/fence 闭合、plain/拆行表头、traceability 自证剔除、events 不可读/BOM、build_report 异常全修；N-05（单位不绑定）/N-06（跨文件同值复用）登记为普通回查已知限界。定向 184 绿 + run_demo 109；25 行五步证据为二轮修复前快照；最终实现提交 5bafc64（全量 3918 passed/7 skipped）
