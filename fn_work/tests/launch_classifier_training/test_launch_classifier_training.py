@@ -22,6 +22,7 @@ try:  # 端点合约用——fastapi 缺库环境整组端点用例 skip
 except ImportError:  # pragma: no cover - 环境相关
     _HAS_FASTAPI = False
 
+from src.launch_classifier_training import launch_classifier_training as launch_module
 from src.launch_classifier_training.launch_classifier_training import (
     MODELS_DIRNAME,
     get_training_task,
@@ -201,7 +202,8 @@ def test_ai_train_view_get_unknown_task_none():
 
 def test_ai_train_view_model_listing(tmp_path):
     """⑥ list_model_files：*.json 条目（新在前，labels 读取）+损坏文件 labels=None
-    如实标注+目录缺失空列表。"""
+    如实标注+目录缺失空列表；R107 缺省 None=全局 fn_work/models（隔离锚下
+    同目录可见）。"""
     models_dir = tmp_path / "models"
     models_dir.mkdir()
     with open(models_dir / "old.json", "w", encoding="utf-8") as fh:
@@ -224,12 +226,74 @@ def test_ai_train_view_model_listing(tmp_path):
     assert list_model_files(str(tmp_path / "no-such-dir")) == []
 
 
+def test_ai_train_view_default_out_path_lands_in_global_models(tmp_path, monkeypatch):
+    """⑥b R107 验收真身：训练不传 out_path → 产物落全局 fn_work/models/
+    style_classifier.json（resolve_models_dir 隔离锚 tmp——不污染真目录），
+    list_model_files 缺省（None）同目录可见，且两 cwd 实跑一致。"""
+    global_models = _patch_global_models(monkeypatch, tmp_path)
+    index_path, runs_root, _models_dir = _dataset(tmp_path)
+    params = {
+        "query": {"style": ["tone", "bandlimited_noise"]},
+        "where": "local",
+        "dry_run": False,
+        "hyperparams": {"index_path": index_path, "runs_root": runs_root,
+                        "nfft": 64, "min_samples": 4},  # 无 out_path——缺省注入
+    }
+    monkeypatch.chdir(tmp_path)  # 与仓库根/fn_work 均无关的第三 cwd（隔离锚下同落点）
+    handle = launch_classifier_training(params)
+    task = _wait_task(handle["task_id"])
+    assert task["status"] == "done"
+    model_path = task["result"]["model_path"]
+    assert model_path == str(global_models / "style_classifier.json")
+    assert (global_models / "style_classifier.json").is_file()  # 产物真落全局目录
+    rows = list_model_files()  # models_root 缺省 None → 全局目录（R107）
+    assert [row["name"] for row in rows] == ["style_classifier.json"]
+    assert set(rows[0]["labels"]) == {"tone", "bandlimited_noise"}  # 列表可见
+
+
+def test_ai_train_view_explicit_out_path_not_overridden(tmp_path, monkeypatch):
+    """⑥c 显式 out_path 覆盖优先（缺省注入不覆写调用方显式落点）。"""
+    _patch_global_models(monkeypatch, tmp_path)
+    index_path, runs_root, _models_dir = _dataset(tmp_path)
+    explicit = str(tmp_path / "explicit" / "my_model.json")
+    handle = launch_classifier_training(
+        {
+            "query": {"style": ["tone", "bandlimited_noise"]},
+            "where": "local",
+            "dry_run": False,
+            "hyperparams": {
+                "index_path": index_path, "runs_root": runs_root,
+                "nfft": 64, "min_samples": 4, "out_path": explicit,
+            },
+        }
+    )
+    task = _wait_task(handle["task_id"])
+    assert task["status"] == "done"
+    assert task["result"]["model_path"] == explicit  # 显式落点尊重
+    assert not (tmp_path / "global-models" / "style_classifier.json").exists()
+
+
 # ---- 端点合约：POST /api/ai/train + GET /api/ai/train/{task_id} + GET /api/ai/models ----
 
 
-def _client(tmp_path):
-    """装配真 app（create_console_app→mount_console_extensions）+合成数据集。"""
+def _patch_global_models(monkeypatch, tmp_path):
+    """R107：全局模型目录锚隔离——resolve_models_dir 打到 tmp（真 fn_work/
+    models 不被触碰；空目录=未训练提示态，训练后即列表可见）。返回目录 Path。"""
+    global_models = tmp_path / "global-models"
+    global_models.mkdir(exist_ok=True)
+    monkeypatch.setattr(
+        launch_module,
+        "resolve_models_dir",
+        lambda repo_root=None: global_models,
+    )
+    return global_models
+
+
+def _client(tmp_path, monkeypatch):
+    """装配真 app（create_console_app→mount_console_extensions）+合成数据集；
+    R107 全局模型目录锚打向 tmp（隔离真 fn_work/models）。"""
     index_path, runs_root, models_dir = _dataset(tmp_path)
+    _patch_global_models(monkeypatch, tmp_path)
     deps = {
         "runner": lambda scenario: {},
         "stop_flag": {"flag": False},
@@ -252,11 +316,12 @@ def _poll_endpoint(client, task_id, timeout_s=30.0) -> dict:
 
 
 @needs_fastapi
-def test_ai_train_view_endpoint_dry_run_end_to_end(tmp_path):
+def test_ai_train_view_endpoint_dry_run_end_to_end(tmp_path, monkeypatch):
     """⑦ dry_run 端到端（R65 验收真身）：POST /api/ai/train（where=remote+
     dry_run）→202 任务句柄→GET 轮询至 done——dispatched=False（不真派发）、
-    n_samples>0、labels 两类；GET /api/ai/models 空列表提示态（未产模型）。"""
-    client, index_path, runs_root, models_dir = _client(tmp_path)
+    n_samples>0、labels 两类；GET /api/ai/models 空列表提示态（未产模型，
+    R107 全局锚打向 tmp 隔离）。"""
+    client, index_path, runs_root, models_dir = _client(tmp_path, monkeypatch)
     resp = client.post(
         "/api/ai/train",
         json={
@@ -284,10 +349,10 @@ def test_ai_train_view_endpoint_dry_run_end_to_end(tmp_path):
 
 
 @needs_fastapi
-def test_ai_train_view_endpoint_reject_branch_failed_with_reason(tmp_path):
+def test_ai_train_view_endpoint_reject_branch_failed_with_reason(tmp_path, monkeypatch):
     """⑧ 拒训分支（端点侧）：零匹配查询→任务终态 failed，error 原文
     （TrainError 样本不足拒训）进轮询响应上屏——非 500。"""
-    client, *_ = _client(tmp_path)
+    client, *_ = _client(tmp_path, monkeypatch)
     resp = client.post(
         "/api/ai/train",
         json={
@@ -305,10 +370,11 @@ def test_ai_train_view_endpoint_reject_branch_failed_with_reason(tmp_path):
 
 
 @needs_fastapi
-def test_ai_train_view_endpoint_local_train_then_models_listed(tmp_path):
-    """⑨ local 端到端：POST where=local→done 产模型→GET /api/ai/models 出
-    条目（labels/大小/时间）——模型列表与训练任务闭环。"""
-    client, index_path, runs_root, models_dir = _client(tmp_path)
+def test_ai_train_view_endpoint_local_train_then_models_listed(tmp_path, monkeypatch):
+    """⑨ local 端到端（R107 验收真身）：POST where=local（不传 out_path）→done
+    产模型落全局 fn_work/models（隔离锚 tmp）→GET /api/ai/models 出条目
+    （labels/大小/时间）+models_dir 指同目录——模型列表与训练任务闭环。"""
+    client, index_path, runs_root, models_dir = _client(tmp_path, monkeypatch)
     resp = client.post(
         "/api/ai/train",
         json={
@@ -323,6 +389,7 @@ def test_ai_train_view_endpoint_local_train_then_models_listed(tmp_path):
     assert task["result"]["model_path"].endswith("style_classifier.json")
     models = client.get("/api/ai/models").json()
     assert models["count"] == 1
+    assert models["models_dir"] == str(tmp_path / "global-models")  # 全局锚（R107）
     entry = models["models"][0]
     assert entry["name"] == "style_classifier.json"
     assert set(entry["labels"]) == {"tone", "bandlimited_noise"}
@@ -352,10 +419,10 @@ def test_ai_train_view_local_dry_run_no_model_file(tmp_path):
 
 
 @needs_fastapi
-def test_ai_train_view_endpoint_status_404_and_bad_shapes(tmp_path):
+def test_ai_train_view_endpoint_status_404_and_bad_shapes(tmp_path, monkeypatch):
     """⑩ GET 未知任务→404；body 形状错（query 非 dict/where 越域/dry_run 非
     bool/hyperparams 非 dict/非 JSON 对象）→400 字段级指错。"""
-    client, *_ = _client(tmp_path)
+    client, *_ = _client(tmp_path, monkeypatch)
     assert client.get("/api/ai/train/no-such-task").status_code == 404
     bad_bodies = [
         ({"query": "tone"}, "query"),

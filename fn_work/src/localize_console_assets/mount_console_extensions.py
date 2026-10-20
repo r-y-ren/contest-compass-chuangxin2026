@@ -580,31 +580,17 @@ def mount_console_extensions(app, deps: dict):
     # ---- R65 launch_classifier_training：AI 训练任务三端点 ----
     # 语义核心在 src.launch_classifier_training.launch_classifier_training
     # （任务表自建键空间——后台线程调 train_classifier，拒训 TrainError 终态
-    # failed 附原文；run 目录根 models/ 模型文件列表）；本路由层薄转接：
-    # body 形状校验（AppError 400 字段级指错）+操控台域缺省注入（index_path/
-    # runs_root 与 R63/R64 同口径派生；out_path 缺省 report_root/models/
-    # style_classifier.json——GET /api/ai/models 的扫描对象，显式给出则尊重）。
-    # POST 路径不与既有路由冲突；GET /api/ai/train/{task_id} 单段参数路由在
-    # /api/ai 命名空间内无字面同段路由，无需路由序手术。
-
-    def _ai_models_dir() -> str:
-        """R65/R67 端点的模型目录（report_root/models——list_model_files 扫描对象）。"""
-        import os
-
-        root = deps.get("report_root")
-        if not isinstance(root, str) or not root:
-            raise AppError(
-                f"deps['report_root'] 未注入或非非空 str（R65 AI 训练端点依赖），"
-                f"实际: {root!r}",
-                field="report_root",
-            )
-        return os.path.join(root, "models")
+    # failed 附原文；模型文件列表）；本路由层薄转接：body 形状校验（AppError
+    # 400 字段级指错）+操控台域缺省注入（index_path/runs_root 与 R63/R64 同
+    # 口径派生；out_path 缺省由 launch_classifier_training 注入全局 fn_work/
+    # models/style_classifier.json——R107 shared resolve_models_dir，训练→列表
+    # 同目录，显式给出则尊重）。POST 路径不与既有路由冲突；GET
+    # /api/ai/train/{task_id} 单段参数路由在 /api/ai 命名空间内无字面同段路由，
+    # 无需路由序手术。
 
     @app.post("/api/ai/train")
     async def ai_train(request: Request) -> "_JSONResponse":
         # 延迟 import：与 R60-R64 块同口径（请求期才 import 服务模块）。
-        import os
-
         from src.launch_classifier_training.launch_classifier_training import (
             DEFAULT_WHERE,
             launch_classifier_training,
@@ -659,9 +645,8 @@ def mount_console_extensions(app, deps: dict):
         hp = dict(hyperparams)
         hp.setdefault("index_path", index_path)
         hp.setdefault("runs_root", runs_root)
-        hp.setdefault(
-            "out_path", os.path.join(_ai_models_dir(), "style_classifier.json")
-        )
+        # out_path 不再端点注入——launch_classifier_training 缺省注入全局
+        # fn_work/models/style_classifier.json（R107），显式给出则尊重。
         try:
             handle = launch_classifier_training(
                 {
@@ -690,13 +675,15 @@ def mount_console_extensions(app, deps: dict):
 
     @app.get("/api/ai/models")
     async def ai_models() -> dict:
-        # 模型文件列表：run 目录根 models/ 下 *.json（新在前；labels 读取损坏
-        # 文件如实 None）；目录缺失→空列表（未训练提示态，不报错）。
+        # 模型文件列表：全局 fn_work/models 下 *.json（R107——shared
+        # resolve_models_dir 仓库根锚定；新在前；labels 读取损坏文件如实 None）；
+        # 目录缺失→空列表（未训练提示态，不报错）。
         from src.launch_classifier_training.launch_classifier_training import (
             list_model_files,
+            resolve_models_dir,
         )
 
-        models_dir = _ai_models_dir()
+        models_dir = str(resolve_models_dir())
         rows = list_model_files(models_dir)
         return {"models": rows, "count": len(rows), "models_dir": models_dir}
 
@@ -735,13 +722,17 @@ def mount_console_extensions(app, deps: dict):
             raise AppError(
                 f"query 必须为 dict（数据集筛选），实际: {query!r}", field="query"
             )
-        model_path = body.get("model_path", "models/style_classifier.json")
-        if not isinstance(model_path, str) or not model_path.strip():
+        model_path = body.get("model_path")
+        if model_path is not None and (
+            not isinstance(model_path, str) or not model_path.strip()
+        ):
             raise AppError(
                 f"model_path 必须为非空 str（模型标识——结果页溯源回显），"
                 f"实际: {model_path!r}",
                 field="model_path",
             )
+        # model_path 缺省 None → view_cv_evaluation 内解析全局 fn_work/models/
+        # style_classifier.json（R107 shared resolve_models_dir——评测默认同目录）。
         index_path, runs_root = _r63_paths()
         eval_query = dict(query)
         eval_query.setdefault("index_path", index_path)
@@ -757,14 +748,13 @@ def mount_console_extensions(app, deps: dict):
     # 语义核心在 src.infer_style_entry.infer_style_entry（纯函数——IQ 源三选一
     # 解析→predict_style 结果行+真值双源对照（SigMF 标注→场景副本）+hit 判定；
     # 模型缺失→no_model 提示态不报错）；本路由层薄转接：body 即 source 透传+
-    # 索引落点注入+缺省模型回落（report_root/models/style_classifier.json 在位
-    # 即用，'model' 显式给出则尊重）；一切提示态行 200 原样返回（不阻塞）。
+    # 索引落点注入；缺省模型回落（run 自带 models/ 优先→全局 fn_work/models，
+    # R107 shared resolve_models_dir）由 infer_style_entry 函数本体承载；
+    # 一切提示态行 200 原样返回（不阻塞）。
 
     @app.post("/api/ai/infer")
     async def ai_infer(request: Request) -> dict:
         # 延迟 import：与 R60-R66 块同口径（请求期才 import 服务模块）。
-        import os
-
         from src.infer_style_entry.infer_style_entry import infer_style_entry
 
         try:
@@ -784,14 +774,9 @@ def mount_console_extensions(app, deps: dict):
         index_path, runs_root = _r63_paths()
         source.setdefault("index_path", index_path)
         source.setdefault("runs_root", runs_root)
-        if "model" not in source:
-            # 缺省模型回落：run 目录根 models/style_classifier.json 在位即用
-            # （不在位保持 None——R32 no_model 提示态，不报错）。
-            default_model = os.path.join(
-                _ai_models_dir(), "style_classifier.json"
-            )
-            if os.path.isfile(default_model):
-                source["model"] = default_model
+        # 'model' 未显式给出时不端点注入——infer_style_entry 函数本体按
+        # 「run 自带 models/ 优先→全局 fn_work/models」回落（R107），两处皆无
+        # 保持 None——R32 no_model 提示态，不报错。
         try:
             return infer_style_entry(source)
         except ValueError as exc:  # 源形状错→400 字段级指错（提示态不在此列）

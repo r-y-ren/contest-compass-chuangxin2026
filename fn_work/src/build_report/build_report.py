@@ -14,9 +14,11 @@
   「无失效数据」注）；整段以 '> ' 引用块嵌入，正文由 shared
   render_failure_section 单一实现产出——验证器（R105-B″）用同一函数从
   events 的 failure_level 事件重建期望节并逐字比对；
-- ④ 样式识别：run_dir/models/style_classifier.json 存在才载入 predict_style
-  （不存在→段标「未识别（无模型）」，R32 口径不阻塞；IQ 取 result['iq_source']，
-  缺则 recordings/ 首个 .sigmf-meta，再缺→no_iq 如实标注）；
+- ④ 样式识别：先查 run_dir/models/style_classifier.json，缺失再查全局
+  fn_work/models/style_classifier.json（R107 回退——shared resolve_models_dir
+  仓库根锚定；旧 run 无自带模型时用全局模型）；两处都在位才载入 predict_style
+  （都不在→段标「未识别（无模型）」，R32 口径不阻塞；IQ 取 result
+  ['iq_source']，缺则 recordings/ 首个 .sigmf-meta，再缺→no_iq 如实标注）；
 - ⑤ EMC 段：result 含 'emc' 键才嵌入，经 render_emc_flow_section 按段内
   'flow' 标签三流程分节（conduction 传导摸底/radiation 辐射摸底/sweep 步进
   扫频；标签缺省按形状回推：readings 列表→传导、spectrum dict→辐射、其余→
@@ -55,6 +57,7 @@ from src.shared.render_failure_section import (
     failure_section_body,
     sanitize_cell as _sanitize_cell,
 )
+from src.shared.resolve_models_dir import resolve_models_dir
 
 __all__ = ["build_report"]
 
@@ -303,9 +306,14 @@ def _failure_md(failure_levels: list, missing: list[str]) -> str:
 
 
 def _style_md(result: dict, run_dir: str, missing: list[str]) -> str:
-    """样式识别段：模型存在才载入 predict_style；结果行如实（未识别不虚构）。"""
-    model_path = os.path.join(run_dir, _MODEL_RELPATH)
-    has_model = os.path.isfile(model_path)
+    """样式识别段：run 自带模型优先，缺失回退全局 fn_work/models（R107）；
+    两处皆无→「未识别（无模型）」缺项口径不虚构；结果行如实。"""
+    candidates = (
+        os.path.join(run_dir, _MODEL_RELPATH),  # run 自带模型仍优先
+        os.path.join(str(resolve_models_dir()), "style_classifier.json"),  # 全局回退
+    )
+    model_path = next((path for path in candidates if os.path.isfile(path)), None)
+    has_model = model_path is not None
     if not has_model:
         missing.append(f"{_MODEL_RELPATH}（样式识别模型不存在——识别段未识别）")
 

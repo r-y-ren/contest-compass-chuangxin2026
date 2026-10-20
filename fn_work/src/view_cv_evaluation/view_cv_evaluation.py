@@ -40,6 +40,7 @@ from src.index_dataset.index_dataset import (
     index_dataset,
 )
 from src.make_spectrogram.make_spectrogram import make_spectrogram
+from src.shared.resolve_models_dir import resolve_models_dir
 # C1 修复：库内跨模块引用 predict_style 私有叶（_signal_features/
 # _extract_gate_segments）与门控判据常量——评测特征的门控感知 scope 与部署
 # 模板路（_predict_one 的 scope 判定）/train_classifier 训练侧同型骨架，
@@ -58,6 +59,10 @@ _DEFAULT_NFFT = 256
 
 #: 分组 CV 目标折数缺省（query['k'] 可覆盖——make_group_splits 域校验）。
 _DEFAULT_K = 5
+
+#: 缺省模型标识（R107）：model_path 未显式给出时解析全局 fn_work/models/
+#: style_classifier.json（shared resolve_models_dir——仓库根锚定 cwd 无关）。
+_MODEL_FILENAME = "style_classifier.json"
 
 #: query 的传输/评测参数键（取数前剥离，不进 index_dataset 检索条件）；
 #: protocol（B48/I-2）：评测口径传输键——覆盖 protocol 参数缺省（端点透传通道）。
@@ -152,7 +157,7 @@ def _scoped_profile(iq: "np.ndarray", spec: "np.ndarray", nfft: int) -> "np.ndar
 
 
 def view_cv_evaluation(
-    query: dict, model_path: str, protocol: str = "aligned_template"
+    query: dict, model_path: "str | None" = None, protocol: str = "aligned_template"
 ) -> dict:
     """评测可视化：grouped_cv_evaluate 触发+混淆矩阵表格化+Macro-F1+泄漏检测警告如实回显（详见 fn_docs/responsibility.md 功能块）。
 
@@ -167,8 +172,11 @@ def view_cv_evaluation(
             与评测参数键 nfft（缺省 256）/k（缺省 5）/protocol（评测口径
             传输键——存在时覆盖 protocol 参数缺省，合法取值同 protocol 参数），
             取数前剥离不进检索条件。
-        model_path: 模型标识 str（非空）——结果页回显溯源；分组 CV 逐折自训
-            自评不消费模型文件本体，仅在位性如实标注 model_exists。
+        model_path: 模型标识 str——结果页回显溯源；分组 CV 逐折自训自评
+            不消费模型文件本体，仅在位性如实标注 model_exists。缺省 None →
+            解析全局 fn_work/models/style_classifier.json（R107 shared
+            resolve_models_dir——评测默认与训练/列表同目录）；显式给出须为
+            非空 str（空白串 ValueError）。
         protocol: 评测口径 str——取值 {'aligned_template'（缺省：注入部署
             同源对齐回调）, 'intrinsic_dummy'（内置 dummy 对照——不注入回调，
             eval_protocol 缺省）}；其他取值 ValueError（含合法取值提示）。
@@ -197,9 +205,13 @@ def view_cv_evaluation(
         raise ValueError(
             f"query 必须为 dict（数据集筛选），实际 {type(query).__name__}: {query!r}"
         )
+    if model_path is None:
+        # R107 评测默认：未显式给出 → 全局 fn_work/models/style_classifier.json
+        # （shared resolve_models_dir 仓库根锚定——与训练/列表/推理回落同目录）。
+        model_path = os.path.join(str(resolve_models_dir()), _MODEL_FILENAME)
     if not isinstance(model_path, str) or not model_path.strip():
         raise ValueError(
-            f"model_path 必须为非空 str（模型标识），实际 {model_path!r}"
+            f"model_path 必须为非空 str（模型标识），实际: {model_path!r}"
         )
     model_path = model_path.strip()
     # protocol 传输键（B48/I-2 端点透传通道）：query['protocol'] 覆盖参数缺省——

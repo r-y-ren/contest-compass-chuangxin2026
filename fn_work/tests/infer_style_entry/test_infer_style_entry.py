@@ -22,6 +22,7 @@ except ImportError:  # pragma: no cover - 环境相关
     _HAS_FASTAPI = False
 
 from src.index_dataset.index_dataset import index_dataset
+from src.infer_style_entry import infer_style_entry as infer_module
 from src.infer_style_entry.infer_area import build_infer_area
 from src.infer_style_entry.infer_style_entry import infer_style_entry
 from src.predict_style.predict_style import SEVEN_STYLE_LABELS
@@ -109,6 +110,23 @@ def _src(runs_root, **over):
     return source
 
 
+def _patch_global_models(monkeypatch, tmp_path, with_model=False):
+    """R107：全局模型目录锚隔离——infer 模块 resolve_models_dir 打向 tmp
+    （真 fn_work/models 不被触碰）；with_model=True 时预置全局
+    style_classifier.json。返回全局目录路径。"""
+    global_models = tmp_path / "global-models"
+    global_models.mkdir(exist_ok=True)
+    if with_model:
+        with open(
+            global_models / "style_classifier.json", "w", encoding="utf-8"
+        ) as fh:
+            json.dump(_DUMMY_MODEL, fh)
+    monkeypatch.setattr(
+        infer_module, "resolve_models_dir", lambda repo_root=None: global_models
+    )
+    return global_models
+
+
 # ---- 纯函数：已知样式样本→正确标签+真值对照（R67 验收真身） ----
 
 
@@ -129,16 +147,67 @@ def test_ai_infer_view_known_sample_correct_label_and_hit(tmp_path):
     assert meta in row["iq_source"]  # 来源摘要指明消费的 SigMF
 
 
-def test_ai_infer_view_model_missing_hint_not_blocking(tmp_path):
+def test_ai_infer_view_model_missing_hint_not_blocking(tmp_path, monkeypatch):
     """② 模型缺失（R32 口径）→no_model 提示态行（非报错）：note 附「先训练」
-    指引，真值对照照常（hit=None 不判定）。"""
+    指引，真值对照照常（hit=None 不判定）——全局锚打向空 tmp（确定性：run
+    自带与全局两处皆无）。"""
     runs_root = str(tmp_path / "runs")
     _make_run(runs_root, "20260101-000000", style="tone")
+    _patch_global_models(monkeypatch, tmp_path)  # 空全局目录
     row = infer_style_entry(_src(runs_root, run_id="20260101-000000"))  # model 缺省 None
     assert row["status"] == "no_model" and row["recognized"] is False
     assert "发起训练" in row["note"] and "不阻塞" in row["note"]  # 「先训练」指引
     assert row["truth"] == {"source": "sigmf_annotation", "style": "tone"}
     assert row["hit"] is None
+
+
+def _spy_model_choice(monkeypatch):
+    """捕获 predict_style 实际收到的 model 参数（识别照常真跑——不改结果）。"""
+    captured: dict = {}
+    real_predict = infer_module.predict_style
+
+    def _spy(meta_path, model=None, nfft=256):
+        captured["model"] = model
+        return real_predict(meta_path, model=model, nfft=nfft)
+
+    monkeypatch.setattr(infer_module, "predict_style", _spy)
+    return captured
+
+
+def test_ai_infer_view_global_model_fallback(tmp_path, monkeypatch):
+    """②b R107 回落真身：'model' 未显式给出且 run 无自带 models/ → 全局
+    fn_work/models/style_classifier.json（隔离锚 tmp）在位即用——识别行 ok。"""
+    runs_root = str(tmp_path / "runs")
+    _make_run(runs_root, "20260101-000000", style="tone")
+    global_models = _patch_global_models(monkeypatch, tmp_path, with_model=True)
+    captured = _spy_model_choice(monkeypatch)
+    row = infer_style_entry(_src(runs_root, run_id="20260101-000000"))
+    assert row["status"] == "ok" and row["recognized"] is True
+    assert row["label"] == "tone"  # 全局模型消费（非 no_model 提示态）
+    assert captured["model"] == os.path.join(
+        str(global_models), "style_classifier.json"
+    )  # 回落对象=全局 fn_work/models 落点（R107）
+    assert row["hit"] is True
+
+
+def test_ai_infer_view_run_local_model_preferred_over_global(tmp_path, monkeypatch):
+    """②c run 自带模型仍优先（R107）：run_dir/models/ 与全局都在位 → 消费
+    run 自带文件（回落序 run → 全局，不因全局在位而绕开 run 落点）。"""
+    runs_root = str(tmp_path / "runs")
+    _make_run(runs_root, "20260101-000000", style="tone")
+    run_models = os.path.join(runs_root, "20260101-000000", "models")
+    os.makedirs(run_models)
+    run_model = {"kind": "cnn_dummy", "labels": list(SEVEN_STYLE_LABELS)}
+    with open(os.path.join(run_models, "style_classifier.json"), "w", encoding="utf-8") as fh:
+        json.dump(run_model, fh)
+    _patch_global_models(monkeypatch, tmp_path, with_model=True)
+    captured = _spy_model_choice(monkeypatch)
+    row = infer_style_entry(_src(runs_root, run_id="20260101-000000"))
+    assert row["status"] == "ok" and row["recognized"] is True
+    assert captured["model"] == os.path.join(
+        run_models, "style_classifier.json"
+    )  # run 自带优先
+    assert row["label"] == "tone" and row["hit"] is True
 
 
 def test_ai_infer_view_scenario_copy_truth_fallback(tmp_path):
@@ -248,19 +317,15 @@ def test_ai_infer_view_bad_source_shape_value_error(tmp_path):
         infer_style_entry({"sigmf_path": "x.sigmf-meta", "nfft": "wide"})
 
 
-# ---- 端点合约：POST /api/ai/infer（缺省模型回落） ----
+# ---- 端点合约：POST /api/ai/infer（缺省模型回落——R107 全局锚） ----
 
 
-def _client(tmp_path, with_model=True):
-    """装配真 app+合成运行目录；with_model=True 时预置缺省模型文件
-    （report_root/models/style_classifier.json——端点回落对象）。"""
+def _client(tmp_path, monkeypatch, with_model=True):
+    """装配真 app+合成运行目录；R107 缺省模型回落对象=全局 fn_work/models
+    （resolve_models_dir 隔离锚 tmp——with_model=True 时预置，真目录不触碰）。"""
     runs_root = str(tmp_path / "runs")
     _make_run(runs_root, "20260101-000000", style="tone")
-    if with_model:
-        models_dir = os.path.join(runs_root, "models")
-        os.makedirs(models_dir, exist_ok=True)
-        with open(os.path.join(models_dir, "style_classifier.json"), "w", encoding="utf-8") as fh:
-            json.dump(_DUMMY_MODEL, fh)
+    _patch_global_models(monkeypatch, tmp_path, with_model=with_model)
     deps = {
         "runner": lambda scenario: {},
         "stop_flag": {"flag": False},
@@ -272,10 +337,11 @@ def _client(tmp_path, with_model=True):
 
 
 @needs_fastapi
-def test_ai_infer_view_endpoint_default_model_and_hit(tmp_path):
+def test_ai_infer_view_endpoint_default_model_and_hit(tmp_path, monkeypatch):
     """⑩ 端点：POST /api/ai/infer {'run_id'}→200 识别行——缺省模型回落
-    （models/style_classifier.json 在位即用）+真值对照 hit=True 上页。"""
-    client = _client(tmp_path)
+    （R107：run 自带→全局 fn_work/models，隔离锚预置在位即用）+真值对照
+    hit=True 上页。"""
+    client = _client(tmp_path, monkeypatch)
     resp = client.post("/api/ai/infer", json={"run_id": "20260101-000000"})
     assert resp.status_code == 200
     payload = resp.json()
@@ -285,10 +351,10 @@ def test_ai_infer_view_endpoint_default_model_and_hit(tmp_path):
 
 
 @needs_fastapi
-def test_ai_infer_view_endpoint_no_model_hint_state(tmp_path):
-    """⑪ 端点模型缺失（models/ 无文件）→200 no_model 提示态（不阻塞——
+def test_ai_infer_view_endpoint_no_model_hint_state(tmp_path, monkeypatch):
+    """⑪ 端点模型缺失（全局锚 tmp 无文件）→200 no_model 提示态（不阻塞——
     非 500/400），note 含「先训练」指引。"""
-    client = _client(tmp_path, with_model=False)
+    client = _client(tmp_path, monkeypatch, with_model=False)
     resp = client.post("/api/ai/infer", json={"run_id": "20260101-000000"})
     assert resp.status_code == 200  # 提示态非报错（R67/R32 口径）
     payload = resp.json()
@@ -297,10 +363,10 @@ def test_ai_infer_view_endpoint_no_model_hint_state(tmp_path):
 
 
 @needs_fastapi
-def test_ai_infer_view_endpoint_bad_shape_400(tmp_path):
+def test_ai_infer_view_endpoint_bad_shape_400(tmp_path, monkeypatch):
     """⑫ 端点形状错→400：source 缺三选一键 field='source'；body 非 JSON
     field='body'。"""
-    client = _client(tmp_path)
+    client = _client(tmp_path, monkeypatch)
     resp = client.post("/api/ai/infer", json={"model": "x.json"})
     assert resp.status_code == 400
     assert resp.json()["detail"]["field"] == "source"

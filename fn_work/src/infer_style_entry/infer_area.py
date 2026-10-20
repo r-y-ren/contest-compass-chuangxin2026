@@ -7,7 +7,8 @@ R63 build_dataset_area 的 serve_console 缺省装配注入模式）：
 
 - ``#infer-panel`` 挂载点渲染推理表单：运行/条目标识（run_id，空=全库首条）
   → POST ``/api/ai/infer`` {'run_id': …}（服务端自动回落缺省模型——
-  run 目录根 models/style_classifier.json 在位即用）；
+  run 自带 models/ 优先，再回退全局 fn_work/models/style_classifier.json，
+  R107）；
 - 结果行：样式标签+置信度+模型版本+真值对照（truth.source/truth.style+
   hit 命中徽标——真值缺失如实「不可考」不虚构）；
 - 模型缺失→提示态上屏（note 含「先训练」指引原文），不报错拦页；
@@ -72,7 +73,7 @@ _BLOCK_TEMPLATE = r"""<section id="infer-panel-area" aria-label="AI 主动推理
     var body = {};
     if (runInput.value.trim()) { body.run_id = runInput.value.trim(); }
     else { body.query = {}; }
-    say('识别中……（模型缺省回落 run 目录根 models/style_classifier.json）');
+    say('识别中……（模型缺省回落：run 自带 models/ 优先，再回退全局 fn_work/models）');
     fetch('/api/ai/infer', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

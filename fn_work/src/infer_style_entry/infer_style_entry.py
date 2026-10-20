@@ -8,8 +8,11 @@
   - ``sigmf_path``（录音条目 .sigmf-meta 直给）；
   - ``query``（数据集检索条件 dict）→ index_dataset('query') 首条匹配条目 →
     recordings 内最早 .sigmf-meta；
-  - 可选：``model``（str 模型文件路径|dict 内联|None——缺省 None 走 R32
-    no_model 提示态不阻塞）、``nfft``（缺省 256）、``index_path``/``runs_root``
+  - 可选：``model``（str 模型文件路径|dict 内联|None——缺省 None 走**缺省
+    回落**：run 自带 ``run_dir/models/style_classifier.json`` 在位即用，再回退
+    全局 ``fn_work/models/style_classifier.json``（R107 shared
+    resolve_models_dir——仓库根锚定 cwd 无关），两处皆无走 R32 no_model 提示
+    态不阻塞）、``nfft``（缺省 256）、``index_path``/``runs_root``
     （索引落点传输键——run_id/query 定位用，缺省 index_dataset 缺省）；
 - 推理：predict_style(sigmf_meta 路径, model, nfft)——结果行（label/
   confidence/features/model_version/短段跳段 short_iq 等口径）原样透传；
@@ -26,6 +29,7 @@ import os
 
 from src.index_dataset.index_dataset import index_dataset
 from src.predict_style.predict_style import predict_style
+from src.shared.resolve_models_dir import resolve_models_dir
 
 __all__ = ["infer_style_entry"]
 
@@ -40,6 +44,9 @@ SCENARIO_FILENAME = "scenario.yaml"
 
 #: SigMF 真值标注的样式键（与 annotate_truth_labels 产出契约一致）。
 _TRUTH_STYLE_KEY = "jam:style"
+
+#: 缺省回落的模型文件名（run 自带与全局 fn_work/models 同名同形——R107）。
+_MODEL_FILENAME = "style_classifier.json"
 
 
 def _first_sigmf_meta(recordings_dir: object) -> "str | None":
@@ -140,6 +147,23 @@ def _truth_from_scenario_copy(meta_path: str) -> "dict | None":
     return None
 
 
+def _default_model_fallback(meta_path: str):
+    """缺省模型回落（R107）：run 自带 models/ 优先 → 全局 fn_work/models。
+
+    run_dir 由录音位置回推（recordings 父目录——与场景副本真值源同口径）；
+    候选在位即用（str 路径），两处皆无 → None（R32 no_model 提示态，不虚构）。
+    """
+    run_dir = os.path.dirname(os.path.dirname(os.path.abspath(meta_path)))
+    candidates = (
+        os.path.join(run_dir, "models", _MODEL_FILENAME),  # run 自带模型仍优先
+        os.path.join(str(resolve_models_dir()), _MODEL_FILENAME),  # 全局回退
+    )
+    for candidate in candidates:
+        if os.path.isfile(candidate):
+            return candidate
+    return None
+
+
 def infer_style_entry(source: dict) -> dict:
     """主动推理入口：选历史运行/录音→predict_style→样式+置信度+对照标准答案；模型缺失提示不阻塞（详见 fn_docs/responsibility.md 功能块）。
 
@@ -147,7 +171,9 @@ def infer_style_entry(source: dict) -> dict:
         source: IQ 源选择 dict——三选一：'run_id'（历史运行/录音条目标识，
             index list 定位）| 'sigmf_path'（.sigmf-meta 路径直给）| 'query'
             （数据集检索条件 dict，首条匹配条目）；可选：'model'（str 模型
-            文件路径 | dict 内联模型 | 缺省 None——R32 no_model 提示态）、
+            文件路径 | dict 内联模型 | 缺省 None——回落 run 自带 run_dir/
+            models/style_classifier.json → 全局 fn_work/models/
+            style_classifier.json（R107），两处皆无走 R32 no_model 提示态）、
             'nfft'（缺省 256）、'index_path'/'runs_root'（索引落点传输键）。
 
     输出:
@@ -208,6 +234,10 @@ def infer_style_entry(source: dict) -> dict:
         return row
 
     # ---- 推理：predict_style 结果行原样透传（no_model/short_iq 提示态不抛） ----
+    if model is None:
+        # R107 缺省回落：'model' 未显式给出（或缺省 None）→ run 自带 models/
+        # 优先，再回退全局 fn_work/models；两处皆无保持 None（no_model 提示态）。
+        model = _default_model_fallback(meta_path)
     row = predict_style(meta_path, model=model, nfft=nfft)
     if not isinstance(row, dict):  # 防御：单源路径恒为 dict
         row = {"status": "bad_iq", "recognized": False, "note": "推理结果行缺失"}

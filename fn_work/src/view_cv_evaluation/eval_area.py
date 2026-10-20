@@ -6,7 +6,8 @@
 R63 build_dataset_area 的 serve_console 缺省装配注入模式）：
 
 - ``#eval-panel`` 挂载点渲染评测表单：样式筛选（style，空=全量）+模型标识
-  （model_path 文本，溯源回显）→ POST ``/api/ai/evaluate`` {'query':
+  （model_path 文本，溯源回显；空=服务端全局缺省 fn_work/models/
+  style_classifier.json——R107）→ POST ``/api/ai/evaluate`` {'query':
   {'style': …}, 'model_path': …}；
 - 结果页：混淆矩阵表格化（行=真值/列=预测，表头标签列）+Macro-F1+
   per_fold 摘要+泄漏三旗标（leak_suspect/fold_class_starvation/
@@ -60,8 +61,8 @@ _BLOCK_TEMPLATE = r"""<section id="eval-panel-area" aria-label="AI 评测可视�
   var styleInput = document.createElement('input');
   styleInput.id = 'epa-style'; styleInput.placeholder = '样式如 tone（空=全量）';
   var modelInput = document.createElement('input');
-  modelInput.id = 'epa-model'; modelInput.value = 'models/style_classifier.json';
-  modelInput.placeholder = '模型标识（如 models/style_classifier.json）';
+  modelInput.id = 'epa-model'; modelInput.value = '';
+  modelInput.placeholder = '模型标识（空=全局 fn_work/models/style_classifier.json）';
   var evalBtn = document.createElement('button');
   evalBtn.id = 'epa-run'; evalBtn.type = 'button'; evalBtn.textContent = '发起评测';
   var form = document.createElement('div'); form.className = 'epa-form';
@@ -117,7 +118,8 @@ _BLOCK_TEMPLATE = r"""<section id="eval-panel-area" aria-label="AI 评测可视�
     }
   };
   evalBtn.addEventListener('click', function () {
-    var body = { model_path: modelInput.value.trim() || 'models/style_classifier.json' };
+    var body = {};  // model_path 空=服务端全局缺省 fn_work/models（R107）
+    if (modelInput.value.trim()) { body.model_path = modelInput.value.trim(); }
     if (styleInput.value.trim()) { body.query = { style: styleInput.value.trim() }; }
     else { body.query = {}; }
     say('评测运行中……（分组 CV 逐折训练/推理，秒级）');

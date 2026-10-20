@@ -36,6 +36,19 @@ PNG_NAMES = (
 )
 
 
+def _no_global_model(monkeypatch, tmp_path):
+    """R107：全局模型目录锚隔离——build_report 模块 resolve_models_dir 打向
+    tmp（真 fn_work/models 不被触碰；空目录=无全局模型）。返回目录 Path。"""
+    global_models = tmp_path / "global-models"
+    global_models.mkdir(exist_ok=True)
+    monkeypatch.setattr(
+        build_report_module,
+        "resolve_models_dir",
+        lambda repo_root=None: global_models,
+    )
+    return global_models
+
+
 def _write_full_run(run_dir: Path) -> None:
     """完整三路数据夹具：两窗 KPI + 两档事件 + 两失效条目 + 两频点监测。"""
     (run_dir / "kpi.csv").write_text(
@@ -186,13 +199,33 @@ def test_report_builder_empty_failure_levels_skips_section(tmp_path):
     assert "失效电平中位数" not in text  # 无对比表/结论数字
 
 
-def test_report_builder_no_model_unrecognized_note(tmp_path):
-    """⑤ models/style_classifier.json 不存在→段标「未识别（无模型）」。"""
+def test_report_builder_no_model_unrecognized_note(tmp_path, monkeypatch):
+    """⑤ 两处模型（run 自带+全局 fn_work/models）都不在→段标「未识别
+    （无模型）」（R32 口径不虚构；全局锚打向空 tmp——确定性）。"""
     _write_full_run(tmp_path)
+    _no_global_model(monkeypatch, tmp_path)
     text = Path(build_report(str(tmp_path), _full_result())).read_text(encoding="utf-8")
 
     assert "未识别（无模型）" in text
     assert "识别样式：" not in text
+
+
+def test_report_builder_global_model_fallback(tmp_path, monkeypatch):
+    """⑤b R107 回退真身：无 run_dir/models 但全局 fn_work/models/
+    style_classifier.json 在位（隔离锚 tmp）→ 识别段真识别，不标「无模型」
+    缺项（缺项清单无模型条目）。"""
+    _write_full_run(tmp_path)
+    global_models = _no_global_model(monkeypatch, tmp_path)
+    (global_models / "style_classifier.json").write_text(
+        json.dumps({"kind": "cnn_dummy"}), encoding="utf-8"
+    )
+    result = _full_result()
+    result["iq_source"] = [1 + 0j] * 512  # 恒包络单音段
+    text = Path(build_report(str(tmp_path), result)).read_text(encoding="utf-8")
+
+    assert "识别样式：tone" in text  # 全局模型消费
+    assert "未识别（无模型）" not in text
+    assert "样式识别模型不存在" not in text  # 缺项清单不出现模型条目
 
 
 def test_report_builder_reuses_existing_pngs_without_replot(tmp_path, monkeypatch):
@@ -302,8 +335,10 @@ def test_report_builder_with_model_recognizes_tone(tmp_path):
     assert "未识别（无模型）" not in text
 
 
-def test_report_builder_no_data_at_all_marks_missing(tmp_path):
-    """⑬ 全空 run_dir：报告仍产出，三数据文件/曲线/频点位如实标缺项。"""
+def test_report_builder_no_data_at_all_marks_missing(tmp_path, monkeypatch):
+    """⑬ 全空 run_dir：报告仍产出，三数据文件/曲线/频点位如实标缺项
+    （全局模型锚打向空 tmp——「无模型」缺项确定性成立）。"""
+    _no_global_model(monkeypatch, tmp_path)
     text = Path(build_report(str(tmp_path), {})).read_text(encoding="utf-8")
 
     assert (tmp_path / "report.md").is_file()

@@ -407,8 +407,9 @@ def serve_console(config: dict) -> dict:
         # 轮询+GET /api/ai/models 模型列表）、R66 评估面板（POST /api/ai/
         # evaluate 出混淆矩阵/Macro-F1/泄漏警告）、R67 推理面板（POST
         # /api/ai/infer 出样式+置信度+真值对照）——端点均经
-        # mount_console_extensions 注册，模型落点即本 deps['report_root']/
-        # models/）。同 R57/R58/R60 口径：仅缺省装配路径注入，显式
+        # mount_console_extensions 注册，模型落点为全局 fn_work/models/
+        # （R107 shared resolve_models_dir，仓库根锚定 cwd 无关）。同 R57/
+        # R58/R60 口径：仅缺省装配路径注入，显式
         # static_pages 直通不注入。
         static_pages["ai.html"] = static_pages["ai.html"].replace(
             "</body>",

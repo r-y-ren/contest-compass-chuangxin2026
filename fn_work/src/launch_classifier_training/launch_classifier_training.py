@@ -11,10 +11,13 @@
   index_dataset('query')——数据筛选）, 'where': 'remote'|'local'（缺省 'remote'）,
   'dry_run': bool（缺省 False——remote 不真派发，dispatched=False）,
   'hyperparams': dict|None（nfft/min_samples/out_path/index_path/runs_root/
-  code_root/entrypoint 等，原样透传 train_classifier）}``；
-- 模型文件列表：``list_model_files(models_root)`` 扫描 run 目录根下 models/
-  的 *.json 模型条目（name/path/size_bytes/modified_at/labels——labels 读
-  JSON 根对象 'labels' 键，损坏文件 labels=None 如实标注不剔除）；
+  code_root/entrypoint 等，原样透传 train_classifier——out_path 缺省由本函数
+  注入 shared resolve_models_dir 的全局落点 fn_work/models/
+  style_classifier.json（R107），显式给出则尊重）}``；
+- 模型文件列表：``list_model_files(models_root=None)`` 扫描模型目录下 *.json
+  模型条目（name/path/size_bytes/modified_at/labels——labels 读 JSON 根对象
+  'labels' 键，损坏文件 labels=None 如实标注不剔除）；models_root 缺省 None →
+  shared resolve_models_dir 的全局 fn_work/models（R107——训练→列表同目录）；
 - 形状错（params 非 dict/query 非 dict/where 非法/hyperparams 非 dict）在
   注册前 ValueError 先拒；训练期一切异常（TrainError/RemoteError 包装/
   ValueError 族）只落任务表 failed——绝不炸调用方（端点 202 后异步观测）。
@@ -25,6 +28,7 @@ import threading
 import uuid
 from datetime import datetime, timezone
 
+from src.shared.resolve_models_dir import resolve_models_dir
 from src.train_classifier.train_classifier import train_classifier
 
 __all__ = [
@@ -38,7 +42,11 @@ __all__ = [
 #: 执行地缺省（remote——派发 remote-compute；网页表单可显式 where='local' 降级）。
 DEFAULT_WHERE = "remote"
 
-#: run 目录根（report_root）下模型目录名（train_classifier out_path 约定落点）。
+#: 模型文件名（train_classifier out_path 约定文件——全局目录 fn_work/models 下）。
+MODEL_FILENAME = "style_classifier.json"
+
+#: run 目录根（report_root）下模型目录名（旧口径兼容常量——R107 起全局落点
+#: fn_work/models 由 shared resolve_models_dir 承载，本常量仅历史名保留）。
 MODELS_DIRNAME = "models"
 
 #: 训练任务表（自建键空间——task_id → 任务条目；读写全程持锁）。
@@ -67,15 +75,18 @@ def get_training_task(task_id: object) -> "dict | None":
     return _task_snapshot(task_id)
 
 
-def list_model_files(models_root: object) -> list:
-    """run 目录根下 models/ 的模型文件列表（GET /api/ai/models 口径）。
+def list_model_files(models_root: object = None) -> list:
+    """模型目录下模型文件列表（GET /api/ai/models 口径）。
 
-    输入: models_root（str 路径——约定 report_root/models）；目录缺失/不可读
-    → 空列表（未训练提示态，不报错）。输出: 条目 list（mtime 新在前）：
+    输入: models_root（str 路径；缺省 None → shared resolve_models_dir 的全局
+    fn_work/models——R107 训练→列表同目录）；目录缺失/不可读 → 空列表
+    （未训练提示态，不报错）。输出: 条目 list（mtime 新在前）：
     [{'name': 文件名, 'path': 绝对路径, 'size_bytes': int, 'modified_at':
     ISO 时间戳, 'labels': list[str]|None（JSON 根对象 'labels' 键——损坏/
     非 JSON/无键→None 如实标注）}]——仅 *.json（train_classifier 落盘形状）。
     """
+    if models_root is None:
+        models_root = str(resolve_models_dir())
     if not isinstance(models_root, str) or not models_root.strip():
         return []
     if not os.path.isdir(models_root):
@@ -173,6 +184,12 @@ def launch_classifier_training(params: dict) -> dict:
         )
 
     task_id = uuid.uuid4().hex[:12]
+    # R107：out_path 缺省注入全局落点 fn_work/models/style_classifier.json
+    # （shared resolve_models_dir——仓库根锚定 cwd 无关）；显式给出则尊重不覆写。
+    hp = dict(hyperparams)
+    hp.setdefault(
+        "out_path", os.path.join(str(resolve_models_dir()), MODEL_FILENAME)
+    )
     entry = {
         "task_id": task_id,
         "status": "running",
@@ -188,7 +205,7 @@ def launch_classifier_training(params: dict) -> dict:
         # 训练一切异常只落任务表——绝不炸线程（端点 202 后异步观测，拒训信息原样）。
         try:
             result = train_classifier(
-                query, hyperparams=dict(hyperparams), where=where, dry_run=dry_run
+                query, hyperparams=hp, where=where, dry_run=dry_run
             )
         except BaseException as exc:  # noqa: BLE001 - 后台线程隔离边界
             with _TASKS_LOCK:

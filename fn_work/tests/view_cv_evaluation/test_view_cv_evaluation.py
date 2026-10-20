@@ -22,6 +22,7 @@ except ImportError:  # pragma: no cover - 环境相关
     _HAS_FASTAPI = False
 
 from src.index_dataset.index_dataset import index_dataset
+from src.view_cv_evaluation import view_cv_evaluation as view_module
 from src.view_cv_evaluation.eval_area import build_eval_area
 from src.view_cv_evaluation.view_cv_evaluation import EvalError, view_cv_evaluation
 
@@ -139,6 +140,32 @@ def test_ai_eval_view_model_exists_flag(tmp_path):
         {"nfft": 64, "index_path": index_path, "runs_root": runs_root}, str(model_path)
     )
     assert out["model_exists"] is True
+
+
+def test_ai_eval_view_default_model_path_global_dir(tmp_path, monkeypatch):
+    """②b R107 验收真身：model_path 缺省（None）→ 解析全局 fn_work/models/
+    style_classifier.json（resolve_models_dir 隔离锚 tmp，预置模型在位）→
+    model_exists=True 且 model_path 回显全局落点；显式传参口径不变。"""
+    global_models = tmp_path / "global-models"
+    global_models.mkdir()
+    global_model = global_models / "style_classifier.json"
+    global_model.write_text(
+        json.dumps({"kind": "cnn_dummy", "labels": []}), encoding="utf-8"
+    )
+    monkeypatch.setattr(
+        view_module, "resolve_models_dir", lambda repo_root=None: global_models
+    )
+    index_path, runs_root = _dataset(tmp_path)
+    out = view_cv_evaluation(
+        {"nfft": 64, "index_path": index_path, "runs_root": runs_root}  # model_path 省缺
+    )
+    assert out["model_path"] == str(global_model)  # 默认=全局落点（R107）
+    assert out["model_exists"] is True  # 评测默认 model_exists（R107 验收）
+    # 显式传参不变：仍按调用方标识回显（不因默认接线改写显式路径）。
+    explicit = view_cv_evaluation(
+        {"nfft": 64, "index_path": index_path, "runs_root": runs_root}, "m.json"
+    )
+    assert explicit["model_path"] == "m.json" and explicit["model_exists"] is False
 
 
 def test_ai_eval_view_transport_keys_stripped_from_query_echo(tmp_path):
