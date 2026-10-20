@@ -21,7 +21,11 @@ import pytest
 import src.build_report.build_report as build_report_module
 from src.build_report.build_report import build_report
 from src.shared.make_disclaimer_block import make_disclaimer_block
-from src.verify_report_traceability.report_structure import derived_line_numbers
+from src.shared.render_failure_section import (
+    FAILURE_SECTION_TITLE,
+    NO_FAILURE_NOTE,
+    failure_section_body,
+)
 
 KPI_HEADER = "timestamp_ms,link,source,per,judge_per,rssi_dbm,retries,per_note"
 MONITOR_HEADER = "timestamp_ms,freq_mhz,power_db,confidence"
@@ -617,71 +621,70 @@ def test_report_builder_no_gain_footnote_for_sim_events(tmp_path):
     assert "功率档位为名义值" not in text
 
 
-# ---------------------------------- R105-B 派生值清单（report_derived.json） ----
+# ---------------------------------- R105-B″ 失效节单一渲染（无清单产物） ----
 
 
-def _load_manifest(tmp_path: Path) -> dict:
-    return json.loads(
-        (tmp_path / "report_derived.json").read_text(encoding="utf-8")
+def _failure_body_from_report(text: str) -> list[str]:
+    """提取报告失效节正文（标题后到下一 ``## ``；去首尾空行、逐行 rstrip）。"""
+    lines = text.splitlines()
+    start = lines.index(FAILURE_SECTION_TITLE)
+    end = next(
+        (
+            idx
+            for idx in range(start + 1, len(lines))
+            if lines[idx].startswith("## ")
+        ),
+        len(lines),
     )
+    body = [line.rstrip() for line in lines[start + 1 : end]]
+    while body and not body[0].strip():
+        body.pop(0)
+    while body and not body[-1].strip():
+        body.pop()
+    return body
 
 
-def test_report_builder_writes_empty_manifest_without_derived_values(tmp_path):
-    """㉗ R105-B′：无失效聚合/EMC 读数 → 仍写空清单（存在=生成代次戳）。"""
+def test_report_builder_writes_no_derived_manifest(tmp_path):
+    """㉗ R105-B″：报告即唯一产物——不再写 report_derived.json。"""
+    _write_full_run(tmp_path)
+    build_report(str(tmp_path), _full_result())
+
+    assert not (tmp_path / "report_derived.json").exists()
+
+
+def test_report_builder_failure_section_matches_shared_renderer(tmp_path):
+    """㉘ 失效节正文与 shared render_failure_section 单一实现逐字一致——验证器
+    用同一函数从 events 重生成期望节，两侧不可能句式/列序漂移。"""
+    _write_full_run(tmp_path)
+    report = build_report(str(tmp_path), _full_result())
+    text = Path(report).read_text(encoding="utf-8")
+
+    assert _failure_body_from_report(text) == [
+        line.rstrip() for line in failure_section_body(_full_result()["failure_levels"])
+    ]
+
+
+def test_report_builder_no_failure_data_uses_fixed_note(tmp_path):
+    """㉙ 空失效条目 → 固定「无失效数据」注（节仍存在；验证器期望同句）。"""
     _write_full_run(tmp_path)
     result = _full_result()
     result["failure_levels"] = []
-    build_report(str(tmp_path), result)
+    report = build_report(str(tmp_path), result)
+    text = Path(report).read_text(encoding="utf-8")
 
-    assert (tmp_path / "report_derived.json").is_file()
-    assert _load_manifest(tmp_path) == {"version": 1, "derived_lines": []}
-
-
-def test_report_builder_manifest_covers_failure_aggregates(tmp_path):
-    """㉘ 失效表两数据行+结论行逐行入清单（1-based 行号、升序去重）；清单只含
-    version/derived_lines，不承载数值/来源/公式。"""
-    _write_full_run(tmp_path)
-    report = build_report(str(tmp_path), _full_result())
-    manifest = _load_manifest(tmp_path)
-    lines = Path(report).read_text(encoding="utf-8").splitlines()
-
-    assert set(manifest) == {"version", "derived_lines"}
-    assert manifest["version"] == 1
-    assert len(manifest["derived_lines"]) == 3  # 表格 2 行 + 结论 1 行
-    assert manifest["derived_lines"] == sorted(set(manifest["derived_lines"]))
-    derived_text = [lines[line_no - 1] for line_no in manifest["derived_lines"]]
-    assert any(line.startswith("> | tone |") for line in derived_text)
-    assert any(line.startswith("> | pulse |") for line in derived_text)
-    assert any(line.startswith("> 结论：") for line in derived_text)
+    assert _failure_body_from_report(text) == [NO_FAILURE_NOTE]
 
 
-def test_report_builder_manifest_excludes_emc_readouts(tmp_path):
-    """㉙ EMC 模拟读数行不进派生值清单（B′：读数移出溯源承诺）；失效聚合行
-    照常登记，报告 EMC 段照常渲染。"""
+def test_report_builder_emc_readouts_stay_outside_failure_section(tmp_path):
+    """㉚ EMC 模拟读数照常渲染，但不属于失效节——重生成比对不覆盖 EMC 段。"""
     _write_full_run(tmp_path)
     result = _full_result()
     result["emc"] = _emc_result()
     report = build_report(str(tmp_path), result)
     text = Path(report).read_text(encoding="utf-8")
-    lines = text.splitlines()
 
     assert "## EMC 传导摸底（模拟）" in text
     assert "> 150000.0 Hz | -57.0 dBm | 50.0 dBµV | 10.0 dB" in text
-    manifest = _load_manifest(tmp_path)
-    assert set(manifest) == {"version", "derived_lines"}
-    assert manifest["derived_lines"] == derived_line_numbers(text)
-    emc_start = next(
-        idx for idx, line in enumerate(lines, start=1) if line.startswith("## EMC")
-    )
-    emc_end = next(
-        (
-            idx
-            for idx in range(emc_start + 1, len(lines) + 1)
-            if lines[idx - 1].startswith("## ")
-        ),
-        len(lines) + 1,
-    )
-    assert all(
-        not (emc_start <= line_no < emc_end)
-        for line_no in manifest["derived_lines"]
-    )
+    failure_body = _failure_body_from_report(text)
+    assert not any("150000.0" in line for line in failure_body)
+    assert not any("dBµV" in line for line in failure_body)

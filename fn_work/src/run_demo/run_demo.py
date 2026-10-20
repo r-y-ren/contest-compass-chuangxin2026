@@ -25,9 +25,10 @@ status='stopped'（exit_code=1 未完成口径）并在 events.jsonl 落 emergen
   execute_scenario（四类型分派：gb42590/distance/custom/emc——判据路 KPI 与
   gb 基线窗由各编排自管；distance 档 KPI 行/事件自管落盘）→ record_run_streams
   （监测/录制采集路——'record' 开关取场景键，缺省 False；其 'w' 重写 kpi.csv
-  后 distance 档 KPI 行按结果对象重追加，B21 中#2）→ build_report →
-  verify_report_traceability；execute 返回并入 ctx['result'] 并在收尾后就近
-  补写 result.json 的 'scenario_result' 键（尽力而为，B21 中#2）；
+  后 distance 档 KPI 行按结果对象重追加，B21 中#2）→ build_report；execute
+  返回并入 ctx['result'] 并在收尾后就近补写 result.json 的 'scenario_result'
+  键（尽力而为，B21 中#2）；溯源校验**移出** execute 回调，在 manage_run
+  收尾（result.json 落盘）后运行（R105 假红修复），失效节整节重生成比对；
 ⑤ 溯源失败不致 run 失败：'traceability' 结果附 run result（result.json 就近
   补写（尽力而为，排版同 finalize）+摘要行与 run.log 三处留痕），build_report
   失败口径=运行失败 exit 1（异常经 manage_run 先停发射收尾标 failed 后重抛）；
@@ -62,6 +63,7 @@ from src.load_scenario.load_scenario import ScenarioError as LoadScenarioError
 from src.load_scenario.normalize_scenario import DEFAULT_POWER_DBM, normalize_scenario
 from src.load_scenario.validate_scenario_schema import validate_scenario_schema
 from src.manage_backend_registry.lookup_backend import BackendError
+from src.manage_run.append_run_log import append_run_log
 from src.manage_run.manage_run import RunDirError, manage_run
 from src.resolve_clock_reference.resolve_clock_reference import resolve_clock_reference
 from src.update_ledger.update_ledger import LedgerError, update_ledger
@@ -519,12 +521,12 @@ def _execute_stage(
     state: dict,
     stop: object = None,
 ) -> None:
-    """manage_run 的 execute 回调主体（发射态迁移→执行分派→采集→报告→溯源）。
+    """manage_run 的 execute 回调主体（发射态迁移→执行分派→采集→报告）。
 
     任何异常上抛给 manage_run（先入 stopping、停发射、finalize failed 后原样
     重抛）——run_demo 捕获后按运行失败 exit 1；其中 build_report 失败同口径
-    （报告失败=运行失败）。溯源自捕获：失败只标注（'traceability' 附 run
-    结果——state/run.log/摘要行三处留痕），绝不反杀运行。
+    （报告失败=运行失败）。溯源不在此回调内（R105 假红修复：须待 finalize
+    落盘 result.json 后由 _execute_pipeline 调用 _verify_traceability）。
 
     急停协作检查（B24 C1）：stop=共享停容器时——①运行启动（running 置位后）、
     采集阶段前、报告阶段前三个阶段边界检查 stop['flag']，置位即抛
@@ -614,7 +616,23 @@ def _execute_stage(
     report_path = build_report(run_dir, payload)
     state["report_path"] = report_path
 
-    # ---- 溯源（失败不致 run 失败：结果附注） ----
+
+def _verify_traceability(run_record: dict, state: dict) -> None:
+    """溯源校验（R105 假红修复：必须在 result.json 落盘之后运行）。
+
+    旧实现跑在 execute 回调内、manage_run finalize 之前——``result.json`` 尚不
+    存在，普通回查面缺一个数据源（EMC 合法轮由此误报）。现由
+    :func:`_execute_pipeline` 在 manage_run 收尾 + scenario_result 附注之后调用：
+    数据文件面完整，再执行「失效节整节重生成逐字比对 + 普通回查」。
+
+    失败不致 run 失败：异常（含报告缺失 ValueError）归一
+    ``{'passed': False, 'mismatches': [], 'error': ...}`` 附入 state，摘要行与
+    result.json 照常留痕。
+    """
+    report_path = state.get("report_path")
+    run_dir = run_record.get("run_dir")
+    if not isinstance(report_path, str) or not isinstance(run_dir, str):
+        return
     try:
         trace = verify_report_traceability(report_path, run_dir)
     except Exception as exc:  # noqa: BLE001 - 溯源绝不反杀运行（含报告缺失等 ValueError）
@@ -624,7 +642,12 @@ def _execute_stage(
             "error": f"{type(exc).__name__}: {exc}",
         }
     state["traceability"] = trace
-    ctx["log"]("INFO", f"溯源校验: passed={trace.get('passed')}")
+    try:
+        append_run_log(
+            run_dir, "INFO", f"溯源校验: passed={trace.get('passed')}"
+        )
+    except Exception:  # noqa: BLE001 - 日志尽力而为：不反杀已成功运行
+        pass
 
 
 def _attach_traceability(run_record: dict, state: dict) -> None:
@@ -805,9 +828,10 @@ def _execute_pipeline(
     stop: object = None,
 ) -> "tuple[dict, bool]":
     """共享执行管线（CLI run_demo 与无头入口 run_scenario 同构，避免复制）：
-    后端决策→时基→manage_run 全生命周期（execute 回调=执行分派+采集+报告+
-    溯源，见 _execute_stage）→运行成败归一（manage_run 终态+场景执行 status
-    双确认）→溯源/场景结果附注 result.json（尽力而为）。
+    后端决策→时基→manage_run 全生命周期（execute 回调=执行分派+采集+报告，
+    见 _execute_stage）→运行成败归一（manage_run 终态+场景执行 status
+    双确认）→scenario_result 附注→溯源校验（result.json 落盘后）→溯源附注
+    result.json（尽力而为）。
 
     state 由调用方创建并传入（run_dir/execute_result/report_path/
     traceability 就地落位）——异常路径（经 manage_run 先停发射收尾后重抛）
@@ -855,8 +879,11 @@ def _execute_pipeline(
         run_record.get("status") == "done"
         and execute_result.get("status") == "completed"
     )
-    _attach_traceability(run_record, state)
+    # 先补 scenario_result 再溯源：校验面含 result.json 的完整场景数据
+    # （result.json 已由 manage_run finalize 落盘——R105 假红修复的时序条件）。
     _attach_scenario_result(run_record, state)
+    _verify_traceability(run_record, state)
+    _attach_traceability(run_record, state)
     return run_record, completed
 
 

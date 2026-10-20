@@ -292,7 +292,7 @@
 | R102 | train_classifier（测试面：零匹配原文+缺省路径语义）+ index_dataset（DEFAULT_* 用例）——测试双函数承载 |
 | R103 | edit_scenario_ui（改造）+ read_scenario（新增 GET 端点）+ guard_scenario_update（新增 PUT 守卫） |
 | R104 | build_overview_area（新增 UI 区块）+ get_status_backend/get_status_clock（新增状态端点） |
-| R105 | write_report_manifest（新增：定位符清单原子写）+ build_report（改造：派生行定位）+ verify_report_traceability（改造：按报告结构+events 重算；shared recompute_failure_aggregates/report_structure） |
+| R105 | render_failure_section（新增 shared：失效节单一渲染）+ build_report（改造：消费共享渲染，不再写清单）+ verify_report_traceability（改造：整节重生成逐字比对）+ run_demo（改造：校验后置 result.json 落盘后） |
 | R106 | record_run_streams（改造承载：facts 真值）+ write_sigmf_recording（改造：标注回填）；shared build_recording_facts |
 | R107 | resolve_models_dir（新增 shared；改造点 launch_classifier_training/list_model_files/infer_style_entry/view_cv_evaluation/build_report） |
 | R108 | execute_scenario（改造承载：距离档供给）+ simulate_link_degradation（改造：距离-JSR 耦合） |
@@ -344,11 +344,11 @@
   - 核验命令：测试: pytest -k "b210_gain_mapping"（R95 验收继承）
 
 
-- **recompute_failure_aggregates**（调用方：verify_report_traceability, build_report）〔新增·R87 修复轮 R105〕
-  - 职责：按 style 分组从 failure 事件序列重算失效电平聚合（median/min/max/n_runs），公式与 compare_failure_boundaries 同源；只做纯计算，不读文件。
-  - 签名意图：输入: failure_level 事件条目序列（含 style/failure_level_db）/ 输出: {style: {median_db,min_db,max_db,n_runs}} / 错误: 条目缺 style 或非有限数值→ValueError（不静默跳过）。
-  - tested 策略：自有单测（单/多样式+unknown+非有限拒）
-  - 核验命令：测试: pytest -k "report_traceability or compare_failure"（R105 验收继承）
+- **render_failure_section**（调用方：build_report, verify_report_traceability）〔新增·R87 修复轮 R105〕
+  - 职责：失效电平对比节**单一渲染实现**——failure_level 条目 → 表头/分隔/数据行/空行/结论行；空条目 → 固定「无失效数据」注。build_report 生成报告节与验证器从 events 重生成期望节共用同一函数，消除两侧句式/列序漂移。
+  - 签名意图：输入: entries list[dict] / 输出: list[str] / 错误: 非 list 或元素非 dict→ValueError（compare_failure_boundaries 形状先拒）。
+  - tested 策略：上游覆盖: build_report + verify_report_traceability（两侧逐字一致/三降级）
+  - 核验命令：测试: pytest -k "report_traceability or build_report"（R105 验收继承）
 - **build_recording_facts**（调用方：run_demo, record_run_streams）〔新增·R87 修复轮 R106〕
   - 职责：按录制场景组装 SigMF 真值 facts：style/backend（实际选择）/freq_hz/sample_rate（取 fs，缺失回退 sample_rate*）/run_id/clock_ref/power_steps（GB power_step 或 distance distance_step 映射）/window（起止毫秒）；缺可选项时给出明确 status 而不是伪造。
   - 签名意图：输入: scenario dict+backend selection+clock_ref+事件序列+录制起止 / 输出: facts dict / 错误: 必填缺失→ValueError；可选缺失→status 标注。
@@ -1117,7 +1117,7 @@
 > 演进补注（2026-10-14，R75）：本块新增公共入口 **run_scenario**（`__all__` 导出；无头单场景运行——网页操控台/程序化复用通道，不打印不退出、一切入返回值 dict；与 CLI run_demo 同构编排链，共享 _execute_pipeline/_execute_stage；scenario 完整 dict 直装载为第二通道——网页侧薄载荷的名解析与文件合并在 serve_console 缺省 runner 完成；可选 stop 急停协作容器（B24 C1：{'flag'} 编排旗+'backend' 后端句柄写回通道）；返回 status/exit_code/failure_levels 同 CLI 三态口径，stopped=1 未完成口径）。
 
 - **run_demo** [L0|新增]
-  - 职责：CLI 总入口（`demo` 命令）：load_scenario→guard_compliance→autodetect_backend→resolve_clock_reference→manage_run 内 execute_scenario（基线→步进→采集→失效→出结果）→build_report→verify_report_traceability→update_ledger（可选）；退出码 0/1/2 语义贯通；任何异常经 stop_transmit_safely 收尾。
+  - 职责：CLI 总入口（`demo` 命令）：load_scenario→guard_compliance→autodetect_backend→resolve_clock_reference→manage_run 内 execute_scenario（基线→步进→采集→失效→出结果）→build_report；manage_run 收尾（result.json 落盘）+scenario_result 附注后→verify_report_traceability（R105 假红修复：不得在 execute 回调内先于 finalize 运行）→update_ledger（可选）；退出码 0/1/2 语义贯通；任何异常经 stop_transmit_safely 收尾。
   - 签名意图：输入: CLI 参数（场景路径/后端/选项）/ 输出: 运行目录+摘要行+退出码 / 错误: 校验失败=2；运行失败=1（均已停发射）。
   - 调用方：CLI 入口；CI（sim 全流程验收）
   - tested 策略：自有单测
@@ -2024,71 +2024,48 @@
   - tested 策略：自有单测（有值/无值/异常）
   - 核验命令：测试: pytest -k "status_clock"（R104 验收继承）
 
-## 功能块 write_report_manifest ← R105
+## 功能块 render_failure_section（失效节单一渲染） ← R105
 
-（R105-B′：清单只做定位，不携带值/公式/来源。build_report 生成 `report_derived.json`：`{version:1, derived_lines:[行号...]}`，列出失效表/结论/频点等派生值行；原子写。验证器不读清单语义，只按行号回报告解析结构并重算。）
+（R105-B″：build_report 生成失效节与 verify 从 events 重生成期望节共用同一渲染实现；只做渲染，不做校验、不读文件。B′ 的清单/结构解析/聚合重算三件套已删除。）
 
-- **write_report_manifest** [L0|新增]
-  - 职责：校验 derived_lines（正整数、升序去重）并原子写 `report_derived.json`；空清单合法；写失败清理临时件。
-  - 签名意图：输入: derived_lines list[int]+out_path / 输出: 清单路径 / 错误: 形状非法→ValueError；写失败→OSError。
-  - 调用方：build_report
-  - tested 策略：自有单测（形状/原子写/空清单/失败清理）
-  - 核验命令：测试: pytest -k "report_manifest"（R105 验收继承）
+- **failure_section_body** [L0|新增]
+  - 职责：failure_level 条目 → 失效节正文行（表头/分隔/数据行/空行/结论行）；空条目→固定「无失效数据」注。
+  - 签名意图：输入: entries list[dict] / 输出: list[str] / 错误: 非 list 或元素非 dict→ValueError（形状先拒）。
+  - 调用方：build_report, verify_report_traceability
+  - tested 策略：上游覆盖: build_report + verify_report_traceability（多/单/全 unknown/空；两侧逐字一致）
+  - 核验命令：测试: pytest -k "report_traceability or build_report"（R105 验收继承）
+  - **sanitize_cell / FAILURE_SECTION_TITLE / NO_FAILURE_NOTE** [L1|新增]
+    - 职责：单元格消毒（换行折叠 ' / '、竖线转义）与节标题/无失效固定注常量（报告与验证器共用锚）。
+    - 签名意图：输入: 文本 / 输出: 消毒文本或常量 / 错误: 不抛。
+    - 调用方：build_report, verify_report_traceability
+    - tested 策略：上游覆盖: build_report / verify_report_traceability
+    - 核验命令：上游覆盖: build_report
 
-## 功能块 verify_report_traceability（改造承载：定位符重算） ← R105
+## 功能块 verify_report_traceability（改造承载：整节重生成比对） ← R105
 
-（R105-B′：加载 derived_lines；逐行解析报告结构——表格行按表头列位取 style/median/min/max，结论行按角色取样式/频点；用 events 的 failure_level 事件按固定语义重算并比对；不读清单的 value/formula/source。派生行不在清单/清单行不可解析/清单缺失→unverifiable；EMC 固定读数行跳过（模拟读数不承诺）；其余数字普通回查；固定整句白名单保留。）
+（R105-B″：从 events.jsonl 的 failure_level 事件重建条目（去 type 键），用 shared render_failure_section 生成期望节正文，与报告 `## 失效电平对比` 节逐行逐字比对（仅容忍行尾空白）——不解析报告数值、不依赖清单。不一致/缺节/重复节→mismatches 点名；events 文件缺失且有表→unverifiable（不诬告），占位报告→unverifiable；EMC 段整段移出承诺；失效节外普通数字照旧回查。校验由 run_demo 在 result.json 落盘后调用。）
 
 - **verify_report_traceability** [L0|改造]
-  - 职责：定位符清单→逐行结构解析→events 重算比对→清单外普通回查；输出六键+status。
-  - 签名意图：输入: report_path+run_dir / 输出: {n_numbers,n_traced,n_contextual,mismatches,passed,status} / 错误: 读失败异常；清单/结构问题→unverifiable。
-  - 调用方：run_demo 收尾 / CLI / 报告页
-  - tested 策略：自有单测（列/样式/频点/行号篡改；清单缺失/缺行；合法全回路）
-  - 核验命令：测试: pytest -k "report_traceability or report_manifest"（R105 验收继承）
-  - **_load_manifest_lines** [L1|新增]
-    - 职责：读取 report_derived.json 的 derived_lines；缺失→None；坏 JSON/非 list/非正整数→ValueError。
-    - 签名意图：输入: report 同目录 / 输出: list[int]|None / 错误: 形状错→ValueError。
+  - 职责：失效节整节重生成逐字比对 + 失效节外普通数字回查；输出六键+status。
+  - 签名意图：输入: report_path+run_dir / 输出: {n_numbers,n_traced,n_contextual,mismatches,passed,status} / 错误: 报告/目录缺失→ValueError；events 缺失且有表→unverifiable。
+  - 调用方：run_demo（manage_run 收尾 + scenario_result 附注后）
+  - tested 策略：自有单测（合法三降级/六类值篡改/行交换/删节/重复节/双向不一致/EMC/普通回查/占位）
+  - 核验命令：测试: pytest -k "report_traceability"（R105 验收继承）
+  - **_failure_entries_from_events** [L1|新增]
+    - 职责：events→failure_level 条目（去 type 键，其余原样）——与 build_report 消费的 result['failure_levels'] 同形。
+    - 签名意图：输入: events list[dict] / 输出: list[dict] / 错误: 不抛（非 failure_level 事件忽略）。
     - 调用方：verify_report_traceability
     - tested 策略：上游覆盖: verify_report_traceability
     - 核验命令：上游覆盖: verify_report_traceability
-  - **_verify_derived_line** [L1|新增]
-    - 职责：解析单行结构（表头列位/结论角色）+events 重算比对；不可解析→unverifiable；不读清单语义。
-    - 签名意图：输入: line_no+line_text+events_aggregates / 输出: (ok, mismatch|None, unparseable:bool) / 错误: 不抛。
+  - **_failure_section_bounds / _section_items** [L1|新增]
+    - 职责：精确标题（`## 失效电平对比`）定位 + 正文切片；去标题后空行/尾部空行、逐行 rstrip（唯一容忍的行尾空白）。
+    - 签名意图：输入: 报告行列表 / 输出: 边界三元组或 [(行号, 文本)] / 错误: 不抛。
     - 调用方：verify_report_traceability
     - tested 策略：上游覆盖: verify_report_traceability
     - 核验命令：上游覆盖: verify_report_traceability
-
-## 功能块 report_structure（结构识别共享） ← R105
-
-（R105-B′ 实现期结构件（快速通道登记）：build_report 收集派生行号与 verify 解析派生行共用同一套固定结构识别，防两侧句式漂移；只做文本结构识别/分列/单元格解析，不读数据、不做聚合。）
-
-- **derived_line_numbers** [L0|新增]
-  - 职责：扫描 report.md 全文，返回失效表数据行+三类结论行的 1-based 行号（升序）；供 build_report 写定位符清单。
-  - 签名意图：输入: report 文本 / 输出: list[int] / 错误: 不抛（不可解析行按结构规则判定）。
-  - 调用方：build_report
-  - tested 策略：上游覆盖: build_report 清单测试
-  - 核验命令：上游覆盖: build_report
-  - **split_table_cells** [L1|新增]
-    - 职责：拆分 `> | ... |` 表格行为单元格列表（无表结构→None）。
-    - 签名意图：输入: 行文本 / 输出: list[str]|None / 错误: 不抛。
-    - 调用方：derived_line_numbers, verify_report_traceability
-    - tested 策略：上游覆盖: verify_report_traceability
-    - 核验命令：上游覆盖: verify_report_traceability
-  - **is_table_data_line** [L1|新增]
-    - 职责：判定失效表数据行（排除表头/分隔行/Hz 读数表）。
-    - 签名意图：输入: 行文本 / 输出: bool / 错误: 不抛。
-    - 调用方：derived_line_numbers, verify_report_traceability
-    - tested 策略：上游覆盖: verify_report_traceability
-    - 核验命令：上游覆盖: verify_report_traceability
-  - **is_conclusion_line** [L1|新增]
-    - 职责：判定三类失效结论行（单样式/最薄弱样式/最薄弱频点）。
-    - 签名意图：输入: 行文本 / 输出: bool / 错误: 不抛。
-    - 调用方：derived_line_numbers, verify_report_traceability
-    - tested 策略：上游覆盖: verify_report_traceability
-    - 核验命令：上游覆盖: verify_report_traceability
-  - **parse_db_cell / parse_count_cell** [L1|新增]
-    - 职责：从表格单元格解析 dB 数值/条目计数（不可解析→None）。
-    - 签名意图：输入: 单元格文本 / 输出: float|int|None / 错误: 不抛。
+  - **_compare_section** [L1|新增]
+    - 职责：期望节 vs 报告节逐行逐字比对；差异行点名（有数字记数字，纯文字/结构差异记 value=None）；返回逐字一致行号供 n_traced 计数。
+    - 签名意图：输入: items+expected+entries_by_line / 输出: (mismatches, traced_lines) / 错误: 不抛。
     - 调用方：verify_report_traceability
     - tested 策略：上游覆盖: verify_report_traceability
     - 核验命令：上游覆盖: verify_report_traceability

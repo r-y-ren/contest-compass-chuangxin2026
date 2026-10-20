@@ -3,7 +3,7 @@
 
 | 批次 | 函数/任务清单 | 验收点 | 注 |
 |---|---|---|---|
-| ▶ B54 | R105 溯源（blocked：B′ 复审 4 Critical） | recompute_failure_aggregates, write_report_manifest, build_report（清单产出）, verify_report_traceability（清单消费） | 228 定向绿；报告/清单篡改/删清单均 fail；34+23 存量报告 pass | 用户裁决 B；旧例外解析已删除 |
+| ▶ B54 | R105 溯源（重做中：A 假红修复 + B″ 整节重生成） | render_failure_section, build_report（共享渲染）, verify_report_traceability（逐字比对）, run_demo（校验后置）, _execute_pipeline | 136 定向绿；六类值篡改/删节/重复节/双向不一致 fail；存量 204 份 198 pass+6 占位 unverifiable | 用户裁决「两者都做」；B′ 清单/结构解析/聚合重算已删除 |
 | B56 | R107 模型目录：resolve_models_dir, launch_classifier_training, list_model_files, infer_style_entry, view_cv_evaluation, build_report | 训练→列表→评测→报告同目录；两 cwd 一致 | shared 先建 |
 | B57 | R108+R109 衰减与距离：execute_scenario, _run_distance, simulate_link_degradation, run_demo, _apply_fixed_attenuation_baseline, set_channel_attenuation, _dispatch_backend, validate_scenario_schema | 1/3/7 档样本>0+PER 随距离；atten_db 0–50 叠加；未触碰功率不覆盖 | 8 函数上限满 |
 | B58 | R103 编辑器：read_scenario, guard_scenario_update, edit_scenario_ui(+JS _load_scenario_into_editor) | 多频段目标表单保存被阻；单频段编辑保字段；PUT 丢键 400 | 含 JS 叶子 |
@@ -137,3 +137,4 @@
 | 10-19 | B55 门收口（Critical 清零/Important 登记） | F-01 clamped 已修（fe9b351）；Important 留档：distance 后置录制全零/backend 回退/power 语义/证据谓词；B55 入 history；B56 ▶ |
 | 10-20 | B54 manifest 复审 blocked（8 Critical） | 清单可被篡改且验证器信任清单 key/formula/file→攻击者选证据；EMC source kind=text 只查 token；删 EMC 清单不 fail-closed；运行时 result.json 未落盘→EMC 合法轮 traceability=failed（post-hoc 才 pass）；报告/清单非同代原子；停止推进，待新设计/口径裁决 |
 | 10-20 | B54-B′ 复审 blocked（4 Critical） | 结论同义/零宽改写未消费数字回落普通回查；最薄弱样式/频点未与 compare 全局重算；删清单行号+去结构化即可摘除校验；Hz 整行豁免使含 MHz 的 style 行不登记。269/4038 全绿不覆盖。停推进待 B″（重生成比对）或窄口径裁决 |
+| 10-20 | B54 重做（用户裁决「两者都做」） | **A 假红修复**：`_verify_traceability` 移出 execute 回调，manage_run 收尾+scenario_result 附注后运行（result.json 在位）；派生识别只限失效节；EMC 段整段移出承诺；占位报告→unverifiable。**B″ 防假绿**：`render_failure_section` 单一渲染；验证器从 events 重建条目并用同一函数生成期望节，逐行逐字比对（不解析数值/不信清单）；不一致/缺节/重复节点名。**删除** B′ 三件套（write_report_manifest/report_structure/recompute_failure_aggregates）及测试。定向 135 绿；存量 204 份：198 完整报告 pass、6 占位 unverifiable、完整报告零误报 |

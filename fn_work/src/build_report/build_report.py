@@ -10,9 +10,10 @@
   （未标定换算，非实测功率）"；纯 sim 数据无该列不附（名义模型无物理换算语义）；
 - ② 三元曲线：run_dir/plots/ 三 PNG 齐备→复用不重绘；否则 plot_triple_curves
   以读回数据绘制（三路全空/绘制失败→该段标缺项，不抛）；
-- ③ 失效电平对比：result['failure_levels'] 非空才调 compare_failure_boundaries
-  （空→跳段标「无失效数据」）；对比表+结论整段以 '> ' 引用块嵌入（派生值行
-  登记入 report_derived.json，验证器按 events 的 failure_level 事件重算）；
+- ③ 失效电平对比：result['failure_levels'] 非空才渲染对比表+结论（空→固定
+  「无失效数据」注）；整段以 '> ' 引用块嵌入，正文由 shared
+  render_failure_section 单一实现产出——验证器（R105-B″）用同一函数从
+  events 的 failure_level 事件重建期望节并逐字比对；
 - ④ 样式识别：run_dir/models/style_classifier.json 存在才载入 predict_style
   （不存在→段标「未识别（无模型）」，R32 口径不阻塞；IQ 取 result['iq_source']，
   缺则 recordings/ 首个 .sigmf-meta，再缺→no_iq 如实标注）；
@@ -33,11 +34,8 @@
   缺省占位口径「一期频点按 2.4G/5.8G 实有频点如实标注」+ monitor.csv 实测
   频点如实计位；
 - ⑧ 落盘 run_dir/report.md（标题+运行概要表+各节+缺项汇总+脚注），返回其
-  路径；缺项清单（'missing'——result 与文件双源核对）如实列出；
-- ⑧b 派生值行号清单（R105-B′）：扫描最终报告文本按固定结构收集派生值行号
-  （1-based）——失效表数据行、单样式结论行、多样式最薄弱样式/频点结论行；
-  EMC 模拟读数行不收集。清单只写 ``{"version": 1, "derived_lines": [...]}``，
-  无派生值写空 list，原子写。
+  路径；缺项清单（'missing'——result 与文件双源核对）如实列出。报告不另写
+  派生值清单（R105-B″：溯源改为整节重生成比对，报告即唯一产物）。
 """
 from __future__ import annotations
 
@@ -47,24 +45,21 @@ import os
 
 from .assemble_frequency_plots import assemble_frequency_plots
 from .render_disclaimer_sections import render_disclaimer_sections
-from src.compare_failure_boundaries.compare_failure_boundaries import (
-    compare_failure_boundaries,
-)
 from src.plot_triple_curves.plot_triple_curves import plot_triple_curves
 from src.predict_style.predict_style import predict_style
 from src.render_emc_flow_section.render_emc_flow_section import (
     render_emc_flow_section,
 )
-from src.verify_report_traceability.report_structure import derived_line_numbers
-from src.write_report_manifest.write_report_manifest import write_report_manifest
+from src.shared.render_failure_section import (
+    FAILURE_SECTION_TITLE,
+    failure_section_body,
+    sanitize_cell as _sanitize_cell,
+)
 
 __all__ = ["build_report"]
 
 #: 报告文件名（对齐 create_run_workspace 八件套）。
 REPORT_FILENAME = "report.md"
-
-#: 派生值清单文件名（与 report.md 同目录，R105-B′）。
-REPORT_MANIFEST_FILENAME = "report_derived.json"
 
 #: 三路数据文件（存在才读回；缺失计缺项）。
 DATA_FILES = ("kpi.csv", "events.jsonl", "monitor.csv")
@@ -83,9 +78,6 @@ _PLOT_TITLES = ("图A：误包率–干扰电平", "图B：相对吞吐–误包
 _MODEL_RELPATH = os.path.join("models", "style_classifier.json")
 
 #: 各段固定文案（测试锚点；如实标注口径）。
-_NO_FAILURE_NOTE = (
-    "无失效数据：result['failure_levels'] 为空——跳过失效电平对比段（不虚构对比表）"
-)
 _FREQ_DEFAULT_NOTE = (
     "频点口径：一期频点按 2.4G/5.8G 实有频点如实标注"
     "（未提供 freq_plots 登记，按 monitor.csv 实测频点如实计位）"
@@ -206,12 +198,6 @@ def _gain_caliber_footnote_line(events: list[dict] | None) -> str | None:
     return _quote_line(_UNCALIBRATED_GAIN_FOOTNOTE)
 
 
-def _sanitize_cell(text: str) -> str:
-    """表格/单行单元格消毒：'\\n' → ' / '、'|' → '\\|'（注入字段不破坏表格与
-    行结构——B18 中#8/#9）。"""
-    return text.replace("\n", " / ").replace("|", "\\|")
-
-
 def _quoted_text_lines(text: str) -> list[str]:
     """多行文本 → 逐行 '|'-转义 + '> ' 引用行组（换行不逃出引用块——B18 中#8）。"""
     return [_quote_line(_sanitize_cell(part)) for part in text.splitlines()]
@@ -301,32 +287,18 @@ def _curves_md(
 
 
 def _failure_md(failure_levels: list, missing: list[str]) -> str:
-    """失效电平对比段：compare_failure_boundaries 表+结论，整段 '> ' 引用块嵌入
-    （中位数等聚合值非数据文件原文——R46 溯源按口径行白名单计 contextual，
-    防「报告自产聚合值反被自检判虚构」的自噬，B18 中#7）；空→无失效数据跳段。"""
-    lines = ["## 失效电平对比", ""]
-    if not failure_levels:
-        lines.append(_NO_FAILURE_NOTE)
-        return "\n".join(lines)
+    """失效电平对比段：shared 渲染器产表+结论，整段 '> ' 引用块嵌入。
+
+    渲染与验证器（R105-B″ 整节重生成比对）共用同一函数——报告节即期望节，
+    不存在第二套句式/列序实现。空→固定「无失效数据」注（不虚构对比表）；
+    输入形状错→缺项段。
+    """
+    lines = [FAILURE_SECTION_TITLE, ""]
     try:
-        boundary = compare_failure_boundaries(failure_levels)
+        lines.extend(failure_section_body(failure_levels))
     except ValueError as exc:
         missing.append(f"失效电平对比（输入形状错：{exc}）")
         lines.append(f"缺项：失效电平对比输入形状错（{exc}）——不虚构对比表。")
-        return "\n".join(lines)
-    if boundary["comparison"]:
-        lines.append(
-            "> | 样式 | 失效电平中位数 (dB) | 有效条目数（按条目计） | 最小 (dB) | 最大 (dB) |"
-        )
-        lines.append("> | --- | --- | --- | --- | --- |")
-        for row in boundary["comparison"]:
-            lines.append(
-                f"> | {_sanitize_cell(str(row['style']))} | {row['median_level_db']} dB"
-                f" | {row['n_runs']}"
-                f" | {row['min_db']} dB | {row['max_db']} dB |"
-            )
-        lines.append("")
-    lines.extend(f"> 结论：{part}" for part in str(boundary["conclusion"]).splitlines())
     return "\n".join(lines)
 
 
@@ -469,9 +441,8 @@ def build_report(run_dir: str, result: dict) -> str:
             （脚注模拟段清单覆写）。
 
     Returns:
-        report.md 路径（os.path.join(run_dir, 'report.md')）；同目录另落
-        report_derived.json 派生值行号清单（R105-B′，结构固定为
-        ``{"version": 1, "derived_lines": [...]}``；无派生值时为空 list）。
+        report.md 路径（os.path.join(run_dir, 'report.md')）；报告节由 shared
+        render_failure_section 单一实现产出（R105-B″ 验证器同源重生成）。
 
     Raises:
         ValueError: run_dir 非 str/os.PathLike，或 result 非 dict。各产物缺失/
@@ -559,17 +530,11 @@ def build_report(run_dir: str, result: dict) -> str:
     )
     sections.append("## 口径声明（脚注）\n\n" + footnote)
 
-    # ⑧ 落盘并返回路径
+    # ⑧ 落盘并返回路径（报告即唯一产物——不再写派生值清单，R105-B″）
     report_md = "\n\n".join(sections) + "\n"
     os.makedirs(run_dir, exist_ok=True)
     report_path = os.path.join(run_dir, REPORT_FILENAME)
     with open(report_path, "w", encoding="utf-8") as handle:
         handle.write(report_md)
-    # ⑧b 派生值行号清单（R105-B′）：扫描最终文本，按固定结构收集派生值行号
-    # （失效表数据行/三类结论行；EMC 模拟读数行不收集），原子写同目录
-    # report_derived.json；无派生值也写空 list（清单存在=生成代次戳）。
-    write_report_manifest(
-        derived_line_numbers(report_md),
-        os.path.join(run_dir, REPORT_MANIFEST_FILENAME),
-    )
+    return report_path
     return report_path
