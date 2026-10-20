@@ -4,7 +4,7 @@
 | 批次 | 函数/任务清单 | 验收点 | 注 |
 |---|---|---|---|
 | B61 ✅ 关批 | R98 真机监测并发采集：tap_tx_window_blocks, _start_b210_capture_thread, _stop_capture_thread, _make_tick_dwell_cb, normalize_monitor_block | 真机窗内行>0+每档≤1.2×dwell：两轮各 46 块/47,104 行、间隔 505–507ms（dwell 500ms）；sim 零回归（sim_delivery 10 + run_demo/gb 177）；急停先停发射后 join 0.012ms≤1s——全部达成（10-20 真机） | 真机验收完成（serial 31B92DD）；门禁 I1/I2 已修；B61 关批 |
-| ▶ B62 | R99+R100+R101 标定与键集：run_leakage_calibration, _capture_leakage_phase, _compute_coupling_db, _write_leakage_table, view_calibration_status, _describe_empty_gain_status, run_power_ladder | 自漏表≥3 点（用户现场跑）；键集逐形态钉住；口径如实 | 含用户实测；B61 已关批（history 10-20 行） |
+| B62 ⏳ 实施完成（真机实测待用户） | R99+R100+R101 标定与键集：run_leakage_calibration, _capture_leakage_phase, _compute_coupling_db, _write_leakage_table, view_calibration_status, _describe_empty_gain_status, run_power_ladder | 键集逐形态钉住（17/18/18/15/15/15 + sim 反断言/变异自证）；合成 IQ 两相位→表内容/点数/升序/不足全绿；口径如实（手册 26 章/user-guide/空 `{}` ok/路径错位钉住）。**自漏表≥3 点待用户现场跑**（本批未占设备） | R99/R100/R101 已实现（实现提交 9c1c55a）；全量 4174 passed/0 skipped（基线 4156/1，净增 18、skip 1→0）；B61 已关批 |
 | B63 | R102+R112–R115 测试/文档/小项：train_classifier, index_dataset, check_demo_manual, predict_style, serve_console, _port_in_use, demo_rff_pipeline | 文档逐处一致；零匹配原文/缺省路径；裸模型 note；端口提示；RFF 两文案 | 收尾批 |
 
 

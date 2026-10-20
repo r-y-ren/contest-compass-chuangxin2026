@@ -55,7 +55,7 @@
 | plan_attenuator_combo | B8 | wired 10-11 | 39 passed；残差最优先（Ruling⑫） | 7af2220 |
 | set_channel_attenuation | B8 | wired 10-11 | 15 passed；鸭子下发+事件真值+可达域 | 1e58df2 |
 | plan_ladder_steps | B9 | wired 10-12 | 36 passed；GB 口径+红线截断 | 2139a4f |
-| run_power_ladder | B9 | wired 10-12 | 56 passed；失效即停+异常先停发射 | 577c21d |
+| run_power_ladder | B62 | wired 10-20（R99 测试面：power_step 键集钉住；零代码改动） | pytest tests/run_power_ladder → 77 passed（R99 六形态 set(event)==17/18/18/15/15/15、条件键锚定、sim 反断言、变异自证；既有行为用例全绿）；调用点 execute_gb42590_protocol.py:804（另 execute_scenario.py:468） | 9c1c55a |
 | compute_pathloss | B9 | wired 10-12 | 60 passed；公式(3)+per-call 抽样 | deeadd0 |
 | map_distance_to_loss | B9 | wired 10-12 | 40 passed；不可达点如实标注 | 6c20b6f |
 | enforce_bandwidth_limit | B10 | wired 10-12 | 34 passed；分段无缝+能力域拒 | 8fb1eb4 |
@@ -221,9 +221,10 @@
 | _mark_legacy_recording | B60 | wired 10-20 | pytest tests/browse_dataset_library → 29 passed（旧口径矩阵：日期上界/显式元数据/能量阈值/未知不标）；调用点 browse_dataset_library.py:451（_card note） | 85818a5 |
 | _start_b210_capture_thread | B61 | wired 10-20（R98 新增：采集线程主体） | pytest tests/tap_tx_window_blocks → 29 passed（装配启动/read_samples(1)/归一/到顶 capture_capped/线程异常暂存）；调用点 tap_tx_window_blocks.py:85 | 555e4ff |
 | _stop_capture_thread | B61 | wired 10-20（R98 新增：close 停旗+join+重抛） | pytest tests/tap_tx_window_blocks → 29 passed（close join/幂等/join 超时注记/错误槽重抛）；调用点 tap_tx_window_blocks.py:99（execute_gb42590_protocol.py:818 经 close） | 555e4ff |
-| run_leakage_calibration | B62 | stub 10-19 | scaffold 占位（pytest 收集 9 skipped）；桩 unimplemented:fn:run_leakage_calibration | 05ae7f9 |
-| _capture_leakage_phase | B62 | stub 10-19 | scaffold 占位（pytest 收集 9 skipped）；桩 unimplemented:fn:_capture_leakage_phase | 05ae7f9 |
-| _compute_coupling_db | B62 | stub 10-19 | scaffold 占位（pytest 收集 9 skipped）；桩 unimplemented:fn:_compute_coupling_db | 05ae7f9 |
-| _write_leakage_table | B62 | stub 10-19 | scaffold 占位（pytest 收集 9 skipped）；桩 unimplemented:fn:_write_leakage_table | 05ae7f9 |
-| _describe_empty_gain_status | B62 | stub 10-19 | scaffold 占位（pytest 收集 9 skipped）；桩 unimplemented:fn:_describe_empty_gain_status | 05ae7f9 |
+| run_leakage_calibration | B62 | wired 10-20（R100 新增：入口+CLI） | pytest tests/run_leakage_calibration → 11 passed（合成 IQ 两相位→表内容/点数/升序/不足+写表格式+频段超窗+sim 全链路）；CLI `python -m src.run_leakage_calibration`（b210/sim，缺省仓库锚定 leakage.json，不自动运行）；调用点 cli.py:main（tests/run_leakage_calibration 全链） | 9c1c55a |
+| _capture_leakage_phase | B62 | wired 10-20（R100 新增：单相位谱采集） | 上游覆盖: run_leakage_calibration（tests/run_leakage_calibration → 11 passed；nfft 频轴/升序/tonal bin 功率可复算/phase+dwell 域拒）；调用点 run_leakage_calibration.py:457（off）/474（on） | 9c1c55a |
+| _compute_coupling_db | B62 | wired 10-20（R100 新增：逐频点 ΔdB） | pytest tests/run_leakage_calibration → 11 passed（差分/升序/频点不齐·重复·非有限拒）；调用点 run_leakage_calibration.py:499 | 9c1c55a |
+| _write_leakage_table | B62 | wired 10-20（R100 新增：会话格式落盘） | 上游覆盖: run_leakage_calibration（tests/run_leakage_calibration → 11 passed；kind/status/points/units/table+meta/0 点 insufficient/目录报错/calibrate_leakage 回读）；调用点 run_leakage_calibration.py:531 | 9c1c55a |
+| view_calibration_status | B62 | wired 10-20（R101 改造承载：空表/覆盖范围/口径如实） | pytest tests/view_calibration_status → 10 passed（空 `{}` gain→ok/0 非待实测、_describe 边界、演示仅 gain 三分支+coverage、真实表零写、端点）；调用点 mount_console_extensions.py:934 | 9c1c55a |
+| _describe_empty_gain_status | B62 | wired 10-20（R101 新增：缺失/空 entries 区分） | 上游覆盖: view_calibration_status（tests/view_calibration_status → 10 passed；placeholder/0 vs ok/0 vs ok/N vs error 不抛）；调用点 view_calibration_status.py:109/119 | 9c1c55a |
 | _backfill_annotation_spans | B55 | wired 10-19 | tests/write_sigmf_recording/test_annotate_truth_labels.py → 63 passed；夹取标记用例在；调用点 write_sigmf_recording | a21eab9+fe9b351 |

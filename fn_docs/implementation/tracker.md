@@ -2176,47 +2176,47 @@ print('WIRED_OK_仓内形态_conflicts7_prewarm3键无refused')" && echo 双口�
 
 ## B62 — R99+R100+R101 标定与键集
 ### run_leakage_calibration
-- [ ] run_leakage_calibration · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
-- [ ] run_leakage_calibration · tested — 预告: 正负行为用例绿，预期 pytest passed
-- [ ] run_leakage_calibration · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
-- [ ] run_leakage_calibration · 清单进位 — 预告: functions.md 状态行改后读回
-- [ ] run_leakage_calibration · commit — 预告: fn(run_leakage_calibration): wired 含四文档变更
+- [x] run_leakage_calibration · implemented — 证据: bash -c ! grep -rn --include='*.py' -q 'unimplemented:fn:run_leakage_calibration' fn_work/src && echo STUB_GONE → STUB_GONE (10-20)
+- [x] run_leakage_calibration · tested — 证据: bash -c cd fn_work && PYTHONPATH=. .venv/bin/python -m pytest -q tests/run_leakage_calibration | tail -1 → 11 passed in 0.44s (10-20)
+- [x] run_leakage_calibration · wired — 证据: bash -c grep -n 'run_leakage_calibration' fn_work/src/run_leakage_calibration/cli.py | head -n 1 → 1:"""自漏标定入口 CLI（R100）——`python -m src.run_leakage_calibratio (10-20)
+- [x] run_leakage_calibration · 清单进位 — 证据: bash -c grep -q "run_leakage_calibration | B62 | wired" fn_docs/implementation/functions.md && echo ROW_OK → ROW_OK (10-20)
+- [x] run_leakage_calibration · commit — 证据: bash -c git log -1 --format=%h → 9c1c55a (10-20)
 ### _capture_leakage_phase
-- [ ] _capture_leakage_phase · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
-- [ ] _capture_leakage_phase · tested — 预告: 正负行为用例绿，预期 pytest passed
-- [ ] _capture_leakage_phase · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
-- [ ] _capture_leakage_phase · 清单进位 — 预告: functions.md 状态行改后读回
-- [ ] _capture_leakage_phase · commit — 预告: fn(_capture_leakage_phase): wired 含四文档变更
+- [x] _capture_leakage_phase · implemented — 证据: bash -c ! grep -rn --include='*.py' -q 'unimplemented:fn:_capture_leakage_phase' fn_work/src && echo STUB_GONE → STUB_GONE (10-20)
+- [x] _capture_leakage_phase · tested — 证据: bash -c cd fn_work && PYTHONPATH=. .venv/bin/python -m pytest -q tests/run_leakage_calibration | tail -1 → 11 passed in 0.45s (10-20)
+- [x] _capture_leakage_phase · wired — 证据: bash -c grep -n '_capture_leakage_phase' fn_work/src/run_leakage_calibration/run_leakage_calibration.py | head -n 1 → 195:def _capture_leakage_phase(backend, phase, dwell_s): (10-20)
+- [x] _capture_leakage_phase · 清单进位 — 证据: bash -c grep -q "_capture_leakage_phase | B62 | wired" fn_docs/implementation/functions.md && echo ROW_OK → ROW_OK (10-20)
+- [x] _capture_leakage_phase · commit — 证据: bash -c git log -1 --format=%h → 9c1c55a (10-20)
 ### _compute_coupling_db
-- [ ] _compute_coupling_db · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
-- [ ] _compute_coupling_db · tested — 预告: 正负行为用例绿，预期 pytest passed
-- [ ] _compute_coupling_db · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
-- [ ] _compute_coupling_db · 清单进位 — 预告: functions.md 状态行改后读回
-- [ ] _compute_coupling_db · commit — 预告: fn(_compute_coupling_db): wired 含四文档变更
+- [x] _compute_coupling_db · implemented — 证据: bash -c ! grep -rn --include='*.py' -q 'unimplemented:fn:_compute_coupling_db' fn_work/src && echo STUB_GONE → STUB_GONE (10-20)
+- [x] _compute_coupling_db · tested — 证据: bash -c cd fn_work && PYTHONPATH=. .venv/bin/python -m pytest -q tests/run_leakage_calibration | tail -1 → 11 passed in 0.62s (10-20)
+- [x] _compute_coupling_db · wired — 证据: bash -c grep -n '_compute_coupling_db' fn_work/src/run_leakage_calibration/run_leakage_calibration.py | head -n 1 → 311:def _compute_coupling_db(off_points, on_points): (10-20)
+- [x] _compute_coupling_db · 清单进位 — 证据: bash -c grep -q "_compute_coupling_db | B62 | wired" fn_docs/implementation/functions.md && echo ROW_OK → ROW_OK (10-20)
+- [x] _compute_coupling_db · commit — 证据: bash -c git log -1 --format=%h → 9c1c55a (10-20)
 ### _write_leakage_table
-- [ ] _write_leakage_table · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
-- [ ] _write_leakage_table · tested — 预告: 正负行为用例绿，预期 pytest passed
-- [ ] _write_leakage_table · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
-- [ ] _write_leakage_table · 清单进位 — 预告: functions.md 状态行改后读回
-- [ ] _write_leakage_table · commit — 预告: fn(_write_leakage_table): wired 含四文档变更
+- [x] _write_leakage_table · implemented — 证据: bash -c ! grep -rn --include='*.py' -q 'unimplemented:fn:_write_leakage_table' fn_work/src && echo STUB_GONE → STUB_GONE (10-20)
+- [x] _write_leakage_table · tested — 证据: bash -c cd fn_work && PYTHONPATH=. .venv/bin/python -m pytest -q tests/run_leakage_calibration | tail -1 → 11 passed in 0.46s (10-20)
+- [x] _write_leakage_table · wired — 证据: bash -c grep -n '_write_leakage_table' fn_work/src/run_leakage_calibration/run_leakage_calibration.py | head -n 1 → 337:def _write_leakage_table(points, out_path, meta=None): (10-20)
+- [x] _write_leakage_table · 清单进位 — 证据: bash -c grep -q "_write_leakage_table | B62 | wired" fn_docs/implementation/functions.md && echo ROW_OK → ROW_OK (10-20)
+- [x] _write_leakage_table · commit — 证据: bash -c git log -1 --format=%h → 9c1c55a (10-20)
 ### view_calibration_status
-- [ ] view_calibration_status · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
-- [ ] view_calibration_status · tested — 预告: 正负行为用例绿，预期 pytest passed
-- [ ] view_calibration_status · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
-- [ ] view_calibration_status · 清单进位 — 预告: functions.md 状态行改后读回
-- [ ] view_calibration_status · commit — 预告: fn(view_calibration_status): wired 含四文档变更
+- [x] view_calibration_status · implemented — 证据: bash -c ! grep -rn --include='*.py' -q 'unimplemented:fn:view_calibration_status' fn_work/src && echo STUB_GONE → STUB_GONE (10-20)
+- [x] view_calibration_status · tested — 证据: bash -c cd fn_work && PYTHONPATH=. .venv/bin/python -m pytest -q tests/view_calibration_status | tail -1 → 10 passed, 1 warning in 0.20s (10-20)
+- [x] view_calibration_status · wired — 证据: bash -c grep -n 'view_calibration_status(section' fn_work/src/localize_console_assets/mount_console_extensions.py | head -n 1 → 934:            return view_calibration_status(section, demo (10-20)
+- [x] view_calibration_status · 清单进位 — 证据: bash -c grep -q "view_calibration_status | B62 | wired" fn_docs/implementation/functions.md && echo ROW_OK → ROW_OK (10-20)
+- [x] view_calibration_status · commit — 证据: bash -c git log -1 --format=%h → 9c1c55a (10-20)
 ### _describe_empty_gain_status
-- [ ] _describe_empty_gain_status · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
-- [ ] _describe_empty_gain_status · tested — 预告: 正负行为用例绿，预期 pytest passed
-- [ ] _describe_empty_gain_status · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
-- [ ] _describe_empty_gain_status · 清单进位 — 预告: functions.md 状态行改后读回
-- [ ] _describe_empty_gain_status · commit — 预告: fn(_describe_empty_gain_status): wired 含四文档变更
+- [x] _describe_empty_gain_status · implemented — 证据: bash -c ! grep -rn --include='*.py' -q 'unimplemented:fn:_describe_empty_gain_status' fn_work/src && echo STUB_GONE → STUB_GONE (10-20)
+- [x] _describe_empty_gain_status · tested — 证据: bash -c cd fn_work && PYTHONPATH=. .venv/bin/python -m pytest -q tests/view_calibration_status | tail -1 → 10 passed, 1 warning in 0.22s (10-20)
+- [x] _describe_empty_gain_status · wired — 证据: bash -c grep -n '_describe_empty_gain_status' fn_work/src/view_calibration_status/view_calibration_status.py | head -n 1 → 109:        described = _describe_empty_gain_status(view) (10-20)
+- [x] _describe_empty_gain_status · 清单进位 — 证据: bash -c grep -q "_describe_empty_gain_status | B62 | wired" fn_docs/implementation/functions.md && echo ROW_OK → ROW_OK (10-20)
+- [x] _describe_empty_gain_status · commit — 证据: bash -c git log -1 --format=%h → 9c1c55a (10-20)
 ### run_power_ladder
-- [ ] run_power_ladder · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
-- [ ] run_power_ladder · tested — 预告: 正负行为用例绿，预期 pytest passed
-- [ ] run_power_ladder · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
-- [ ] run_power_ladder · 清单进位 — 预告: functions.md 状态行改后读回
-- [ ] run_power_ladder · commit — 预告: fn(run_power_ladder): wired 含四文档变更
+- [x] run_power_ladder · implemented — 证据: bash -c ! grep -rn --include='*.py' -q 'unimplemented:fn:run_power_ladder' fn_work/src && echo STUB_GONE → STUB_GONE (10-20)
+- [x] run_power_ladder · tested — 证据: bash -c cd fn_work && PYTHONPATH=. .venv/bin/python -m pytest -q tests/run_power_ladder | tail -1 → 77 passed in 0.07s (10-20)
+- [x] run_power_ladder · wired — 证据: bash -c grep -n 'run_power_ladder(' fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py | head -n 1 → 804:        ladder = run_power_ladder( (10-20)
+- [x] run_power_ladder · 清单进位 — 证据: bash -c grep -q "run_power_ladder | B62 | wired" fn_docs/implementation/functions.md && echo ROW_OK → ROW_OK (10-20)
+- [x] run_power_ladder · commit — 证据: bash -c git log -1 --format=%h → 9c1c55a (10-20)
 
 ## B62 批间门
 - [ ] B62 · 评审三轴 — 预告: 规格/标准/档案同步（含 tracker 本批行核对）
