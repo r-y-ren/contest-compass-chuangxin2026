@@ -3,7 +3,7 @@
 
 | 批次 | 函数/任务清单 | 验收点 | 注 |
 |---|---|---|---|
-| ▶ B59 | R104 总览：build_overview_area, _render_backend_block, _render_clock_block, _render_ledger_block, _render_recent_runs_block, get_status_backend, get_status_clock | 四块非空且数字一致；无设备 unavailable | 7 函数；B58 已关批（history 10-20 行） |
+| ▶ B59 | R104 总览：build_overview_area, _render_backend_block, _render_clock_block, _render_ledger_block, _render_recent_runs_block, get_status_backend, get_status_clock | 四块非空且数字一致；无设备 unavailable | 7 函数；B58 已关批（history 10-20 行）；实施完成 10-20（定向 301 passed=新族 30+既有回归 271；全量 4128 passed/1 skipped，基线 4098/4）；待批间门 |
 | B60 | R110+R111 控制台数据：render_console_pages(+JS _refresh_scenario_cards), browse_dataset_library, _filter_replayable_cards, _mark_legacy_recording | 新建后运行页出现；数据页只列可回放+计数 | 含 JS 叶子 |
 | B61 | R98 并发交窗：tap_tx_window_blocks, _start_b210_capture_thread, _stop_capture_thread, _make_tick_dwell_cb, normalize_monitor_block | 真机窗内行>0+每档≤1.2×dwell；sim 零回归；急停 join≤1s | 真机验收 |
 | B62 | R99+R100+R101 标定与键集：run_leakage_calibration, _capture_leakage_phase, _compute_coupling_db, _write_leakage_table, view_calibration_status, _describe_empty_gain_status, run_power_ladder | 自漏表≥3 点（用户现场跑）；键集逐形态钉住；口径如实 | 含用户实测 |

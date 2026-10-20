@@ -679,6 +679,7 @@
 - 验收：TestClient 两端点形状；Playwright 播种一轮后四块非空且数字与 `/api/ledger`、`/api/runs/summaries` 一致；无设备时后端/时钟显示 `unavailable` 不假绿。
 - 边界：探测不得打开/占用设备影响运行；多 run 时取最近一轮并注明。
 - 范围外：页面定时自动刷新（加载/手动刷新即可）。
+- 实施注记（2026-10-20，B59）：①**只读探测实现偏差（如实登记）**：`autodetect_backend` 自动路径在探测命中后会调用 `open_b210_backend` 真打开/占用设备，不能用于状态端点；`get_status_backend` 复用其**只读探测层** `probe_uhd_devices`（仅 `uhd_find_devices` 枚举，不建立 UHD 会话），并镜像其决策口径（命中→`b210`/`probe_hit`；无设备/CLI 失败/矛盾态→`sim`/`auto_fallback|error`，`available=False`+`status='unavailable'` 不假绿）。单测以 open 函数记录器钉住「命中时零调用」，本机实测探测到 B210（serial 31B92DD）时端点仍为只读枚举路径。②时钟口径：无实时后端时读 `report_root` 最新一轮（与 `/api/runs/summaries` 同源排序）result.json 的 `clock_ref`，标 `source='最近运行'` 且 note 明示「非实时」；`software` 记 `status='degraded'`；无运行/最新无 result/未记 clock_ref→`unavailable`（`source='未记录'`，不回溯更早运行、不拿 software 默认值冒充实时）。实时分支仅当调用方**直接**显式传入已打开后端时使用（`resolve_clock_reference` 可能 `set_clock_source` 重新驯服时钟）；HTTP 端点 `GET /api/status/clock` 恒以 `backend=None` 读最近运行记录，**不**自动注入 run_ctx/stop_flag 的在途/陈旧句柄——状态查询不扰动在途采集、不新开设备（单测以「注入后端时 resolve 零调用」钉住）。③注入位置：四块注入 **overview 页**（`serve_console.py` 缺省装配；骨架页已有 backend/clock/ledger/recent-runs 四挂载点），未改运行页 index；仅缺省路径注入，显式 static_pages 直通不注入。④前端四块各自 `fetch`+`catch`，单块失败只在本块显示；清单 done/total 原样透显不另算；近期运行取 API 首行（最近一轮）并注明总轮数；全部数据经 `textContent` 上屏（无 innerHTML），零外链，无定时刷新。⑤测试：30 新用例（后端 8/时钟 12/区块 10，含 3 条真 chromium e2e），全量 4128 passed/1 skipped（基线 4098/4，3 条 scaffold skip 转真值）。
 - 对应清单：无新条目。
 
 **R105 溯源整节重生成比对（B″）+ 假红修复（A） [P0]**（2026-10-19 走查 C4；用户 2026-10-20 裁决「两者都做」：A 修假红 + B″ 防假绿）

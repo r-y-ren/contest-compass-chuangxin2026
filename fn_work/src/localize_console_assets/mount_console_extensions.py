@@ -63,6 +63,14 @@ R73 追加在册：demo_rl_policy RL 策略演示端点——POST /api/demo/rl�
 R74 追加在册：demo_rff_pipeline RFF 管道演示端点——POST /api/demo/rff（body
 {'params'} 可省→run_rff_pipeline smoke：四阶段进度+产物清单同步返回；数据不足
 TrainError→400 拒跑提示上屏，R74 口径）。
+R104 追加在册：总览状态两端点——GET /api/status/backend（get_status_backend
+只读探测：复用 autodetect_backend 的只读探测层 probe_uhd_devices，不打开/
+占用设备；无设备 unavailable 不假绿）与 GET /api/status/clock
+（get_status_clock：读 report_root 最新一轮 result.json 的 clock_ref 并标
+「最近运行」；无记录→unavailable，不冒充实时。实时 resolve_clock_reference
+分支仅供显式注入后端——HTTP 端点不自动注入在途后端，避免状态查询重新驯服
+时钟/触碰设备影响运行）。两端点均为只读状态查询，失败收敛为 unavailable
+dict（不反杀），不引入 AppError 参数路径。
 
 注意：本模块同 create_console_app，**不可**使用 `from __future__ import
 annotations`——路由处理器签名注解须在 def 时求值为真实类（FileResponse 是本函数
@@ -126,7 +134,10 @@ def mount_console_extensions(app, deps: dict):
     随批①仓库根围栏+②field 分流修正）；R72 demo_sitl_bridge SITL 桥演示端点
     （POST /api/demo/sitl——dry_run 映射预览）；R73 demo_rl_policy RL 策略演示
     端点（POST /api/demo/rl——sim 小闭环冒烟）；R74 demo_rff_pipeline RFF 管道
-    演示端点（POST /api/demo/rff——smoke 阶段进度+产物清单）。
+    演示端点（POST /api/demo/rff——smoke 阶段进度+产物清单）；R104 总览状态
+    两端点（GET /api/status/backend+/api/status/clock——只读探测/最近运行时钟
+    口径，无设备或未记录 unavailable，不假绿不冒充实时；时钟端点不注入在途
+    后端，状态查询不重新驯服时钟）。
 
     Args:
         app: FastAPI 应用（须具备路由注册能力——get 装饰器+routes 路由表；
@@ -1126,6 +1137,72 @@ def mount_console_extensions(app, deps: dict):
             raise AppError(str(exc), field="params") from exc
         except ValueError as exc:  # params/query/hyperparams 形状错→400 同口径
             raise AppError(str(exc), field="params") from exc
+
+    # ---- R104 get_status_backend/get_status_clock：总览状态端点 ----
+    # 语义核心分别在 src.get_status_backend.get_status_backend（只读探测——
+    # 复用 autodetect_backend 的 probe_uhd_devices 读层，不打开/占用设备；无设备
+    # unavailable）与 src.get_status_clock.get_status_clock（读 report_root 最新
+    # 一轮 result.json 的 clock_ref 并标「最近运行」；无记录 unavailable）。
+    # 时钟实时 resolve_clock_reference 分支仅供显式注入后端：本端点**不**自动
+    # 注入 run_ctx/stop_flag 的在途后端——resolve 可能调用 set_clock_source
+    # 重新驯服时钟，状态查询不得扰动在途采集（R104「探测不影响运行」边界）。
+    # 两端点均为只读 GET、无参数；函数承诺不抛（失败收敛为 unavailable dict），
+    # 路由层再兜一层异常→unavailable（探测异常不反杀页面）。GET 独立命名空间
+    # /api/status/*，与既有路由无冲突，无需路由序手术。
+
+    @app.get("/api/status/backend")
+    async def status_backend() -> dict:
+        # 延迟 import：与 R60-R74 块同口径（请求期才 import 服务模块）。
+        try:
+            from src.get_status_backend.get_status_backend import get_status_backend
+
+            return get_status_backend()
+        except Exception as exc:  # noqa: BLE001 - 状态端点兜底：不反杀
+            return {
+                "backend": None,
+                "kind": None,
+                "available": False,
+                "status": "unavailable",
+                "source": "probe_uhd_devices（uhd_find_devices 只读枚举，"
+                "不打开/占用设备）",
+                "decision": "error",
+                "devices": [],
+                "note": f"后端状态端点异常，后端不可用: {type(exc).__name__}: {exc}",
+            }
+
+    @app.get("/api/status/clock")
+    async def status_clock() -> dict:
+        # 延迟 import：与 R60-R74 块同口径（请求期才 import 服务模块）。
+        # 恒定读最近运行记录（backend=None）：不注入在途后端——resolve 的
+        # set_clock_source 会重新驯服时钟，状态查询不得扰动在途运行；也不新开
+        # 设备。实时分支由直接调用方显式传入已打开后端时使用。
+        try:
+            from src.get_status_clock.get_status_clock import get_status_clock
+        except Exception as exc:  # noqa: BLE001 - 状态端点兜底：不反杀
+            return {
+                "clock_ref": None,
+                "source": "未记录",
+                "available": False,
+                "status": "unavailable",
+                "note": f"时钟状态端点异常: {type(exc).__name__}: {exc}",
+                "run_id": None,
+                "warnings": [],
+            }
+        root = deps.get("report_root")
+        if not isinstance(root, str) or not root:
+            root = None
+        try:
+            return get_status_clock(report_root=root, backend=None)
+        except Exception as exc:  # noqa: BLE001 - 状态端点兜底：不反杀
+            return {
+                "clock_ref": None,
+                "source": "未记录",
+                "available": False,
+                "status": "unavailable",
+                "note": f"时钟状态查询异常: {type(exc).__name__}: {exc}",
+                "run_id": None,
+                "warnings": [],
+            }
 
     # ---- R75+ 后续批次注册块：到货批次按 R 号顺序在此逐批追加 ----
 

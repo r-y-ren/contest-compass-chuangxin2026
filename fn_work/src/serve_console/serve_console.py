@@ -47,7 +47,11 @@
   R72-R74 块注册）；ledger 页注入 R71 台账审计页区
   （ledger-audit 区块——audit-report/ledger-detail 挂载点：GET /api/ledger/audit
   done/total 明细+锚点失效清单+注释率，只读无写清单入口——端点经
-  mount_console_extensions R71 块注册）；
+  mount_console_extensions R71 块注册）；overview 页注入 R104 总览四块
+  （run-overview 区块——后端链路/时钟/清单完成度/近期运行，分别消费
+  GET /api/status/backend、/api/status/clock、/api/ledger、/api/runs/summaries；
+  无设备/无记录如实 unavailable，时钟标最近运行/实时口径——端点经
+  mount_console_extensions R104 块注册）；
 - config['dry_run']=True→不拉起不检端口，返回 {'app', 'launched': False, 'port',
   'host'}（测试经 TestClient 直接打 create 路由）；
 - 真拉起序：先探端口占用→ConsoleError（dry_run 下不检）；再延迟 import uvicorn
@@ -62,6 +66,7 @@ import socket
 import threading
 
 from src.browse_dataset_library.dataset_area import build_dataset_area
+from src.build_overview_area.build_overview_area import build_overview_area
 from src.demo_emc_flows.emc_area import build_emc_area
 from src.demo_instrument_panels.panels_area import build_instrument_panels_area
 from src.demo_rff_pipeline.rff_area import build_rff_pipeline_area
@@ -482,6 +487,17 @@ def serve_console(config: dict) -> dict:
             + "\n"
             + build_rff_pipeline_area()
             + "\n</body>",
+            1,
+        )
+        # R104 快速通道：总览页四块真实数据注入 overview 页（run-overview 区块
+        # ——后端链路 GET /api/status/backend、时钟状态 GET /api/status/clock、
+        # 清单完成度 GET /api/ledger、近期运行 GET /api/runs/summaries 四块，
+        # 零外链原生 fetch；unavailable/无记录如实上屏，不假绿；时钟块标明
+        # 最近运行/实时口径）。端点经 mount_console_extensions R104 块注册。
+        # 同 R57/R60 口径：仅缺省装配路径注入，显式 static_pages 直通不注入。
+        static_pages["overview.html"] = static_pages["overview.html"].replace(
+            "</body>",
+            build_overview_area() + "\n</body>",
             1,
         )
 
