@@ -83,17 +83,24 @@ def tap_tx_window_blocks(ctx: dict) -> "dict | None":
     if kind == "b210":
         # R98②：并发采集线程（仅 B210）；dwell_cb 退化为纯停留（切片+停检）。
         handle = _start_b210_capture_thread(
-            backend, blocks, ctx.get("stop"), _DEFAULT_MAX_MONITOR_BLOCKS
+            backend, blocks, ctx.get("stop"), _DEFAULT_MAX_MONITOR_BLOCKS, log
         )
-        handle["log"] = log
-        dwell_cb = _make_tick_dwell_cb(
-            backend,
-            blocks,
-            ctx.get("stop"),
-            _DEFAULT_SLICE_S,
-            _DEFAULT_BLOCKS_PER_TICK,
-            pull_blocks=False,
-        )
+        try:
+            dwell_cb = _make_tick_dwell_cb(
+                backend,
+                blocks,
+                ctx.get("stop"),
+                _DEFAULT_SLICE_S,
+                _DEFAULT_BLOCKS_PER_TICK,
+                pull_blocks=False,
+            )
+        except BaseException:
+            # 线程已启动后装配期异常：先停采集线程再透传（不漏 reader）。
+            try:
+                _stop_capture_thread(handle, _DEFAULT_JOIN_TIMEOUT_S)
+            except BaseException:  # noqa: BLE001 - 不掩盖原始装配异常
+                pass
+            raise
 
         def close() -> None:
             _stop_capture_thread(handle, _DEFAULT_JOIN_TIMEOUT_S)
@@ -255,7 +262,7 @@ def _note_capture_capped(handle: dict, max_blocks: int, blocks: list) -> None:
     )
 
 
-def _start_b210_capture_thread(backend, blocks, stop, max_blocks):
+def _start_b210_capture_thread(backend, blocks, stop, max_blocks, log=None):
     """B210 采集线程主体：循环 read_samples(1)→归一→append；停旗/到顶退出；异常暂存。
 
     输入: backend+缓冲+stop+上限 / 输出: 线程句柄 dict（thread/stop_event/error/
@@ -280,7 +287,7 @@ def _start_b210_capture_thread(backend, blocks, stop, max_blocks):
         "join_ms": None,
         "join_timeout": False,
         "max_blocks": max_blocks,
-        "log": None,
+        "log": log,
     }
 
     def _capture_loop() -> None:
@@ -306,13 +313,25 @@ def _start_b210_capture_thread(backend, blocks, stop, max_blocks):
             if not isinstance(result, list):
                 # 非 list 按空读静默（与 _pull_tick 同口径）；B210 契约恒 list。
                 continue
-            for raw in result:
-                if handle["stop_event"].is_set():
-                    return
-                if len(blocks) >= max_blocks:
-                    _note_capture_capped(handle, max_blocks, blocks)
-                    return
-                blocks.append(normalize_monitor_block(raw))
+            try:
+                for raw in result:
+                    if handle["stop_event"].is_set():
+                        return
+                    if len(blocks) >= max_blocks:
+                        _note_capture_capped(handle, max_blocks, blocks)
+                        return
+                    blocks.append(normalize_monitor_block(raw))
+            except BaseException as exc:  # noqa: BLE001 - 归一/追加异常同样暂存重抛
+                handle["error"] = exc
+                handle["error_traceback"] = traceback.format_exc()
+                _log_capture(
+                    handle,
+                    "ERROR",
+                    f"B210 采集线程归一/追加异常（停拉，close 时主线程重抛）: "
+                    f"{type(exc).__name__}: {exc}",
+                    {"blocks": len(blocks)},
+                )
+                return
 
     thread = threading.Thread(
         target=_capture_loop, name=_CAPTURE_THREAD_NAME, daemon=True
@@ -353,7 +372,8 @@ def _stop_capture_thread(handle, timeout_s=1.0):
     if alive:
         message = (
             f"join_timeout: B210 采集线程 join 超时（>{timeout_seconds}s，"
-            f"实测 {elapsed_ms:.1f}ms）——如实注记，不等待不掩藏"
+            f"实测 {elapsed_ms:.1f}ms）——fail-closed：抛错中止本轮，"
+            f"禁止主线程与存活采集线程同时读同一 RX 流"
         )
         handle["notes"].append(message)
         _log_capture(
@@ -367,6 +387,7 @@ def _stop_capture_thread(handle, timeout_s=1.0):
                 "monotonic_ms": time.monotonic() * 1000.0,
             },
         )
+        raise RuntimeError(message)
     else:
         _log_capture(
             handle,

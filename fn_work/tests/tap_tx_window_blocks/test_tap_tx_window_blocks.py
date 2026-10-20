@@ -383,9 +383,9 @@ def test_start_capture_thread_caps_at_max_blocks_and_notes():
         _stop_capture_thread(handle)
 
 
-def test_stop_capture_thread_join_timeout_notes_without_raising():
-    """R98② join 超时：不抛、如实注记 join_timeout（不吞成静默）；线程留在
-    daemon 后台（测试收尾自行 join 防泄漏）。"""
+def test_stop_capture_thread_join_timeout_fail_closed_raises():
+    """R98② 门禁 I1：join 超时 fail-closed 抛错（禁止主线程与存活线程同读 RX），
+    同时如实注记 join_timeout；测试收尾释放线程防泄漏。"""
     release = threading.Event()
 
     def _slow() -> None:
@@ -403,11 +403,12 @@ def test_stop_capture_thread_join_timeout_notes_without_raising():
         "log": None,
     }
     try:
-        _stop_capture_thread(handle, 0.05)
+        with pytest.raises(RuntimeError, match="join_timeout"):
+            _stop_capture_thread(handle, 0.05)
         assert handle["join_timeout"] is True
         assert handle["join_ms"] >= 50.0
         assert any("join_timeout" in note for note in handle["notes"])
-        assert thread.is_alive()  # join 未成功也不强杀
+        assert thread.is_alive()  # 不强杀；fail-closed 由抛错保证调用方中止
     finally:
         release.set()
         thread.join(2.0)
@@ -469,3 +470,37 @@ def test_tap_non_dict_ctx_returns_none_lenient():
     """⑤ ctx 非 dict → None（宽松不抛——gb 协议调用方自身已校验 ctx 形状）。"""
     for bad in (None, [], "ctx", 42, object()):
         assert tap_fn(bad) is None
+
+
+def test_tap_b210_internal_assembly_error_closes_capture_thread(monkeypatch):
+    """R98 门禁 I2：线程启动后装配期异常→先停采集线程再透传（不漏 reader）。"""
+    import src.tap_tx_window_blocks.tap_tx_window_blocks as tap_mod
+
+    class _FakeB210:
+        def __init__(self):
+            self.reads = 0
+            self.stop_reads = False
+
+        def capabilities(self):
+            return {"kind": "b210"}
+
+        def read_samples(self, n):
+            self.reads += 1
+            return []
+
+    class _Ctx(dict):
+        pass
+
+    backend = _FakeB210()
+    ctx = _Ctx(backend=backend, stop={"flag": False})
+
+    def _boom(*args, **kwargs):
+        raise RuntimeError("assembly boom")
+
+    monkeypatch.setattr(tap_mod, "_make_tick_dwell_cb", _boom)
+    with pytest.raises(RuntimeError, match="assembly boom"):
+        tap_mod.tap_tx_window_blocks(ctx)
+    # 线程已被 close（停止旗置位且不再继续读）。
+    handle_threads = [
+        t for t in __import__("threading").enumerate() if t.name.startswith("b210-")]
+    assert handle_threads == []

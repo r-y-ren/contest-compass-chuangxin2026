@@ -755,31 +755,50 @@ def execute_gb42590_protocol(ctx: dict, scenario: dict | None = None) -> dict:
             )
             raise
 
-    state = {
-        "dut_iter": dut_iter,
-        "source": source,
-        "min_samples": min_samples,
-        "threshold": threshold,
-        "failure": None,
-        # 走查环 F2：判据窗样本归一留痕（sink 在位时镜像给 run_demo 采集后重追加）。
-        "kpi_rows": [],
-        "kpi_sink": ctx.get("judge_kpi_sink"),
-    }
-    ladder_params = (
-        scenario.get("ladder") if isinstance(scenario.get("ladder"), dict) else None
-    )
-    # B13 复审低#2：档间停留两级回落 scenario > ctx > 缺省（域校验归
-    # run_power_ladder 发射前拒绝：负/bool/NaN/±inf → ValueError）。
-    dwell_s = scenario.get("dwell_s")
-    if dwell_s is None:
-        dwell_s = ctx.get("dwell_s")
-    if dwell_s is None:
-        dwell_s = _DEFAULT_DWELL_S
-    # R88 交错缝：装配非 None → ladder 传 dwell_cb（dwell 分片停检+逐 tick 拉
-    # read_samples 入 ctx['tx_window_blocks']）；None → 不传（现状调用不变）。
-    ladder_kwargs: dict = {}
-    if tap_kit is not None:
-        ladder_kwargs["dwell_cb"] = tap_kit["dwell_cb"]
+    # R98 门禁 I2：tap 装配返回到 ladder try 之间的任何异常也必须先停发射并
+    # 关闭采集线程（防 reader 泄漏/绕过停发射）；正常路径由下方 ladder finally 收尾。
+    try:
+        state = {
+            "dut_iter": dut_iter,
+            "source": source,
+            "min_samples": min_samples,
+            "threshold": threshold,
+            "failure": None,
+            # 走查环 F2：判据窗样本归一留痕（sink 在位时镜像给 run_demo 采集后重追加）。
+            "kpi_rows": [],
+            "kpi_sink": ctx.get("judge_kpi_sink"),
+        }
+        ladder_params = (
+            scenario.get("ladder") if isinstance(scenario.get("ladder"), dict) else None
+        )
+        # B13 复审低#2：档间停留两级回落 scenario > ctx > 缺省（域校验归
+        # run_power_ladder 发射前拒绝：负/bool/NaN/±inf → ValueError）。
+        dwell_s = scenario.get("dwell_s")
+        if dwell_s is None:
+            dwell_s = ctx.get("dwell_s")
+        if dwell_s is None:
+            dwell_s = _DEFAULT_DWELL_S
+        # R88 交错缝：装配非 None → ladder 传 dwell_cb（dwell 分片停检+逐 tick 拉
+        # read_samples 入 ctx['tx_window_blocks']）；None → 不传（现状调用不变）。
+        ladder_kwargs: dict = {}
+        if tap_kit is not None:
+            ladder_kwargs["dwell_cb"] = tap_kit["dwell_cb"]
+    except BaseException:
+        stop_transmit_safely(
+            backend,
+            context={
+                "origin": "execute_gb42590_protocol",
+                "reason": "pre_ladder_error",
+            },
+            run_token=ctx.get("run_token"),
+        )
+        if tap_kit is not None:
+            try:
+                tap_kit["close"]()
+            except BaseException:  # noqa: BLE001 - 不掩盖原始异常
+                pass
+        raise
+
     # ladder 收尾（失效/走完/异常）均自停发射；判据回调异常同走先停发射再透传。
     try:
         ladder = run_power_ladder(

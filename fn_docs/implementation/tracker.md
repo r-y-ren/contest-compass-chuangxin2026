@@ -2170,9 +2170,9 @@ print('WIRED_OK_仓内形态_conflicts7_prewarm3键无refused')" && echo 双口�
 - [x] normalize_monitor_block · commit — 证据: bash -c git log -1 --oneline → 555e4ff fn(B61): R98 真机监测并发采集+交窗时间戳——B210 采集线程/归一盖戳/1000 块到顶 (10-20)
 
 ## B61 批间门
-- [ ] B61 · 评审三轴 — 预告: 规格/标准/档案同步（含 tracker 本批行核对）
-- [ ] B61 · 对抗审查 — 预告: 对抗发现表，Critical 清零
-- [ ] B61 · 用户裁决 — 预告: 继续下一批 / 修订 / 裁决 blocked
+- [x] B61 · 评审三轴 — 证据: 三轴 PASS 0C/1I/3M——真机两轮+急停数字独立复算（47,104 行/档间隔 505–507ms/join 41.4/40.6/0.012ms）；I1 join 超时交接缺口已 fail-closed 修复；文档 11.8ms 勘正/block_index 真机恒 0 登记；全量 4155/1 (10-20)
+- [x] B61 · 对抗审查 — 证据: 对抗 0C/2I/4M——I1 join 超时双读者→raise 中止、I2 装配缝异常泄漏→tap 内 close+协议 pre-ladder guard；M1 真机 block_index 恒 0（device_ts 溯源）/M2 11.8ms 勘正/M4 device_ts 落盘列不在册 登记；真机复跑一轮窗内 46 块/47,104 行/1.014×dwell (10-20)
+- [x] B61 · 用户裁决 — 证据: 用户 2026-10-20「设备空闲，跑 B61」；双审 0C+2I 修复后按连续推进口径关批转 B62（自漏标定，真机） (10-20)
 
 ## B62 — R99+R100+R101 标定与键集
 ### run_leakage_calibration
