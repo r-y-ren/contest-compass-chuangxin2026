@@ -707,6 +707,7 @@
 - 边界：可达档数变化；不可达档不耗样本；真链路耗尽。
 - 范围外：绝对功率/链路预算标定（仍【待实测】）。
 - 对应清单：无新条目。
+- 实施注记（2026-10-20，B57）：①实现取**每档重开**（docstring 登记——容量=ceil(judge_min_samples/samples_per_event) 恰供该档判据窗，免除扁平事件池跳档漂移；run_demo 对 distance+sim 无显式 sim_events 不再灌缺省事件池，采集阶段 DUT 路以空流打开）；②下发级衰减不可达（B21 低#3 标定反杀+R109 基线叠加超域）事件由 distance_step_skipped **改判** distance_step_insufficient(reason='attenuation_unreachable')——计划级不可达（map 标记，100 米 skip）仍 distance_step_skipped 不变；结果对象增 insufficient_count、streams_note 上注"档样本不足"；③JSR=loss_db−l0_db（事件携 loss_db/l0_db 经 simulate_link_degradation 第四级电平档推导，注记 link_budget_from_loss）——参考距离 d0 处 JSR=0dB 的受扰 onset 假设（标定【待实测】范围外登记），demo_distance 1/3/7m 实测 judge_per_mean=0.0/0.4/1.0 单调爬升。
 
 **R109 运行页固定衰减接线与功率触碰 [P1]**（2026-10-19 走查 I5；用户裁决接线固定衰减 0–50 叠加基线）
 - 内容：①schema 与合并白名单增顶层 `atten_db`（0–50 dB，越界 exit 2）；②`run_demo` 在业务编排前下发整轮固定衰减，作为**基线叠加**到阶梯/距离的每次衰减请求；③事件增列 `fixed_atten_db`/baseline 口径；④运行页衰减滑杆上限改 50，功率滑杆仅在用户真正拖动后提交（未触碰不覆盖场景文件）；"应用参数"按钮删除，滑杆值即下一次运行参数。
@@ -714,6 +715,7 @@
 - 边界：B210 增益预算形态；sim 无物理衰减但事件如实；replay。
 - 范围外：真实程控衰减器（远期仪表）。
 - 对应清单：无新条目。
+- 实施注记（2026-10-20，B57）：①schema `_KNOWN_KEYS` 增顶层 atten_db（域 0–50 本层校验、越界 exit 2；normalize 数值化、_MERGEABLE_KEYS 同源放行——R1 块对账针 64→65 键同步）；②基线通道取 **ctx['fixed_atten_db']**（run_demo._apply_fixed_attenuation_baseline 编排前写入，缺省 0 也写——"0 也带"口径一致；直调/测试不植键零扰动，B52 attenuation_truthful 键集反断言因此不破）：set_channel_attenuation 读键把请求值=档位值+基线后再择档/下发/记账（achieved/residual/tx_gain 随叠加值变化=正确语义），事件与返回增列 fixed_atten_db（键在场才有）；程控衰减器形态编排前另物理下发一次（>0 落 attenuation_baseline 事件），B210/sim 形态记账叠加（reason='overlay_only'）；③④前端滑杆 max 60→50、功率 @input 置 powerTouched（未触碰提交体不带 power_dbm 键——薄载荷合并保留场景文件功率，服务端用例对拍）、应用参数按钮删除；提交体/事件列 Playwright 断言载体=chromium e2e（tests/render_console_pages/test_run_page_params_e2e.py，仓内 console_pages_e2e 先例形态）。
 
 **R110 运行页场景卡刷新 [P1]**（2026-10-19 走查 I4）
 - 内容：编辑器保存/删除成功后派发 `scenarios-updated` 前端事件；运行页监听并 `fetch('/api/scenarios')` 重设 `cards`，同步处理空态；保留 WS 连接与实时曲线状态，不整页 reload。

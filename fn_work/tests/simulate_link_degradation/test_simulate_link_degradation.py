@@ -154,3 +154,42 @@ def test_dut_sim_malformed_event_or_ctx_rejected():
         _collect([_ev(jsr_db=float("nan"))])  # 电平非有限数值
     with pytest.raises(ValueError):
         simulate_link_degradation([], ctx={"signal_power_db": "high"})  # ctx 电平非法
+
+
+# ---- R108③：'loss_db' 第四级电平档（距离档链路预算：JSR=loss_db−l0_db） ----
+
+
+def test_r108_loss_db_event_derives_jsr_minus_l0_with_note():
+    """loss_db 档：JSR=loss_db−l0_db（缺省 0）+ jsr_note='link_budget_from_loss'；
+    PER 随 loss 单调（悬崖模型同链路——jsr 越高 per 越高）。"""
+    near = _collect([_ev(loss_db=39.54, l0_db=30.0)])[0]
+    assert near["jsr_db"] == pytest.approx(9.54)
+    assert near["jsr_note"] == "link_budget_from_loss"
+    far = _collect([_ev(loss_db=30.0, l0_db=30.0)])[0]
+    assert far["jsr_db"] == pytest.approx(0.0)
+    assert far["jsr_note"] == "link_budget_from_loss"
+    assert far["per_model"] < near["per_model"]  # PER 随 loss 单调（R108③ 验收方向）
+    default_anchor = _collect([_ev(loss_db=25.0)])[0]  # l0_db 缺省 0
+    assert default_anchor["jsr_db"] == pytest.approx(25.0)
+
+
+def test_r108_loss_db_ignores_signal_power_and_sits_below_absolute_tiers():
+    """自相对口径：loss 档不消费 signal_power_db（不二次扣信号电平）；优先级
+    居末——jsr_db/achieved_db/target_db 在场时 loss_db 不参与推导。"""
+    with_signal = _collect(
+        [_ev(loss_db=40.0, l0_db=30.0)], ctx={"signal_power_db": -20.0}
+    )[0]
+    assert with_signal["jsr_db"] == pytest.approx(10.0)  # 仍=loss−l0，无 −20 偏移
+    assert "jsr_note" not in with_signal or with_signal["jsr_note"] == "link_budget_from_loss"
+    for higher in ({"jsr_db": 5.0}, {"achieved_db": -15.0}, {"target_db": -15.0}):
+        event = _ev(loss_db=99.0, **higher)
+        sample = _collect([event], ctx={"signal_power_db": -20.0})[0]
+        assert sample["jsr_db"] != pytest.approx(99.0)  # loss 未参与（高级档优先）
+
+
+def test_r108_loss_db_bad_shape_rejected():
+    """loss_db/l0_db 非有限数值 → ValueError（口径拒绝同其余电平字段）。"""
+    with pytest.raises(ValueError):
+        _collect([_ev(loss_db=float("nan"))])
+    with pytest.raises(ValueError):
+        _collect([_ev(loss_db=40.0, l0_db=True)])

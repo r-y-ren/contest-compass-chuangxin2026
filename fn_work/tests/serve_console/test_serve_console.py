@@ -667,3 +667,46 @@ def test_console_api_default_runner_threads_shared_stop_into_run_scenario(
     assert seen["stop"] is cfg["stop_flag"]  # 共享停容器原对象贯通（/api/stop 同一 dict）
     # run_ctx 注册：deps 与 app.state.run_ctx 同一对象（backend 通道容器）
     assert result["app"].state.deps["run_ctx"] is result["app"].state.run_ctx
+
+
+# ---- R109④：薄载荷合并保留（未触碰功率不覆盖）+ atten_db 并入 ----
+
+
+@needs_fastapi
+def test_console_api_thin_payload_r109_atten_db_merges_power_preserved(
+    tmp_path, monkeypatch
+):
+    """R109④ 服务端半边：薄载荷 {name, atten_db}（功率滑杆未触碰——前端不带
+    power_dbm 键）经缺省 runner 合并后——运行副本保留场景文件 power_dbm=-15、
+    注入 atten_db=30（_MERGEABLE_KEYS 随 _KNOWN_KEYS 同源放行）；带 power_dbm
+    的薄载荷照旧覆盖（拖功率态的服务端对拍）。猴补 run_scenario 捕获合并副本
+    （B24 C1 用例同款手法），不真跑。"""
+    import src.serve_console.serve_console as svs
+
+    (tmp_path / "scenarios").mkdir(parents=True, exist_ok=True)
+    (tmp_path / "scenarios" / "demo.yaml").write_text(
+        _GB_FAST_YAML.replace("power_dbm: -10", "power_dbm: -15"),
+        encoding="utf-8",
+    )
+    seen: list[dict] = []
+
+    def fake_run_scenario(scenario, **kwargs):
+        seen.append(scenario)
+        return {"status": "completed", "exit_code": 0, "run_dir": None}
+
+    monkeypatch.setattr(svs, "run_scenario", fake_run_scenario)
+    runner = svs._make_default_runner(
+        str(tmp_path / "scenarios"), str(tmp_path / "reports"), {}, {"flag": False}
+    )
+
+    # ① 未触碰功率：{'name','atten_db'} → 合并副本保留场景 -15、并入 atten_db=30
+    runner({"name": "demo", "atten_db": 30})
+    merged = seen[-1]
+    assert merged["power_dbm"] == -15  # 场景文件功率保留（不覆盖）
+    assert merged["atten_db"] == 30  # R109 顶层键经合并白名单并入
+    assert merged["style"] == "tone"  # 全口径装载同源
+
+    # ② 拖功率：{'name','atten_db','power_dbm'} → power_dbm 覆盖场景值
+    runner({"name": "demo", "atten_db": 0, "power_dbm": -5})
+    assert seen[-1]["power_dbm"] == -5
+    assert seen[-1]["atten_db"] == 0

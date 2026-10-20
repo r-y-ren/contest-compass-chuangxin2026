@@ -12,6 +12,10 @@
 - R56 改造点①：index 运行页并入导航体系——页头嵌 render_console_navigation("index")
   产出的七页导航条+页标识（当前页 index 高亮、链接 /pages/<slug>）；页面各区块职责
   不变（Vue3 CDN script 本步不动）。
+- R109④：滑杆调参区改造——衰减滑杆上限 60→50（与 atten_db 域 0–50 同源）；
+  功率滑杆 touched 跟踪（@input 置 powerTouched，真正拖动/输入过才进提交体，
+  未触碰不带 power_dbm 键——服务端薄载荷合并不覆盖场景文件）；「应用参数」
+  按钮删除（滑杆值即下一次运行参数，启动时随提交体生效）。
 """
 from __future__ import annotations
 
@@ -55,6 +59,7 @@ section { margin: 16px 0; padding: 12px; border: 1px solid #d7dee9; border-radiu
 .banner { background: #b3541e; color: #fff; padding: 6px 12px; border-radius: 6px; }
 .empty { color: #6b7486; padding: 18px; text-align: center; }
 label { display: block; margin: 6px 0; }
+.slider-hint { color: #6b7486; font-size: 12px; margin: 4px 0 8px; }
 canvas { width: 100%; border: 1px solid #d7dee9; border-radius: 6px; background: #fbfcfe; }
 .stop-btn { background:#c0392b;color:#fff;border:none;padding:6px 24px;border-radius:4px;font-size:1rem;font-weight:bold;cursor:pointer;margin-top:6px; }
 .stop-btn:hover { background:#e74c3c; }
@@ -90,9 +95,9 @@ __NAV_HTML__
 
   <section id="param-sliders" aria-label="滑杆调参">
     <h2>参数滑杆</h2>
-    <label>发射功率 <input type="range" min="-30" max="0" step="1" v-model.number="powerDbm"> {{ powerDbm }} dBm</label>
-    <label>链路衰减 <input type="range" min="0" max="60" step="1" v-model.number="attenDb"> {{ attenDb }} dB</label>
-    <button :disabled="busy" @click="applyParams">应用参数</button>
+    <p class="slider-hint">滑杆值即下一次运行参数：衰减滑杆随每次启动提交；功率滑杆仅在真正拖动后提交（未触碰不覆盖场景文件 power_dbm）。</p>
+    <label>发射功率 <input type="range" min="-30" max="0" step="1" v-model.number="powerDbm" @input="powerTouched = true"> {{ powerDbm }} dBm</label>
+    <label>链路衰减 <input type="range" min="0" max="50" step="1" v-model.number="attenDb"> {{ attenDb }} dB</label>
   </section>
 
   <section id="status-panel" aria-label="状态区">
@@ -130,7 +135,7 @@ const app = Vue.createApp({
   data() {
     return {
       cards: window.__CONSOLE_CARDS__,
-      powerDbm: -10, attenDb: 0, busy: false,
+      powerDbm: -10, attenDb: 0, powerTouched: false, busy: false,
       status: { backend: '未知', link: '未知', clock: '未知' },
       runs: [], kpiSeries: [], disconnected: false, connState: '未连接',
       lastRun: null, ledgerText: '加载中…',
@@ -155,9 +160,14 @@ const app = Vue.createApp({
       this.busy = true;
       this.lastRun = null;
       try {
+        // R109④ 提交体三态：衰减滑杆恒随启动提交（滑杆值即下一次运行参数）；
+        // 功率滑杆仅在用户真正拖动/输入过（powerTouched）才带 power_dbm 键——
+        // 未触碰不带键，服务端薄载荷合并白名单不覆盖场景文件 power_dbm。
+        const scenario = { name: card.name, atten_db: this.attenDb };
+        if (this.powerTouched) scenario.power_dbm = this.powerDbm;
         const resp = await fetch('/api/run', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ scenario: { name: card.name, power_dbm: this.powerDbm, atten_db: this.attenDb } }),
+          body: JSON.stringify({ scenario }),
         });
         if (!resp.ok) throw new Error('run ' + resp.status);
         const body = await resp.json();
@@ -191,7 +201,6 @@ const app = Vue.createApp({
       }
       this.connState = '轮询超时（120s）——结果请稍后在报告中心查看';
     },
-    async applyParams() { this.connState = '参数已更新'; },
     async emergencyStop() {
       // 急停：POST /api/stop（先停发射再置 flag），按响应真值显示结果——
       // emergency_stop.transmit.status 携真停/无后端/失败实况时优先渲染真值，

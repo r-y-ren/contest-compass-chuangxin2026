@@ -7,17 +7,25 @@ deps 注入本函数）。产出统一运行结果对象 {'status','result','str
 分派口径（scenario['scenario_type']，strip().lower() 归一）：
 - 'gb42590'  → execute_gb42590_protocol(ctx, scenario) 透传结果（国标测法编排：
   样式合成+带宽校验→基线窗口→功率阶梯→P_crit 登记，全序在其内部）；
-- 'distance'（距离演变，R13）→ map_distance_to_loss 只产计划 → 逐可达档
-  set_channel_attenuation 下发衰减 + KPI 采集窗口（复用 drive/sim 拉 DUT 样本——
-  简化口径：每档拉 judge_min_samples 个样本经 normalize_kpi 归一）→ 结果
-  {'status','distance_plan','kpi_rows'}；不可达点（含负损耗）按 map 口径容忍
-  跳过不抛（distance_plan.unreachable_count 如实计数），且不再静默——每点落
-  type='distance_step_skipped' 事件（reason 含可达域）；档下发遇
-  AttenuationError（计划/下发标定口径分歧，如 ctx['attenuator_cal'] 缩域）
-  同口径跳过该档不抛，落 type='distance_step_skipped' 事件（reason 含可达域，
-  B21 低#3）；每可达档落 type='distance_step' 事件（d_m/loss_db/attenuation/
-  judge_per_mean）+ KPI 行逐行追加 run_dir/kpi.csv（列映射 KPI_HEADER——
-  per/judge_per 列填 judge_per_mean，B21 中#2）；
+- 'distance'（距离演变，R13/R108）→ map_distance_to_loss 只产计划 → 逐可达档
+  set_channel_attenuation 下发衰减 + KPI 采集窗口（每档拉 judge_min_samples 个
+  样本经 normalize_kpi 归一；R109：ctx['fixed_atten_db'] 在场时请求值=档位值+
+  基线）→ 结果 {'status','distance_plan','kpi_rows','insufficient_count'}；
+  样本供给两型（R108①）：sim 无显式事件源→每档重开按需合成档事件（JSR 按
+  该档 loss_db 链路预算推导——PER 随距离演变，R108③）；显式 sim_events/真链路
+  →共享迭代器单开（不强行重开，耗尽即 insufficient 事件，R108④）。不足/跳档
+  三态（R108②）：计划级不可达（含负损耗）按 map 口径容忍跳过不抛
+  （distance_plan.unreachable_count 如实计数），且不再静默——每点落
+  type='distance_step_skipped' 事件（reason 含可达域）；下发级
+  AttenuationError（计划/下发标定口径分歧（如 ctx['attenuator_cal'] 缩域）或
+  基线叠加后请求超域）同口径跳过该档不抛，落 type='distance_step_insufficient'
+  事件（reason='attenuation_unreachable'，附可达域）；判据窗拉样源耗尽
+  （n_samples<judge_min_samples）落 type='distance_step_insufficient' 事件
+  （reason='source_exhausted'，n_samples 如实）——insufficient_count 计数入
+  结果对象与 streams_note，KPI/result/events 三处一致、完成不静默；每可达档落
+  type='distance_step' 事件（d_m/loss_db/attenuation/judge_per_mean）+ KPI 行
+  逐行追加 run_dir/kpi.csv（列映射 KPI_HEADER——per/judge_per 列填
+  judge_per_mean，B21 中#2）；
 - 'custom'（自定义梯度）→ run_power_ladder（failure_cb 判据接线同 gb 口径：
   每档拉 judge_min_samples 个样本→聚合 compute_per→check_failure；判据工厂/
   DUT 源打开复用 execute_gb42590_protocol 的私有助手，保证两路判据逐字一致）；
@@ -84,6 +92,9 @@ from src.set_channel_attenuation.set_channel_attenuation import (
     set_channel_attenuation,
 )
 from src.shared.append_event import append_event
+from src.simulate_link_degradation.simulate_link_degradation import (
+    simulate_link_degradation,
+)
 
 #: record_run_streams / run_baseline_check 随 gb 路径在
 #: execute_gb42590_protocol 内部生效；重导出供上游（run_demo 采集阶段/
@@ -110,8 +121,15 @@ _SCENARIO_TYPES = ("gb42590", "distance", "custom", "emc")
 #: emc 子类型在册清单（R68 快速通道：emc_flow 缺省 sweep 保持既有行为）。
 _EMC_FLOWS = ("conduction", "radiation", "sweep")
 
-#: kpi 行回填的 set_channel_attenuation 结果子集（溯源用：目标/实达/残差/下发态）。
-_ATTENUATION_KEYS = ("target_db", "achieved_db", "residual_db", "applied")
+#: kpi 行回填的 set_channel_attenuation 结果子集（溯源用：目标/实达/残差/下发态；
+#: R109 增 fixed_atten_db——基线叠加口径随档回溯，键在场才有）。
+_ATTENUATION_KEYS = (
+    "target_db",
+    "achieved_db",
+    "residual_db",
+    "applied",
+    "fixed_atten_db",
+)
 
 
 def _positive_int(value: object, name: str) -> int:
@@ -187,25 +205,64 @@ def append_distance_kpi_rows(run_dir: object, kpi_rows: list) -> int:
     return written
 
 
+def _distance_sim_step_events(
+    point: dict, point_index: int, l0_ref_db: float, events_per_step: int
+) -> list[dict]:
+    """R108③：距离可达档 → sim 每档重开的档事件清单（链路预算口径）。
+
+    每事件 {'type': 'distance_step', 'loss_db': 该档损耗, 'l0_db': 参考损耗,
+    'ts': point_index}——simulate_link_degradation 推导 JSR=loss_db−l0_db
+    （参考距离 d0 处 JSR=0dB 的受扰 onset 假设，标定【待实测】——R108 范围外
+    登记；距离项每 dB 路损直接进 JSR，PER 随距离演变）。事件数=events_per_step
+    （=ceil(judge_min_samples/samples_per_event)，容量恰供该档判据窗不冗余）。
+    """
+    return [
+        {
+            "type": "distance_step",
+            "loss_db": float(point["loss_db"]),
+            "l0_db": float(l0_ref_db),
+            "ts": float(point_index),
+        }
+    ] * events_per_step
+
+
 def _run_distance(ctx: dict, scenario: dict) -> dict:
     """距离演变编排：map_distance_to_loss 产计划→逐可达档下发衰减+KPI 窗口归一。
 
     档位下发归 set_channel_attenuation（domain/cal_table 取自 model_params——
     与 map 计划同源，保证计划/下发一致；两者缺省 None 时下发回落
-    ctx['attenuator_cal']，与 map 按标定计划略有差异属标定口径，事件如实记录）。
-    不可达点跳过（不下发不采样——set_channel_attenuation 对超域目标抛
-    AttenuationError，容忍语义在 map 层已消化；不再静默：每点落
-    type='distance_step_skipped' 事件，reason 携 map hint 与可达域）；DUT 样本源
-    复用 gb 口径的 _open_dut_source（sim→simulate_link_degradation；真链路→
-    drive_esp32_link/drive_nrf24_link），每档拉 judge_min_samples 个样本经
-    normalize_kpi 归一（源耗尽如实计 n_samples，不补不造）。
+    ctx['attenuator_cal']，与 map 按标定计划略有差异属标定口径，事件如实记录；
+    R109：ctx['fixed_atten_db'] 在场时请求值=档位值+基线——叠加后超域见下）。
+
+    样本供给两型（R108①，实现选择=**sim 每档重开**，docstring 如实登记）：
+    - sim 且无显式事件源（ctx['sim_events'] 缺，run_demo 对 distance 不灌缺省
+      池）→ 每可达档下发后重开一次 simulate_link_degradation：档事件按该档
+      loss_db 链路预算推导 JSR（R108③——PER 随距离变化，不再恒读缺省事件
+      电平全 0），事件数=ceil(judge_min_samples/samples_per_event) 恰供该档
+      判据窗（容量按需构造，不冗余不漂移——跳档不耗后续档事件，免除扁平
+      事件池在档间错位的缺陷）；仿真钟每档归零重走（样本级 timestamp_ms
+      仅入 KPI 归一，档时刻以 kpi_row 主机单调钟为准）；
+    - 显式 sim_events / 真链路（esp32/nrf24）→ 全计划共享一个迭代器单开
+      （真链路源不强行重开——R108④），源耗尽如实计 n_samples 并落
+      insufficient 事件（见下）。
+
+    不足/跳档三态（KPI/result/events 三处一致——R108②）：
+    - 计划级不可达（map 标记，含负损耗/超域）：type='distance_step_skipped'
+      事件（reason 携 map hint 与可达域），不下发不采样，整计划继续（既有
+      口径不变——100 米 skip 验收锚）；
+    - 下发级衰减不可达（AttenuationError：标定口径分歧缩域，或 R109 基线
+      叠加后请求超域）：type='distance_step_insufficient' 事件
+      reason='attenuation_unreachable'（附可达域），该档不采样，整计划继续；
+    - 源耗尽（判据窗拉样 StopIteration，n_samples<judge_min_samples）：
+      type='distance_step_insufficient' 事件 reason='source_exhausted'（附
+      n_samples 如实），KPI 行照落（n_samples 不足如实计），结果对象
+      insufficient_count 计数、streams_note 上注——完成不静默（状态仍
+      'completed'：计划走完即完成，不足经三处留痕显式可见）。
 
     落盘（B21 中#2）：每档一条 events.jsonl 事件——可达档 type='distance_step'
     （d_m/loss_db/attenuation/judge_per_mean），档 KPI 行同时逐行追加
     run_dir/kpi.csv（列映射见 _distance_kpi_cells）；结果对象由 run_demo 附入
-    result.json（就近补写口径）。标定反杀（B21 低#3）：下发口径与计划口径
-    分歧（ctx['attenuator_cal'] 缩域）致 AttenuationError 时跳过该档并落
-    type='distance_step_skipped' 事件（reason 含可达域）——不抛，整计划继续。
+    result.json（就近补写口径）。
     """
     distances = scenario.get("distances")
     model_params = scenario.get("model_params")
@@ -216,10 +273,39 @@ def _run_distance(ctx: dict, scenario: dict) -> dict:
         _two_level(scenario, ctx, "judge_min_samples", _DEFAULT_JUDGE_MIN_SAMPLES),
         "scenario/ctx['judge_min_samples']",
     )
-    dut_iter, source = _open_dut_source(ctx, scenario)
     run_dir = ctx.get("run_dir")
 
+    # ---- R108①：样本供给分型（sim 无显式事件源 → 每档重开；否则共享单开） ----
+    dut = ctx.get("dut")
+    sim_reopen = (
+        isinstance(dut, dict)
+        and dut.get("source") == "sim"
+        and ctx.get("sim_events") is None
+    )
+    if sim_reopen:
+        spe = dut.get("samples_per_event", 3)
+        if isinstance(spe, bool) or not isinstance(spe, int) or spe <= 0:
+            raise ScenarioError(
+                f"ctx['dut']['samples_per_event'] 须为正 int（每档重开容量折算），"
+                f"收到 {spe!r}"
+            )
+        events_per_step = max(1, -(-min_samples // spe))  # ceil：恰供判据窗
+        sim_model_params = dut.get("model_params")
+        # 链路预算参考损耗：model_params['l0_db']（map 已过形状校验的有限数值；
+        # 缺省 0=JSR 直接取 loss_db 数值的退化锚）
+        l0_raw = model_params.get("l0_db")
+        l0_ref = (
+            float(l0_raw)
+            if isinstance(l0_raw, (int, float)) and not isinstance(l0_raw, bool)
+            else 0.0
+        )
+        source = "sim"
+        dut_iter = None  # 每档重开，不持全局迭代器
+    else:
+        dut_iter, source = _open_dut_source(ctx, scenario)
+
     kpi_rows: list[dict] = []
+    insufficient_count = 0
     for point_index, point in enumerate(plan["points"]):
         if not point["reachable"]:
             # 计划级不可达（超衰减器可达域/负损耗）：不再静默——留痕
@@ -247,28 +333,42 @@ def _run_distance(ctx: dict, scenario: dict) -> dict:
                 ctx, float(point["loss_db"]), domain=domain, cal_table=cal_table
             )
         except AttenuationError as exc:
-            # 标定反杀（B21 低#3）：计划/下发标定口径分歧（如 ctx['attenuator_cal']
-            # 缩域）——该档跳过不采样，事件如实留痕（reason 含可达域），不抛。
-            skipped: dict = {
-                "type": "distance_step_skipped",
+            # R108②：下发级衰减不可达（B21 低#3 标定反杀 + R109 基线叠加后
+            # 请求超域）→ distance_step_insufficient(reason='attenuation_
+            # unreachable')——该档不采样不产 KPI 行，事件如实留痕（reason 含
+            # 可达域），不抛，整计划继续。
+            insufficient_count += 1
+            shorted: dict = {
+                "type": "distance_step_insufficient",
+                "reason": "attenuation_unreachable",
                 "step": len(kpi_rows),
                 "point_index": point_index,
                 "d_m": point["d_m"],
                 "loss_db": point["loss_db"],
-                "reason": (
-                    f"{exc}；该档按可达域 "
+                "detail": (
+                    f"{exc}；该档衰减不可达（含基线叠加后请求），按可达域 "
                     f"[{exc.reachable_min_db}, {exc.reachable_max_db}] dB 跳过"
                 ),
                 "reachable_min_db": exc.reachable_min_db,
                 "reachable_max_db": exc.reachable_max_db,
             }
             if run_dir is not None:
-                append_event(run_dir, skipped)
+                append_event(run_dir, shorted)
             continue
+        # ---- 判据窗拉样（两型供给：每档重开 / 共享迭代器） ----
+        if sim_reopen:
+            generator = simulate_link_degradation(
+                _distance_sim_step_events(point, point_index, l0_ref, events_per_step),
+                model_params=sim_model_params,
+                ctx=None,  # loss 档自相对口径：不消费 signal_power_db
+                samples_per_event=spe,
+            )
+        else:
+            generator = dut_iter
         pulled: list[dict] = []
         for _ in range(min_samples):
             try:
-                pulled.append(next(dut_iter))
+                pulled.append(next(generator))
             except StopIteration:
                 break
         rows = [normalize_kpi(sample, source) for sample in pulled]
@@ -304,7 +404,36 @@ def _run_distance(ctx: dict, scenario: dict) -> dict:
                 },
             )
             append_distance_kpi_rows(run_dir, [kpi_row])
-    return {"status": "completed", "distance_plan": plan, "kpi_rows": kpi_rows}
+        if len(pulled) < min_samples:
+            # R108②：源耗尽（真链路/显式 sim 事件源——每档重开型容量恰供
+            # 不至此）→ insufficient 事件（KPI 行已落，n_samples 如实），
+            # 结果计数与 streams_note 同步——完成不静默（纯计算模式无事件
+            # 落盘，计数仍入结果对象：三处一致不因 run_dir 缺席破缺）。
+            insufficient_count += 1
+            if run_dir is not None:
+                append_event(
+                    run_dir,
+                    {
+                        "type": "distance_step_insufficient",
+                        "reason": "source_exhausted",
+                        "step": kpi_row["step"],
+                        "point_index": point_index,
+                        "d_m": kpi_row["d_m"],
+                        "loss_db": kpi_row["loss_db"],
+                        "n_samples": len(pulled),
+                        "judge_min_samples": min_samples,
+                        "detail": (
+                            f"样本源耗尽：该档仅得 {len(pulled)}/{min_samples} 样本"
+                            "（n_samples 如实计，不补不造）"
+                        ),
+                    },
+                )
+    return {
+        "status": "completed",
+        "distance_plan": plan,
+        "kpi_rows": kpi_rows,
+        "insufficient_count": insufficient_count,
+    }
 
 
 def _run_custom(ctx: dict, scenario: dict) -> dict:
@@ -421,7 +550,9 @@ def _streams_note(scenario_type: str, result: dict) -> str:
         plan = result.get("distance_plan") or {}
         return (
             f"{note}；{len(result.get('kpi_rows', []))} 档执行、"
-            f"{plan.get('unreachable_count', 0)} 点不可达跳过"
+            f"{plan.get('unreachable_count', 0)} 点不可达跳过、"
+            f"{result.get('insufficient_count', 0)} 档样本不足"
+            "（insufficient 事件留痕，reason 区分源耗尽/衰减不可达）"
         )
     if scenario_type == "custom":
         return f"{note}；ladder reason={result.get('reason')}"
@@ -459,7 +590,8 @@ def execute_scenario(ctx: dict, scenario: dict | None = None) -> dict:
     输出:
         {'status': 'completed'|'failed'|'baseline_rejected'（gb 透传）,
         'result': 各编排结果原对象（gb 汇总 / distance {'status','distance_plan',
-        'kpi_rows'} / ladder 返回 / emc 扫频汇总）, 'streams_note': 三路采集
+        'kpi_rows','insufficient_count'} / ladder 返回 / emc 扫频汇总）,
+        'streams_note': 三路采集
         分工注记（含各路量化摘要）}。
 
     错误:

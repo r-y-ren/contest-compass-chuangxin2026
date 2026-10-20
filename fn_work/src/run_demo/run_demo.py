@@ -22,8 +22,11 @@ status='stopped'（exit_code=1 未完成口径）并在 events.jsonl 落 emergen
   'auto'/缺省才探测）——BackendError → exit 1 附降级建议；
 ③ resolve_clock_reference（永不抛）——clock_ref 口径贯通报告脚注与 result.json；
 ④ manage_run 全生命周期，execute 回调内：ctx['set_state']('running') →
-  execute_scenario（四类型分派：gb42590/distance/custom/emc——判据路 KPI 与
-  gb 基线窗由各编排自管；distance 档 KPI 行/事件自管落盘）→ record_run_streams
+  R109 固定衰减基线下发（scenario['atten_db'] 缺省 0；编排前一次——程控衰减器
+  形态物理下发，B210/sim 形态记账叠加进后续衰减请求，见 _apply_fixed_
+  attenuation_baseline）→ execute_scenario（四类型分派：gb42590/distance/
+  custom/emc——判据路 KPI 与 gb 基线窗由各编排自管；distance 档 KPI 行/事件
+  自管落盘，sim 无显式事件源时每档重开按需供给——R108）→ record_run_streams
   （监测/录制采集路——'record' 开关取场景键，缺省 False；其 'w' 重写 kpi.csv
   后 distance 档 KPI 行按结果对象重追加，B21 中#2）→ build_report；execute
   返回并入 ctx['result'] 并在收尾后就近补写 result.json 的 'scenario_result'
@@ -531,9 +534,16 @@ def _execute_stage(
     急停协作检查（B24 C1）：stop=共享停容器时——①运行启动（running 置位后）、
     采集阶段前、报告阶段前三个阶段边界检查 stop['flag']，置位即抛
     EmergencyStopRequested（沿 manage_run「先停发射再退出」收尾传播）；
-    ②sim 事件流包 _stop_checked_events（判据窗每档拉样必经——功率档间检查点）；
+    ②sim 事件流包 _stop_checked_events（判据窗每档拉样必经——功率档间检查点；
+    R108①：distance+sim 无显式事件源时不灌缺省池，该类型停检退化为阶段边界
+    口径——_run_distance 每档重开合成见其 docstring）；
     ③采集路 record_run_streams 的协作停凭据透传（streams_ctx['stop']=stop，
     其三路 drain 原生支持）。stop=None（CLI/无急停方）时一切保持既有语义。
+
+    R109 固定衰减基线：编排（execute_scenario）前调 _apply_fixed_attenuation_
+    baseline 一次（scenario['atten_db'] 缺省 0；程控衰减器形态物理下发，其余
+    形态记账叠加），基线写 ctx['fixed_atten_db'] 供 set_channel_attenuation
+    叠加进后续每次阶梯/距离衰减请求；>0 落 attenuation_baseline 事件。
     """
     run_dir = ctx["run_dir"]
     state["run_dir"] = run_dir
@@ -551,10 +561,28 @@ def _execute_stage(
     if not isinstance(dut, dict) or "source" not in dut:
         dut = {"source": "sim", "samples_per_event": _DEMO_SAMPLES_PER_EVENT}
     ctx["dut"] = dut
+    # R108① 分型旗：distance 类型（strip/lower 归一）——判据路 sim 事件池供给
+    # 分型与采集阶段空流兜底共用。
+    raw_type_for_events = scenario.get("scenario_type")
+    is_distance_type = (
+        isinstance(raw_type_for_events, str)
+        and raw_type_for_events.strip().lower() == "distance"
+    )
     if dut.get("source") == "sim":
         if ctx.get("sim_events") is None:
-            ctx["sim_events"] = _sim_events(scenario)
-        if stop is not None:
+            # R108①：distance+sim 且场景未显式给 sim_events → 不灌缺省事件池
+            # （_run_distance 每档重开按需合成档事件——JSR 链路预算口径 R108③，
+            # 容量=该档 judge_min_samples 恰供不冗余）；显式 sim_events 在场则
+            # 原样透传（显式有限源语义：耗尽即 insufficient 事件，R108②）。
+            # 其余类型保持既有缺省兜底（gb/custom 判据窗事件源）。
+            explicit_events = scenario.get("sim_events")
+            if is_distance_type and not (
+                isinstance(explicit_events, list) and explicit_events
+            ):
+                pass  # 留空：_run_distance 每档重开自供给（见上注）
+            else:
+                ctx["sim_events"] = _sim_events(scenario)
+        if stop is not None and ctx.get("sim_events") is not None:
             # 功率档间检查点：判据窗逐档拉样必经 sim 事件流——包装后逐事件查停旗
             ctx["sim_events"] = _stop_checked_events(ctx["sim_events"], stop)
     if "link_power_db" not in ctx:
@@ -565,6 +593,20 @@ def _execute_stage(
     # 取凭据（gb 协议 ③ 阶梯段装配消费）；既有三阶段边界检查不变；gb 基线窗
     # baseline_ctx['stop']=None 防线在协议侧，不受本键影响。
     ctx["stop"] = stop
+
+    # ---- R109 整轮固定衰减基线（业务编排前下发一次）----
+    # scenario['atten_db'] 缺省 0（无基线语义，零扰动）；>0 时程控衰减器形态
+    # 物理下发一次，B210/sim 形态记账叠加（详见 _apply_fixed_attenuation_baseline）。
+    # 基线值写 ctx['fixed_atten_db']（0 也写——事件列口径一致），后续阶梯/距离
+    # 每次衰减请求经 set_channel_attenuation 叠加（请求值=档位值+基线）。
+    # >0 才落 attenuation_baseline 事件（0 基线无下发动作，不产事件噪声）；
+    # 值域二道防线 ValueError 透传（第一道 schema 已在装载期 exit 2 把关）。
+    baseline_record = _apply_fixed_attenuation_baseline(
+        ctx.get("backend"), scenario.get("atten_db", 0.0)
+    )
+    ctx["fixed_atten_db"] = baseline_record["atten_db"]
+    if baseline_record["atten_db"] > 0.0:
+        append_event(run_dir, {"type": "attenuation_baseline", **baseline_record})
 
     # ---- 场景执行阶段（四类型分派；判据路 KPI/gb 基线窗由各编排自管） ----
     # 走查环 F2：gb 判据窗样本经 ctx['judge_kpi_sink'] 镜像（协议编排 failure_cb
@@ -580,6 +622,13 @@ def _execute_stage(
     run_out = execute_scenario(ctx, scenario)
     state["execute_result"] = run_out
     ctx["result"] = run_out  # B21 中#2：execute 返回并入 ctx['result']（result.json 口径）
+
+    # R108①：distance+sim 无显式事件源——判据窗已每档重开自供给；采集阶段
+    # record_run_streams 的 DUT 路以**空事件流**打开（生成器即刻耗尽，DUT 路
+    # drain 如实零样本——监测/录制两路不受影响，distance 档 KPI 行由下方
+    # 重追加承载；旧缺省池（jsr=−20 恒 per=0 的填充行）不再混入采集段）。
+    if is_distance_type and ctx.get("sim_events") is None:
+        ctx["sim_events"] = []
 
     # ---- 监测/录制采集路（'record' 开关场景键；不继承停检凭据/基线录制关） ----
     _raise_if_stopped(stop, "采集阶段边界（execute→streams）")
@@ -1250,8 +1299,48 @@ def run_demo(argv: list | None = None) -> int:
     return EXIT_OK if completed else EXIT_RUN_FAILED
 
 def _apply_fixed_attenuation_baseline(backend, atten_db):
-    """把整轮固定衰减作为基线写入运行上下文/传给下发层；不做档位规划。
+    """把整轮固定衰减作为基线下发一次并返回基线记录（R109；不做档位规划）。
 
     输入: backend+atten_db(0–50) / 输出: 基线记录 dict / 错误: 越界 ValueError。
+
+    分形态口径（与 set_channel_attenuation 鸭子四形态同源判据）：
+    - 程控衰减器形态（backend 有 set_attenuation）→ 物理下发一次
+      set_attenuation(atten_db)（整轮开始即带基线衰减的信道），记录
+      applied=True/applied_via='set_attenuation'；后续每次档位衰减请求仍会
+      全量覆盖该值（set_attenuation 语义=全量实达，含基线的叠加请求）；
+    - B210/sim/无后端形态 → 不独立驱动硬件：基线作为**记账叠加**进后续每次
+      阶梯/距离衰减请求（请求值=档位值+基线，经 ctx['fixed_atten_db'] 由
+      set_channel_attenuation 承载——tx_gain=基准−实达(含基线) 随叠加变化；
+      sim 无物理衰减但事件如实带 fixed_atten_db 列），记录 applied=False/
+      reason='overlay_only'；
+    - atten_db=0（含缺省）→ 记录 applied=False/reason='zero_baseline'——零基线
+      不触碰硬件，行为与无键完全一致（「缺省 0 不扰 sim 基线」验收）。
+
+    值域 0–50 dB（等号通过）本函数把关（ValueError）：schema 是第一道
+    （越界→校验错误 exit 2），此处第二道防线挡直调/未过 schema 的入参。
     """
-    raise NotImplementedError("unimplemented:fn:_apply_fixed_attenuation_baseline")
+    if (
+        isinstance(atten_db, bool)
+        or not isinstance(atten_db, (int, float))
+        or not math.isfinite(float(atten_db))
+    ):
+        raise ValueError(
+            f"atten_db 必须为 0–50 dB 的有限数值（bool/str/NaN/±inf 拒绝），"
+            f"收到 {atten_db!r}"
+        )
+    value = float(atten_db)
+    if not 0.0 <= value <= 50.0:
+        raise ValueError(
+            f"atten_db 超出固定衰减基线域 [0, 50] dB（等号通过），实际值 {value!r}"
+        )
+    record: dict = {"atten_db": value}
+    if value == 0.0:
+        record.update(applied=False, reason="zero_baseline")
+        return record
+    set_attenuation = getattr(backend, "set_attenuation", None) if backend is not None else None
+    if callable(set_attenuation):
+        set_attenuation(value)
+        record.update(applied=True, applied_via="set_attenuation")
+    else:
+        record.update(applied=False, reason="overlay_only")
+    return record

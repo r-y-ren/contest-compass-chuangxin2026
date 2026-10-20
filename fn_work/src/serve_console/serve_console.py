@@ -150,8 +150,10 @@ def _make_default_runner(scenario_dir: str, report_root: str, hub: dict, stop_fl
     - 全载荷（含非空 'style'）→ 原样交 run_scenario（未知键如实报校验失败）；
     - 薄载荷（缺 'style'）→ 须携 'name'：读 scenario_dir/<name>.yaml 经
       load_scenario 全口径装载（schema+红线+规范化，与 CLI 文件路线同纪律），
-      薄字段（power_dbm/judge_per_threshold 等在册键）作覆盖合并——'name' 与
-      schema 不在册的 UI 键（如 'atten_db'）不并入。
+      薄字段（power_dbm/atten_db/judge_per_threshold 等在册键）作覆盖合并——
+      'name' 与 schema 不在册的 UI 键不并入（R109：atten_db 已入册 _KNOWN_KEYS
+      随 _MERGEABLE_KEYS 同源放行——运行页衰减滑杆提交体经此并入；R109④：功率
+      滑杆未触碰时前端不带 power_dbm 键，合并后运行副本保留场景文件 power_dbm）。
     落位 run_scenario(out_root=report_root)：运行目录与 report.md 真实生成，
     /api/runs/{id} 的 result 即真实运行结果；台账不动（ledger=False，操控台
     不写清单——CLI --no-ledger 语义缺省化）。

@@ -19,7 +19,9 @@ import src.run_demo.execute_scenario as es_mod
 from src.run_demo.execute_scenario import ScenarioError, execute_scenario
 
 RESULT_KEYS = {"status", "result", "streams_note"}
-DISTANCE_RESULT_KEYS = {"status", "distance_plan", "kpi_rows"}
+#: R108②：distance 结果增 insufficient_count（样本不足/衰减不可达档计数——
+# KPI/result/events 三处一致的 result 落点，完成不静默）。
+DISTANCE_RESULT_KEYS = {"status", "distance_plan", "kpi_rows", "insufficient_count"}
 #: 缺省衰减可达域顶 50dB（粗 30 + 细 20）——60dB 档即不可达见证点。
 MODEL_PARAMS = {"d0_m": 1.0, "l0_db": 20.0, "n": 2.0, "x_sigma": 0.0}
 
@@ -230,6 +232,16 @@ def test_distance_sample_source_exhaustion_counted_honestly(tmp_path):
     out = execute_scenario(ctx, scenario)
     row = out["result"]["kpi_rows"][0]
     assert row["n_samples"] == 2  # 耗尽如实计，不补不造
+    # R108②：源耗尽不再静默——insufficient 事件（reason=source_exhausted）+
+    # result 计数 + streams_note 三处一致，状态仍 completed（完成不静默口径）
+    assert out["result"]["insufficient_count"] == 1
+    assert "样本不足" in out["streams_note"]
+    with open(tmp_path / "events.jsonl", encoding="utf-8") as handle:
+        events = [json.loads(line) for line in handle if line.strip()]
+    shorted = [e for e in events if e.get("type") == "distance_step_insufficient"]
+    assert len(shorted) == 1
+    assert shorted[0]["reason"] == "source_exhausted"
+    assert shorted[0]["n_samples"] == 2 and shorted[0]["judge_min_samples"] == 5
 
 
 # ---------- ②b B21 中#2/低#3：distance 落盘 + 标定反杀跳档 ----------
@@ -272,12 +284,15 @@ def test_b21_mid2_distance_step_events_and_kpi_csv_written(tmp_path):
 
 
 def test_b21_low3_attenuator_cal_shrunk_domain_skips_step_not_raises(tmp_path):
-    """低#3 回归：ctx['attenuator_cal'] 缩域致下发超域 → 跳档+skipped 事件，不抛。
+    """低#3 回归（R108② 语义改写）：ctx['attenuator_cal'] 缩域致下发超域 →
+    跳档+distance_step_insufficient(reason='attenuation_unreachable') 事件，不抛。
 
     计划按标称口径（model_params 无 cal_table）：d=20m→46.02dB 可达（≤50）；
     下发回落 ctx['attenuator_cal']（细档实际值钳 10dB → 可达域顶 40dB）→
-    46.02dB 超域 → AttenuationError 被 _run_distance 消化为跳档：事件
-    type='distance_step_skipped'（reason 含可达域），后续档继续执行。
+    46.02dB 超域 → AttenuationError 被 _run_distance 消化为跳档。B21 低#3 修复
+    时落 distance_step_skipped；R108② 把下发级衰减不可达重分类为
+    distance_step_insufficient（reason 区分 源耗尽/衰减不可达——该档零样本即
+    "样本不足"的一支），事件携带可达域结构化字段，后续档继续执行。
     """
     backend = FakeBackend()
     shrunk_cal = {float(step): float(min(step, 10)) for step in range(0, 21)}
@@ -290,16 +305,20 @@ def test_b21_low3_attenuator_cal_shrunk_domain_skips_step_not_raises(tmp_path):
     assert out["status"] == "completed"
     rows = out["result"]["kpi_rows"]
     assert [r["d_m"] for r in rows] == [1.0]  # 缩域档跳过不产 KPI 行
+    assert out["result"]["insufficient_count"] == 1  # R108②：result 计数在册
     assert backend.att_calls == [30.0]  # 20dB 档按缩域标定择粗档接入（|20-30| 最小残差）
 
     with open(tmp_path / "events.jsonl", encoding="utf-8") as handle:
         events = [json.loads(line) for line in handle if line.strip()]
-    skipped = [e for e in events if e.get("type") == "distance_step_skipped"]
-    assert len(skipped) == 1
-    assert skipped[0]["d_m"] == 20.0
-    assert "可达域" in skipped[0]["reason"]  # reason 含可达域
-    assert skipped[0]["reachable_max_db"] == pytest.approx(40.0)
+    shorted = [e for e in events if e.get("type") == "distance_step_insufficient"]
+    assert len(shorted) == 1
+    assert shorted[0]["reason"] == "attenuation_unreachable"  # R108②：reason 区分
+    assert shorted[0]["d_m"] == 20.0
+    assert "可达域" in shorted[0]["detail"]  # detail 含可达域（exc 消息承接）
+    assert shorted[0]["reachable_max_db"] == pytest.approx(40.0)
     assert [e["d_m"] for e in events if e.get("type") == "distance_step"] == [1.0]
+    # 旧 distance_step_skipped 只承载计划级不可达（map 标记）——本用例不再出现
+    assert [e for e in events if e.get("type") == "distance_step_skipped"] == []
 
 
 # ---------- ③ custom 分派：ladder 透传（dwell/参数）+ 判据接线同 gb 口径 ----------
@@ -664,3 +683,123 @@ def test_scenario_type_defaults_to_gb42590_when_missing():
     finally:
         es.execute_gb42590_protocol = es_execute
     assert called.get("r") is not None and out["status"] == "completed"
+
+
+# ---------- ⑦ R108：distance sim 每档重开（无显式事件源）+ 距离-JSR 耦合 ----------
+
+
+def test_r108_distance_sim_reopen_per_step_supply_and_monotonic_per(tmp_path):
+    """R108①③：sim 无显式事件源（ctx 不带 sim_events）→ 每档重开按需供给——
+    三档（1/3/7m，l0=30 同 demo_distance 口径）各 n_samples==judge_min_samples、
+    judge_per_mean 随 loss 单调爬升且不再全 0（JSR=loss−l0 链路预算：0/9.54/16.9dB
+    → judge 0.0/0.4/1.0 量化档）；样本级 jsr_db 逐档=loss−l0（链路预算注记）。"""
+    backend = FakeBackend()
+    ctx = {
+        "run_dir": str(tmp_path),
+        "backend": backend,
+        "scenario": None,
+        "dut": {"source": "sim", "samples_per_event": 2},
+        "sim_events": None,  # 不在 ctx 显式给（dict 带键 None=无源）→ 每档重开
+    }
+    del ctx["sim_events"]  # 键整个不在场（_run_distance 判据：ctx.get(...) is None）
+    scenario = distance_scenario(
+        [1.0, 3.0, 7.0],
+        judge_min_samples=4,
+        model_params={"d0_m": 1.0, "l0_db": 30.0, "n": 2.0, "x_sigma": 0.0},
+    )
+    out = execute_scenario(ctx, scenario)
+
+    assert out["status"] == "completed"
+    rows = out["result"]["kpi_rows"]
+    assert len(rows) == 3  # 三档全可达（loss 30/39.54/46.9 ≤ 50 域顶）
+    assert all(r["n_samples"] == 4 for r in rows)  # 每档恰供 judge_min_samples（R108①）
+    per_means = [r["judge_per_mean"] for r in rows]
+    assert per_means[0] < per_means[1] < per_means[2]  # 随 loss 单调爬升（R108③）
+    assert any(p > 0.0 for p in per_means)  # 不再全 0（验收原文）
+    assert per_means == pytest.approx([0.0, 0.4, 1.0])  # 量化档对拍（err=round(10·per)）
+    assert out["result"]["insufficient_count"] == 0  # 每档重开容量恰供，无不足
+    # 衰减逐档下发照旧（loss 即请求，无基线；39.54→40、46.9→47=30+17 残差最小）
+    assert backend.att_calls == pytest.approx([30.0, 40.0, 47.0])
+    # 每档重开的档事件经 simulate_link_degradation 落 jsr（loss−l0）与链路预算注记：
+    # 通过 judge 窗样本间接断言（per 均值已对拍）；再用最小重放核 jsr 数值本身——
+    # 直接构造一档事件走 simulate_link_degradation（同一推导路径 _derive_jsr）。
+    from src.simulate_link_degradation.simulate_link_degradation import (
+        simulate_link_degradation,
+    )
+
+    step_event = {"type": "distance_step", "loss_db": 39.542, "l0_db": 30.0, "ts": 1.0}
+    sample = next(simulate_link_degradation([step_event], samples_per_event=1))
+    assert sample["jsr_db"] == pytest.approx(9.542)  # loss−l0 链路预算（R108③）
+    assert sample["jsr_note"] == "link_budget_from_loss"
+
+
+def test_r108_distance_sim_reopen_100m_skip_unchanged(tmp_path):
+    """R108 验收锚：1/3/7+100m——100 米计划级 skip 不变（distance_step_skipped
+    事件 + unreachable_count，每档重开供给不扰计划级跳档口径）。"""
+    ctx = {
+        "run_dir": str(tmp_path),
+        "backend": FakeBackend(),
+        "scenario": None,
+        "dut": {"source": "sim", "samples_per_event": 2},
+    }
+    scenario = distance_scenario(
+        [1.0, 3.0, 7.0, 100.0],
+        judge_min_samples=4,
+        model_params={"d0_m": 1.0, "l0_db": 30.0, "n": 2.0, "x_sigma": 0.0},
+    )
+    out = execute_scenario(ctx, scenario)
+    plan = out["result"]["distance_plan"]
+    assert plan["unreachable_count"] == 1  # 100m→70dB 超域
+    assert len(out["result"]["kpi_rows"]) == 3  # 其余三档照常
+    with open(tmp_path / "events.jsonl", encoding="utf-8") as handle:
+        events = [json.loads(line) for line in handle if line.strip()]
+    skipped = [e for e in events if e.get("type") == "distance_step_skipped"]
+    assert len(skipped) == 1 and skipped[0]["d_m"] == 100.0
+    assert "可达域" in skipped[0]["reason"]
+
+
+def test_r108_distance_explicit_sim_events_still_shared_finite_source(tmp_path):
+    """R108①分型：显式 sim_events 在场（ctx 携带）→ 共享迭代器单开语义保持——
+    事件电平（jsr_db 直给）照旧消费，耗尽如实计 n_samples 并落 insufficient
+    （源耗尽分支的另一入口；与每档重开互不串台）。"""
+    backend = FakeBackend()
+    ctx = make_ctx(tmp_path, backend=backend, n_events=3, jsr=-20.0)  # 显式 3 事件
+    scenario = distance_scenario([1.0, 10.0], judge_min_samples=4)
+    out = execute_scenario(ctx, scenario)
+    rows = out["result"]["kpi_rows"]
+    assert [r["n_samples"] for r in rows] == [3, 0]  # 首档耗 3、次档 0（共享单开）
+    assert [r["judge_per_mean"] for r in rows] == [0.0, None]  # jsr=-20 无退化/空窗 None
+    assert out["result"]["insufficient_count"] == 2  # 两档均不足（3<4、0<4）
+
+
+def test_r109_distance_baseline_overlay_pushes_step_unreachable(tmp_path):
+    """R109×R108：固定衰减基线叠加后请求=loss+基线，超域档落
+    distance_step_insufficient(reason='attenuation_unreachable')，可达档
+    attenuation 记账带 fixed_atten_db 且 achieved=loss+基线（叠加口径如实）。"""
+    backend = FakeBackend()
+    ctx = make_ctx(tmp_path, backend=backend, n_events=6, fixed_atten_db=15.0)
+    # loss：1m→20（+15=35 可达）、10m→40（+15=55 超域顶 50 → 不可达）
+    scenario = distance_scenario([1.0, 10.0], judge_min_samples=3)
+    out = execute_scenario(ctx, scenario)
+
+    assert out["status"] == "completed"
+    rows = out["result"]["kpi_rows"]
+    assert [r["d_m"] for r in rows] == [1.0]  # 叠加后超域档不产 KPI 行
+    att = rows[0]["attenuation"]
+    assert att["achieved_db"] == pytest.approx(35.0)  # 实达=档位 20+基线 15（叠加口径）
+    assert att["residual_db"] == pytest.approx(0.0)
+    assert att["fixed_atten_db"] == pytest.approx(15.0)  # R109：基线列随档回溯
+    assert out["result"]["insufficient_count"] == 1
+    with open(tmp_path / "events.jsonl", encoding="utf-8") as handle:
+        events = [json.loads(line) for line in handle if line.strip()]
+    shorted = [e for e in events if e.get("type") == "distance_step_insufficient"]
+    assert len(shorted) == 1 and shorted[0]["reason"] == "attenuation_unreachable"
+    assert shorted[0]["d_m"] == 10.0
+    assert "基线" in shorted[0]["detail"]  # 超域消息注明含基线（叠加可回溯）
+    # attenuation 事件体：target_db=叠加后请求值 35（档位 20+基线 15，可回溯）
+    att_events = [e for e in events if e.get("type") == "attenuation"]
+    assert att_events[0]["target_db"] == pytest.approx(35.0)
+    assert att_events[0]["fixed_atten_db"] == pytest.approx(15.0)
+    # 可达档 distance_step 事件的 attenuation 子对象同样带基线列（0 也带口径的 >0 支）
+    steps = [e for e in events if e.get("type") == "distance_step"]
+    assert steps[0]["attenuation"]["fixed_atten_db"] == pytest.approx(15.0)

@@ -391,3 +391,45 @@ def test_non_dict_input_returns_single_error(bad_raw):
     errors = validate_scenario_schema(bad_raw)
     assert isinstance(errors, list)
     assert len(errors) == 1
+
+
+# ---- R109：顶层键 atten_db（固定衰减基线 0–50）——入库/域/数字 str 宽容 ----
+
+
+@pytest.mark.parametrize("value", [0.0, 50.0, 12.5, 30])
+def test_r109_atten_db_legal_values_pass(value):
+    """R109：合法 atten_db（0/50 等号通过/小数/int）通过校验（错误清单空）。"""
+    raw = _legal_scenario("tone")
+    raw["atten_db"] = value
+    assert validate_scenario_schema(raw) == []
+
+
+@pytest.mark.parametrize("value", [50.01, -1.0, 51, -0.5])
+def test_r109_atten_db_out_of_range_rejected(value):
+    """R109：越界（>50/<0）→ 一条含键名与值的 error（exit 2 路径的 schema 落点）。"""
+    raw = _legal_scenario("tone")
+    raw["atten_db"] = value
+    errors = validate_scenario_schema(raw)
+    assert len(errors) == 1
+    assert "atten_db" in errors[0] and "0–50" in errors[0]
+
+
+@pytest.mark.parametrize("bad", [True, "abc", None, float("nan"), float("inf")])
+def test_r109_atten_db_bad_shape_rejected(bad):
+    """R109：非数值形状（bool/非数字 str/NaN/inf）→ 数值形状 error（域检查跳过）。"""
+    raw = _legal_scenario("tone")
+    raw["atten_db"] = bad
+    errors = validate_scenario_schema(raw)
+    assert any("atten_db" in e for e in errors)
+
+
+def test_r109_atten_db_numeric_str_passes_and_normalizes():
+    """R109：数字 str（'30'，B17 中#4 PyYAML 口径）schema 宽容通过 + normalize
+    数值化 30.0（str 裂缝收敛，I4 同款先例）——场景文件路线贯通。"""
+    from src.load_scenario.normalize_scenario import normalize_scenario
+
+    raw = _legal_scenario("tone")
+    raw["atten_db"] = "30"
+    assert validate_scenario_schema(raw) == []
+    out = normalize_scenario(raw)
+    assert out["atten_db"] == 30.0 and isinstance(out["atten_db"], float)

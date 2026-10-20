@@ -364,7 +364,7 @@
 
 （R1：场景 YAML 加载与校验——字段完整性、取值域、频段白名单（经 guard_compliance）、功率上限；非法即退出码 2 并指错。）
 
-> 演进补注（2026-10-14，R75）：validate_scenario_schema 场景白名单键域实测 **63 键**（_KNOWN_KEYS——演进期净增 41 键入册放行不校验取值的口径：执行信封键与可选字段在册即放行，取值红线仍归 guard_compliance/下游）；键数以代码 _KNOWN_KEYS len 为动态锚（serve_console._MERGEABLE_KEYS 同源消费，audit_responsibility_alignment 对账校验——键数漂移即漏登）。〔快速通道·R95 2026-10-17：_KNOWN_KEYS 增顶层键 tx_gain_db（双白名单改造点①，域二十四）→ **64 键**；本行静态数随代码同步，对账针以 len(_KNOWN_KEYS)==64 为准〕
+> 演进补注（2026-10-14，R75）：validate_scenario_schema 场景白名单键域实测 **63 键**（_KNOWN_KEYS——演进期净增 41 键入册放行不校验取值的口径：执行信封键与可选字段在册即放行，取值红线仍归 guard_compliance/下游）；键数以代码 _KNOWN_KEYS len 为动态锚（serve_console._MERGEABLE_KEYS 同源消费，audit_responsibility_alignment 对账校验——键数漂移即漏登）。〔快速通道·R95 2026-10-17：_KNOWN_KEYS 增顶层键 tx_gain_db（双白名单改造点①，域二十四）→ **64 键**；本行静态数随代码同步，对账针以 len(_KNOWN_KEYS)==64 为准〕〔快速通道·R109 2026-10-20：_KNOWN_KEYS 增顶层键 atten_db（固定衰减基线 0–50 dB，域在本层校验）→ **65 键**；对账针以 len(_KNOWN_KEYS)==65 为准〕
 
 - **load_scenario** [L0|新增]
   - 职责：读取场景 YAML 文件并产出规范化场景对象：依次完成文件读取（YAML 解析失败→指错行）、validate_scenario_schema 字段校验、guard_compliance 红线校验（拒则退出码 2 语义异常）、normalize_scenario 规范化（默认值填充、单位统一）；是场景进入系统的唯一入口。
@@ -2121,6 +2121,8 @@
 
 （R108：①距离每档按需供给样本（sim 容量按可达档数×judge_min_samples，或每档重开）；②样本不足落 distance_step_insufficient（区分源耗尽/衰减不可达）；③sim JSR 按该档 loss/achieved 计算，使 PER 随距离变化；④真链路不强行重开，耗尽即显式事件。）
 
+〔实施注记 2026-10-20，B57：①实现取**每档重开**（docstring 登记）；③JSR 推导落 simulate_link_degradation._derive_jsr 第四级电平档 'loss_db'（JSR=loss_db−l0_db，事件由 _run_distance 每档合成，注记 link_budget_from_loss——onset 假设标定【待实测】范围外）；②下发级衰减不可达事件由 distance_step_skipped 改判 distance_step_insufficient(reason='attenuation_unreachable')，计划级不可达仍 skipped（100 米锚不变），distance 结果增 insufficient_count；run_demo 对 distance+sim 无显式 sim_events 不灌缺省事件池（采集阶段空流兜底）。〕
+
 - **execute_scenario** [L0|改造]
   - 职责：距离编排改为每档按需供给；不足显式事件；保持其它类型（gb/custom/emc）路径不变。
   - 签名意图：输入: 既有 ctx+scenario / 输出: 既有结果+新增 insufficient 事件 / 错误: 沿既有。
@@ -2143,6 +2145,8 @@
 ## 功能块 run_demo（改造承载：固定衰减基线）+ set_channel_attenuation + validate_scenario_schema ← R109
 
 （R109：`atten_db` 顶层键 0–50；run_demo 在业务编排前下发整轮固定衰减，作为基线叠加到阶梯/距离请求；事件增列 fixed_atten_db/baseline；运行页滑杆上限 50、功率仅触碰后提交、应用参数按钮删除。）
+
+〔实施注记 2026-10-20，B57：基线通道=ctx['fixed_atten_db']（"可选 baseline"经既有 ctx 请求携带——run_demo._apply_fixed_attenuation_baseline 编排前写入、缺省 0 也写，直调/测试不植键零扰动）：set_channel_attenuation 读键后请求值=档位值+基线再择档/下发/记账，fixed_atten_db 列随组合摊进事件与返回（键在场才有，B52 键集反断言不破）；程控衰减器形态编排前物理下发一次（>0 落 attenuation_baseline 事件），B210/sim 形态 reason='overlay_only' 记账叠加；schema _KNOWN_KEYS 64→65 键（R1 块对账针同步）。〕
 
 - **run_demo** [L0|改造]
   - 职责：解析 atten_db→编排前下发固定衰减→把基线传给阶梯/距离请求；未提供时行为不变。
