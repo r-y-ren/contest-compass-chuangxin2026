@@ -984,3 +984,22 @@ def test_delete_scenario_removes_both_suffixes(tmp_path):
         assert gone.status_code == 404
     assert not (sdir / "both.yaml").exists()
     assert not (sdir / "both.yml").exists()
+
+
+# ---- B59 门禁：状态端点须为同步 def（Starlette 线程池，探测不阻塞事件循环） ----
+
+
+@needs_fastapi
+def test_status_endpoints_run_in_threadpool_not_event_loop(tmp_path):
+    """R104 门禁 I1：/api/status/* 端点不得是 async（同步探测会阻塞事件循环）。"""
+    import inspect
+
+    app = create_console_app(_base_deps(tmp_path))
+    routes = {
+        getattr(route, "path", None): route
+        for route in app.routes
+        if getattr(route, "path", None)
+    }
+    for path in ("/api/status/backend", "/api/status/clock"):
+        endpoint = routes[path].endpoint
+        assert not inspect.iscoroutinefunction(endpoint), path

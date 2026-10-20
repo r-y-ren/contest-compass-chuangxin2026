@@ -1151,7 +1151,7 @@ def mount_console_extensions(app, deps: dict):
     # /api/status/*，与既有路由无冲突，无需路由序手术。
 
     @app.get("/api/status/backend")
-    async def status_backend() -> dict:
+    def status_backend() -> dict:  # 同步 def：Starlette 线程池执行，探测不阻塞事件循环
         # 延迟 import：与 R60-R74 块同口径（请求期才 import 服务模块）。
         try:
             from src.get_status_backend.get_status_backend import get_status_backend
@@ -1171,7 +1171,7 @@ def mount_console_extensions(app, deps: dict):
             }
 
     @app.get("/api/status/clock")
-    async def status_clock() -> dict:
+    def status_clock() -> dict:  # 同步 def：同上（读盘快，仍走线程池保一致）
         # 延迟 import：与 R60-R74 块同口径（请求期才 import 服务模块）。
         # 恒定读最近运行记录（backend=None）：不注入在途后端——resolve 的
         # set_clock_source 会重新驯服时钟，状态查询不得扰动在途运行；也不新开

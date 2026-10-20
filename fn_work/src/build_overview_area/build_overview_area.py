@@ -123,6 +123,9 @@ def _render_backend_block() -> str:
     }
     return resp.json();
   }).then(function (data) {
+    if (!data || typeof data.available !== 'boolean') {
+      throw new Error('响应形状不符（/api/status/backend 缺 available 布尔）');
+    }
     body.textContent = '';
     var available = data.available === true;
     var state = document.createElement('p');
@@ -178,6 +181,9 @@ def _render_clock_block() -> str:
     }
     return resp.json();
   }).then(function (data) {
+    if (!data || typeof data.available !== 'boolean') {
+      throw new Error('响应形状不符（/api/status/clock 缺 available 布尔）');
+    }
     body.textContent = '';
     var available = data.available === true;
     var state = document.createElement('p');
@@ -237,8 +243,17 @@ def _render_ledger_block() -> str:
     }
     return resp.json();
   }).then(function (data) {
+    if (!data || typeof data.done !== 'number' || typeof data.total !== 'number') {
+      throw new Error('响应形状不符（/api/ledger 缺 done/total 数字）');
+    }
     body.textContent = '';
     var available = data.available === true;
+    if (available && data.done === 0 && data.total === 0) {
+      var emptyNote = document.createElement('p');
+      emptyNote.className = 'ov-state muted';
+      emptyNote.textContent = '清单为空（0 条）——尚无登记项';
+      body.appendChild(emptyNote);
+    }
     var state = document.createElement('p');
     state.className = 'ov-state ' + (available ? 'ok' : 'warn');
     state.textContent = available
@@ -313,8 +328,11 @@ def _render_recent_runs_block() -> str:
     }
     return resp.json();
   }).then(function (data) {
+    if (!data || !Array.isArray(data.summaries)) {
+      throw new Error('响应形状不符（/api/runs/summaries 缺 summaries 列表）');
+    }
     body.textContent = '';
-    var rows = Array.isArray(data.summaries) ? data.summaries : [];
+    var rows = data.summaries;
     if (!rows.length) {
       var empty = document.createElement('p');
       empty.className = 'ov-state muted';
