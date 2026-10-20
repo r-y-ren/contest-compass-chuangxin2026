@@ -668,6 +668,7 @@
 - 验收：`pytest tests/train_classifier tests/index_dataset` 全绿；变异（改报错文案）即红；grep 无"query_dataset 取数"。
 - 范围外：改变缺省路径锚定行为（只钉现行为）。
 - 对应清单：无新条目。
+- 实施注记（2026-10-20，B63）：①零匹配用例改断言完整原文"样本不足拒训：查询匹配 0 条"（原仅断含 "0"；改文案即红）；②新增 `test_default_paths_are_cwd_relative_two_cwds`：monkeypatch 记录 `_load_entries` 实参、零 I/O，在仓库根与 fn_work 各调一次 `index_dataset('list')`——缺省串原样相对（`fn_work/dataset/...`），仓库根解析到 `<repo>/fn_work/dataset/*`、fn_work 内解析到 `<repo>/fn_work/fn_work/dataset/*`（双层坑钉住，行为不改）；③responsibility.md 训练入口措辞改 `index_dataset('query') 取数`；grep 旧措辞零命中。
 
 **R103 场景编辑器读取原场景与服务端双防线 [P0]**（2026-10-19 走查 C1）
 - 内容：①新增 `GET /api/scenarios/{name}` 返回原始 YAML 文本（`.yaml`/`.yml` 口径与列表一致）；②目标下拉选中即拉原文填入 YAML textarea 并切 YAML 模式；表单模式只用于新建，目标已选且 textarea 未加载原文时表单保存一律拒绝；③服务端 PUT 守卫：比较新旧场景 `bands` 数量与键集，新内容丢失频段或表单不表达的键（`components`/`tx_gain_db`/`judge_per_threshold`/执行信封键等）→ 400 并列出丢失键，除非显式 `allow_drop=true`；④表单不认识的字段必须原样保留。
@@ -707,6 +708,7 @@
 - 范围外：模型版本管理；多 report_root 隔离。
 - 对应清单：无新条目。
 - 实施注记（2026-10-20，B56，提交 086e6ab）：五消费点+shared 全量落地——AI 训练默认经 launch_classifier_training（操控台路径）注入 `resolve_models_dir` 落点；**train_classifier 直连 CLI 调用的自身缺省 `out_path`（cwd 相对 `fn_work/models`）不在 B56 改造点**（train_classifier 归 B63 承载，仓内无直连调用方；手册第 8 章「out_path 显式给」提示在 CLI 路径仍适用，R112 手册同步口径）；infer 回落实现为 run 自带 `run_dir/models` 优先→全局（与「旧 run 无自带模型时回退全局」一致）；eval/infer 页区 JS 缺省值与提示文案已随全局口径同步（空=服务端全局缺省）。
+- 已知边界（2026-10-20，B63 登记，B56 对抗 AT-2a）：`train_classifier` 的**显式 `out_path`** 为 CLI 操作者输入（无外部信任边界），可写任意进程可写路径（含 `..` 遍历）——本批不设围栏（拒绝 `..` 段会破坏合法相对路径用法，如 `../models/x.json`）；部署侧若需限制，应在调用方/容器权限层收敛。`out_path` 缺省仍为 cwd 相对 `fn_work/models`（R107 范围外，行为未改）。
 
 **R108 距离档样本供给与距离-JSR 耦合 [P1]**（2026-10-19 走查 I7）
 - 内容：①`_run_distance` 每档按需供给样本（sim 生成器容量按可达档数 × `judge_min_samples` 计算，或每档重开）；②样本不足落 `distance_step_insufficient`（reason 区分"源耗尽"与"衰减不可达"），KPI/result/events 三处一致；③sim 的 JSR 按该档 `loss_db`/`achieved_db` 计算（链路预算口径），使 PER 随距离变化；④真链路源不强行重开，耗尽即显式事件。
@@ -715,6 +717,7 @@
 - 范围外：绝对功率/链路预算标定（仍【待实测】）。
 - 对应清单：无新条目。
 - 实施注记（2026-10-20，B57）：①实现取**每档重开**（docstring 登记——容量=ceil(judge_min_samples/samples_per_event) 恰供该档判据窗，免除扁平事件池跳档漂移；run_demo 对 distance+sim 无显式 sim_events 不再灌缺省事件池，采集阶段 DUT 路以空流打开）；②下发级衰减不可达（B21 低#3 标定反杀+R109 基线叠加超域）事件由 distance_step_skipped **改判** distance_step_insufficient(reason='attenuation_unreachable')——计划级不可达（map 标记，100 米 skip）仍 distance_step_skipped 不变；结果对象增 insufficient_count、streams_note 上注"档样本不足"；③JSR=loss_db−l0_db（事件携 loss_db/l0_db 经 simulate_link_degradation 第四级电平档推导，注记 link_budget_from_loss）——参考距离 d0 处 JSR=0dB 的受扰 onset 假设（标定【待实测】范围外登记），demo_distance 1/3/7m 实测 judge_per_mean=0.0/0.4/1.0 单调爬升。
+- 实施注记（2026-10-20，B63/F1 遗留处置）：`set_channel_attenuation` 返回组合补 `target_db=float(request_db)`（此前仅事件体有 target_db，execute_scenario `_ATTENUATION_KEYS` 从返回取值恒 None——distance KPI 行/`distance_step` 事件 `attenuation.target_db` 恒 None）；run_power_ladder 记录 `**combo` 后显式覆盖 `target_db=rung['target_db']`，保持 power_step 名义档位 dBm 语义不变。断言：`test_channel_ladder_35db...`（返回 target_db=35）、`test_b21_mid2...`（KPI/事件 20/40）、`test_r109_distance_baseline...`（叠加后 35）。事件体键集不变（target_db 本就显式在事件体）。
 
 **R109 运行页固定衰减接线与功率触碰 [P1]**（2026-10-19 走查 I5；用户裁决接线固定衰减 0–50 叠加基线）
 - 内容：①schema 与合并白名单增顶层 `atten_db`（0–50 dB，越界 exit 2）；②`run_demo` 在业务编排前下发整轮固定衰减，作为**基线叠加**到阶梯/距离的每次衰减请求；③事件增列 `fixed_atten_db`/baseline 口径；④运行页衰减滑杆上限改 50，功率滑杆仅在用户真正拖动后提交（未触碰不覆盖场景文件）；"应用参数"按钮删除，滑杆值即下一次运行参数。
@@ -747,6 +750,8 @@
 - 边界：手册为用户演示主文档；本次直接改并留痕。
 - 范围外：手册结构调整；第 26 章（R101）。
 - 对应清单：无新条目。
+- 实施注记（2026-10-20，B63）：①第 8 章命令改为「只选含 `report.md` 且已生成正文（`## 运行概要`）的目录 + `max(..., key=os.path.getmtime)`」——同时跳过 `runs/models` 与收尾中的 3 行占位报告；实跑选中 `runs/20261020-195238/` → `{'n_numbers': 2048, 'n_traced': 2048, 'n_contextual': 0, 'mismatches': [], 'passed': True, 'status': 'ok'}`（现有报告，不占设备）。②第 2 章改双后端耗时（sim 2–7s、B210 77–78s）+2450MHz 真机谱可辨性限界（环境峰 -47.2 vs tone max/mean -56.53/-77.35）。③第 5 章命令改 `--backend sim` 并注明 auto 有 B210 时开真机。④第 26 章核对 R101 口径在位、未改。⑤杂项逐处：README 计数改「以 acceptance/tracker 为准（c8 3782；B63 4179）」；user-guide M1（原 1000 帧/ts 0–3 块序号）、M7（+67dB 标实验内、复测峰均比 57.6dB）；手册 M5 首轮 partial、M8 NRF 清缓冲、M9 rounds=2 仍可能回退、M10 register 动态取场景副本、M12 auto 决策行观察口径（B210 在位无降级行）。新增 `test_demo_manual_r112_r115_anchors_present` 防回潮。
+- 偏差（如实）：第 8 章命令在「mtime/过滤 report.md」基础上额外过滤未完成正文（3 行占位报告），否则最新占位报告会 `unverifiable`、无法满足验收 `passed=True`。
 
 **R113 裸模型回退 note [P1]**（2026-10-19 走查 M4）
 - 内容：`predict_style` 对无 `weights`/无 `class_mean_spectra` 的裸模型走规则路时补 `note`（与模板缺失同口径），不静默冒充模板路。
@@ -754,6 +759,7 @@
 - 边界：模型文件损坏/空。
 - 范围外：模型格式升级。
 - 对应清单：无新条目。
+- 实施注记（2026-10-20，B63）：裸模型（weights 缺/None/非 dict/空 dict）走规则路时 `features['note'] = '无模板数据（裸模型缺 weights/class_mean_spectra），回退规则路'`；带模板正常路无 note（`template_path=True`）；原「裸模型无 note」用例/文档同步改写。新增 empty-weights 边界用例与「带模板无 note」对照。
 
 **R114 端口重启提示 [P1]**（2026-10-19 走查 M6）
 - 内容：`serve_console` 端口探测对 TIME_WAIT 给明确提示（或 `SO_REUSEADDR` 探测），区分"刚释放"与"仍被占用"。
@@ -761,6 +767,7 @@
 - 边界：Linux；多实例。
 - 范围外：端口管理 UI。
 - 对应清单：无新条目。
+- 实施注记（2026-10-20，B63）：`_port_in_use` 改两探三态（返回 `(bool, 'free'|'time_wait'|'occupied')`）——先无 SO_REUSEADDR bind（成功=free），失败再以 SO_REUSEADDR 探（成功=仅 TIME_WAIT 残留、无活动监听；仍失败=occupied）。`serve_console`：TIME_WAIT→ConsoleError「端口 … 处于 TIME_WAIT（进程刚退出…）：等待数秒后重试，或换 config['port']」；occupied→原「端口已被占用」拒绝。测试用真实 socket：活动监听 `(True,'occupied')`；服务端主动关闭+释放后立即重试 `(False,'time_wait')` 且提示不误报占用；`free` 直测。Linux 专属用例 skip 非 Linux。
 
 **R115 RFF 拒跑文案分支 [P1]**（2026-10-19 走查 M11）
 - 内容：`demo_rff_pipeline` 区分"查询零匹配"与"有效样本 < min_samples"两种拒跑文案；手册同步为实际分支。
@@ -768,6 +775,7 @@
 - 边界：索引损坏。
 - 范围外：RFF 算法改动。
 - 对应清单：无新条目。
+- 实施注记（2026-10-20，B63）：`demo_rff_pipeline` 捕获上游 TrainError 后按来源冠标签（原文保留）：`查询匹配 0 条`→「查询零匹配拒跑：…」；`有效样本 … < min_samples`→「有效样本不足拒跑（min_samples 门槛）：…」；其余 TrainError 原样上抛。两分支单测互斥断言（零匹配分支不含 min_samples；样本不足分支不含「查询匹配 0 条」）；手册第 18 章同步两文案 + 跳段说明。
 
 ## 非功能约束
 
