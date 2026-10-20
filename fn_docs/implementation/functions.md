@@ -108,8 +108,8 @@
 | render_disclaimer_sections | B18 | wired 10-12 | 33 passed；基座+上下文+模拟段 | f4ac207 |
 | assemble_frequency_plots | B18 | wired 10-12 | 15 passed；≥5 位+缺额如实 | d92fac9 |
 | build_report | B18 | wired 10-12 | 17 passed；总装+缺项+PNG 复用 | e8b6f31 |
-| extract_report_numbers | B18/B54 | wired 10-20（R105：可见形态归一） | tests/verify_report_traceability/test_extract_report_numbers.py → 39 passed；单位家族+科学计数+NFKC/去 Cf/减号同形/千分位 | 5bafc64 |
-| verify_report_traceability | B18/B54 | wired 10-20（R105-B″：失效节整节重生成逐字比对） | tests/verify_report_traceability 150+build_report 68=218 passed；值篡改/行交换/删节/重复节/零宽伪装/代码块/HTML 块/行分隔符/伪造表/零宽数字/符号变体均 fail；存量 204 份：198 完整报告 pass+6 占位 unverifiable | 5bafc64 |
+| extract_report_numbers | B18/B54 | wired 10-20（R105：可见形态归一） | tests/verify_report_traceability/test_extract_report_numbers.py → 39 passed；单位家族+科学计数+NFKC/去 Cf/减号同形/千分位 | 8573910 |
+| verify_report_traceability | B18/B54 | wired 10-20（R105-B″：失效节整节重生成逐字比对） | tests/verify_report_traceability 150+build_report 68=218 passed；值篡改/行交换/删节/重复节/零宽伪装/代码块/HTML 块/行分隔符/伪造表/零宽数字/符号变体均 fail；存量 204 份：198 完整报告 pass+6 占位 unverifiable | 8573910 |
 | create_console_app | B19 | wired 10-12 | 25 实跑；五路由+WS+400 指错 | 5c55ef3 |
 | serve_console | B19 | wired 10-12 | 25 passed；dry_run+延迟 uvicorn | 24c66e8 |
 | build_scenario_cards | B19 | wired 10-12 | 12 passed；损坏跳过+error 卡 | 2e01e28 |
@@ -192,11 +192,11 @@
 | resolve_base_tx_gain | B51 | wired 10-17 | pytest tests/shared/test_resolve_base_tx_gain.py → 10 passed（缺省锚 60.0/钩子 70→70/80.5·0·-1·NaN·inf 全拒/边界 80 合法/sim·replay 零引用纯扫描/纯函数两次同值）；调用点=set_channel_attenuation.py+run_demo.py 双消费（B51 落） | be727a0 | 
 | _dispatch_backend | B51 | wired 10-17（改造承载 R95 映射——R97 记账语义 B52 承载） | pytest -k b210_gain_mapping → 10 passed（六档增益 30/40/45/50/55/60 逐档对拍+step0 粗档超射 achieved=30/residual=−5/事件一致 via=tx_gain/地板 70→下发 0·partial·achieved=60/sim 形态逐字节保留·unknown_gain 保留〔三证：B51 范围 open_sim_backend 零 diff+tests/open_sim_backend 42 绿+sim 实跑事件 unknown_gain 在位——原 md5 引用不可复现已撤回，批表勘误〕/M3 集成两路/基准 monkeypatch 55→下发 20+ValueError 透传）+attenuation 70+ladder 73 绿；M1/M2 收敛落 set_tx_gain·get_tx_gain（回读形状/有限性 6 新例）；语义替换致 4 旧用例随口径改写（批表申报行） | 22b84f2 |
 | validate_scenario_schema | B51 | wired 10-17（改造点 R95 顶层键 tx_gain_db） | tests/load_scenario → 135 passed（3 新：合法过含越界 95 与数字 str 宽容/非法形状 9 例拒/未知键+近形键仍拒）；_KNOWN_KEYS 63→64 键，audit 对账针同步（responsibility R1 块快速通道注记+audit 期望 64） | 338a10a |
-| run_demo | B51/B54 | wired 10-20（R105：溯源后置 result.json 落盘后+六键异常契约） | test_tx_gain_passthrough → 12 passed；tests/run_demo → 109 passed（新增时序行为级：verify 调用时 result.json 已含 scenario_result；异常路径六键）；sim 工厂消费 tx_gain_db 零扰动口径不变 | 5bafc64 |
-| _verify_traceability | B54 | wired 10-20 | tests/run_demo → 109 passed（后置时序回调断言/异常六键/绝不反杀）；调用点 _execute_pipeline | 5bafc64 |
+| run_demo | B51/B54 | wired 10-20（R105：溯源后置 result.json 落盘后+六键异常契约） | test_tx_gain_passthrough → 12 passed；tests/run_demo → 109 passed（新增时序行为级：verify 调用时 result.json 已含 scenario_result；异常路径六键）；sim 工厂消费 tx_gain_db 零扰动口径不变 | 8573910 |
+| _verify_traceability | B54 | wired 10-20 | tests/run_demo → 109 passed（后置时序回调断言/异常六键/绝不反杀）；调用点 _execute_pipeline | 8573910 |
 | _dispatch_backend | B52 | wired 10-17（改造承载 R97 记账如实化） | pytest -k attenuation_truthful → 4 passed（六档事件双列 tx_gain_db=60−achieved 逐档+coarse_semantics=gain_budget+applied_via='tx_gain' 入事件体（I1 承接）/地板 70→tx_gain_db=0·partial/sim 形态事件键集硬编码零变化反断言/形态① applied_via 对称入体）+attenuation 74 绿（4 处旧键集断言随 R97 语义改写——第六文件主会话追认，见批表申报） | 9321127 |
-| build_report | B52/B54 | wired 10-20（R105-B″：消费 shared 失效节渲染） | tests/build_report → 68 passed；失效节由 render_failure_section 单一实现产出；不再写 report_derived.json | 5bafc64 |
-| render_failure_section | B54 | wired 10-20 | tests/verify_report_traceability + tests/build_report → 218 passed（多/单/全 unknown/空四形）；build_report 与 verifier 两侧逐字一致；调用点 build_report._failure_md / verifier 重生成 | 5bafc64 |
+| build_report | B52/B54 | wired 10-20（R105-B″：消费 shared 失效节渲染） | tests/build_report → 68 passed；失效节由 render_failure_section 单一实现产出；不再写 report_derived.json | 8573910 |
+| render_failure_section | B54 | wired 10-20 | tests/verify_report_traceability + tests/build_report → 218 passed（多/单/全 unknown/空四形）；build_report 与 verifier 两侧逐字一致；调用点 build_report._failure_md / verifier 重生成 | 8573910 |
 | build_recording_facts | B55 | wired 10-19 | tests/shared/test_build_recording_facts.py → 36 passed；调用点 record_run_streams._recording_ctx | a21eab9 |
 | resolve_models_dir | B56 | stub 10-19 | scaffold 占位（pytest 收集 9 skipped）；桩 unimplemented:fn:resolve_models_dir | 05ae7f9 |
 | _apply_fixed_attenuation_baseline | B57 | stub 10-19 | scaffold 占位（pytest 收集 9 skipped）；桩 unimplemented:fn:_apply_fixed_attenuation_baseline | 05ae7f9 |
