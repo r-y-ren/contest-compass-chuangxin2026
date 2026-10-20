@@ -312,7 +312,9 @@ def _compute_coupling_db(off_points, on_points):
     """TX 关/开两相位逐频点差 ΔdB→coupling_db（按频点升序）。
 
     输入: 两相位谱 [{'freq_mhz','power_db'}]（频点集合须完全一致）。
-    输出: [{'freq_mhz': float, 'coupling_db': float}] 升序（coupling=on−off）。
+    输出: [{'freq_mhz': float, 'coupling_db': float}] 升序（coupling=off−on：
+    既有 calibrate_leakage 口径 measured+coupling 回到无自漏基线，自漏为正增益时
+    耦合为负 dB）。
     错误: 形状/数值非法、频点重复、两相位频点不齐、差值非有限 → ValueError。
     """
     off = _index_spectrum(off_points, "off_points")
@@ -327,7 +329,7 @@ def _compute_coupling_db(off_points, on_points):
         )
     rows = []
     for freq in sorted(off):
-        coupling = on[freq] - off[freq]
+        coupling = off[freq] - on[freq]
         if not math.isfinite(coupling):
             raise ValueError(f"频点 {freq} MHz 的 coupling_db 非有限: {coupling}")
         rows.append({"freq_mhz": float(freq), "coupling_db": float(coupling)})
@@ -359,11 +361,25 @@ def _write_leakage_table(points, out_path, meta=None):
         payload["meta"] = meta
     parent = os.path.dirname(os.path.abspath(path))
     os.makedirs(parent, exist_ok=True)
+    tmp_path = f"{path}.tmp.{os.getpid()}.{threading.get_ident()}"
     try:
-        with open(path, "w", encoding="utf-8") as handle:
+        with open(tmp_path, "w", encoding="utf-8") as handle:
             json.dump(payload, handle, ensure_ascii=False, indent=2)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp_path, path)
     except IsADirectoryError as exc:
+        try:
+            os.unlink(tmp_path)
+        except OSError:
+            pass
         raise ValueError(f"out_path 指向已存在目录，无法写出标定表: {path}") from exc
+    except BaseException:
+        try:
+            os.unlink(tmp_path)
+        except OSError:
+            pass
+        raise
     return path
 
 
@@ -412,7 +428,7 @@ def _open_b210_backend_for_band(band: tuple[float, float]):
     )
 
 
-def _start_tx_thread(backend, iq_blocks):
+def _start_tx_thread(backend, iq_blocks, stop_event=None):
     """起发射线程（B210 start_tx 同步发送整段，须后台跑）；返回 (thread, state)。"""
     state: dict = {"error": None, "started": threading.Event()}
 
@@ -428,8 +444,30 @@ def _start_tx_thread(backend, iq_blocks):
     )
     thread.start()
     if not state["started"].wait(timeout=_TX_JOIN_TIMEOUT_S):
-        raise BackendError("自漏标定发射线程未在 5s 内启动")
+        # 门禁 C2：启动等待失败/中断路径必须置停旗并 join，不能让 worker
+        # 继续消费无限 chirp（B210 stop_tx 不可依赖）。
+        if stop_event is not None:
+            stop_event.set()
+        thread.join(timeout=_TX_JOIN_TIMEOUT_S)
+        raise BackendError("自漏标定发射线程未在 5s 内启动（已置停旗并 join）")
     return thread, state
+
+
+def _rx_gain_db(backend):
+    """RX 增益实测条件：后端属性 → configure_report.applied.ch2_rx.gain_db → None。"""
+    value = _finite_or_none(getattr(backend, "rx_gain_db", None))
+    if value is not None:
+        return value
+    report = getattr(backend, "configure_report", None)
+    if isinstance(report, dict):
+        applied = report.get("applied")
+        if isinstance(applied, dict):
+            ch2 = applied.get("ch2_rx")
+            if isinstance(ch2, dict):
+                gain = _finite_or_none(ch2.get("gain_db"))
+                if gain is not None:
+                    return gain
+    return _finite_or_none(getattr(backend, "_leakage_rx_gain_db", None))
 
 
 def run_leakage_calibration(target_band, out_path, backend=None, dwell_s=1.0):
@@ -451,38 +489,56 @@ def run_leakage_calibration(target_band, out_path, backend=None, dwell_s=1.0):
         backend = opened
     try:
         sample_rate = _validate_backend_for_band(backend, band)
+        # 门禁 M3：fs*dwell 必须有限且在可表示范围（极端 dwell 不落到 ceil 溢出）。
+        samples_span = float(sample_rate) * float(dwell)
+        if not math.isfinite(samples_span) or samples_span > 2**53:
+            raise ValueError(
+                f"dwell_s 过大（fs*dwell={samples_span!r}）——无法安全采样"
+            )
         stop_tx = getattr(backend, "stop_tx")
         # ① TX 关基线：先确保发射停，再采一段 RX 谱
         stop_tx()
         off_points = _capture_leakage_phase(backend, "off", dwell)
 
-        # ② TX 开自漏：后台连续扫频，采 on 相位，随后先停发射再收线程
+        # ② TX 开自漏：后台连续扫频，采 on 相位，随后先停发射再收线程。
+        # 门禁 C1/C2：从起线程的第一行起就纳入 try/finally——start 后、
+        # capture 前的 KeyboardInterrupt 也不得留下发射态。
         stop_event = threading.Event()
-        try:
-            thread, tx_state = _start_tx_thread(
-                backend, _tx_blocks(backend, band, stop_event)
-            )
-        except BaseException:  # noqa: BLE001 - 起线程失败先停发射再透传
-            try:
-                stop_tx()
-            finally:
-                raise
+        thread = None
+        tx_state = None
         capture_error = None
         stop_error = None
+        on_points = []
         try:
-            time.sleep(_TX_SETTLE_S)
-            on_points = _capture_leakage_phase(backend, "on", dwell)
+            try:
+                thread, tx_state = _start_tx_thread(
+                    backend, _tx_blocks(backend, band, stop_event), stop_event
+                )
+            except BaseException as exc:  # noqa: BLE001 - 起线程失败先停发射再透传
+                capture_error = exc
+            if capture_error is None:
+                time.sleep(_TX_SETTLE_S)
+                on_points = _capture_leakage_phase(backend, "on", dwell)
         except BaseException as exc:  # noqa: BLE001 - 先停发射再原样重抛
             capture_error = exc
-            on_points = []
         finally:
             stop_event.set()
             try:
-                stop_tx()
+                # 最终收尾走安全停发射唯一出口（增益归零+事件；B210 stop_tx
+                # 本体不可依赖——门禁 C0/I-safe）。
+                from src.shared.stop_transmit_safely import stop_transmit_safely
+
+                stop_transmit_safely(
+                    backend,
+                    context={"origin": "run_leakage_calibration"},
+                )
             except BaseException as exc:  # noqa: BLE001 - 安全动作失败优先上报
                 stop_error = exc
-            thread.join(timeout=_TX_JOIN_TIMEOUT_S)
-            alive = thread.is_alive()
+            if thread is not None:
+                thread.join(timeout=_TX_JOIN_TIMEOUT_S)
+                alive = thread.is_alive()
+            else:
+                alive = False
         if stop_error is not None:
             raise stop_error
         if alive:
@@ -521,7 +577,7 @@ def run_leakage_calibration(target_band, out_path, backend=None, dwell_s=1.0):
             "tx_amplitude": _TX_AMPLITUDE,
             "backend_kind": kind,
             "tx_gain_db": _finite_or_none(getattr(backend, "tx_gain_db", None)),
-            "rx_gain_db": _finite_or_none(getattr(backend, "rx_gain_db", None)),
+            "rx_gain_db": _rx_gain_db(backend),
             "created_at": datetime.now(timezone.utc).isoformat(),
         }
         setup_note = getattr(backend, "_leakage_setup_note", None)

@@ -33,10 +33,12 @@ _POWER_STEP_KEYS = {
     "applied",
 }
 
-#: power_step 事件公共底盘（含 append_event 自然戳 ts/wallclock）。
-_POWER_STEP_BASE_KEYS = _POWER_STEP_KEYS | {"ts", "wallclock"}
+#: power_step 事件公共底盘（含 append_event 自然戳 ts/wallclock；B57 后
+#: run_demo 恒写 fixed_atten_db（0 也带）→ 生产形态公共底盘含该键）。
+_POWER_STEP_BASE_KEYS = _POWER_STEP_KEYS | {"ts", "wallclock", "fixed_atten_db"}
 
-#: R99 六形态精确键集（2026-10-20 实跑采集写死；计数 17/18/18/15/15/15）。
+#: R99 六形态精确键集（2026-10-20 实跑采集写死；B57 后生产形态计数
+#: 18/19/19/16/16/16——原 17/18/18/15/15/15 未含 fixed_atten_db）。
 #: 条件键锚定：applied_detail=增益地板、cal_unused=cal_table 0 命中、reason=无 backend。
 _POWER_STEP_KEYSETS = {
     "b210_normal": _POWER_STEP_BASE_KEYS
@@ -637,7 +639,12 @@ def _single_power_step(tmp_path, backend, params=None, **ctx_extra):
     run_dir = tmp_path / "run"
     run_dir.mkdir(parents=True)
     run_power_ladder(
-        {"backend": backend, "run_dir": str(run_dir), **ctx_extra},
+        {
+            "backend": backend,
+            "run_dir": str(run_dir),
+            "fixed_atten_db": 0.0,  # B57 生产形态（run_demo 恒写，0 也带）
+            **ctx_extra,
+        },
         params or {"start_db": -20.0, "stop_db": -20.0},
         dwell_s=0.0,
     )
@@ -647,14 +654,14 @@ def _single_power_step(tmp_path, backend, params=None, **ctx_extra):
 
 
 def test_power_ladder_r99_b210_keysets_normal_floor_cal_unused(tmp_path, monkeypatch):
-    """R99① B210 三形态精确键集：正常 17 / 地板 18（+applied_detail）/
-    cal_unused 18（+cal_unused）；条件键触发条件各自锚定。"""
+    """R99① B210 三形态精确键集：正常 18 / 地板 19（+applied_detail）/
+    cal_unused 19（+cal_unused）；条件键触发条件各自锚定。"""
     backend = Mock(spec=["set_tx_gain", "get_tx_gain"])
     backend.get_tx_gain.return_value = 60.0
 
     normal = _single_power_step(tmp_path / "normal", backend)
     assert set(normal) == _POWER_STEP_KEYSETS["b210_normal"]
-    assert len(normal) == 17
+    assert len(normal) == 18
     assert normal["applied"] is True and normal["applied_via"] == "tx_gain"
     assert normal["coarse_semantics"] == "gain_budget"
     assert "applied_detail" not in normal and "cal_unused" not in normal
@@ -665,7 +672,7 @@ def test_power_ladder_r99_b210_keysets_normal_floor_cal_unused(tmp_path, monkeyp
         tmp_path / "floor", backend, {"start_db": -46.0, "stop_db": -46.0}
     )
     assert set(floored) == _POWER_STEP_KEYSETS["b210_floor"]
-    assert len(floored) == 18
+    assert len(floored) == 19
     assert floored["applied"] == "partial"
     assert floored["applied_detail"] == "gain_floor"
     assert floored["tx_gain_db"] == 0.0
@@ -676,31 +683,31 @@ def test_power_ladder_r99_b210_keysets_normal_floor_cal_unused(tmp_path, monkeyp
         tmp_path / "cal_unused", backend, attenuator_cal={0.25: 0.2}
     )
     assert set(cal_unused) == _POWER_STEP_KEYSETS["b210_cal_unused"]
-    assert len(cal_unused) == 18
+    assert len(cal_unused) == 19
     assert cal_unused["cal_unused"] is True
     assert cal_unused["applied"] is True
     assert "applied_detail" not in cal_unused
 
 
 def test_power_ladder_r99_attenuator_sim_no_backend_keysets(tmp_path):
-    """R99② 余三形态精确键集：attenuator 15 / sim 15 / 无 backend 15（+reason）。"""
+    """R99② 余三形态精确键集：attenuator 16 / sim 16 / 无 backend 16（+reason）。"""
     attenuator = _single_power_step(
         tmp_path / "attenuator", Mock(spec=["set_attenuation"])
     )
     assert set(attenuator) == _POWER_STEP_KEYSETS["attenuator"]
-    assert len(attenuator) == 15
+    assert len(attenuator) == 16
     assert attenuator["applied"] is True
     assert attenuator["applied_via"] == "set_attenuation"
 
     sim = _single_power_step(tmp_path / "sim", Mock(spec=["set_tx_gain"]))
     assert set(sim) == _POWER_STEP_KEYSETS["sim"]
-    assert len(sim) == 15
+    assert len(sim) == 16
     assert sim["applied"] == "unknown_gain"
     assert sim["applied_via"] == "set_tx_gain"
 
     no_backend = _single_power_step(tmp_path / "no_backend", None)
     assert set(no_backend) == _POWER_STEP_KEYSETS["no_backend"]
-    assert len(no_backend) == 15
+    assert len(no_backend) == 16
     assert no_backend["applied"] is False
     assert no_backend["reason"] == "no_backend"
     assert "applied_via" not in no_backend

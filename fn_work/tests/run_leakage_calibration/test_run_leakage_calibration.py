@@ -89,7 +89,7 @@ def synthetic_backend(monkeypatch):
 
 
 def test_leakage_calibration_compute_coupling_sorts_and_diffs():
-    """① 逐频点 ΔdB=on−off，输出按频点升序（输入乱序也归正）。"""
+    """① 逐频点 ΔdB=off−on（既有扣除口径），输出按频点升序（输入乱序也归正）。"""
     off = [
         {"freq_mhz": 2400.03, "power_db": -50.0},
         {"freq_mhz": 2400.01, "power_db": -40.0},
@@ -102,7 +102,7 @@ def test_leakage_calibration_compute_coupling_sorts_and_diffs():
     ]
     rows = _compute_coupling_db(off, on)
     assert [row["freq_mhz"] for row in rows] == [2400.01, 2400.02, 2400.03]
-    assert [row["coupling_db"] for row in rows] == [30.0, 40.0, 30.0]
+    assert [row["coupling_db"] for row in rows] == [-30.0, -40.0, -30.0]
 
 
 def test_leakage_calibration_compute_coupling_rejects_misaligned_and_bad_input():
@@ -192,7 +192,7 @@ def test_leakage_calibration_end_to_end_synthetic_table(synthetic_backend, tmp_p
     assert all(2400.0 <= freq <= 2400.05 for freq in freqs)
     by_freq = {round(point["freq_mhz"], 6): point["coupling_db"] for point in payload["table"]}
     for freq in _TONE_FREQS_MHZ:
-        assert by_freq[freq] == pytest.approx(60.0, abs=1e-6)
+        assert by_freq[freq] == pytest.approx(-60.0, abs=1e-6)
     # calibrate_leakage 读表口径可回读（cross-format）
     assert [point["freq_mhz"] for point in _load_table(str(out))] == freqs
     # meta 实测条件在册
@@ -301,7 +301,83 @@ def test_leakage_calibration_sim_backend_end_to_end(tmp_path, monkeypatch):
     payload = json.loads(out.read_text(encoding="utf-8"))
     assert payload["meta"]["backend_kind"] == "sim"
     # 环回信号（幅度 0.2）远高于静默底噪：全部频点 coupling 为正（不虚报负耦合）
-    assert all(point["coupling_db"] > 0 for point in payload["table"])
+    assert all(point["coupling_db"] < 0 for point in payload["table"])
     assert [point["freq_mhz"] for point in payload["table"]] == sorted(
         point["freq_mhz"] for point in payload["table"]
     )
+
+
+# ---- B62 门禁：TX 安全窗/中断清理/RX 增益/锚定/原子写 ----
+
+
+def test_leakage_calibration_keyboard_interrupt_after_start_stops_tx(
+    tmp_path, synthetic_backend, monkeypatch
+):
+    """C1：起发射后、采集前收到 KI → 必须先停发射并 join，不得留 TX。"""
+
+    def _ki(_seconds):
+        raise KeyboardInterrupt()
+
+    monkeypatch.setattr(rlc.time, "sleep", _ki)
+    with pytest.raises(KeyboardInterrupt):
+        run_leakage_calibration(
+            (2400.0, 2400.05), tmp_path / "leak.json", synthetic_backend, 0.01
+        )
+    assert synthetic_backend.tx_on is False
+    assert synthetic_backend.stop_calls >= 2
+    assert not (tmp_path / "leak.json").exists()
+
+
+def test_leakage_calibration_start_failure_stops_tx(
+    tmp_path, synthetic_backend, monkeypatch
+):
+    """C2：起线程失败 → 安全停发射执行，不写表、不泄漏线程。"""
+
+    def _boom(*args, **kwargs):
+        synthetic_backend.tx_on = True  # 模拟 start_tx 已进入
+        raise rlc.BackendError("boom start")
+
+    monkeypatch.setattr(rlc, "_start_tx_thread", _boom)
+    with pytest.raises(rlc.BackendError, match="boom start"):
+        run_leakage_calibration(
+            (2400.0, 2400.05), tmp_path / "leak.json", synthetic_backend, 0.01
+        )
+    assert synthetic_backend.tx_on is False
+    assert not (tmp_path / "leak.json").exists()
+
+
+def test_leakage_calibration_rx_gain_from_configure_report(synthetic_backend):
+    synthetic_backend.rx_gain_db = None
+    synthetic_backend.configure_report = {
+        "applied": {"ch2_rx": {"gain_db": 30.0}}
+    }
+    assert rlc._rx_gain_db(synthetic_backend) == 30.0
+
+
+def test_leakage_table_write_is_atomic_on_failure(tmp_path, monkeypatch):
+    out = tmp_path / "leak.json"
+    out.write_text('{"old": true}', encoding="utf-8")
+
+    def _bad_dump(payload, handle, **kwargs):
+        handle.write('{"partial": ')
+        raise RuntimeError("disk full")
+
+    monkeypatch.setattr(rlc.json, "dump", _bad_dump)
+    with pytest.raises(RuntimeError, match="disk full"):
+        _write_leakage_table(
+            [{"freq_mhz": 2400.0, "coupling_db": -60.0}], out
+        )
+    assert json.loads(out.read_text(encoding="utf-8")) == {"old": True}
+    assert not list(tmp_path.glob("leak.json.tmp.*"))
+
+
+def test_calibration_paths_are_repo_root_anchored():
+    import os
+    from src.view_calibration_status import view_calibration_status as vcs
+
+    assert os.path.isabs(DEFAULT_LEAKAGE_PATH)
+    assert DEFAULT_LEAKAGE_PATH.endswith(
+        os.path.join("fn_work", "calibrations", "leakage.json")
+    )
+    assert os.path.isabs(vcs._CALIBRATION_DIR)
+    assert vcs._CALIBRATION_DIR.endswith(os.path.join("fn_work", "calibrations"))
