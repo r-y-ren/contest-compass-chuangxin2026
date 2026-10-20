@@ -2034,23 +2034,23 @@ print('WIRED_OK_仓内形态_conflicts7_prewarm3键无refused')" && echo 双口�
 
 ## B58 — R103 编辑器
 ### read_scenario
-- [ ] read_scenario · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
-- [ ] read_scenario · tested — 预告: 正负行为用例绿，预期 pytest passed
-- [ ] read_scenario · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
-- [ ] read_scenario · 清单进位 — 预告: functions.md 状态行改后读回
-- [ ] read_scenario · commit — 预告: fn(read_scenario): wired 含四文档变更
+- [x] read_scenario · implemented — 证据: bash -c cd fn_work && ! grep -q "unimplemented:fn:read_scenario" src/read_scenario/read_scenario.py && .venv/bin/python -m py_compile src/read_scenario/read_scenario.py && echo IMPL_OK → IMPL_OK (10-20)
+- [x] read_scenario · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/read_scenario -q → 19 passed in 0.03s (10-20)
+- [x] read_scenario · wired — 证据: grep -n return read_scenario fn_work/src/serve_console/create_console_app.py → 444:            return read_scenario(deps["scenario_dir"], n (10-20)
+- [x] read_scenario · 清单进位 — 证据: grep -n read_scenario | B58 | wired fn_docs/implementation/functions.md → 211:| read_scenario | B58 | wired 10-20（R103 新增：GET /api/sce (10-20)
+- [x] read_scenario · commit — 证据: git log -1 --oneline → 8c6a4c8 fn(B58): R103 场景编辑器原文载入+服务端双防线——GET 单场景原文+PUT 丢频段/丢键 (10-20)
 ### guard_scenario_update
-- [ ] guard_scenario_update · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
-- [ ] guard_scenario_update · tested — 预告: 正负行为用例绿，预期 pytest passed
-- [ ] guard_scenario_update · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
-- [ ] guard_scenario_update · 清单进位 — 预告: functions.md 状态行改后读回
-- [ ] guard_scenario_update · commit — 预告: fn(guard_scenario_update): wired 含四文档变更
+- [x] guard_scenario_update · implemented — 证据: bash -c cd fn_work && ! grep -q "unimplemented:fn:guard_scenario_update" src/guard_scenario_update/guard_scenario_update.py && .venv/bin/python -m py_compile src/guard_scenario_update/guard_scenario_update.py && echo IMPL_OK → IMPL_OK (10-20)
+- [x] guard_scenario_update · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/guard_scenario_update -q → 24 passed in 0.04s (10-20)
+- [x] guard_scenario_update · wired — 证据: grep -n verdict = guard_scenario_update fn_work/src/serve_console/create_console_app.py → 509:            verdict = guard_scenario_update(old_text, co (10-20)
+- [x] guard_scenario_update · 清单进位 — 证据: grep -n guard_scenario_update | B58 | wired fn_docs/implementation/functions.md → 212:| guard_scenario_update | B58 | wired 10-20（R103 新增：PUT  (10-20)
+- [x] guard_scenario_update · commit — 证据: git log -1 --oneline → 8c6a4c8 fn(B58): R103 场景编辑器原文载入+服务端双防线——GET 单场景原文+PUT 丢频段/丢键 (10-20)
 ### edit_scenario_ui
-- [ ] edit_scenario_ui · implemented — 预告: 桩替换为真值，预期 unimplemented 标记消失
-- [ ] edit_scenario_ui · tested — 预告: 正负行为用例绿，预期 pytest passed
-- [ ] edit_scenario_ui · wired — 预告: 调用点存在/顶层实跑，预期 grep 命中或有可观察输出
-- [ ] edit_scenario_ui · 清单进位 — 预告: functions.md 状态行改后读回
-- [ ] edit_scenario_ui · commit — 预告: fn(edit_scenario_ui): wired 含四文档变更
+- [x] edit_scenario_ui · implemented — 证据: bash -c cd fn_work && ! grep -q "unimplemented:fn:edit_scenario_ui" src/edit_scenario_ui/edit_scenario_ui.py && grep -q "_load_scenario_into_editor" src/edit_scenario_ui/edit_scenario_ui.py && .venv/bin/python -m py_compile src/edit_scenario_ui/edit_scenario_ui.py && echo IMPL_OK → IMPL_OK (10-20)
+- [x] edit_scenario_ui · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/edit_scenario_ui -q → 15 passed in 2.43s (10-20)
+- [x] edit_scenario_ui · wired — 证据: grep -n edit_scenario_ui(_index_cards fn_work/src/serve_console/serve_console.py → 370:            edit_scenario_ui(_index_cards(scenario_dir)) (10-20)
+- [x] edit_scenario_ui · 清单进位 — 证据: grep -n edit_scenario_ui | B58 | wired fn_docs/implementation/functions.md → 135:| edit_scenario_ui | B58 | wired 10-20（R103 改造：目标选中载原文+切 (10-20)
+- [x] edit_scenario_ui · commit — 证据: git log -1 --oneline → 8c6a4c8 fn(B58): R103 场景编辑器原文载入+服务端双防线——GET 单场景原文+PUT 丢频段/丢键 (10-20)
 
 ## B58 批间门
 - [ ] B58 · 评审三轴 — 预告: 规格/标准/档案同步（含 tracker 本批行核对）
