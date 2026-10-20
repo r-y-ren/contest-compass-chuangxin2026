@@ -715,7 +715,7 @@
 - 边界：B210 增益预算形态；sim 无物理衰减但事件如实；replay。
 - 范围外：真实程控衰减器（远期仪表）。
 - 对应清单：无新条目。
-- 实施注记（2026-10-20，B57）：①schema `_KNOWN_KEYS` 增顶层 atten_db（域 0–50 本层校验、越界 exit 2；normalize 数值化、_MERGEABLE_KEYS 同源放行——R1 块对账针 64→65 键同步）；②基线通道取 **ctx['fixed_atten_db']**（run_demo._apply_fixed_attenuation_baseline 编排前写入，缺省 0 也写——"0 也带"口径一致；直调/测试不植键零扰动，B52 attenuation_truthful 键集反断言因此不破）：set_channel_attenuation 读键把请求值=档位值+基线后再择档/下发/记账（achieved/residual/tx_gain 随叠加值变化=正确语义），事件与返回增列 fixed_atten_db（键在场才有）；程控衰减器形态编排前另物理下发一次（>0 落 attenuation_baseline 事件），B210/sim 形态记账叠加（reason='overlay_only'）；③④前端滑杆 max 60→50、功率 @input 置 powerTouched（未触碰提交体不带 power_dbm 键——薄载荷合并保留场景文件功率，服务端用例对拍）、应用参数按钮删除；提交体/事件列 Playwright 断言载体=chromium e2e（tests/render_console_pages/test_run_page_params_e2e.py，仓内 console_pages_e2e 先例形态）。
+- 实施注记（2026-10-20，B57）：①schema `_KNOWN_KEYS` 增顶层 atten_db（域 0–50 本层校验、越界 exit 2；normalize 数值化、_MERGEABLE_KEYS 同源放行——R1 块对账针 64→65 键同步）；②基线通道取 **ctx['fixed_atten_db']**（run_demo._apply_fixed_attenuation_baseline 编排前写入，缺省 0 也写——"0 也带"口径一致；直调/测试不植键零扰动，B52 attenuation_truthful 键集反断言因此不破）：set_channel_attenuation 读键把请求值=档位值+基线后再择档/下发/记账（achieved/residual/tx_gain 随叠加值变化=正确语义），事件与返回增列 fixed_atten_db（键在场才有）；程控衰减器形态编排前另物理下发一次（>0 落 attenuation_baseline 事件），B210/sim 形态记账叠加（reason='overlay_only'）；③④前端滑杆 max 60→50、功率 @input 置 powerTouched（未触碰提交体不带 power_dbm 键——薄载荷合并保留场景文件功率，服务端用例对拍）、应用参数按钮删除；提交体/事件列 Playwright 载体=chromium e2e（提交体三态；事件列断言由 pytest fixed_atten 族承载）（tests/render_console_pages/test_run_page_params_e2e.py，仓内 console_pages_e2e 先例形态）。
 
 **R110 运行页场景卡刷新 [P1]**（2026-10-19 走查 I4）
 - 内容：编辑器保存/删除成功后派发 `scenarios-updated` 前端事件；运行页监听并 `fetch('/api/scenarios')` 重设 `cards`，同步处理空态；保留 WS 连接与实时曲线状态，不整页 reload。

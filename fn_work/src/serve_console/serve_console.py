@@ -112,8 +112,9 @@ UVICORN_PIP_HINT = "pip install 'uvicorn[standard]'（见 requirements.txt）"
 
 #: 薄载荷可覆盖合并的键域：validate_scenario_schema 在册键（场景字段+执行信封）
 #: ∪ load_scenario 信封键（bands/shielded_box/dut_scope/declarations）——
-#: 'name'（名解析专用）与 UI 专用键（如 'atten_db'，schema 不在册）不并入，
+#: 'name'（名解析专用）与 UI 专用键（schema 不在册的展示键）不并入，
 #: 否则合并产物过不了 run_scenario 的未知键校验。
+#: （R109 后 'atten_db' 已入册 _KNOWN_KEYS 并同源进入本白名单——65 键。）
 _MERGEABLE_KEYS = frozenset(_SCENARIO_KNOWN_KEYS) | frozenset(_SCENARIO_ENVELOPE_KEYS)
 
 

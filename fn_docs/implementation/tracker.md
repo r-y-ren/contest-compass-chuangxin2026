@@ -2028,9 +2028,9 @@ print('WIRED_OK_仓内形态_conflicts7_prewarm3键无refused')" && echo 双口�
 - [x] validate_scenario_schema · commit — 证据: bash -c git log -1 --format=%s | grep -qF B57 && echo C_schema && git log --format=%h -1 → 4bc19ff (10-20)
 
 ## B57 批间门
-- [ ] B57 · 评审三轴 — 预告: 规格/标准/档案同步（含 tracker 本批行核对）
-- [ ] B57 · 对抗审查 — 预告: 对抗发现表，Critical 清零
-- [ ] B57 · 用户裁决 — 预告: 继续下一批 / 修订 / 裁决 blocked
+- [x] B57 · 评审三轴 — 证据: 三轴 0C/4I/2M——4I 全为函数表计数笔误（29→31/113→129/36→21）当批勘正；M-1 注记措辞/M-2 陈旧注释已改；R108/R109 验收逐条行为级证据（三档 0.0/0.4/1.0 真跑复现/exit 2/键集反断言零破/三态 e2e） (10-20)
+- [x] B57 · 对抗审查 — 证据: 对抗 0C/0I/1M PASS——六面攻击全防御（叠加恰一次/值域双防+薄载荷通道/急停登记内退化/JSR 四级无污染/前端三态真 chromium）；F1=distance target_db 恒 None 存量跨批转 B63 登记；--demo 判据不被基线顶死（exit 1 复现）；全量 4032/6 复核 (10-20)
+- [x] B57 · 用户裁决 — 证据: 用户 2026-10-20 指令「继续B57」；双审 0 Critical+勘正当批清零后按「自动进行下一批」口径关批转 B58（B58=编辑器多频段守卫，纯本地可自动） (10-20)
 
 ## B58 — R103 编辑器
 ### read_scenario
