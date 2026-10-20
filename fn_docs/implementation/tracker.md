@@ -2333,3 +2333,8 @@ print('WIRED_OK_仓内形态_conflicts7_prewarm3键无refused')" && echo 双口�
 - [x] B54-B″ · 评审三轴 — 证据: 三轮三轴 S-01/S-02 Critical 全修、S-03~S-12 处置；复跑 tests/verify_report_traceability 153 + tests/build_report 68 + tests/run_demo 109、全量 3955 passed/7 skipped；204 份存量 198 pass+6 占位 unverifiable (10-20)
 - [x] B54-B″ · 对抗审查 — 证据: 三轮对抗 C-01/C-1~C-4/N-01/N-02/N-08/C3-01~C3-05 全修；attacks3_nummarkup/htmlbound/struct/combined/focus 复跑全 red（N-05 单位不绑定/N-06 跨文件同值复用为登记限界；H17/H18 同行闭合容器按可见语义 pass）；嵌套容器/4 行表头加固后复跑仍 red；204 份零完整报告误报 (10-20)
 - [x] B54-B″ · 用户裁决 — 证据: 用户 2026-10-20 裁决「收敛关批，转 B56」——长尾异形篡改登记已知限界（同 N-05/N-06 先例）；四份四轮攻击脚本零 pass；定向 246 绿+全量回归绿后关批 (10-20)
+
+## B56 批间门
+- [x] B56 · 评审三轴 — 证据: 三轴 PASS 0C/0I/3M（验收逐条行为级证据+档案计数复现；定向 262/全量 3991 复跑一致） (10-20)
+- [x] B56 · 对抗审查 — 证据: 对抗 PASS 0C/0I/3M（5 cwd/symlink/阴影锚定、800 并发 mkdir、双 cwd 端到端 10 断言×2、真目录 md5 未污染）；AT-2a 显式 out_path 路径遍历=存量转 B63 登记；M-2/M-3 当批修（7b4160d） (10-20)
+- [x] B56 · 用户裁决 — 证据: 用户 2026-10-20 裁决「收敛关批，转 B56（推荐）」涵盖 B56 启动；双审 0 Critical 后按既有「自动进行下一批」口径关批转 B57（停等点：B57 涉及衰减/距离行为，如需现场确认请叫停） (10-20)
