@@ -176,35 +176,55 @@ def _tokens_in_text(text: str) -> "tuple[frozenset[str], frozenset[float]]":
     return frozenset(tokens), frozenset(values)
 
 
+def _numeric_form_normalize(text: str) -> str:
+    """纯数字形态归一（数据侧与报告侧对称的最小集）：减号同形 + 符号空格合并。
+
+    不剥 HTML/Markdown 记号、不去千分位（T-03）；仅对 `− 6.0`/`－6.0` 等
+    写法与报告侧抽取保持同一 token 形态（四轮收口普查发现的唯一假红：
+    数据写 `max - 6.0`、报告渲染 `max − 6.0 dB`）。
+    """
+    from src.verify_report_traceability.extract_report_numbers import (
+        _MINUS_TRANSLATION,
+        _SIGN_SPACE_RE,
+    )
+
+    return _SIGN_SPACE_RE.sub("-", text.translate(_MINUS_TRANSLATION))
+
+
 def _number_tokens(
     blob: str,
 ) -> "tuple[frozenset[str], frozenset[float]]":
-    """数据原文 → (数字 token 串, 有限数值) 集合（普通回查词界）。
+    """数据原文 → (数字 token 串, 有限数值) 集合（最小数字形态归一）。
 
-    纯 ASCII 且无标签/实体/「符号+空白」/千分位的 blob 直接整段扫描
-    （monitor.csv 百万行快路径）；否则逐行做可见形态归一（HTML 实体/标签/
-    NFKC/去 Cf/减号同形/千分位）后再扫描——与报告侧 extract_report_numbers
-    同源。签名扫描 ``[-−+]?数字[.数字][eE指数]``；前缀为数字/点/正负号或后缀
-    为数字/点/指数标记的命中丢弃（'5.0' 不命中 '-5.0'、'2.4' 不命中 '2.4e9'）。
+    数据文件由流水线以规范 repr 写出；扫描前仅做减号同形/符号空格合并
+    （与报告侧抽取对称），不剥 HTML/Markdown 记号、不去千分位（T-03）。
+    普通回查仍按数字词界：``[-−+]?数字[.数字][eE指数]``，前缀为数字/点/
+    正负号或后缀为数字/点/指数标记的命中丢弃。
     """
-    if (
-        blob.isascii()
-        and "<" not in blob
-        and "&" not in blob
-        and "- " not in blob
-    ):
-        return _tokens_in_text(blob)
-    tokens: set[str] = set()
-    values: set[float] = set()
-    for line in blob.split("\n"):
-        # 数据侧不做千分位去除（CSV 字段逗号不得合成不存在 token——I3-03）；
-        # 仅做实体/标签/NFKC/不可见符/减号归一等可见形态归一。
-        line_tokens, line_values = _tokens_in_text(
-            normalize_number_text(line, strip_grouping=False)
-        )
-        tokens |= line_tokens
-        values |= line_values
-    return frozenset(tokens), frozenset(values)
+    return _tokens_in_text(_numeric_form_normalize(blob))
+
+
+def _report_has_raw_html(lines: list[str]) -> bool:
+    """报告正文是否含原始 HTML 标记（代码围栏外）。
+
+    渲染语义跨查看器不一致（隐藏/折叠/原始文本），生成器 build_report 也从不
+    产出原始 HTML——一旦出现即判 unverifiable（不猜测可见性；终局 C4-4/T-01）。
+    """
+    fence = None
+    for raw in lines:
+        stripped = raw.strip()
+        if fence is not None:
+            marker = _fence_marker(raw)
+            if marker is not None and not marker[1].strip():
+                fence = None
+            continue
+        marker = _fence_marker(raw)
+        if marker is not None:
+            fence = marker[0][0]
+            continue
+        if re.search(r"<[A-Za-z/!]", raw):
+            return True
+    return False
 
 
 def _is_static_footnote_line(line: str) -> bool:
@@ -316,14 +336,30 @@ _NON_FINITE_TOKEN_RE = re.compile(
 
 #: 失效节伪装标题/节外表结构的识别锚（R105 复审 C-1~C-3 / N-03 / S-01）。
 _FAILURE_PHRASE = "失效电平对比"
-_FAILURE_LEVEL_MARKERS = ("失效电平", "失效電平")
+_FAILURE_LEVEL_MARKERS = (
+    "失效电平",
+    "失效電平",
+    "失効电平",
+    "失効電平",
+    "失効",
+)
 _FAILURE_COUNT_MARKERS = (
     "有效条目",
     "有效條目",
     "有効条目",
     "有効條目",
+    "有効件数",
+    "有效件数",
+    "有效条数",
+    "有効条数",
+    "有效條數",
+    "有効條數",
     "有效数",
     "有效數",
+    "条目数",
+    "條目數",
+    "件数",
+    "件數",
 )
 _CONCLUSION_MARKERS = (
     "失效电平",
@@ -354,6 +390,12 @@ _INLINE_RAW_HTML_RE = re.compile(
 #: 行内出现的任意 HTML 容器标签（`前置文本 <template>` 等）——同样隐藏后续内容。
 _INLINE_CONTAINER_RE = re.compile(
     rf"<(?P<tag>{_HTML_BLOCK_TAGS})\b", re.IGNORECASE
+)
+#: 按出现顺序匹配开/闭容器标签（属性值内的 '>' 由引号分支吃掉）。
+_TAG_TOKEN_RE = re.compile(
+    rf"<(?P<close>/)?(?P<tag>{_HTML_BLOCK_TAGS})\b"
+    rf"(?:[^>\"']|\"[^\"]*\"|'[^']*')*>",
+    re.IGNORECASE,
 )
 #: 任意独占一行的完整开放标签（CommonMark HTML block type 7：`<span hidden>` 等）——
 #: 其内容不是 Markdown 标题。
@@ -403,29 +445,25 @@ def _fence_marker(line: str):
     return marker, rest
 
 
-def _tag_balance(line: str, tag: str) -> int:
-    """一行内某容器标签的 开-闭 计数（不区分大小写）。"""
-    opens = len(
-        re.findall(rf"<{re.escape(tag)}\b", line, re.IGNORECASE)
-    )
-    closes = len(
-        re.findall(rf"</{re.escape(tag)}\s*>", line, re.IGNORECASE)
-    )
-    return opens - closes
+def _process_html_tags(stack: list[str], line: str) -> list[str]:
+    """按出现顺序处理一行内的开/闭容器标签（弹栈下限 0，闭合不抵消后置开标签）。
 
-
-def _start_html_stack(line: str, tag: str) -> "dict[str, int] | None":
-    """由起始行构造容器栈（支持同行多开/开闭/嵌套）；空栈=同行闭合→可见。"""
-    tags = {match.group("tag").lower() for match in _INLINE_CONTAINER_RE.finditer(line)}
-    tags.add(tag.lower())
-    stack: dict[str, int] = {}
-    for name in tags:
-        if name in _VOID_TAGS:
+    浏览器语义：前导多余 `</div>` 被忽略，其后的 `<div hidden>` 仍会打开容器；
+    净计数（opens-closes）会把两者抵消而误判可见（终局抽检 U1–U4）。
+    """
+    for match in _TAG_TOKEN_RE.finditer(line):
+        tag = match.group("tag").lower()
+        if tag in _VOID_TAGS:
             continue
-        depth = _tag_balance(line, name)
-        if depth > 0:
-            stack[name] = depth
-    return stack or None
+        token = match.group(0)
+        if match.group("close"):
+            for pos in range(len(stack) - 1, -1, -1):
+                if stack[pos] == tag:
+                    del stack[pos]
+                    break
+        elif not token.rstrip().endswith("/>"):
+            stack.append(tag)
+    return stack
 
 
 def _ignored_line_flags(lines: list[str]) -> list[bool]:
@@ -445,7 +483,7 @@ def _ignored_line_flags(lines: list[str]) -> list[bool]:
     flags = [False] * len(lines)
     fence: "tuple[str, int] | None" = None
     in_comment = False
-    html_stack: "dict[str, int] | None" = None
+    html_stack: "list[str] | None" = None
     for idx, raw in enumerate(lines):
         stripped = raw.strip()
         html_line = stripped.lstrip(">").strip()
@@ -468,17 +506,7 @@ def _ignored_line_flags(lines: list[str]) -> list[bool]:
             continue
         if html_stack is not None:
             flags[idx] = True
-            for name in list(html_stack):
-                html_stack[name] += _tag_balance(stripped, name)
-                if html_stack[name] <= 0:
-                    del html_stack[name]
-            for match in _INLINE_CONTAINER_RE.finditer(stripped):
-                name = match.group("tag").lower()
-                if name in _VOID_TAGS or name in html_stack:
-                    continue
-                depth = _tag_balance(stripped, name)
-                if depth > 0:
-                    html_stack[name] = depth
+            html_stack = _process_html_tags(html_stack, stripped)
             if not html_stack:
                 html_stack = None
             continue
@@ -495,15 +523,15 @@ def _ignored_line_flags(lines: list[str]) -> list[bool]:
             continue
         raw_match = _RAW_HTML_RE.match(html_line)
         if raw_match is not None:
-            stack = _start_html_stack(stripped, raw_match.group(1))
-            if stack is not None:
+            stack = _process_html_tags([], stripped)
+            if stack:
                 flags[idx] = True
                 html_stack = stack
             continue
         inline_raw = _INLINE_RAW_HTML_RE.search(html_line)
         if inline_raw is not None:
-            stack = _start_html_stack(stripped, inline_raw.group(1))
-            if stack is not None:
+            stack = _process_html_tags([], stripped)
+            if stack:
                 flags[idx] = True
                 html_stack = stack
             continue
@@ -512,8 +540,8 @@ def _ignored_line_flags(lines: list[str]) -> list[bool]:
             tag = inline_container.group("tag").lower()
             if tag in _VOID_TAGS or html_line.endswith("/>"):
                 continue
-            stack = _start_html_stack(stripped, tag)
-            if stack is not None:
+            stack = _process_html_tags([], stripped)
+            if stack:
                 flags[idx] = True
                 html_stack = stack
             continue
@@ -527,8 +555,8 @@ def _ignored_line_flags(lines: list[str]) -> list[bool]:
             )
             if tag in _VOID_TAGS or html_line.endswith("/>"):
                 continue
-            stack = _start_html_stack(stripped, tag)
-            if stack is not None:
+            stack = _process_html_tags([], stripped)
+            if stack:
                 flags[idx] = True
                 html_stack = stack
             continue
@@ -567,8 +595,11 @@ def _failure_heading_lines(
             if (
                 "失效电平" in text
                 or "失效電平" in text
+                or "失効电平" in text
+                or "失効電平" in text
                 or "电平对比" in text
                 or "電平對比" in text
+                or "電平対比" in text
             ):
                 suspicious.append(idx)
             continue
@@ -579,11 +610,24 @@ def _failure_heading_lines(
         if len(text) <= 24 and (
             "失效电平" in text
             or "失效電平" in text
+            or "失効电平" in text
+            or "失効電平" in text
             or "电平对比" in text
             or "電平對比" in text
+            or "電平対比" in text
         ):
             suspicious.append(idx)
     return canonical, suspicious
+
+
+def _has_style_marker(text: str) -> bool:
+    """文本含表头「样式」（简繁）。"""
+    return "样式" in text or "樣式" in text
+
+
+def _has_median_marker(text: str) -> bool:
+    """文本含「中位数」（简繁）。"""
+    return "中位数" in text or "中位數" in text
 
 
 def _has_level_marker(text: str) -> bool:
@@ -623,6 +667,22 @@ def _failure_structure_anomalies(
             marker in text for marker in _CONCLUSION_MARKERS
         ):
             anomalies.append(idx)
+
+    # 全节外文本兜底：样式 + 中位数 + 条目数三家族同时出现（任意行距）——
+    # 覆盖同义表头与超长拆行（C4-5/I4-2/T-04）。
+    joined_all = "".join(text for _, text in outside)
+    if _has_style_marker(joined_all) and _has_median_marker(joined_all):
+        anchor = next(
+            (
+                idx
+                for idx, text in outside
+                if _has_style_marker(text)
+                or _has_median_marker(text)
+                or _has_count_marker(text)
+            ),
+            outside[0][0] if outside else 1,
+        )
+        anomalies.append(anchor)
 
     # 拆行表头：标记分处相邻 2–3 行（N-03c/S-01）——窗口拼接后同时命中
     # level/count 且至少一行带表格/引用前缀，即判结构异常。
@@ -794,6 +854,7 @@ def verify_report_traceability(report_path: str, run_dir: str) -> dict:
     # 只按 '\n' 切行：U+2028/U+2029/NEL 等不得充当校验行界（复审 C-4）。
     lines = report_md.split("\n")
 
+    html_present = _report_has_raw_html(lines)
     entries = extract_report_numbers(report_md)
     entries_by_line: dict[int, list[dict]] = {}
     for entry in entries:
@@ -822,7 +883,7 @@ def verify_report_traceability(report_path: str, run_dir: str) -> dict:
     n_traced = 0
     n_contextual = 0
     mismatches: list[dict] = []
-    unverifiable = events_corrupted
+    unverifiable = events_corrupted or html_present
 
     ignored = _ignored_line_flags(lines)
     canonical, suspicious = _failure_heading_lines(lines, ignored)
@@ -957,7 +1018,15 @@ def verify_report_traceability(report_path: str, run_dir: str) -> dict:
 
         # ②c 数字乘式（3*4 dB）不是可回查读数——fail-closed（防 Markdown 记号
         # 被剥离后合并成不存在的数字，M7）。
-        if re.search(r"\d\s*[*×]\s*\d", stripped_line):
+        visible_ops = normalize_visible_text(stripped_line, strip_markup=False)
+        if re.search(r"\d\s*(?:\\+[*×~]?|[*×~])\s*\d", visible_ops):
+            unverifiable = True
+            continue
+        # 下划线分组只接受「3 位组」形态（2_400.0）；9_9_9_3 之类标量分隔不可信。
+        if re.search(r"\d_\d", visible_ops) and not re.search(
+            r"\d_\d{3}(?:\.\d+|\s*(?:dBm|dBµV|dBuV|dB|MHz|GHz|Hz)|$)",
+            visible_ops,
+        ):
             unverifiable = True
             continue
 

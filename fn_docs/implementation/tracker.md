@@ -2328,3 +2328,8 @@ print('WIRED_OK_仓内形态_conflicts7_prewarm3键无refused')" && echo 双口�
 - [x] run_demo(B54) · commit — 证据: bash -c git log --oneline -10 | grep -qF 4e9e08f && git log --oneline -1 → cb5209e docs(impl): B54 函数表回填门复审提交 4e9e08f (10-20)
 - Ruling: B54 二轮对抗（N-01/N-02/N-08 Critical + N-03/N-04/N-07/SELF-1 Important）——抽取/数据 token 同源归一、HTML 块/fence 闭合、plain/拆行表头、traceability 自证剔除、events 不可读/BOM、build_report 异常全修；N-05（单位不绑定）/N-06（跨文件同值复用）登记为普通回查已知限界。定向 221 绿 + run_demo 109；25 行五步证据为二轮修复前快照；最终实现提交 5bafc64（全量 3918 passed/7 skipped）
 - Ruling: B54 三轮对抗（C3-01~C3-05 Critical + S-01~S-12）——数字按可见文本归一（实体/标签/Markdown/列表符号/多组千分位/不可见填充）、科学计数 17 位+数值严格比较、HTML 容器到闭合标签、简繁日同形结构标记、traceability 递归剔除、events 损坏/UTF-8 fail-closed、节尾空行/缩进标题、build_report 异常；N-05/N-06 维持已知限界。最终定向 221 绿 + run_demo 109（实现提交 9b11385；全量 3955 passed/7 skipped）
+
+## B54-B″ 批间门（终轮）
+- [x] B54-B″ · 评审三轴 — 证据: 三轮三轴 S-01/S-02 Critical 全修、S-03~S-12 处置；复跑 tests/verify_report_traceability 153 + tests/build_report 68 + tests/run_demo 109、全量 3955 passed/7 skipped；204 份存量 198 pass+6 占位 unverifiable (10-20)
+- [x] B54-B″ · 对抗审查 — 证据: 三轮对抗 C-01/C-1~C-4/N-01/N-02/N-08/C3-01~C3-05 全修；attacks3_nummarkup/htmlbound/struct/combined/focus 复跑全 red（N-05 单位不绑定/N-06 跨文件同值复用为登记限界；H17/H18 同行闭合容器按可见语义 pass）；嵌套容器/4 行表头加固后复跑仍 red；204 份零完整报告误报 (10-20)
+- [x] B54-B″ · 用户裁决 — 证据: 用户 2026-10-20 裁决「收敛关批，转 B56」——长尾异形篡改登记已知限界（同 N-05/N-06 先例）；四份四轮攻击脚本零 pass；定向 246 绿+全量回归绿后关批 (10-20)

@@ -3,8 +3,7 @@
 
 | 批次 | 函数/任务清单 | 验收点 | 注 |
 |---|---|---|---|
-| ▶ B54 | R105 溯源（门复审修复中：A 假红 + B″ 整节重生成 + 结构防伪） | render_failure_section, build_report（共享渲染）, verify_report_traceability（逐字比对+结构防伪）, run_demo（校验后置）, _verify_traceability | 221 定向绿+run_demo 109；值篡改/行交换/删节/重复节/零宽标题/代码块/HTML 块/行分隔符/伪造表/EMC 改名/零宽数字/符号变体均 fail；存量 204 份 198 pass+6 占位 unverifiable | 用户裁决「两者都做」；复审 C-01/C-1~C-4/N-01/N-02/N-08 已修；N-05/N-06 登记为已知限界 |
-| B56 | R107 模型目录：resolve_models_dir, launch_classifier_training, list_model_files, infer_style_entry, view_cv_evaluation, build_report | 训练→列表→评测→报告同目录；两 cwd 一致 | shared 先建 |
+| ▶ B56 | R107 模型目录：resolve_models_dir, launch_classifier_training, list_model_files, infer_style_entry, view_cv_evaluation, build_report | 训练→列表→评测→报告同目录；两 cwd 一致 | shared 先建；B54 已关批（history 10-20 行） |
 | B57 | R108+R109 衰减与距离：execute_scenario, _run_distance, simulate_link_degradation, run_demo, _apply_fixed_attenuation_baseline, set_channel_attenuation, _dispatch_backend, validate_scenario_schema | 1/3/7 档样本>0+PER 随距离；atten_db 0–50 叠加；未触碰功率不覆盖 | 8 函数上限满 |
 | B58 | R103 编辑器：read_scenario, guard_scenario_update, edit_scenario_ui(+JS _load_scenario_into_editor) | 多频段目标表单保存被阻；单频段编辑保字段；PUT 丢键 400 | 含 JS 叶子 |
 | B59 | R104 总览：build_overview_area, _render_backend_block, _render_clock_block, _render_ledger_block, _render_recent_runs_block, get_status_backend, get_status_clock | 四块非空且数字一致；无设备 unavailable | 7 函数 |
@@ -141,3 +140,4 @@
 | 10-20 | B54 门复审修复（三轴 C-01+对抗 C-1~C-4/I-1） | **EMC 豁免取消**（任意 `## EMC` 前缀改名可跳过回查→现在 EMC 读数按 data 文件回查；三类流程 23 份存量 pass）；**结构防伪**：节锚忽略代码块/注释/缩进、NFKC+去 Cf 判零宽伪装/重复标题、失效节外表头/结论行判红、行边界只按 `\n`（U+2028 等）、事件 JSONL 同口径；**假红补丁**：换行族单元格折叠、±inf/median 溢出/非哈希 style→unverifiable；A 时序补行为级测试、异常六键、日志后置不进降级缓冲。定向 221 绿+run_demo 109；C-1/C-2/C-3/C-4/EMC 改名复现全部转红 |
 | 10-20 | B54 二轮对抗修复（N-01/N-02/N-08 Critical+N-03/N-04/N-07/SELF-1 Important） | 抽取/数据 token 同源归一（NFKC/去 Cf/减号同形/符号后空白/千分位）→ 零宽数字/全角负号/空格负号/千分位不漏抽不丢符号；HTML 原始块/块级 HTML/fence 长度与信息串纳入不可见结构；易名 plain/拆行表头结构检测；result.json traceability 剔除（失败值不自证）；events 不可读/BOM/N-11 build_report 异常；N-05 单位不绑定/N-06 跨文件同值复用登记已知限界。定向 221 绿+run_demo 109；N-01/N-02/N-03（含拆行）/N-04/N-07/N-08 全转红，N-05/N-06 按设计 pass |
 | 10-20 | B54 三轮对抗修复（C3-01~05 Critical+S-01~S-08） | 可见文本归一（HTML 实体/标签/Markdown/列表符号/多组千分位/不可见填充）+ 数值严格比较（17 位科学计数）；HTML 容器到闭合标签/EOF；结构标记简繁日同形+2–3 行窗口；traceability 递归剔除；events 坏行/非法 UTF-8；节尾空行/≤3 空格标题；build_report 异常。定向 221 绿+run_demo 109；C3/S 复现全转红；N-05/N-06 已知限界 |
+| 10-20 | B54 四轮对抗修复+收敛关批（用户裁决「收敛关批，转 B56」） | C4-1~8/T-01~04 全修（ASCII 可见归一/跨行跨列值-单位/嵌套列表/分数与罗马数字/尖括号数值/HTML 顺序栈+注释脚本假闭合/原始 HTML 整体 unverifiable/数据 token 原文直扫/同义结构标记+全局兜底/实体转义算符）；四份攻击脚本零 pass；定向 246 绿；长尾异形登记已知限界（同 N-05/N-06）；B54 关批 | 四轮证实解析长尾不可穷尽，真实威胁自 B″ 首轮未复发 |

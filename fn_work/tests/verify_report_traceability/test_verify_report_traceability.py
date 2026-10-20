@@ -1181,6 +1181,52 @@ def test_verify_infinite_freq_unverifiable(tmp_path):
     assert result["passed"] is False
 
 
+@pytest.mark.parametrize(
+    "prefix",
+    [
+        "</div><div hidden>",
+        '</div><div style="display:none">',
+    ],
+)
+def test_verify_unbalanced_close_before_hidden_container_fails(tmp_path, prefix):
+    """U1/U2：前导多余闭合不得抵消其后的 hidden 开标签。"""
+    _write_run(tmp_path)
+    text = (
+        "# Run Report\n\n"
+        + prefix
+        + "\n\n"
+        + FAILURE_SECTION_TITLE
+        + "\n\n"
+        + "\n".join(_valid_body())
+        + "\n"
+    )
+    path = tmp_path / "report.md"
+    path.write_text(text, encoding="utf-8")
+
+    result = verify_report_traceability(str(path), str(tmp_path))
+
+    assert result["passed"] is False
+
+
+def test_verify_excess_closes_inside_container_not_cancel_reopen(tmp_path):
+    """U3/U4：容器内过量闭合后重新打开 hidden，仍须保持隐藏态。"""
+    _write_run(tmp_path)
+    text = (
+        "# Run Report\n\n<div><div>\n"
+        "</div></div></div><div hidden>\n\n"
+        + FAILURE_SECTION_TITLE
+        + "\n\n"
+        + "\n".join(_valid_body())
+        + "\n"
+    )
+    path = tmp_path / "report.md"
+    path.write_text(text, encoding="utf-8")
+
+    result = verify_report_traceability(str(path), str(tmp_path))
+
+    assert result["passed"] is False
+
+
 def test_verify_nested_html_container_not_closed_early(tmp_path):
     """同名嵌套容器只闭一层时外层仍隐藏后续内容 → 缺失节 fail。"""
     _write_run(tmp_path)
@@ -1468,6 +1514,201 @@ def test_verify_extra_trailing_blank_lines_fail(tmp_path):
     path.write_text(text, encoding="utf-8")
 
     result = verify_report_traceability(str(path), str(tmp_path))
+
+    assert result["passed"] is False
+
+
+# ------------------------------ 四轮复核（C4/T 系列） ------------------------------
+
+
+@pytest.mark.parametrize(
+    "markup",
+    [
+        "**2400.0** dB",
+        "2400.0 **dB**",
+        "*2400.0* dB",
+        "`2400.0` dB",
+        "[2400.0](http://x) dB",
+        "2400.0 (dB)",
+    ],
+)
+def test_verify_ascii_markdown_wrapped_value_checked(tmp_path, markup):
+    """C4-1/C4-2：纯 ASCII Markdown 包裹/括号单位仍须抽取并回查。"""
+    _write_run(tmp_path)
+    path = _write_report(
+        tmp_path, _valid_body(), extra_sections="## 其他\n\n> 伪造 " + markup
+    )
+
+    result = verify_report_traceability(path, str(tmp_path))
+
+    assert result["passed"] is False
+    assert any(item["value"] == 2400.0 for item in result["mismatches"])
+
+
+def test_verify_split_value_and_unit_lines_checked(tmp_path):
+    """C4-2：值与单位分处两行（可见相邻）仍须回查。"""
+    _write_run(tmp_path)
+    path = _write_report(
+        tmp_path,
+        _valid_body(),
+        extra_sections="## 其他\n\n> 伪造 2400.0\n> dB",
+    )
+
+    result = verify_report_traceability(path, str(tmp_path))
+
+    assert result["passed"] is False
+    assert any(item["value"] == 2400.0 for item in result["mismatches"])
+
+
+def test_verify_table_cell_unit_checked(tmp_path):
+    _write_run(tmp_path)
+    path = _write_report(
+        tmp_path,
+        _valid_body(),
+        extra_sections="## 其他\n\n| pulse | 2400.0 | dB |",
+    )
+
+    result = verify_report_traceability(path, str(tmp_path))
+
+    assert result["passed"] is False
+    assert any(item["value"] == 2400.0 for item in result["mismatches"])
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "<div hidden>\n<!-- </div> -->\n## 失效电平对比",
+        '<div hidden>\n<script>var x = "</div>";</script>\n## 失效电平对比',
+    ],
+)
+def test_verify_html_comment_or_script_fake_close_unverifiable(tmp_path, body):
+    """T-01：注释/脚本字符串里的 </div> 不得被当作真实闭合。"""
+    _write_run(tmp_path)
+    text = "# Run Report\n\n" + body + "\n\n" + "\n".join(_valid_body()) + "\n"
+    path = tmp_path / "report.md"
+    path.write_text(text, encoding="utf-8")
+
+    result = verify_report_traceability(str(path), str(tmp_path))
+
+    assert result["passed"] is False
+
+
+@pytest.mark.parametrize(
+    "markup",
+    ["9`9`9`3 dB", "9~~9~~9~~3 dB", "9_9_9_3 dB", "9\\9\\9\\3 dB", "9\\*9\\*9\\*3 dB"],
+)
+def test_verify_ascii_markdown_digits_not_bypass(tmp_path, markup):
+    """T-02：纯 ASCII 行也不得跳过可见文本归一（只抽末位即假绿）。"""
+    _write_run(tmp_path, extra_events=[{"type": "note", "v": 3.0}])
+    path = _write_report(
+        tmp_path, _valid_body(), extra_sections="## 其他\n\n> " + markup
+    )
+
+    result = verify_report_traceability(path, str(tmp_path))
+
+    assert result["passed"] is False
+    assert result["status"] == "unverifiable" or any(
+        item["value"] == 9993.0 for item in result["mismatches"]
+    )
+
+
+def test_verify_nested_list_bullet_positive(tmp_path):
+    """C4-6：嵌套列表 `- - 7.0 dB` 可见为正 7.0。"""
+    _write_run(tmp_path, extra_events=[{"type": "note", "v": 7.0}])
+    path = _write_report(
+        tmp_path, _valid_body(), extra_sections="## 其他\n\n- - 7.0 dB"
+    )
+
+    result = verify_report_traceability(path, str(tmp_path))
+
+    assert result["passed"] is True
+
+
+def test_verify_fraction_checked(tmp_path):
+    """C4-7：½ dB 按 0.5 回查（不得只取分母 2）。"""
+    _write_run(tmp_path)
+    path = _write_report(
+        tmp_path, _valid_body(), extra_sections="## 其他\n\n> 伪造 ½ dB"
+    )
+
+    result = verify_report_traceability(path, str(tmp_path))
+
+    assert result["passed"] is False
+    assert any(item["value"] == 0.5 for item in result["mismatches"])
+
+
+def test_verify_roman_numeral_checked(tmp_path):
+    _write_run(tmp_path, extra_events=[{"type": "note", "v": 12.0}])
+    path = _write_report(
+        tmp_path, _valid_body(), extra_sections="## 其他\n\n> 伪造 Ⅻ dB"
+    )
+
+    result = verify_report_traceability(path, str(tmp_path))
+
+    assert result["passed"] is True
+
+
+def test_verify_angle_bracket_value_checked(tmp_path):
+    """C4-8：可见尖括号数值 `<2400.0>` 不得被当标签删除。"""
+    _write_run(tmp_path)
+    path = _write_report(
+        tmp_path, _valid_body(), extra_sections="## 其他\n\n> 伪造 <2400.0> dB"
+    )
+
+    result = verify_report_traceability(path, str(tmp_path))
+
+    assert result["passed"] is False
+    assert any(item["value"] == 2400.0 for item in result["mismatches"])
+
+
+def test_verify_japanese_shinkei_table_outside_section_fails(tmp_path):
+    """T-04：失効/有効件数同形表头也纳入结构防伪。"""
+    _write_run(tmp_path, entries=[])
+    rows = [
+        "| 樣式 | 失効電平中位数 | 有効件数 | 最小 (dB) | 最大 (dB) |",
+        "| --- | --- | --- | --- | --- |",
+        "| pulse | -3.0 dB | 99 | -3.0 dB | -3.0 dB |",
+    ]
+    path = _write_report(
+        tmp_path,
+        [NO_FAILURE_NOTE],
+        extra_sections="## 他の\n\n" + "\n".join(rows),
+    )
+
+    result = verify_report_traceability(path, str(tmp_path))
+
+    assert result["passed"] is False
+    assert any("结构可疑" in item["context"] for item in result["mismatches"])
+
+
+def test_verify_table_header_synonyms_fails(tmp_path):
+    """C4-5：样式/电平中位数/条目数 同义表头 + 无单位单元格 → 结构异常。"""
+    _write_run(tmp_path, entries=[])
+    rows = [
+        "| 样式 | 电平中位数 (dB) | 条目数 |",
+        "| --- | --- | --- |",
+        "| pulse | 2400.0 | 1 |",
+    ]
+    path = _write_report(
+        tmp_path,
+        [NO_FAILURE_NOTE],
+        extra_sections="## 其他\n\n" + "\n".join(rows),
+    )
+
+    result = verify_report_traceability(path, str(tmp_path))
+
+    assert result["passed"] is False
+    assert any("结构可疑" in item["context"] for item in result["mismatches"])
+
+
+def test_verify_data_underscore_not_synthesized(tmp_path):
+    """T-03：数据侧不做分组归一（ASCII/非 ASCII 行为一致，不合成 1234.5）。"""
+    _write_run(tmp_path, extra_events=[{"type": "note", "v": "1_234.5"}])
+    path = _write_report(
+        tmp_path, _valid_body(), extra_sections="## 其他\n\n> 读数 1234.5 dB"
+    )
+
+    result = verify_report_traceability(path, str(tmp_path))
 
     assert result["passed"] is False
 
