@@ -184,6 +184,14 @@
 （域二十三=R91/R92/R93 识别准确率协同改造：改造集中在既有顶层 predict_style（R91 规则路门控感知+R92 模板路分流——新叶 _signal_features/_extract_gate_segments/_rule_decision/_template_classify）与 grouped_cv_evaluate（R93 对齐回调 make_predict_style_callbacks+口径标注）、view_cv_evaluation（R93 默认注入）；改造点均走快速通道，变更说明见各既有块引言+域二十三功能块；shared 新上提 spectral_template_match 见共享函数节）
 （域二十四=R95/R96/R97 真机发射功率→增益映射修复：open_b210_backend 增叶 get_tx_gain（R96 地基）；set_channel_attenuation 下发路径改造承载（R95 正增益映射+R97 记账如实化——详见文末域二十四功能块）；快速通道改造点 validate_scenario_schema（顶层键 tx_gain_db）/run_demo._backend_params（白名单+B210 基准注入）/build_report（未标定换算脚注）；shared 新增 resolve_base_tx_gain 见共享函数节）
 
+- create_console_app ← R116, R120（改进轮改造：openapi 500 修复/场景文件口径统一）
+- build_dataset_area ← R117（改造：错误原因上屏）
+- build_rff_pipeline_area + build_emc_area ← R118（改造：表单错误原因上屏）
+- serve_console ← R119（改造：端口探测三态）
+- run_power_ladder ← R121（测试面承载：attenuation 16 键钉住）
+- serve_run_artifacts ← R125（改造：重校验按钮 + 叶 _reverify_report）
+- execute_scenario + record_run_streams ← R127（改造：distance 录音交窗；叶 _run_distance/_recording_ctx）
+
 ## 需求覆盖矩阵（P1 在 R 号后标注；非功能约束不进矩阵，fn-close 终检对照 requirements 非功能节）
 
 | 需求 | 顶层函数 |
@@ -303,6 +311,18 @@
 | R113 | predict_style（改造承载：裸模型回退 note） |
 | R114 | serve_console（改造承载：端口重启提示） |
 | R115 | demo_rff_pipeline（改造承载：拒跑文案分支） |
+| R116 | create_console_app |
+| R117 | build_dataset_area |
+| R118 | build_rff_pipeline_area, build_emc_area |
+| R119 | serve_console（叶 _port_in_use） |
+| R120 | create_console_app |
+| R121 | run_power_ladder |
+| R122 | （落点待用户裁决——fn-doc-lint.py 在插件缓存，见域二十六块引言） |
+| R123 | （落点待用户裁决——fn-check.sh 在插件缓存，同上；镜像 WARN 亦可仓库侧标注收敛） |
+| R124 | （文档交付物：台账维护——无代码单元，同 R77 先例） |
+| R125 | serve_run_artifacts（叶 _reverify_report） |
+| R126 | （数据交付物：真模型训练动作——无代码单元；训练/识别经既有 launch_classifier_training/predict_style 测试面验收） |
+| R127 | execute_scenario, record_run_streams（叶 _run_distance, _recording_ctx） |
 
 ## 共享函数（shared/：多顶层共用；矩阵挂全部受益需求）
 
@@ -2297,3 +2317,125 @@
   - 调用方：CLI/AI 页
   - tested 策略：自有单测（两分支）
   - 核验命令：测试: pytest -k "rff"（R115 验收继承）
+
+## 功能块 create_console_app（改进轮改造承载） ← R116, R120
+
+（域二十六：①R116 修复 /api/openapi.json 500——FastAPI `_JSONResponse`/响应模型 ForwardRef 序列化炸，改路由注解/响应模型形态使 schema 端点可解析输出；②R120 场景文件列表与读取口径统一——列表过滤非法名（点号 stem）不出卡，`.yaml`/`.yml` 双后缀并存读/写/删一致。两改造点共用本函数承载，互不影响既有 CRUD 行为。）
+
+- **create_console_app** [L0|改造]
+  - 职责：装配 console ASGI app（既有七页/路由/异常处理器装配全保留）；新增：/openapi.json 返回 200 可解析 schema（修 ForwardRef 序列化）；场景列表扫描过滤非法名文件、场景读写删按统一名称口径处理（点号文件不出卡不被读写删、双后缀确定性一致）。
+  - 签名意图：输入: 既有 config deps / 输出: FastAPI app（路由形状不减） / 错误: schema 不可生成时如实 5xx 不反杀其他端点；非法名场景不进列表。
+  - 调用方：serve_console
+  - tested 策略：自有单测（openapi 200+可解析；点号文件不出卡；双后缀 GET/PUT/DELETE 一致）+ 既有 CRUD e2e 不回归
+  - 核验命令：测试: pytest tests/serve_console（继承 R116/R120 验收：curl/TestClient openapi→200；a.b.yaml 不出卡）
+
+## 功能块 build_dataset_area（改进轮改造） ← R117
+
+（域二十六：数据页日期过滤的服务端 400 已带字段级 detail.error，但前端只显示通用提示。本改造在页面 JS 透出 detail.error 原文。）
+
+- **build_dataset_area** [L0|改造]
+  - 职责：数据页区块资产（既有重建索引/过滤/卡片/回放行为全保留）；新增：日期过滤请求失败时把服务端 `detail.error` 原文显示到页面错误行（无 detail 时保留通用文案）。
+  - 签名意图：输入: 既有查询条件 / 输出: 区块 HTML+JS / 错误: 过滤错误=字段级原文上屏，页面不挂。
+  - 调用方：mount_console_extensions（数据页资产）
+  - tested 策略：Playwright（输 2026-10-19 → 显示"必须为 8 位数字日期"；合法值过滤正确）+ 既有数据页 e2e 不回归
+  - 核验命令：测试: pytest -k "browse_dataset or dataset"（继承 R117 验收）
+
+## 功能块 build_rff_pipeline_area + build_emc_area（改进轮改造） ← R118
+
+（域二十六：两表单提交失败时 run 状态停在 validation_failed、服务端原因不上屏。改造各自区块 JS 透出 detail.error 原文。）
+
+- **build_rff_pipeline_area** [L0|改造]
+  - 职责：RFF 演示区块资产（既有提交/进度/结果展示保留）；新增：提交失败时显示服务端 detail.error 原文。
+  - 签名意图：输入: 既有表单 / 输出: 区块 HTML+JS / 错误: 原文上屏。
+  - 调用方：mount_console_extensions（仪表页资产）
+  - tested 策略：Playwright 非法字段→原文上屏；合法路径不回归
+  - 核验命令：测试: pytest -k "demo_rff or rff"（继承 R118 验收）
+- **build_emc_area** [L0|改造]
+  - 职责：EMC 表单区块资产（既有三流程提交保留）；新增：提交失败时显示服务端 detail.error 原文。
+  - 签名意图：输入: 既有表单 / 输出: 区块 HTML+JS / 错误: 原文上屏。
+  - 调用方：mount_console_extensions（仪表页资产）
+  - tested 策略：Playwright 非法字段→原文上屏；合法路径不回归
+  - 核验命令：测试: pytest -k "demo_emc or emc_area"（继承 R118 验收）
+
+## 功能块 serve_console（改进轮改造承载） ← R119
+
+（域二十六：端口探测对"bind 未 listen+SO_REUSEADDR"误归 TIME_WAIT 并提示无效等待。改造 _port_in_use 三态语义。）
+
+- **serve_console** [L0|改造]
+  - 职责：操控台装配/启动（既有行为保留）；新增：端口探测三态提示各自可执行——free 放行、TIME_WAIT 提示等待/换端口、occupied（含半开带复用）提示被占用换端口。
+  - 签名意图：输入: 既有 config / 输出: 服务句柄或 ConsoleError / 错误: 三态各自可读提示。
+  - 调用方：serve_console CLI 入口
+  - tested 策略：真实 socket 三态用例 + 既有端口用例不回归
+  - 核验命令：测试: pytest tests/serve_console（继承 R119 验收）
+  - **_port_in_use** [L1|改造]
+    - 职责：探测端口占用三态（free/time_wait/occupied）；半开带 SO_REUSEADDR 归 occupied（不再误报 time_wait）。
+    - 签名意图：输入: host, port / 输出: (bool, 'free'|'time_wait'|'occupied') / 错误: 探测异常按占用处理（保守）。
+    - 调用方：serve_console
+    - tested 策略：上游覆盖: serve_console（真实 socket 三态）
+    - 核验命令：上游覆盖: serve_console
+
+## 功能块 run_power_ladder（改进轮测试面承载） ← R121
+
+（域二十六：ladder 下发的 attenuation 事件生产形态 16 键（B57 后含 fixed_atten_db）无精确断言——补六形态键集测试，**零代码改动**（同 R99 先例）。）
+
+- **run_power_ladder** [L0|改造·零代码]
+  - 职责：阶梯编排语义不变；测试面新增：六形态 attenuation 事件精确键集 set 断言+变异自证（删任一键/加杂键必红）+sim 形态反断言。
+  - 签名意图：输入: 不变 / 输出: 不变 / 错误: 不变。
+  - 调用方：不变。
+  - tested 策略：自有单测扩充（tests/run_power_ladder）
+  - 核验命令：测试: pytest -k "attenuation or power_step"（继承 R121 验收）
+
+## 功能块 fn-doc-lint / fn-check 收敛（落点待裁决） ← R122, R123
+
+（域二十六：R122 要求 linter 假阳 538 收敛、R123 要求镜像 WARN 364 归零。**探查事实（fn-divide 2026-10-21）**：fn-doc-lint.py 与 fn-check.sh 位于插件缓存（~/.zcode/.../fn-ladder/2.2.3/scripts/），**仓库内无副本**——修改插件本体=仓库外改动、不留本仓 git 痕、影响其他项目。三选项待用户门口裁决：A=改插件缓存本体（需用户授权+建议上游化）；B=仓库侧规避（台账改格式适配 linter——本末倒置不推荐）；C=范围改写为仓库侧"假阳分诊固化"（scripts/probes/probe_lint_triage.py 逐族证伪+终检引用，不动插件本体——推荐）。镜像 WARN 的产生条件为 tests/ 下无同名 stem 文件（fn-check.sh:43 find 逻辑）；仓库侧可选收敛=为源文件补同名标注文件或接受 WARN 并在 fn-check 输出注明。裁决前两 R 不进实现批。）
+
+## 功能块 serve_run_artifacts（改进轮改造承载） ← R125
+
+（域二十六：报告页徽标"重新校验"——F6 挂账兑现。按钮复调 verify_report_traceability，徽标可刷新。）
+
+- **serve_run_artifacts** [L0|改造]
+  - 职责：报告服务（既有 report/plots/files 端点与徽标注入保留）；新增：报告页"重新校验"按钮 + 重校验端点（只读复算，不写产物），徽标与 mismatches 列表按复算结果刷新。
+  - 签名意图：输入: run 路径 / 输出: HTML+徽标 payload / 错误: 复算异常如实上屏（生成时快照保留为默认展示）。
+  - 调用方：serve_run_artifacts 端点
+  - tested 策略：Playwright（手改报告→点按钮→徽标翻红点名行；未改→仍绿）
+  - 核验命令：测试: pytest tests/serve_run_artifacts（继承 R125 验收）
+  - **_reverify_report** [L1|新增]
+    - 职责：端点处理——读 run 目录调 verify_report_traceability，返回 {passed,n_traced,mismatches,status}（六键原样），只读。
+    - 签名意图：输入: run_dir / 输出: 溯源六键 dict / 错误: 目录缺失→404；校验异常→error 键如实。
+    - 调用方：serve_run_artifacts（重校验端点）
+    - tested 策略：上游覆盖: serve_run_artifacts
+    - 核验命令：上游覆盖: serve_run_artifacts
+
+## 功能块 execute_scenario + record_run_streams（改进轮改造承载） ← R127
+
+（域二十六：distance 场景 record:true 的后置录制窗不覆盖发射窗（B55 留档）。改造=distance 分派同样装配发射窗 tap 前置消费（同 gb 路径），采集阶段前置消费不分场景类型。）
+
+- **execute_scenario** [L0|改造]
+  - 职责：四类型分派（既有语义保留）；新增：distance 分派路径装配 tap_tx_window_blocks（与 gb 路径同口径——发射窗块挂 ctx['tx_window_blocks']），使录制可前置消费发射窗内容。
+  - 签名意图：输入: ctx+scenario / 输出: 统一结果对象（不减键） / 错误: 各阶段异常透传。
+  - 调用方：run_demo._execute_stage
+  - tested 策略：自有单测扩充（distance+record 交窗内容级判据）
+  - 核验命令：测试: pytest -k "sim_delivery or distance"（继承 R127 验收：录音窗覆盖发射窗，同 N3 E2E 形态）
+  - **_run_distance** [L1|改造]
+    - 职责：距离档编排（既有供给/insufficient 语义保留）；改造点：发射窗采集块与档事件经 ctx 贯通（B57 每档重开路径下 tap 装配不变式）。
+    - 签名意图：输入: ctx+scenario / 输出: 距离结果对象 / 错误: 不变。
+    - 调用方：execute_scenario
+    - tested 策略：上游覆盖: execute_scenario
+    - 核验命令：上游覆盖: execute_scenario
+- **record_run_streams** [L0|改造]
+  - 职责：三路采集（既有语义保留）；改造点：前置消费 ctx['tx_window_blocks'] 对 distance 场景同样生效（不再仅 gb），录制窗覆盖发射窗。
+  - 签名意图：输入: ctx / 输出: 采集结果对象 / 错误: 不变。
+  - 调用方：run_demo._execute_stage
+  - tested 策略：上游覆盖: execute_scenario（distance+record E2E）
+  - 核验命令：上游覆盖: execute_scenario
+  - **_recording_ctx** [L1|改造]
+    - 职责：录制 facts 组装（既有语义保留）；改造点：distance 交窗路径下发射窗块 ts/标注口径随 N3 块到达序同源。
+    - 签名意图：输入: ctx+run_dir / 输出: facts / 错误: 必填缺失→ValueError。
+    - 调用方：record_run_streams
+    - tested 策略：上游覆盖: execute_scenario（distance E2E）
+    - 核验命令：上游覆盖: execute_scenario
+
+## 文档/数据交付物（无代码单元） ← R124, R126
+
+- **R124**：tracker 历史冗余门行补归档注记——台账维护动作，验收=tracker 未勾行 0 或全部带 superseded 注记（grep 读回），无代码函数（同 R77 先例）。
+- **R126**：真模型训练动作——用在库 64 对录音经既有 launch_classifier_training 训练替换 fn_work/models/demo.json（models 目录不入 git，产物落盘即用）；验收=模型 n_samples>0+AI 页真实标签+既有识别/服务测试不破，无新代码函数。
