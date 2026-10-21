@@ -778,6 +778,69 @@
 - 对应清单：无新条目。
 - 实施注记（2026-10-20，B63）：`demo_rff_pipeline` 捕获上游 TrainError 后按来源冠标签（原文保留）：`查询匹配 0 条`→「查询零匹配拒跑：…」；`有效样本 … < min_samples`→「有效样本不足拒跑（min_samples 门槛）：…」；其余 TrainError 原样上抛。两分支单测互斥断言（零匹配分支不含 min_samples；样本不足分支不含「查询匹配 0 条」）；手册第 18 章同步两文案 + 跳段说明。
 
+
+### 域二十六：演示毛刺与工程收敛改进轮（2026-10-21 fn-grill 功能演进；用户裁决本期只做 A 组）
+
+**R116 /api/openapi.json 可用 [P0]**
+- 内容：修复 OpenAPI schema 端点 500（FastAPI `_JSONResponse` ForwardRef 序列化炸）。输入：GET /api/openapi.json；输出：200 + 可解析 OpenAPI JSON（含 openapi/schemas 键）；错误：不可用时如实 5xx 且不反杀其他端点。
+- 验收方式：TestClient `GET /api/openapi.json` → 200 且 `json.loads` 成功含 openapi/schemas；`pytest -k openapi` 全绿；变异（改回坏序列化）即红。
+- 参考映射：user-guide 已知限制 14②。
+
+**R117 数据页日期过滤字段级错误上屏 [P0]**
+- 内容：服务端 `date_from`/`date_to` 非 YYYYMMDD 已 400 指错字段（7ef5cf9），但前端只显示通用"条件非法"。改 dataset_area.js 透出 `detail.error` 原文。输出：错误行含字段级原文；合法 YYYYMMDD 行为不变。
+- 验收方式：Playwright 输入 `2026-10-19` → 页面显示"必须为 8 位数字日期"原文；输入 `20261019` → 过滤正确；TestClient 400 field 断言保留。
+- 参考映射：走查环 M4 修复观察项（7ef5cf9 注记）。
+
+**R118 RFF/EMC 表单错误原因上屏 [P0]**
+- 内容：demo_rff 与 EMC 两表单提交失败时前端显示服务端 `detail.error` 原文（现状 run 状态停在 validation_failed、原因不可见）。
+- 验收方式：Playwright 两表单各注入非法字段 → 页面出现服务端原文；合法路径与既有 e2e 不回归。
+- 参考映射：user-guide 已知限制 14③。
+
+**R119 半开端口不再误判 TIME_WAIT [P0]**
+- 内容：`_port_in_use` 对 bind 未 listen 且带 SO_REUSEADDR 的 socket 归类 TIME_WAIT 并提示"等数秒"（无效等待）。改探测细分或改提示为占用换端口。输出：三态语义（free/time_wait/occupied）各自提示可执行。
+- 验收方式：真实 socket 三态测试——bound-no-listen+reuse 不再提示等待；真实 TIME_WAIT 与活动监听行为不变；`pytest tests/serve_console` 全绿。
+- 参考映射：B59 对抗 M-1；user-guide 已知限制 15。
+
+**R120 场景文件列表与读取口径一致 [P0]**
+- 内容：`a.b.yaml`（点号 stem）在列表出卡但 GET/PUT/DELETE 全 400；`.yaml`/`.yml` 双后缀并存读/写/删不一致。列表过滤非法名（或读取放宽——取最小一致口径）。
+- 验收方式：TestClient——点号文件不出卡；双后缀并存 GET/PUT/DELETE 一致；既有场景 CRUD e2e 不回归。
+- 参考映射：B58 对抗 M2/M3；user-guide 已知限制 15。
+
+**R121 ladder attenuation 生产事件 16 键钉住 [P0]**
+- 内容：B57 后 ladder 下发的 attenuation 事件生产形态 16 键（含 fixed_atten_db）无精确断言。补六形态键集断言+变异自证（与 R99 power_step 对称）。
+- 验收方式：`pytest -k "attenuation or power_step"` 全绿；删任一键/加杂键测试红；sim 形态反断言保留。
+- 参考映射：user-guide 已知限制 13 观察句。
+
+**R122 fn-doc-lint 假阳基线收敛 [P0]**
+- 内容：fn-doc-lint.py 解析器对齐演进文档格式（矩阵列切分/批次变更记录行/状态词括注/Ruling 格式/X1 豁免模板行），538 错假阳收敛。**只改 linter 工具，不改业务代码与台账语义**；剩余每条错须可复现为真缺陷或明确分档。
+- 验收方式：`python3 scripts/fn-doc-lint.py` 输出 0 错（或每条剩余错有分类说明+可复现）；全量测试不破（linter 不在测试链但需自测：对历史归档 acceptance-c1…c8 期文档跑一遍不崩）。
+- 参考映射：acceptance c9 未完成项表。
+
+**R123 fn-check 镜像 WARN 收敛 [P0]**
+- 内容：fn-check.sh ③段 364 条"源文件无同名测试"WARN（同名测试命名与 src 不齐/`__pycache__` 混入扫描）。收敛命名或扫描口径（排除 pycache）或 responsibility 标注策略。
+- 验收方式：`bash scripts/fn-check.sh` exit 0 且 ③段 WARN=0（或剩余均有在册标注）；三项汇总仍全过。
+- 参考映射：acceptance c9 §1。
+
+**R124 tracker 历史冗余门行归档注记 [P0]**
+- 内容：tracker 5 条历史未勾批间门行（B54 轮1×2、B56 重复段×3）补 superseded/归档注记，消除台账未勾噪声。
+- 验收方式：tracker `- [ ]` 行=0（或全部带归档注记）；grep 读回。
+- 参考映射：acceptance c9 未完成项表。
+
+**R125 报告页"重新校验"按钮 [P1]**
+- 内容：报告页新增按钮 + 端点复调 `verify_report_traceability`，徽标可刷新（手改报告→重算点名）。生成时快照默认行为保留。
+- 验收方式：手改报告→点按钮→徽标翻红且 mismatches 点名行（Playwright+TestClient）；未改动报告按钮后仍绿；新端点只读不写产物。
+- 参考映射：F6 挂账（c8 前）；user-guide 已知限制 16。
+
+**R126 真实训练模型替换 demo.json [P1]**
+- 内容：用在库 64 对录音本机训练真模板模型替换 `fn_work/models/demo.json`（数据动作+产物入库策略遵 .gitignore——models 目录不入 git，产物落盘即用）。
+- 验收方式：模型文件 n_samples>0；AI 页识别返回真实标签非 demo 玩具路径；`pytest tests/predict_style tests/serve_console` 全绿；训练命令与耗时记录在变更记录。
+- 参考映射：c9 功能分析 AI 短板。
+
+**R127 距离场景录音交窗 [P1]**
+- 内容：distance 场景 record:true 的后置录制窗不覆盖发射窗（B55 留档 Important：编排顺序问题）。编排改交窗或前置消费（同 R88 口径延伸到 distance）。
+- 验收方式：distance+record:true sim 轮——录音窗覆盖发射窗（内容级判据：窗内录音含发射信号、窗尾噪声分隔≥20dB，同 N3 E2E 断言形态）；`pytest -k "sim_delivery or distance"` 全绿；既有 R88 判据用例不破。
+- 参考映射：B55 Important 留档（batches 10-19 行）。
+
 ## 非功能约束
 
 | 约束 | 判据 |
@@ -806,6 +869,8 @@
 | 固定衰减域（R109） | `atten_db` 0–50 dB；越界拒绝；作为整轮基线叠加到阶梯/距离请求；事件增列可回溯 |
 | 模型目录锚定（R107） | `fn_work/models` 以仓库根锚定、cwd 无关；训练/列表/评测/推理/报告五处同源；多 `report_root` 共享模型目录=在册限界 |
 | 溯源可证伪（R105） | 核心失效电平 median/min/max 或任一聚合值被篡改 → `passed=False` 且点名行号；合法聚合与静态脚注不误报 |
+| 行为级正负用例（改进轮） | R116–R127 每条修复带正向+负向断言（日期 400/合法不变、端口三态、键集变异红、按钮红/绿双态等）；全套件回归绿 |
+| 零新增依赖（改进轮） | 全部用标准库+既有依赖（fastapi/pytest/playwright 已在册）；linter/脚本改动不引入新包 |
 
 ## 外部依赖
 
@@ -901,3 +966,4 @@
 | 2026-10-20 | **R105 二轮对抗修复（N-01/N-02/N-08 Critical + N-03/N-04/N-07/SELF-1 Important）**：①抽取/数据 token 两侧同源归一（NFKC+去 Cf+减号同形+符号后空白+千分位）——零宽夹数字/全角负号/空格负号/千分位不再漏抽或丢符号；②HTML 原始块（script/style/pre/textarea/div 等）与块级 HTML 不计可见标题；③fence 闭合须同字符、长度≥开启、闭合行只空白（信息串不闭合）；④失效表表头判定放宽到 plain 表/`>|`/拆行两行标记/日文同形标题；⑤result.json 的 traceability 剔除后再回查（失败值不自证）；⑥events 不可读/首行 BOM 处理；⑦非有限读数文本与 style 名 inf/nan 分开处理；⑧build_report 捕获 TypeError/OverflowError。定向 221 绿 + run_demo 109；二轮攻击脚本 N-01/N-02/N-03/N-04/N-07/N-08 全转红；N-05 单位不绑定与 N-06 跨文件同值复用登记为普通回查已知限界 | 二轮对抗复审：可见伪造表+隐藏真节+零宽数字组合可假绿；普通回查只证同值 token（不绑定字段/单位）为设计边界，需如实登记而非继续扩解析面 |
 | 2026-10-20 | **R105 三轮对抗修复（C3-01~C3-05 Critical + S-01~S-08）**：①数字抽取按可见文本（HTML 实体/标签/Markdown 强调·代码·删除线/列表符号/多组千分位/不可见填充）归一，科学计数候选改 17 位有效数字并增加数值严格比较（无舍入）；②HTML 容器（script/style/pre/textarea/template/details/div 等，含行内标签）持续到闭合标签或 EOF，空行不结束；③结构防伪标记扩到简繁/日文同形（失效電平/有効条目），拆行表头窗口 2–3 行，表头/标题先剥标签/实体/Mn；④result.json 任意层级 traceability 递归剔除；events 坏行/非法 UTF-8 → unverifiable；⑤节尾多余空行拒绝、≤3 空格缩进 `##` 按 CommonMark 结束节；⑥build_report 捕获 TypeError/OverflowError，sanitize_cell 去重。定向 221 绿 + run_demo 109；C3-01..05 与 S-01/S-02/S-03/S-04/S-05/S-08 复现全转红；N-05/N-06 维持已知限界 |
 | 2026-10-20 | **R105 四轮对抗修复+收敛关批（用户裁决）**：四轮对抗 C4-1~C4-8/T-01~T-04 修复——纯 ASCII 行不跳过可见归一（Markdown 包裹/链接/强调记号拆数字）、值-单位跨行/跨列/括号邻接抽取、嵌套列表/有序列表项目符号、分数字符（½→0.5）/罗马数字映射、可见尖括号数值不当标签删除、HTML 标签按出现顺序压栈弹栈（嵌套深度/前导多余闭合/注释与脚本字符串内假闭合）、**报告含围栏外原始 HTML → 整体 unverifiable**、数据侧 token 改为原文直扫（快/慢路径等价，不做分组归一）、结构标记扩同义词族（失効/有効件数/条目数）+节外「样式+中位数+条目数」全局兜底、实体乘号/转义算符/反斜杠拆数字 unverifiable。四份攻击脚本全零 pass；定向 246 绿；204 份存量 198 pass+6 占位 unverifiable；全量回归绿。**收口口径**：长尾异形篡改登记已知限界（同 N-05/N-06 先例），B54 关批转 B56 | 四轮军备竞赛证实「文本解析不是安全边界」长尾不可穷尽；真实威胁模型（手改报告演示场景）自首轮 B″ 起未复发；用户裁决不再以 0 Critical 为门 |
+| 2026-10-21 | **改进轮 fn-grill（功能演进，用户裁决"先只进行A组"）**：新增域二十六 R116–R127 共 12 条（P0 9/P1 3）——A1 六个用户可见小修（openapi 500/两表单错误上屏×2/半开端口/场景文件口径/attenuation 16 键）、A2 工具收敛（lint 假阳/镜像 WARN/tracker 冗余行）、A3 能力补强（徽标重算按钮/真模型/距离交窗）；非功能+2（行为级用例/零新增依赖）；范围外+B 组现场三项延后登记；八条对照表按推荐落盘（环境/目的/参考资料=沿用既有，用户未逐条表态——推荐答案+范围裁决=唯一表态，实现期如需改口径回本阶段修订） | 走查环与 c9 终验登记的改进面打包立项；B 组（R128-130 草案）延后待现场；R 编号续 R115 至 R127 |
