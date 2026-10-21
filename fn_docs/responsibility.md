@@ -317,8 +317,8 @@
 | R119 | serve_console（叶 _port_in_use） |
 | R120 | create_console_app |
 | R121 | run_power_ladder |
-| R122 | （落点待用户裁决——fn-doc-lint.py 在插件缓存，见域二十六块引言） |
-| R123 | （落点待用户裁决——fn-check.sh 在插件缓存，同上；镜像 WARN 亦可仓库侧标注收敛） |
+| R122 | （本期跳过——用户裁决 2026-10-21：落点在插件缓存，非本仓范围） |
+| R123 | （本期跳过——用户裁决 2026-10-21：同 R122） |
 | R124 | （文档交付物：台账维护——无代码单元，同 R77 先例） |
 | R125 | serve_run_artifacts（叶 _reverify_report） |
 | R126 | （数据交付物：真模型训练动作——无代码单元；训练/识别经既有 launch_classifier_training/predict_style 测试面验收） |
@@ -2385,9 +2385,9 @@
   - tested 策略：自有单测扩充（tests/run_power_ladder）
   - 核验命令：测试: pytest -k "attenuation or power_step"（继承 R121 验收）
 
-## 功能块 fn-doc-lint / fn-check 收敛（落点待裁决） ← R122, R123
+## 功能块 fn-doc-lint / fn-check 收敛（本期跳过） ← R122, R123
 
-（域二十六：R122 要求 linter 假阳 538 收敛、R123 要求镜像 WARN 364 归零。**探查事实（fn-divide 2026-10-21）**：fn-doc-lint.py 与 fn-check.sh 位于插件缓存（~/.zcode/.../fn-ladder/2.2.3/scripts/），**仓库内无副本**——修改插件本体=仓库外改动、不留本仓 git 痕、影响其他项目。三选项待用户门口裁决：A=改插件缓存本体（需用户授权+建议上游化）；B=仓库侧规避（台账改格式适配 linter——本末倒置不推荐）；C=范围改写为仓库侧"假阳分诊固化"（scripts/probes/probe_lint_triage.py 逐族证伪+终检引用，不动插件本体——推荐）。镜像 WARN 的产生条件为 tests/ 下无同名 stem 文件（fn-check.sh:43 find 逻辑）；仓库侧可选收敛=为源文件补同名标注文件或接受 WARN 并在 fn-check 输出注明。裁决前两 R 不进实现批。）
+（域二十六：R122 要求 linter 假阳 538 收敛、R123 要求镜像 WARN 364 归零。**探查事实（fn-divide 2026-10-21）**：fn-doc-lint.py 与 fn-check.sh 位于插件缓存（~/.zcode/.../fn-ladder/2.2.3/scripts/），**仓库内无副本**——修改插件本体=仓库外改动、不留本仓 git 痕、影响其他项目。三选项待用户门口裁决：A=改插件缓存本体（需用户授权+建议上游化）；B=仓库侧规避（台账改格式适配 linter——本末倒置不推荐）；C=范围改写为仓库侧"假阳分诊固化"（scripts/probes/probe_lint_triage.py 逐族证伪+终检引用，不动插件本体——推荐）。镜像 WARN 的产生条件为 tests/ 下无同名 stem 文件（fn-check.sh:43 find 逻辑）；仓库侧可选收敛=为源文件补同名标注文件或接受 WARN 并在 fn-check 输出注明。用户 2026-10-21 门口裁决：**本期跳过**（编号保留不复用）；两 R 不进实现批。）
 
 ## 功能块 serve_run_artifacts（改进轮改造承载） ← R125
 
