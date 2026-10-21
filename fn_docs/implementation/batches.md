@@ -4,8 +4,12 @@
 | 批次 | 函数/任务清单 | 验收点 | 注 |
 |---|---|---|---|
 | B61 ✅ 关批 | R98 真机监测并发采集：tap_tx_window_blocks, _start_b210_capture_thread, _stop_capture_thread, _make_tick_dwell_cb, normalize_monitor_block | 真机窗内行>0+每档≤1.2×dwell：两轮各 46 块/47,104 行、间隔 505–507ms（dwell 500ms）；sim 零回归（sim_delivery 10 + run_demo/gb 177）；急停先停发射后 join 0.012ms≤1s——全部达成（10-20 真机） | 真机验收完成（serial 31B92DD）；门禁 I1/I2 已修；B61 关批 |
-| B62 ⏳ 实施完成（真机实测待用户） | R99+R100+R101 标定与键集：run_leakage_calibration, _capture_leakage_phase, _compute_coupling_db, _write_leakage_table, view_calibration_status, _describe_empty_gain_status, run_power_ladder | 键集逐形态钉住（17/18/18/15/15/15 + sim 反断言/变异自证）；合成 IQ 两相位→表内容/点数/升序/不足全绿；口径如实（手册 26 章/user-guide/空 `{}` ok/路径错位钉住）。**自漏表≥3 点待用户现场跑**（本批未占设备） | R99/R100/R101 已实现（实现提交 9c1c55a）；全量 4179 passed/0 skipped（基线 4156/1，净增 18、skip 1→0）；B61 已关批 |
-| B63 ⏳ 实施完成（批间门待跑） | R102+R112–R115 测试/文档/小项：train_classifier, index_dataset, check_demo_manual, predict_style, serve_console, _port_in_use, demo_rff_pipeline；附 B57/F1 target_db、B56/AT-2a 边界登记 | 文档逐处一致（手册/README/user-guide 逐处）；零匹配原文断言+缺省路径双 cwd；裸模型 note（模板路无 note）；TIME_WAIT 三态提示（真实 socket 释放后重试）；RFF 两文案互斥；F1 target_db 非 None（KPI/事件）；全量 4185 passed/0 skipped（基线 4179/0，净增 5）。第 8 章命令实跑 `passed=True`（runs/20261020-195238，2048/2048） | 收尾批；AT-2a 登记为操作者边界（未加围栏）；B54–B62 已收口语义除 F1 外未动；批间门/用户裁决待跑 |
+| B62 ✅ 关批 | R99+R100+R101（用户实测 513 点收口，history 10-20 行） |
+| B63 ✅ 关批 | R102+R112–R115（双审 2I 清零，history 10-20 行） |
+| ▶ B64 | create_console_app（R116 openapi+R120 场景口径）, serve_console, _port_in_use（R119 三态）；附带：R98 测试 ts 绝对阈值改相对窗（对账发现·计划外）；R124 tracker 历史门行归档注记 | openapi 200 可解析；点号不出卡+双后缀一致；端口三态；ts 断言不依赖 uptime；tracker 0 未勾 | 3 顶层+2 附带 |
+| B65 | build_dataset_area（R117）, build_rff_pipeline_area, build_emc_area（R118） | Playwright 字段级错误上屏；合法路径不回归 | 3 资产区块 |
+| B66 | serve_run_artifacts, _reverify_report（R125）, run_power_ladder（R121 测试面）；R126 真模型（数据动作） | 按钮→徽标翻红点名；attenuation 变异红；n_samples>0+真标签 | 3 函数+1 数据动作 |
+| B67 | execute_scenario, record_run_streams, _run_distance, _recording_ctx（R127 distance 交窗） | distance+record 录音窗覆盖发射窗（≥20dB 内容级）；R88 不破 | 4 函数 |
 
 
 ## 变更记录（计划层事件：签名微调、需求变更往返、放弃等）
@@ -149,3 +153,4 @@
 | 10-20 | B62 门双审处置（三轴 0C/1I/4M+对抗 2C/4I/6M） | **C1/C2 TX 安全窗**：`_start_tx_thread` 失败置停旗+join、起线程到采集前的 KI/异常全纳入 try/finally、最终收尾改 `stop_transmit_safely`（增益归零+事件）；**I1 耦合符号**改 off−on（对齐既有扣除口径）；**I2 键集**按 B57 后生产形态 18/19/19/16/16/16（含 fixed_atten_db）；I3 锚定测试/I4 RX 增益 meta 已补；M1 原子写/M3 fs*dwell 上界/M6 README 已修；**R100 真机实测仍待用户现场**（未占设备）；全量绿 | 双审 Critical 清零；批次保持 ⏳ 等用户实测后关批 |
 | 10-20 | B62 用户实测收口 | 用户现场跑自漏标定：status=ok/points=513（2400–2420 MHz 升序）/meta RX 30dB+B210+chirp 齐备；表 43802 字节；看板 leakage present=true/entry_count=513/placeholder=false（非待实测）；gain 仍 placeholder 符合 R101；R100 验收②达成；B62 关批转 B63 | 双审 2C/4I 已于 bff3c86 清零；实测未改代码 |
 | 10-20 | B63 门双审处置（三轴 0C/2I/2M+对抗 0C/2I/3M） | **I-1 R115 标签伪造**：TrainError 增机读 `reason`（zero_matched/insufficient_samples/query_invalid/insufficient_classes），demo_rff 按 reason 分类不再按消息子串；补伪造字段名反例；**I-2 AT-2a 措辞**：显式 out_path 边界改为「CLI 或操控台 API（默认 127.0.0.1 无认证），可写任意可写路径=已知边界，未加围栏」；I-01 计数 4179→4185 勘正；M-02 手册 NRF 命令改 `.venv/bin/python`、M-03 register 示例 backend 动态；M-01 半开端口误判登记；全量 4185 passed/0 skipped；**R87 修复轮 B54–B63 十批全部完成** | 双审 0 Critical；收尾批关批 |
+| 10-21 | 改进轮批次计划（B64–B67，4 批） | 域二十六代码面=11 存量+1 新叶+3 交付物；R122/R123 跳过；**计划外附带**：R98 测试 ts>1e7 绝对阈值改相对窗（对账发现——uptime<2.78h 必红+串扰 1 条，B64 随批实施）；顺手修正 B62/B63 行滞后状态（已关批但行停 ⏳——前次替换未命中，台账勘正） |

@@ -135,6 +135,7 @@
 | edit_scenario_ui | B58 | wired 10-20（R103 改造：目标选中载原文+切 YAML；表单仅新建/未载原文阻止；服务端 400 明细上屏） | pytest tests/edit_scenario_ui → 17 passed（11 单测+4 e2e：原文载入逐字/多频段表单保存被阻/单频段编辑保留 power_dbm·fs·bands·record/载入失败阻止表单保存/新建路径仍可用）；注入 serve_console.py:370 | 8c6a4c8 |
 | render_report_html | B25 | wired 10-14 | pytest tests/serve_run_artifacts/test_render_report_html.py → 52 passed（含 XSS 消毒 20 形态+全链回归，C-1 修复后）；调用点 serve_run_artifacts.py:191；plots 引用改端点+零外链三路断言 | 95cfe63 |
 | serve_run_artifacts | B25 | wired 10-14 | pytest tests/serve_run_artifacts/test_serve_run_artifacts.py → 40 passed；-k report_view → 2 passed（真 sim 运行报告页可读+三图+徽标+下载）；注册 mount_console_extensions.py:131；全套件 3196 | 7b4854f |
+| _reverify_report | B66 | stub 10-21 | scaffold 占位；桩 unimplemented:fn:_reverify_report | — |
 | list_run_summaries | B25 | wired 10-14 | pytest tests/list_run_summaries/ → 13 passed（+e2e 3）；-k report_center_e2e → 3 passed（真跑两轮列表+钻取）；端点 mount_console_extensions R61 块+run-list 页区 | ad9eb38 |
 | view_failure_comparison | B25 | wired 10-14 | pytest -k boundary_view → 8 passed（通道修复后；含对比表/降级/结论）；端点 mount_console_extensions R62 块+comparison 页区 | 8148d85 |
 | browse_dataset_library | B60 | wired 10-20（R111 改造：cards 只从可回放条目生成；hidden_count+footer 页脚；卡片 note 旧口径标注；端点/页区透传） | pytest tests/browse_dataset_library → 29 passed（-k browse_dataset 同 24；含 178/120/58 规模夹具、四态过滤、旧口径矩阵、e2e 页脚/提示）；调用点 mount_console_extensions.py:382；页区注入 serve_console.py:410 | 85818a5 |

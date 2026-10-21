@@ -2338,3 +2338,115 @@ print('WIRED_OK_仓内形态_conflicts7_prewarm3键无refused')" && echo 双口�
 - [x] B56 · 评审三轴 — 证据: 三轴 PASS 0C/0I/3M（验收逐条行为级证据+档案计数复现；定向 262/全量 3991 复跑一致） (10-20)
 - [x] B56 · 对抗审查 — 证据: 对抗 PASS 0C/0I/3M（5 cwd/symlink/阴影锚定、800 并发 mkdir、双 cwd 端到端 10 断言×2、真目录 md5 未污染）；AT-2a 显式 out_path 路径遍历=存量转 B63 登记；M-2/M-3 当批修（7b4160d） (10-20)
 - [x] B56 · 用户裁决 — 证据: 用户 2026-10-20 裁决「收敛关批，转 B56（推荐）」涵盖 B56 启动；双审 0 Critical 后按既有「自动进行下一批」口径关批转 B57（停等点：B57 涉及衰减/距离行为，如需现场确认请叫停） (10-20)
+
+## 改进轮（域二十六）进入五步
+- [x] 1 前置检查 — 证据: responsibility.md 在、_reverify_report 桩在位、venv Python 3.14.8（10-21）
+- [x] 2 轻量对账 — 证据: 对账子代理四段报告——fn-check ①1 桩(R125 新桩非回归)②3 failed=ts>1e7 绝对阈值环境缺陷+③363 WARN；清单 230 wired/0 stub/抽查 3 行哈希真；tracker 5 未勾=R124 在册；批表无 ▶=改进轮批表未建（本步 3 补齐）（10-21）
+- [x] 3 批次计划 — 证据: B64–B67 写盘（batches 变更记录 10-21 行；B62/B63 行滞后状态一并勘正）（10-21）
+- [x] 4 中断恢复检查 — 证据: 批次表无 B64+ 滞留批（10-21）
+- [x] 5 功能演进判定 — 证据: acceptance.md 在=演进模式，B 编号续 B64–B67（10-21）
+
+## B64 — create_console_app, serve_console, _port_in_use（+2 附带）
+### create_console_app（B64）
+- [ ] create_console_app（B64） · implemented — 预告: 桩/目标态落地，预期核验绿
+- [ ] create_console_app（B64） · tested — 预告: 自有或上游测试绿
+- [ ] create_console_app（B64） · wired — 预告: 调用点/实跑输出在
+- [ ] create_console_app（B64） · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] create_console_app（B64） · commit — 预告: fn(create_console_app): wired 含四文档变更
+### serve_console（B64）
+- [ ] serve_console（B64） · implemented — 预告: 桩/目标态落地，预期核验绿
+- [ ] serve_console（B64） · tested — 预告: 自有或上游测试绿
+- [ ] serve_console（B64） · wired — 预告: 调用点/实跑输出在
+- [ ] serve_console（B64） · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] serve_console（B64） · commit — 预告: fn(serve_console): wired 含四文档变更
+### _port_in_use（B64）
+- [ ] _port_in_use（B64） · implemented — 预告: 桩/目标态落地，预期核验绿
+- [ ] _port_in_use（B64） · tested — 预告: 自有或上游测试绿
+- [ ] _port_in_use（B64） · wired — 预告: 调用点/实跑输出在
+- [ ] _port_in_use（B64） · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] _port_in_use（B64） · commit — 预告: fn(_port_in_use): wired 含四文档变更
+- [ ] R98-ts阈值修 · 附带 — 预告: tests/shared+tap ts>1e7 绝对阈值改 before/after 相对窗+串扰 close（对账发现计划外，随批实施）
+- [ ] R124 · 杂务 — 预告: tracker 5 条历史门行归档注记，验收未勾行 0
+## B64 批间门
+- [ ] B64 · 评审三轴 — 预告: 规格/标准/档案同步（含 tracker 本批行核对）
+- [ ] B64 · 对抗审查 — 预告: 对抗发现表，Critical 清零
+- [ ] B64 · 用户裁决 — 预告: 继续下一批 / 修订 / 裁决 blocked
+
+## B65 — build_dataset_area, build_rff_pipeline_area, build_emc_area
+### build_dataset_area
+- [ ] build_dataset_area · implemented — 预告: 桩/目标态落地，预期核验绿
+- [ ] build_dataset_area · tested — 预告: 自有或上游测试绿
+- [ ] build_dataset_area · wired — 预告: 调用点/实跑输出在
+- [ ] build_dataset_area · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] build_dataset_area · commit — 预告: fn(build_dataset_area): wired 含四文档变更
+### build_rff_pipeline_area
+- [ ] build_rff_pipeline_area · implemented — 预告: 桩/目标态落地，预期核验绿
+- [ ] build_rff_pipeline_area · tested — 预告: 自有或上游测试绿
+- [ ] build_rff_pipeline_area · wired — 预告: 调用点/实跑输出在
+- [ ] build_rff_pipeline_area · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] build_rff_pipeline_area · commit — 预告: fn(build_rff_pipeline_area): wired 含四文档变更
+### build_emc_area
+- [ ] build_emc_area · implemented — 预告: 桩/目标态落地，预期核验绿
+- [ ] build_emc_area · tested — 预告: 自有或上游测试绿
+- [ ] build_emc_area · wired — 预告: 调用点/实跑输出在
+- [ ] build_emc_area · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] build_emc_area · commit — 预告: fn(build_emc_area): wired 含四文档变更
+## B65 批间门
+- [ ] B65 · 评审三轴 — 预告: 规格/标准/档案同步（含 tracker 本批行核对）
+- [ ] B65 · 对抗审查 — 预告: 对抗发现表，Critical 清零
+- [ ] B65 · 用户裁决 — 预告: 继续下一批 / 修订 / 裁决 blocked
+
+## B66 — serve_run_artifacts, _reverify_report, run_power_ladder（+R126 数据动作）
+### serve_run_artifacts（B66）
+- [ ] serve_run_artifacts（B66） · implemented — 预告: 桩/目标态落地，预期核验绿
+- [ ] serve_run_artifacts（B66） · tested — 预告: 自有或上游测试绿
+- [ ] serve_run_artifacts（B66） · wired — 预告: 调用点/实跑输出在
+- [ ] serve_run_artifacts（B66） · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] serve_run_artifacts（B66） · commit — 预告: fn(serve_run_artifacts): wired 含四文档变更
+### _reverify_report
+- [ ] _reverify_report · implemented — 预告: 桩/目标态落地，预期核验绿
+- [ ] _reverify_report · tested — 预告: 自有或上游测试绿
+- [ ] _reverify_report · wired — 预告: 调用点/实跑输出在
+- [ ] _reverify_report · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] _reverify_report · commit — 预告: fn(_reverify_report): wired 含四文档变更
+### run_power_ladder（B66）
+- [ ] run_power_ladder（B66） · implemented — 预告: 桩/目标态落地，预期核验绿
+- [ ] run_power_ladder（B66） · tested — 预告: 自有或上游测试绿
+- [ ] run_power_ladder（B66） · wired — 预告: 调用点/实跑输出在
+- [ ] run_power_ladder（B66） · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] run_power_ladder（B66） · commit — 预告: fn(run_power_ladder): wired 含四文档变更
+- [ ] R126 · 数据动作 — 预告: 64 对录音训练真模型替换 demo.json，验收 n_samples>0+AI 真标签
+## B66 批间门
+- [ ] B66 · 评审三轴 — 预告: 规格/标准/档案同步（含 tracker 本批行核对）
+- [ ] B66 · 对抗审查 — 预告: 对抗发现表，Critical 清零
+- [ ] B66 · 用户裁决 — 预告: 继续下一批 / 修订 / 裁决 blocked
+
+## B67 — execute_scenario, record_run_streams, _run_distance, _recording_ctx
+### execute_scenario（B67）
+- [ ] execute_scenario（B67） · implemented — 预告: 桩/目标态落地，预期核验绿
+- [ ] execute_scenario（B67） · tested — 预告: 自有或上游测试绿
+- [ ] execute_scenario（B67） · wired — 预告: 调用点/实跑输出在
+- [ ] execute_scenario（B67） · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] execute_scenario（B67） · commit — 预告: fn(execute_scenario): wired 含四文档变更
+### record_run_streams（B67）
+- [ ] record_run_streams（B67） · implemented — 预告: 桩/目标态落地，预期核验绿
+- [ ] record_run_streams（B67） · tested — 预告: 自有或上游测试绿
+- [ ] record_run_streams（B67） · wired — 预告: 调用点/实跑输出在
+- [ ] record_run_streams（B67） · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] record_run_streams（B67） · commit — 预告: fn(record_run_streams): wired 含四文档变更
+### _run_distance（B67）
+- [ ] _run_distance（B67） · implemented — 预告: 桩/目标态落地，预期核验绿
+- [ ] _run_distance（B67） · tested — 预告: 自有或上游测试绿
+- [ ] _run_distance（B67） · wired — 预告: 调用点/实跑输出在
+- [ ] _run_distance（B67） · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] _run_distance（B67） · commit — 预告: fn(_run_distance): wired 含四文档变更
+### _recording_ctx（B67）
+- [ ] _recording_ctx（B67） · implemented — 预告: 桩/目标态落地，预期核验绿
+- [ ] _recording_ctx（B67） · tested — 预告: 自有或上游测试绿
+- [ ] _recording_ctx（B67） · wired — 预告: 调用点/实跑输出在
+- [ ] _recording_ctx（B67） · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] _recording_ctx（B67） · commit — 预告: fn(_recording_ctx): wired 含四文档变更
+## B67 批间门
+- [ ] B67 · 评审三轴 — 预告: 规格/标准/档案同步（含 tracker 本批行核对）
+- [ ] B67 · 对抗审查 — 预告: 对抗发现表，Critical 清零
+- [ ] B67 · 用户裁决 — 预告: 继续下一批 / 修订 / 裁决 blocked
