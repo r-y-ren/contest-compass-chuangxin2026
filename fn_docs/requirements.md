@@ -639,6 +639,7 @@
 - 范围外：sim/replay 并发化；recv 块大小/采样率契约；monitor 频轴口径；发射窗缓冲按档数自适应分配。
 - 对应清单：无新条目（真机演示能力质量闭合）。
 - 实施注记（2026-10-20，B61）：①**时间戳归一**落地于 `shared/normalize_monitor_block` dict 分支——`device_ts` 键存在即就地以 `time.monotonic()*1000.0` 盖 `ts`、原 `ts` 降级 `block_index`、置 `_host_ts_normalized=True` 只盖一次（重复归一原样返回）；sim 元组与无 `device_ts` 的 replay dict 逐字节不变。②**并发采集**：`tap_tx_window_blocks` 对 kind='b210' 装配期启动 daemon 线程（`read_samples(1)`→归一→追加，到 1000 块停拉注记 `capture_capped`、异常暂存），dwell_cb 仅切片睡眠+停检；close 由 `execute_gb42590_protocol` 在 `run_power_ladder` 返回/异常之后（ladder 内部已停发射）的 `finally` 调用——置停止旗→join≤1s→**超时 fail-closed 抛错中止本轮**（禁止主线程与存活线程同读 RX 流）→线程异常主线程重抛；tap 装配返回到 ladder try 之间的异常也先停发射+close（门禁 I2）；sim 同步路径零改动。③**真机实测**（手册第 1 章命令② `demo_smoke.yaml --backend auto`，serial 31B92DD）：两轮 run_dir=runs/20261020-195116 / 20261020-195238（backend=B210Backend）——monitor.csv 首列 47,257,352.32 / 47,339,164.25 ms（1e7 量级）；[首个 power_step, ladder_stop] 窗内各 46 块/47,104 bin 行（>0）；每档 power_step 间隔 505/506/507/507/507ms 与 505/507/506/507/507ms（dwell 500ms，最大 1.014×dwell≤1.2×；修复前 3.14s/档=6.3×）；monitor_stats.jsonl 1000 行 timestamp_ms 与 events ts 同域且严格递增（无重复盖戳/块错乱）；close join 41.4/40.6ms（join 起点晚于 ladder_stop）。④**急停轮** run_dir=runs/20261020-195409：`trigger_emergency_stop` 于第 2 档后置位——stop_result=stopped（先停发射）→ run 返回 status=stopped/exit 1、events 见 protocol_stop(aborted)+emergency_stop；close join 0.012ms、join 起点晚于 protocol_stop 事件戳 0.384ms（产物可复算；临时集成实验 11.8ms 含未落盘的外部 trigger 时刻，不作产物证据，≤1s 上界成立）。⑤**测试**：R98 定向 89 passed；全量 4155 passed/1 skipped（基线 4149/1，净增 6）。⑥偏差/遗留：真机轮缓冲 46 块远未到顶（capture_capped 由单测覆盖）；发射窗后采集泵仍按既有 max_monitor_blocks=1000 倾泻（约 62s，非本批范围）；events ts 为 int 毫秒（append_event 截断）、monitor ts 为 float 毫秒，同域比较按毫秒量级；**真机 block_index 恒 0**（B210Backend 每次 read_samples 新建 RX 流，原块序号随调用重置），真机溯源依赖 device_ts；monitor.csv 列不含 device_ts/block_index（内存块保留，落盘列口径不变）。
+- 实施注记（2026-10-21，B64 附带·对账发现，提交 62dd743）：`tests/shared/test_normalize_monitor_block.py` 与 `tests/tap_tx_window_blocks` 两处 `assert block["ts"] > 1e7` 是「机器开机时长」的隐式下限（`time.monotonic()` 自开机起算，uptime<2.78h 必红——对账实测 3 failed/4210 passed，其中 1 条为失败用例泄漏的 b210 采集线程串扰后续用例）。改法：before/after=`time.monotonic()*1000.0` 相对窗包夹（与同文件既有窗断言同口径，毫秒域由窗值本身表达）；tap 装配用例补失败路径 `finally` 置停+close（收采集线程，消除串扰根因）。**只改测试断言与测试收尾，被测代码零改动**；修后全量 4228 passed/0 failed（基线 4210 passed+3 failed，+10 新用例；另 5 条设备门用例因 B210(31B92DD) 会在位转真跑全过）。
 
 **R99 power_step 事件键集钉住 [P1]**（2026-10-19 解冻并入修复轮）
 - 内容：按后端形态钉住 events.jsonl 的 power_step 键集（现仅 12 键子集断言，tests/run_power_ladder/test_run_power_ladder.py:238）：B210 正常 17 键、B210 增益地板 18 键（+`applied_detail`）、B210 cal_unused 18 键、attenuator 形态 15 键、sim 15 键、无 backend 15 键（+`reason`）；条件键触发条件各自锚定（applied_detail=地板、reason=无 backend、cal_unused=cal_table 0 命中）。新增 sim 侧键集反断言（与 attenuation 事件 12 键反断言对称），防"修 B210 顺手改 sim"。
@@ -785,6 +786,7 @@
 - 内容：修复 OpenAPI schema 端点 500（FastAPI `_JSONResponse` ForwardRef 序列化炸）。输入：GET /api/openapi.json；输出：200 + 可解析 OpenAPI JSON（含 openapi/schemas 键）；错误：不可用时如实 5xx 且不反杀其他端点。
 - 验收方式：TestClient `GET /api/openapi.json` → 200 且 `json.loads` 成功含 openapi/schemas；`pytest -k openapi` 全绿；变异（改回坏序列化）即红。
 - 参考映射：user-guide 已知限制 14②。
+- 实施注记（2026-10-21，B64，提交 62dd743）：①根因=mount_console_extensions 三处路由返回注解写成字符串 `-> "_JSONResponse"`（函数局部名，FastAPI 按字符串做响应模型时只查模块全局→ForwardRef 未解析→`app.openapi()` 抛 PydanticUserError→500）——改回**不加引号**真类注解（FastAPI 对 Response 子类置 response_model=None，不进 schema 生成）；同批把 `browse_dataset` 三查询参数与 `_serve_artifact` 的 `"str | None"` 一并去引号（不变式：**路由签名注解一律不加引号**，AST 不变式用例守护）。②新增 `GET /api/openapi.json`（`app.openapi()` 同源、include_in_schema=False）——与 FastAPI 默认 `/openapi.json` 两路皆 200；验收键口径：`openapi` 顶层键+`schemas` 在 `components.schemas`（OpenAPI 3 规范位置，顶层无 `schemas` 键）。③用例：双端点 200+`json.loads` 可解析+路径参数类型钉（`name`/`run_id` 均 string）、schema 故障注入→该端点 500 而 `/api/scenarios`/`/api/runs` 仍 200（不反杀）、AST 路由注解不变式；`pytest -k openapi` → 3 passed。④变异自证：改回 `-> "_JSONResponse"`（A）与路径参数改 `"int"`（B）各 2 用例红——B 不 500 但 schema 类型静默 string→integer，由参数类型断言拦。
 
 **R117 数据页日期过滤字段级错误上屏 [P0]**
 - 内容：服务端 `date_from`/`date_to` 非 YYYYMMDD 已 400 指错字段（7ef5cf9），但前端只显示通用"条件非法"。改 dataset_area.js 透出 `detail.error` 原文。输出：错误行含字段级原文；合法 YYYYMMDD 行为不变。
@@ -800,11 +802,13 @@
 - 内容：`_port_in_use` 对 bind 未 listen 且带 SO_REUSEADDR 的 socket 归类 TIME_WAIT 并提示"等数秒"（无效等待）。改探测细分或改提示为占用换端口。输出：三态语义（free/time_wait/occupied）各自提示可执行。
 - 验收方式：真实 socket 三态测试——bound-no-listen+reuse 不再提示等待；真实 TIME_WAIT 与活动监听行为不变；`pytest tests/serve_console` 全绿。
 - 参考映射：B59 对抗 M-1；user-guide 已知限制 15。
+- 实施注记（2026-10-21，B64，提交 62dd743）：取「探测细分」口径——`_probe_bind` 两探只到「无活动监听」一级（半开带 reuse 与真 TIME_WAIT 同形），新增 `_time_wait_residual` 读 `/proc/net/tcp`+`tcp6`：本地地址含该端口的条目**全为 06** 才判 time_wait（半开占用为 TCP_CLOSE 仅 bind 不 listen、不出表→occupied；混 LISTEN/ESTABLISHED→occupied；/proc 不可读→保守 occupied，任何环境不给无效等待——与「探测异常按占用处理」同口径）。提示语未改：time_wait 仍「等待数秒/换端口」、活动监听仍「已被占用」。用例（真实 socket 逐一构造四态）：free/真 TIME_WAIT/半开带复用/活动监听直测 + 半开走 `serve_console(cfg)` 真实起服路径（非 dry_run）断言「已被占用」且无「等待数秒/TIME_WAIT」+ `/proc` 不可读回退 occupied；`-k "port or half_open"` → 14 passed。变异自证：改回「reuse 探成功即 time_wait」2 用例红。user-guide 已知限制 15 半开句同步改已修。
 
 **R120 场景文件列表与读取口径一致 [P0]**
 - 内容：`a.b.yaml`（点号 stem）在列表出卡但 GET/PUT/DELETE 全 400；`.yaml`/`.yml` 双后缀并存读/写/删不一致。列表过滤非法名（或读取放宽——取最小一致口径）。
 - 验收方式：TestClient——点号文件不出卡；双后缀并存 GET/PUT/DELETE 一致；既有场景 CRUD e2e 不回归。
 - 参考映射：B58 对抗 M2/M3；user-guide 已知限制 15。
+- 实施注记（2026-10-21，B64，提交 62dd743）：取「列表过滤」口径，过滤收在 `build_scenario_cards._cardable_name` **单点**（stem 与 `_validate_scenario_name`/`read_scenario._validate_name` 同口径：禁 `/` `\` `.` NUL、首尾空白、`./..`）——三处列表路径（GET /api/scenarios、render_console_pages 装配期页面内嵌、serve_console `_index_cards` 编辑器区）自动同口径，不各写一份判据；非 str 路径仍出 error 卡（既有契约不破）。双后缀读/写/删经复核本已一致（GET 恒 `.yaml` 优先、PUT 经 resolve 覆写 `.yaml`、DELETE 双删=B58 M2），本批以用例钉住：both.yaml+both.yml 并存→GET 内容=落盘 `.yaml` 字节、PUT 响应 path 以 both.yaml 结尾且 `.yml` 字节不动、GET 与 PUT 同源、DELETE 两份一并删后 GET 404。用例：点号文件不出卡且 GET/PUT/DELETE 全 400 `field=name`（文件零命中）、index 页两处装配内嵌同口径；`tests/serve_console` 111 passed。变异自证：放宽过滤（allow_dot 全放行）3 用例红。user-guide 已知限制 15 场景句同步改已修。
 
 **R121 ladder attenuation 生产事件 16 键钉住 [P0]**
 - 内容：B57 后 ladder 下发的 attenuation 事件生产形态 16 键（含 fixed_atten_db）无精确断言。补六形态键集断言+变异自证（与 R99 power_step 对称）。
@@ -825,6 +829,7 @@
 - 内容：tracker 5 条历史未勾批间门行（B54 轮1×2、B56 重复段×3）补 superseded/归档注记，消除台账未勾噪声。
 - 验收方式：tracker `- [ ]` 行=0（或全部带归档注记）；grep 读回。
 - 参考映射：acceptance c9 未完成项表。
+- 实施注记（2026-10-21，B64 附带，提交 62dd743）：5 条历史未勾批间门行（B54 轮1 评审三轴/对抗审查、B56 重复段 评审三轴/对抗审查/用户裁决）转 `- [x] ... — 归档: R124（历史冗余段，权威门行见后文，R124 归档）(10-21)`——权威门行分别在「B54-B″ 批间门（终轮）」节与 B56 文末三行（带证据勾选行；readback 旧行注记在案）。grep 读回：`grep "^- \[ \] " | grep -vc "预告"` = 0（历史未勾清零、全部带归档注记）；余下未勾行全部带「— 预告:」标记＝B64 批间门与 B65–B67 前瞻行（属各自阶段待勾），故字面 `grep -c "^- \[ \] "` 在批期非 0（偏差如实入实施报告）。B64 两条附带行（R98-ts阈值修/R124 杂务）勾选后同带「归档: R124」尾注。
 
 **R125 报告页"重新校验"按钮 [P1]**
 - 内容：报告页新增按钮 + 端点复调 `verify_report_traceability`，徽标可刷新（手改报告→重算点名）。生成时快照默认行为保留。

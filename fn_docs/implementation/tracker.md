@@ -1893,8 +1893,8 @@ print('WIRED_OK_仓内形态_conflicts7_prewarm3键无refused')" && echo 双口�
 
 ## B54 批间门
 - Ruling: B54 门 blocked（2026-10-19）— 对抗 5 轮仍有 Critical：读数行/EMC 注释例外可携带未列聚合标签（min/max/平均）经普通回查假绿；已知路径 220 绿/真实篡改/EMC 23 pass — 原因=自由文本解析的安全边界 — 代价=门未过 — 落点=batches 变更记录+functions 备注
-- [ ] B54 · 评审三轴 — 预告: 规格/标准/档案同步（含 tracker 本批行核对）
-- [ ] B54 · 对抗审查 — 预告: 对抗发现表，Critical 清零
+- [x] B54 · 评审三轴 — 归档: R124（历史冗余段，权威门行见后文，R124 归档）(10-21)
+- [x] B54 · 对抗审查 — 归档: R124（历史冗余段，权威门行见后文，R124 归档）(10-21)
 - [x] B54 · 用户裁决 — 证据: 用户指示“自动进行下一批。注意更新tracker。” → 继续 B55；B54 保持 blocked 留档（Critical: 例外行+min/max/平均 旁路）(10-19)
 
 ## B55 — R106 SigMF
@@ -1973,9 +1973,9 @@ print('WIRED_OK_仓内形态_conflicts7_prewarm3键无refused')" && echo 双口�
 - [x] build_report · commit — 证据: bash -c git log -1 --format=%s | grep -qF B56 && echo C_build_report && git log --format=%h -1 → 086e6ab (10-20)
 
 ## B56 批间门
-- [ ] B56 · 评审三轴 — 预告: 规格/标准/档案同步（含 tracker 本批行核对）
-- [ ] B56 · 对抗审查 — 预告: 对抗发现表，Critical 清零
-- [ ] B56 · 用户裁决 — 预告: 继续下一批 / 修订 / 裁决 blocked
+- [x] B56 · 评审三轴 — 归档: R124（历史冗余段，权威门行见后文，R124 归档）(10-21)
+- [x] B56 · 对抗审查 — 归档: R124（历史冗余段，权威门行见后文，R124 归档）(10-21)
+- [x] B56 · 用户裁决 — 归档: R124（历史冗余段，权威门行见后文，R124 归档）(10-21)
 
 ## B57 — R108+R109 衰减与距离
 ### execute_scenario
@@ -2348,25 +2348,25 @@ print('WIRED_OK_仓内形态_conflicts7_prewarm3键无refused')" && echo 双口�
 
 ## B64 — create_console_app, serve_console, _port_in_use（+2 附带）
 ### create_console_app（B64）
-- [ ] create_console_app（B64） · implemented — 预告: 桩/目标态落地，预期核验绿
-- [ ] create_console_app（B64） · tested — 预告: 自有或上游测试绿
-- [ ] create_console_app（B64） · wired — 预告: 调用点/实跑输出在
-- [ ] create_console_app（B64） · 清单进位 — 预告: functions.md 状态行改后读回
-- [ ] create_console_app（B64） · commit — 预告: fn(create_console_app): wired 含四文档变更
+- [x] create_console_app（B64） · implemented — 证据: bash -c grep -n "api/openapi.json" fn_work/src/serve_console/create_console_app.py | head -n 1 → 362:      - GET  /api/openapi.json——OpenAPI schema（R116）：app (10-21)
+- [x] create_console_app（B64） · tested — 证据: bash -c set -o pipefail; cd fn_work && .venv/bin/python -m pytest -q tests/serve_console/test_create_console_app.py | tail -1 → 66 passed, 1 warning in 0.94s (10-21)
+- [x] create_console_app（B64） · wired — 证据: bash -c set -o pipefail; cd fn_work && .venv/bin/python -c 'import json,tempfile,pathlib;from fastapi.testclient import TestClient;from src.serve_console.create_console_app import create_console_app;t=pathlib.Path(tempfile.mkdtemp());(t/"scenarios").mkdir();(t/"reports").mkdir();a=create_console_app({"runner":lambda s:s,"stop_flag":{"flag":False},"scenario_dir":str(t/"scenarios"),"report_root":str(t/"reports"),"static_pages":None});c=TestClient(a);r=c.get("/api/openapi.json");d=json.loads(r.text);print("实跑 GET /api/openapi.json →",r.status_code,"openapi键",("openapi" in d),"schemas键",("schemas" in d["components"]))' | tail -1 → 实跑 GET /api/openapi.json → 200 openapi键 True schemas键 True (10-21)
+- [x] create_console_app（B64） · 清单进位 — 证据: bash -c grep -q "create_console_app | B19/B64 | wired" fn_docs/implementation/functions.md && echo ROW_OK → ROW_OK (10-21)
+- [x] create_console_app（B64） · commit — 证据: bash -c git log -1 --format=%h → 62dd743 (10-21)
 ### serve_console（B64）
-- [ ] serve_console（B64） · implemented — 预告: 桩/目标态落地，预期核验绿
-- [ ] serve_console（B64） · tested — 预告: 自有或上游测试绿
-- [ ] serve_console（B64） · wired — 预告: 调用点/实跑输出在
-- [ ] serve_console（B64） · 清单进位 — 预告: functions.md 状态行改后读回
-- [ ] serve_console（B64） · commit — 预告: fn(serve_console): wired 含四文档变更
+- [x] serve_console（B64） · implemented — 证据: bash -c grep -n "def _time_wait_residual" fn_work/src/serve_console/serve_console.py | head -n 1 → 332:def _time_wait_residual(port: int) -> bool: (10-21)
+- [x] serve_console（B64） · tested — 证据: bash -c set -o pipefail; cd fn_work && .venv/bin/python -m pytest -q tests/serve_console | tail -1 → 111 passed, 1 warning in 3.10s (10-21)
+- [x] serve_console（B64） · wired — 证据: bash -c grep -n "from src.serve_console.serve_console import serve_console" fn_docs/README.md | head -n 1 → 52:.venv/bin/python -c "from src.serve_console.serve_console (10-21)
+- [x] serve_console（B64） · 清单进位 — 证据: bash -c grep -q "serve_console | B63/B64 | wired" fn_docs/implementation/functions.md && echo ROW_OK → ROW_OK (10-21)
+- [x] serve_console（B64） · commit — 证据: bash -c git log -1 --format=%h → 62dd743 (10-21)
 ### _port_in_use（B64）
-- [ ] _port_in_use（B64） · implemented — 预告: 桩/目标态落地，预期核验绿
-- [ ] _port_in_use（B64） · tested — 预告: 自有或上游测试绿
-- [ ] _port_in_use（B64） · wired — 预告: 调用点/实跑输出在
-- [ ] _port_in_use（B64） · 清单进位 — 预告: functions.md 状态行改后读回
-- [ ] _port_in_use（B64） · commit — 预告: fn(_port_in_use): wired 含四文档变更
-- [ ] R98-ts阈值修 · 附带 — 预告: tests/shared+tap ts>1e7 绝对阈值改 before/after 相对窗+串扰 close（对账发现计划外，随批实施）
-- [ ] R124 · 杂务 — 预告: tracker 5 条历史门行归档注记，验收未勾行 0
+- [x] _port_in_use（B64） · implemented — 证据: bash -c grep -n "_time_wait_residual(port)" fn_work/src/serve_console/serve_console.py | head -n 1 → 378:        return _PORT_TIME_WAIT if _time_wait_residual(po (10-21)
+- [x] _port_in_use（B64） · tested — 证据: bash -c set -o pipefail; cd fn_work && .venv/bin/python -m pytest -q tests/serve_console -k "port or half_open" | tail -1 → 14 passed, 97 deselected, 1 warning in 0.36s (10-21)
+- [x] _port_in_use（B64） · wired — 证据: bash -c grep -n "occupied, port_state = _port_in_use" fn_work/src/serve_console/serve_console.py | head -n 1 → 616:    occupied, port_state = _port_in_use(host, port) (10-21)
+- [x] _port_in_use（B64） · 清单进位 — 证据: bash -c grep -q "_port_in_use | B63/B64 | wired" fn_docs/implementation/functions.md && echo ROW_OK → ROW_OK (10-21)
+- [x] _port_in_use（B64） · commit — 证据: bash -c git log -1 --format=%h → 62dd743 (10-21)
+- [x] R98-ts阈值修 · 附带 — 证据: bash -c set -o pipefail; cd fn_work && .venv/bin/python -m pytest -q tests/shared/test_normalize_monitor_block.py tests/tap_tx_window_blocks | tail -1 → 39 passed in 0.24s (10-21) — 归档: R124（B64 附带随批归档收口：5 条历史门行转勾+注记）
+- [x] R124 · 杂务 — 证据: bash -c n=$(grep -F -- "- [ ] " fn_docs/implementation/tracker.md | grep -Fvc "预告: "); echo 历史未勾非预告=$n; test $n -eq 0 && echo HIST_UNCHECKED_ZERO → HIST_UNCHECKED_ZERO (10-21) — 归档: R124（5 条历史门行 B54×2/B56×3 已转 `- [x] — 归档: R124`；非预告未勾=0）
 ## B64 批间门
 - [ ] B64 · 评审三轴 — 预告: 规格/标准/档案同步（含 tracker 本批行核对）
 - [ ] B64 · 对抗审查 — 预告: 对抗发现表，Critical 清零

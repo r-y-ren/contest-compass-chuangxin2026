@@ -110,9 +110,9 @@
 | build_report | B18 | wired 10-12 | 17 passed；总装+缺项+PNG 复用 | e8b6f31 |
 | extract_report_numbers | B18/B54 | wired 10-20（R105：可见形态归一） | tests/verify_report_traceability/test_extract_report_numbers.py → 39 passed；单位家族+科学计数+NFKC/去 Cf/减号同形/千分位 | （B54 收口 4 轮实现链：29c1790→4e9e08f→5bafc64→8573910→9b11385→收口提交） |
 | verify_report_traceability | B18/B54 | wired 10-20（R105-B″：失效节整节重生成逐字比对） | tests/verify_report_traceability 178+build_report 68=246 passed；值篡改/行交换/删节/重复节/零宽伪装/代码块/HTML 块/行分隔符/伪造表/零宽数字/符号变体均 fail；存量 204 份：198 完整报告 pass+6 占位 unverifiable | （B54 收口 4 轮实现链：29c1790→4e9e08f→5bafc64→8573910→9b11385→收口提交） |
-| create_console_app | B19 | wired 10-12 | 25 实跑；五路由+WS+400 指错 | 5c55ef3 |
+| create_console_app | B19/B64 | wired 10-21（R116 OpenAPI schema 双端点 200+R120 场景名口径承载） | pytest tests/serve_console/test_create_console_app.py → 66 passed（新增 5：`/api/openapi.json`+`/openapi.json` 200 可解析+路径参数类型钉、schema 故障注入 5xx 隔离其他端点仍 200、AST 路由注解不变式、点号 stem 不出卡+GET/PUT/DELETE 全 400 零命中、双后缀 GET/PUT/DELETE 一致）；`pytest -k openapi` → 3 passed；变异自证 A（`-> "_JSONResponse"`）/B（`name: "int"`）均红；tests/serve_console → 111 passed | 62dd743 |
 | serve_console | B19 | wired 10-12 | 25 passed；dry_run+延迟 uvicorn | 24c66e8 |
-| build_scenario_cards | B19 | wired 10-12 | 12 passed；损坏跳过+error 卡 | 2e01e28 |
+| build_scenario_cards | B19/B64 | wired 10-21（R120 非法名整文件不出卡——`_cardable_name` 单点过滤，供 GET /api/scenarios、render_console_pages 装配内嵌、`_index_cards` 编辑器区三处列表同口径） | pytest tests/render_console_pages/test_build_scenario_cards.py → 15 passed（+1：点号 a.b/首尾空白/..yaml 过滤不出卡、非 str 路径仍出 error 卡）；变异 D（过滤放宽）3 用例即红 | 62dd743 |
 | render_console_pages | B60 | wired 10-20（R110 改造：mounted 挂 scenarios-updated 一次→去抖 150ms→fetch /api/scenarios 重设 cards；空态 v-if 两向；WS/曲线不重建/不 reload） | pytest tests/render_console_pages → 44 passed（含新增静态接线+2 向空态）；-k "console_pages_e2e or scenario_editor_e2e" → 16 passed（新增空态→建卡启动→删除→再建全链路）；调用点 serve_console.py:365 | 85818a5 |
 | measure_refresh_latency | B19 | wired 10-12 | 8 passed；配对分位+pending | d6d4c07 |
 | trigger_emergency_stop | B19 | wired 10-12 | 7 passed；先停发射+永不抛 | 315fd8f |
@@ -233,8 +233,8 @@
 | index_dataset | B63 | wired 10-20（R102：DEFAULT_* 双 cwd 语义钉住） | pytest tests/index_dataset → 37 passed（+1 `test_default_paths_are_cwd_relative_two_cwds`：仓库根→fn_work/dataset、fn_work 内→fn_work/fn_work/dataset；`_load_entries` 实参零 I/O）；调用点 train_classifier + browse_dataset_library.py:549 | c61a4d0 |
 | check_demo_manual | B63 | wired 10-20（R112 文档口径锚同步） | pytest tests/check_demo_manual → 25 passed（+1 `test_demo_manual_r112_r115_anchors_present`：第 8 章命令/双后端耗时/第 5 章 sim/第 13 章决策行/第 17 章 rounds=2/第 9 章动态 register/裸模型 note/RFF 两文案/第 26 章口径）；调用点 tests 真实手册冒烟 | c61a4d0 |
 | predict_style | B63 | wired 10-20（R113 裸模型 note） | pytest tests/predict_style → 75 passed（裸模型/空 weights 带"无模板数据…回退规则路"note；带模板无 note；既有模板/规则路全绿）；调用点 infer_style_entry.py:241 + build_report.py:336 | c61a4d0 |
-| serve_console | B63 | wired 10-20（R114 TIME_WAIT 提示） | pytest tests/serve_console → 102 passed（+2：活动监听仍拒"已被占用"；TIME_WAIT 给"等待数秒/换端口"且不误报；三态直测）；入口 README/user-guide 服务命令 | c61a4d0 |
-| _port_in_use | B63 | wired 10-20（R114 两探三态） | 上游覆盖: serve_console（tests/serve_console 102 passed：`(False,'free')`/`(True,'occupied')`/`(False,'time_wait')` 真实 socket 形态）；调用点 serve_console.py:571 | c61a4d0 |
+| serve_console | B63/B64 | wired 10-21（R119 半开带复用归 occupied 提示换端口；R120 装配期 index 页两处卡片同口径） | pytest tests/serve_console → 111 passed（+9：四态真实 socket 直测、半开走 serve_console 真实起服路径给"已被占用"不给"等待数秒"、/proc 不可读保守按占用、index 页两处装配内嵌不出卡、AST 路由注解不变式等）；基线 102 passed | 62dd743 |
+| _port_in_use | B63/B64 | wired 10-21（R119 两探+内核残留细分：仅端口**纯** TIME_WAIT(06) 归 time_wait，半开带复用/混态/表不可读一律 occupied） | 上游覆盖: serve_console（tests/serve_console 111 passed；`-k "port or half_open"` → 14 passed：free/真 TIME_WAIT/半开带复用/活动监听四态真实 socket 逐一构造；变异 C 改回旧口径即红）；调用点 serve_console.py:616 | 62dd743 |
 | demo_rff_pipeline | B63 | wired 10-20（R115 两拒跑文案） | pytest tests/demo_rff_pipeline → 8 passed（零匹配→"查询零匹配拒跑"+原文；样本不足→"有效样本不足拒跑（min_samples 门槛）"+阈值；两文案互斥）；调用点 mount_console_extensions.py:1135 | c61a4d0 |
 | set_channel_attenuation | B63 | wired 10-20（B57/F1 遗留：返回组合补 target_db） | pytest tests/set_channel_attenuation → 75 passed（返回含 target_db=请求值；事件键集不变）+ tests/run_demo/test_execute_scenario.py → 31 passed（distance KPI/事件 target_db=20/40、R109 叠加=35）；调用点 run_power_ladder.py:161 + execute_scenario.py:332 | c61a4d0 |
 | run_power_ladder | B63 | wired 10-20（B57/F1 配套：名义档位不被 combo 覆盖） | pytest tests/run_power_ladder → 77 passed（power_step target_db 仍为负值名义档位；executed/事件逐档绿）；调用点 execute_gb42590_protocol.py:804 | c61a4d0 |
