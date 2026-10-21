@@ -7,6 +7,7 @@ sys.modules 注入 None 独立覆盖（不依赖环境是否装了 fastapi）。
 """
 from __future__ import annotations
 
+import json
 import sys
 import threading
 import time
@@ -1003,3 +1004,167 @@ def test_status_endpoints_run_in_threadpool_not_event_loop(tmp_path):
     for path in ("/api/status/backend", "/api/status/clock"):
         endpoint = routes[path].endpoint
         assert not inspect.iscoroutinefunction(endpoint), path
+
+
+# ---- B64 改进轮：R116 OpenAPI schema 端点 / R120 场景文件名口径 ----
+
+
+@needs_fastapi
+def test_openapi_schema_endpoints_200_parsable_and_contract(tmp_path):
+    """R116：/api/openapi.json（验收口径）与 FastAPI 默认 /openapi.json 均 200、
+    json.loads 成功且含 openapi 版本键与 components.schemas（schemas 键域）。
+
+    同时钉 schema 形状两处——覆盖两类引号注解变异（本用例须双红）：
+    ① 返回注解读成字符串（`-> "_JSONResponse"`）→ app.openapi() 抛
+      PydanticUserError → 端点 500，按 200+可解析断言即红；
+    ② 路径参数注解读成字符串（`name: "int"`）→ 不 500 但 schema 类型由
+      string 悄改 integer（文档与实际参数不符），按参数类型断言即红。
+    """
+    app = create_console_app(_base_deps(tmp_path))
+    with TestClient(app) as client:
+        data = None
+        for path in ("/api/openapi.json", "/openapi.json"):
+            resp = client.get(path)
+            assert resp.status_code == 200, path
+            data = json.loads(resp.text)  # 显式 json.loads（R116 验收口径）
+            assert data["openapi"].startswith("3."), path
+            schemas = data["components"]["schemas"]
+            assert isinstance(schemas, dict) and schemas, path
+            assert "/api/scenarios" in data["paths"], path
+        # 形状钉（变异自证负向面）：路径参数类型不得被引号注解改写
+        name_param = data["paths"]["/api/scenarios/{name}"]["get"]["parameters"][0]
+        assert (name_param["name"], name_param["schema"]["type"]) == ("name", "string")
+        run_param = data["paths"]["/api/runs/{run_id}/report"]["get"]["parameters"][0]
+        assert (run_param["name"], run_param["schema"]["type"]) == (
+            "run_id",
+            "string",
+        )
+
+
+@needs_fastapi
+def test_openapi_schema_failure_isolated_5xx_other_endpoints_live(tmp_path):
+    """R116 错误面：schema 生成不可用 → /api/openapi.json 与 /openapi.json 如实
+    5xx（不静默假文档），其他端点不受牵连仍 200（不反杀其他端点）。"""
+    app = create_console_app(_base_deps(tmp_path))
+
+    def _boom():
+        raise RuntimeError("schema boom")
+
+    app.openapi = _boom  # 变异/故障注入：schema 不可生成
+    with TestClient(app, raise_server_exceptions=False) as client:
+        assert client.get("/api/openapi.json").status_code == 500
+        assert client.get("/openapi.json").status_code == 500
+        assert client.get("/api/scenarios").status_code == 200
+        assert client.get("/api/runs").status_code == 200
+
+
+def test_route_annotations_unquoted_openapi_invariant():
+    """R116 注解不变式（变异前置自证，不依赖 fastapi）：两处挂路由模块的路由
+    函数（@app.* 注册者）签名注解——返回注解与全部参数注解——一律不得是字符串
+    注解。引号注解会以 ForwardRef 进 FastAPI schema 生成，两类后果（均须被本
+    批用例捕红）：① 返回注解解析不成类（`-> "_JSONResponse"`）→ app.openapi()
+    抛 PydanticUserError → 端点 500（test_openapi_schema_endpoints_* 按 200 红）；
+    ② 参数注解读成 `"int"` 一类 → 不 500 但 schema 类型静默改写（同用例按参数
+    类型断言红）。本用例在静态面直接拦截——AST 扫描任一路由加引号即红。"""
+    import ast
+    from pathlib import Path
+
+    src_root = Path(__file__).resolve().parents[2] / "src"
+    route_files = (
+        src_root / "serve_console" / "create_console_app.py",
+        src_root / "localize_console_assets" / "mount_console_extensions.py",
+    )
+
+    def _registered_by_app(decorator) -> bool:
+        """装饰器是否形如 @app.<name>(...) / @app.<name>（app 局部名注册）。"""
+        target = decorator.func if isinstance(decorator, ast.Call) else decorator
+        return (
+            isinstance(target, ast.Attribute)
+            and isinstance(target.value, ast.Name)
+            and target.value.id == "app"
+        )
+
+    offenders = []
+    for path in route_files:
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                continue
+            if not any(_registered_by_app(d) for d in node.decorator_list):
+                continue
+            args = node.args
+            annotated = [
+                arg.annotation
+                for arg in (
+                    [*args.posonlyargs, *args.args, *args.kwonlyargs]
+                )
+            ]
+            for slot, ann in [("returns", node.returns), *zip(
+                [a.arg for a in [*args.posonlyargs, *args.args, *args.kwonlyargs]],
+                annotated,
+            )]:
+                if isinstance(ann, ast.Constant) and isinstance(ann.value, str):
+                    offenders.append(f"{path.name}:{node.lineno} {node.name}.{slot}={ann.value!r}")
+    assert offenders == [], f"路由签名出现字符串注解（R116 不变式违例）: {offenders}"
+
+
+@needs_fastapi
+def test_illegal_dot_stem_scenario_hidden_from_list_and_unaddressable(tmp_path):
+    """R120 名口径统一：点号 stem（a.b.yaml）不出卡，且 GET/PUT/DELETE 一律
+    400 不命中（三端点本就按 name 消毒拒；列表不再「看得见点不动」）。"""
+    sdir = tmp_path / "scenarios"
+    sdir.mkdir()
+    (sdir / "a.b.yaml").write_text(_VALID_SCENARIO_YAML, encoding="utf-8")
+    (sdir / "ok.yaml").write_text(_VALID_SCENARIO_YAML, encoding="utf-8")
+    app = create_console_app(_base_deps(tmp_path))
+    with TestClient(app) as client:
+        listing = client.get("/api/scenarios").json()
+        names = [card["name"] for card in listing["cards"]]
+        assert "a.b" not in names  # R120：非法名不出卡
+        assert "ok" in names  # 合法名照常
+        assert listing["count"] == len(listing["cards"]) == 1
+        # 三端点均 400 field='name'（不可寻址），URL 中的点号 stem 不被吃进读写删
+        for resp in (
+            client.get("/api/scenarios/a.b"),
+            client.put("/api/scenarios/a.b", json={"content": _VALID_SCENARIO_YAML}),
+            client.delete("/api/scenarios/a.b"),
+        ):
+            assert resp.status_code == 400, resp.text
+            assert resp.json()["detail"]["field"] == "name"
+    # 零命中：文件原样在盘、内容未被改
+    assert (sdir / "a.b.yaml").read_text(encoding="utf-8") == _VALID_SCENARIO_YAML
+
+
+@needs_fastapi
+def test_dual_suffix_scenarios_read_write_delete_consistent(tmp_path):
+    """R120 双后缀并存读/写/删一致：GET 恒取 .yaml（确定性优先级）、PUT 覆写
+    确定在 .yaml（.yml 残件不被动、且 GET/PUT 同源读写）、DELETE 两份一并删
+    （B58 M2）后 GET 404 无残留。"""
+    sdir = tmp_path / "scenarios"
+    sdir.mkdir()
+    yaml_path = sdir / "both.yaml"
+    yml_path = sdir / "both.yml"
+    yaml_path.write_text(_VALID_SCENARIO_YAML, encoding="utf-8")
+    yml_path.write_text(
+        _VALID_SCENARIO_YAML.replace("duration_s: 2.5", "duration_s: 1.5"),
+        encoding="utf-8",
+    )
+    updated = _VALID_SCENARIO_YAML.replace("duration_s: 2.5", "duration_s: 9.5")
+    app = create_console_app(_base_deps(tmp_path))
+    with TestClient(app) as client:
+        first = client.get("/api/scenarios/both")
+        assert first.status_code == 200
+        assert first.json()["content"] == yaml_path.read_text(encoding="utf-8")  # .yaml 优先
+        yml_before = yml_path.read_text(encoding="utf-8")
+        put = client.put("/api/scenarios/both", json={"content": updated})
+        assert put.status_code == 200
+        assert put.json()["path"].endswith("both.yaml")  # 覆写确定在 .yaml
+        assert yml_path.read_text(encoding="utf-8") == yml_before  # .yml 不被动
+        assert "duration_s: 9.5" in yaml_path.read_text(encoding="utf-8")
+        again = client.get("/api/scenarios/both")
+        assert again.status_code == 200
+        assert "duration_s: 9.5" in again.json()["content"]  # GET 与 PUT 同源
+        deleted = client.delete("/api/scenarios/both")
+        assert deleted.status_code == 200
+        assert not yaml_path.exists() and not yml_path.exists()  # 双删
+        assert client.get("/api/scenarios/both").status_code == 404

@@ -90,6 +90,19 @@ def _time_wait_port() -> tuple[int, list[socket.socket]]:
     pytest.fail(f"3s 内未进入 TIME_WAIT 残留态（port={port}）")
 
 
+def _half_open_reuse_port() -> tuple[int, socket.socket]:
+    """造一个「bind 未 listen + SO_REUSEADDR」半开占用端口（R119 反例夹具）：
+
+    该形态与真 TIME_WAIT 在两探下同形（无 reuse 绑不上、带 reuse 可绑），旧口径
+    误归 time_wait 提示等待；须由内核残留表细分归 occupied。返回 (port, 占用
+    socket)，调用方 finally 关闭。
+    """
+    occupier = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    occupier.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    occupier.bind(("127.0.0.1", 0))
+    return occupier.getsockname()[1], occupier
+
+
 # ---- dry_run：装配不出网 ----
 
 
@@ -509,6 +522,104 @@ def test_console_api_time_wait_gives_wait_hint_not_occupied(tmp_path):
     finally:
         for sock in sockets:
             sock.close()
+
+
+# ---- B64 改进轮 R119：端口四态（真实 socket 逐一构造）+ 半开全路径提示 ----
+
+
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="TIME_WAIT 语义按 Linux 验证")
+def test_console_api_port_probe_four_states_real_socket():
+    """R119 四态直测（真实 socket 逐一构造）：free=(False,'free')、真 TIME_WAIT=
+    (False,'time_wait')（等待提示语义保留）、半开带复用=(True,'occupied')（R119
+    修点：不再误归 time_wait）、活动监听=(True,'occupied')。"""
+    # ① free（bind(0) 后即释放的空闲端口）
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        probe.bind(("127.0.0.1", 0))
+        free_port = probe.getsockname()[1]
+    assert _port_in_use("127.0.0.1", free_port) == (False, "free")
+
+    # ② 真 TIME_WAIT（服务端先关=主动关闭方，内核残留 06）
+    port, sockets = _time_wait_port()
+    try:
+        assert _port_in_use("127.0.0.1", port) == (False, "time_wait")
+    finally:
+        for sock in sockets:
+            sock.close()
+
+    # ③ 半开带复用（bind 未 listen+SO_REUSEADDR）——R119：归占用不归 time_wait
+    half_port, occupier = _half_open_reuse_port()
+    try:
+        assert _port_in_use("127.0.0.1", half_port) == (True, "occupied")
+    finally:
+        occupier.close()
+
+    # ④ 活动监听
+    blocker = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    blocker.bind(("127.0.0.1", 0))
+    blocker.listen(1)
+    try:
+        assert _port_in_use("127.0.0.1", blocker.getsockname()[1]) == (True, "occupied")
+    finally:
+        blocker.close()
+
+
+@needs_fastapi
+def test_console_api_half_open_reuse_port_occupied_hint_not_wait(tmp_path):
+    """R119 全路径（serve_console 真实起服路径，非 dry_run）：半开带复用端口给
+    「已被占用/换端口」提示，不得给「等待数秒」——等待不释放 bind 未 listen 的
+    占用，是无效等待（本用例即变异自证：改回旧口径归 time_wait 即红）。"""
+    port, occupier = _half_open_reuse_port()
+    try:
+        cfg = _base_config(tmp_path)
+        cfg["port"] = port
+        with pytest.raises(ConsoleError) as ei:
+            serve_console(cfg)
+        msg = str(ei.value)
+        assert "已被占用" in msg and str(port) in msg
+        assert "等待数秒" not in msg and "TIME_WAIT" not in msg
+    finally:
+        occupier.close()
+
+
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="TIME_WAIT 语义按 Linux 验证")
+def test_console_api_kernel_table_unreadable_falls_back_occupied(monkeypatch):
+    """R119 保守口径（错误面）：内核残留表不可读（非 Linux/受限容器）→ 按占用
+    处理——reuse 探可绑的端口一律 (True,'occupied')，任何环境都不给无效等待；
+    真 TIME_WAIT 在该环境按占用提示换端口（可执行，弱于等待但不误导）。"""
+    monkeypatch.setattr(
+        "src.serve_console.serve_console._PROC_NET_TCP_FILES",
+        ("/proc/net/b64-nonexistent",),
+    )
+    port, sockets = _time_wait_port()
+    try:
+        assert _port_in_use("127.0.0.1", port) == (True, "occupied")
+    finally:
+        for sock in sockets:
+            sock.close()
+
+
+@needs_fastapi
+def test_console_index_pages_exclude_illegal_scenario_names(tmp_path):
+    """R120 装配期卡片口径：点号 stem 不进 index 页两处装配内嵌（render_console_pages
+    运行页卡片 JSON + serve_console._index_cards 编辑器区初值——两者同经
+    build_scenario_cards 过滤），合法场景照常出卡：页面与 API 列表同口径。"""
+    sdir = tmp_path / "scenarios"
+    sdir.mkdir(exist_ok=True)
+    (sdir / "a.b.yaml").write_text(
+        "# desc: 非法名\nstyle: tone\npower_dbm: -20\n", encoding="utf-8"
+    )
+    (sdir / "ok.yaml").write_text(
+        "# desc: 合法名\nstyle: tone\npower_dbm: -20\n", encoding="utf-8"
+    )
+    cfg = _base_config(tmp_path)
+    cfg["dry_run"] = True
+    result = serve_console(cfg)
+    assert result["launched"] is False
+    with TestClient(result["app"]) as client:
+        page = client.get("/pages/index")
+    assert page.status_code == 200
+    assert '"name": "ok"' in page.text  # 合法卡在（两处装配同格式 json.dumps）
+    assert '"name": "a.b"' not in page.text  # 非法名两处装配均不出卡
 
 
 @needs_fastapi

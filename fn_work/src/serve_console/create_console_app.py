@@ -324,6 +324,9 @@ def create_console_app(deps: dict) -> "FastAPI":
     路由合约（R47）：
       - GET  /api/scenarios——扫 scenario_dir 下 *.yaml|*.yml→build_scenario_cards
         卡片数据（损坏场景以 error 卡占位，不炸请求）；目录缺失→400 field='scenario_dir'；
+        R120 名口径：stem 过不了场景名消毒的文件（点号 `a.b.yaml` 等）**不出卡**
+        ——与 GET/PUT/DELETE 的 name 消毒同源（过滤在 build_scenario_cards 单点，
+        装配期卡片同口径，见该函数），消除「列表看得见、端点点不动」；
       - GET  /api/scenarios/{name}——读取单场景原文（R103）：JSON
         {'name','content'}，content 与落盘字节逐字一致（不解析/不重排，UTF-8；
         .yaml 优先、.yml 次之）；不存在→404，读取/解码失败→500 含原因，name
@@ -356,6 +359,10 @@ def create_console_app(deps: dict) -> "FastAPI":
         （harden_emergency_stop 返回值原样：停发射状态/事件序/来源）；
       - GET  /api/ledger——清单完成度 done/total 简数（deps 可选 'ledger_path'，
         缺省 DEFAULT_LEDGER_PATH；文件缺失→零值+available False）；
+      - GET  /api/openapi.json——OpenAPI schema（R116）：app.openapi() 同源输出
+        200 可解析 JSON（openapi 版本+components.schemas+paths；FastAPI 默认
+        /openapi.json 随路由注解修复一并 200）；schema 生成不可用→该端点如实
+        5xx 且不牵连其他端点（错误面不反杀）；
       - WS   /ws——实时流 hub：app.state.hub（sockets/history/broadcast dict），
         连接即入册回 connected 帧，收到消息向全体广播（简易实时流回路）；
       - GET  /pages/{name}——static_pages 资产托管（str→HTML，dict→JSON；缺→404；
@@ -694,6 +701,16 @@ def create_console_app(deps: dict) -> "FastAPI":
             pass
         finally:
             hub["sockets"].discard(websocket)
+
+    # ---- R116：OpenAPI schema 端点（API 面口径 /api/openapi.json） ----
+    # FastAPI 自带的默认 /openapi.json 随路由注解修复（mount_console_extensions
+    # 三处 _JSONResponse 字符串注解→真类，ForwardRef 序列化炸已除）一并恢复 200；
+    # R116 验收口径在 /api 命名空间同源暴露一份（app.openapi() 同一 schema，
+    # include_in_schema=False 不自指入图）。schema 生成不可用时异常原样上抛→
+    # 该端点如实 5xx，其他端点不受牵连（不反杀，R116 错误面）。
+    @app.get("/api/openapi.json", include_in_schema=False)
+    async def openapi_schema() -> JSONResponse:
+        return JSONResponse(app.openapi())
 
     @app.get("/", include_in_schema=False)
     async def _root_redirect():

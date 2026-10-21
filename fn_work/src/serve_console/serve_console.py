@@ -304,15 +304,20 @@ def _validate_config(config: dict) -> "tuple[int, str, bool]":
 
 
 _PORT_FREE = "free"  # 可直接 bind（无监听也无残留连接）
-_PORT_TIME_WAIT = "time_wait"  # 无活动监听，仅 TIME_WAIT 残留（SO_REUSEADDR 可绑）
-_PORT_OCCUPIED = "occupied"  # 活动监听占用（SO_REUSEADDR 也绑不上）
+_PORT_TIME_WAIT = "time_wait"  # 无活动监听且内核残留表为**纯** TIME_WAIT（SO_REUSEADDR 可绑）
+_PORT_OCCUPIED = "occupied"  # 活动监听占用（SO_REUSEADDR 也绑不上）；或半开带复用占用（R119）
+
+#: 内核残留表读取源（R119 细分判据专用；仅 reuse 探测成功、需细分二义时才读）。
+_PROC_NET_TCP_FILES = ("/proc/net/tcp", "/proc/net/tcp6")
 
 
 def _probe_bind(host: str, port: int, *, reuse: bool) -> bool:
     """单次 bind 探测：True=成功（端口可绑定），False=被占。
 
-    reuse=True 时置 SO_REUSEADDR——Linux 上它只放宽 TIME_WAIT 复用，活动监听
-    仍冲突，因此两探组合可区分「刚释放」与「仍被占用」。
+    reuse=True 时置 SO_REUSEADDR——Linux 上它放宽 TIME_WAIT 复用，活动监听
+    仍冲突；但「占用方 bind 未 listen 且自身带 SO_REUSEADDR」的半开占用同样
+    允许复用绑定，与真 TIME_WAIT **同形**（R119 修点），故两探只分辨到
+    「无活动监听」一级，二义细分交 _time_wait_residual（内核残留表）。
     """
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
         if reuse:
@@ -324,16 +329,53 @@ def _probe_bind(host: str, port: int, *, reuse: bool) -> bool:
     return True
 
 
+def _time_wait_residual(port: int) -> bool:
+    """该端口是否为**纯 TIME_WAIT 残留**（/proc/net/tcp(+6) 本地条目全为 06）。
+
+    R119 细分判据：两探（无 reuse 失败 + 有 reuse 成功）对两种情形同形——
+    ①真 TIME_WAIT 残留（等待数秒即释放→可提示等待）；②占用方 bind 未 listen
+    且带 SO_REUSEADDR 的半开占用（等待并不释放→须提示换端口，不得给无效等待）。
+    内核残留表可分：TIME_WAIT 连接有条目（状态 06），半开占用（TCP_CLOSE 仅
+    bind 不 listen）不出表——故本地地址含该端口的条目**全为 06 才判真**；
+    无条目或混入其他态（LISTEN/ESTABLISHED/…）判 False（归 occupied，保守）。
+    /proc 不可读（非 Linux/受限容器）同样 False——按占用保守处理，与
+    _port_in_use「探测异常按占用处理」同口径，任何环境都不给无效等待。
+    """
+    needle = f":{int(port):04X}"
+    saw_time_wait = False
+    for path in _PROC_NET_TCP_FILES:
+        try:
+            with open(path, encoding="utf-8") as handle:
+                lines = handle.read().splitlines()
+        except OSError:
+            continue  # 该表不可读→跳过（saw_time_wait 维持保守口径）
+        for line in lines[1:]:  # 首行为表头
+            fields = line.split()
+            if len(fields) < 4:
+                continue
+            local, state = fields[1], fields[3]
+            if not local.endswith(needle):
+                continue
+            if state != "06":  # 非 TIME_WAIT 态（LISTEN/ESTABLISHED/…）→ 不可等待
+                return False
+            saw_time_wait = True
+    return saw_time_wait
+
+
 def _port_status(host: str, port: int) -> str:
-    """端口三态：free / time_wait / occupied（R114 两探判据）。
+    """端口三态：free / time_wait / occupied（R114 两探 + R119 内核细分）。
 
     先按上游缺省 bind（无 SO_REUSEADDR）——成功即 free；失败再按 SO_REUSEADDR
-    探测——成功=仅 TIME_WAIT 残留（无活动监听），仍失败=活动占用。
+    探测——成功=无活动监听，但含两种同形情形：真 TIME_WAIT 残留（可等待）与
+    「bind 未 listen+SO_REUSEADDR」半开占用（等待不释放，R119 修点）。两探对
+    此二义无能为力，故续查内核残留表细分：仅「端口纯 TIME_WAIT 残留」归
+    time_wait（提示等待），其余（含半开占用、表不可读）归 occupied（提示换
+    端口）；再失败=活动占用。
     """
     if _probe_bind(host, port, reuse=False):
         return _PORT_FREE
     if _probe_bind(host, port, reuse=True):
-        return _PORT_TIME_WAIT
+        return _PORT_TIME_WAIT if _time_wait_residual(port) else _PORT_OCCUPIED
     return _PORT_OCCUPIED
 
 
@@ -342,7 +384,10 @@ def _port_in_use(host: str, port: int) -> tuple[bool, str]:
 
     TIME_WAIT（刚退出进程的残留连接）不属「仍被占用」——bool 为 False 且
     state='time_wait'，调用方据此给「等待数秒/换端口」提示；活动监听
-    (True, 'occupied') 拒绝；'free' 可启动（R114）。
+    (True, 'occupied') 拒绝；'free' 可启动（R114）。R119：半开占用（bind 未
+    listen+SO_REUSEADDR，旧口径误归 time_wait 提示无效等待）归 (True,
+    'occupied')——等待不释放，按占用提示换端口；探测/残留表异常一律按占用
+    保守处理。
     """
     state = _port_status(host, port)
     return state == _PORT_OCCUPIED, state

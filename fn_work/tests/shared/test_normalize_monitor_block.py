@@ -24,15 +24,18 @@ def test_dict_block_passthrough_same_object():
 
 def test_b210_dict_block_overrides_ts_and_keeps_block_index():
     """R98 门控：含 device_ts 的 B210 dict 块 → ts 盖拉取时刻主机单调毫秒
-    （1e7 量级，落在调用前后窗内）、原块序号降级 block_index、device_ts
-    原样保留、归一标记置位（同一对象就地改写）。"""
+    （毫秒域，落在调用前后窗内——相对窗断言，不设绝对下限）、原块序号降级
+    block_index、device_ts 原样保留、归一标记置位（同一对象就地改写）。"""
     block = {"samples": [1j], "ts": 3, "overflow": False, "device_ts": 1700000000.5}
     before = time.monotonic() * 1000.0
     result = normalize_monitor_block(block)
     after = time.monotonic() * 1000.0
     assert result is block  # 就地归一
-    assert before <= block["ts"] <= after  # 拉取时刻盖戳
-    assert block["ts"] > 1e7  # 毫秒域（块序号 3 已降级）
+    # B64 附带（R98 ts 收口）：盖戳语义只由 before/after 相对窗表达——原
+    # `> 1e7` 绝对阈值把「机器开机时长」隐式当了下限（monotonic 自开机起算，
+    # uptime<2.78h 即假红），与被测语义无关；毫秒域由窗值本身（monotonic*1000）
+    # 钉住。块序号降级仍由下行 block_index 断言覆盖。
+    assert before <= block["ts"] <= after  # 拉取时刻盖戳（毫秒域相对窗）
     assert block["block_index"] == 3  # 原 ts 降级保留
     assert block["device_ts"] == 1700000000.5  # 原样
     assert block[HOST_TS_NORMALIZED_KEY] is True

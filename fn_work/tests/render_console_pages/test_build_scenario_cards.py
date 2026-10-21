@@ -136,3 +136,21 @@ def test_inline_comment_in_desc_comment_line_stripped(tmp_path):
     cards = build_scenario_cards([path])
     assert cards[0]["desc"] == "距离演变"  # 注释行值剥内嵌注释
     assert cards[0]["style_tags"] == ["chirp#非注释"]  # '#' 无前置空白=值的一部分
+
+
+# ---- B64 改进轮 R120：名口径过滤（列表不出卡，与 GET/PUT/DELETE 消毒同口径） ----
+
+
+def test_illegal_stem_files_not_carded(tmp_path):
+    """⑫ R120：stem 过不了场景名消毒的文件整文件不出卡——点号 stem（a.b.yaml）、
+    首尾空白、点号变体（..yaml）均被过滤；合法名照常出卡；非 str 路径维持既有
+    error 卡口径不丢（过滤只作用于 str 路径的名判定）。"""
+    ok = _write(tmp_path, VALID_YAML, name="ok.yaml")
+    dotted = _write(tmp_path, VALID_YAML, name="a.b.yaml")
+    spaced = _write(tmp_path, VALID_YAML, name=" lead.yaml")
+    dotted_variant = _write(tmp_path, VALID_YAML, name="..yaml")
+    cards = build_scenario_cards([ok, dotted, spaced, dotted_variant])
+    assert [card["name"] for card in cards] == ["ok"]  # 仅合法名出卡
+    # 非 str 路径不进名判定（既有 error 卡口径保留）
+    kept = build_scenario_cards([None, ok])
+    assert len(kept) == 2 and "error" in kept[0] and kept[1]["name"] == "ok"

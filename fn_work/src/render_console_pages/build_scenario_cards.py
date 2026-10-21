@@ -9,7 +9,10 @@
 - risk：`# risk: low|mid` 注释显式覆盖优先；否则按 power_dbm 分档——高于
   -10 dBm（保守缺省档）标 'mid'，其余（含缺省/缺功率）'low'；
 - 损坏场景（不可读/非 UTF-8/路径非 str）不炸整批：占位卡 {'name', 'error': 原因}，
-  列表长度与输入一致（前端逐卡标注）。
+  逐文件对应（前端逐卡标注；损坏卡长度与输入一致）；
+- R120 名口径过滤：stem 过不了场景名消毒的文件（点号 `a.b.yaml`、首尾空白等）
+  整文件不出卡——与 GET/PUT/DELETE 的 name 消毒同口径（读写删本就 400 不可
+  寻址，列表出卡=「看得见点不动」），故返回长度可小于输入长度。
 """
 from __future__ import annotations
 
@@ -31,6 +34,28 @@ _TAG_SPLIT_RE = re.compile(r"[,/;]")
 # 行内注释（YAML 口径：'#' 前有空白即注释起点，如 `style: tone  # 六类`）——
 # 卡片轻量解析不跑 PyYAML，须自行剥除，否则注释文本混入 style/desc 值。
 _INLINE_COMMENT_RE = re.compile(r"\s+#.*$")
+
+#: 场景名禁含字符（路径分隔/点号/NUL）——与 create_console_app._validate_scenario_name、
+#: read_scenario._validate_name **同口径**（R120 场景文件名口径统一）。
+_INVALID_NAME_CHARS = ("/", "\\", ".", "\x00")
+
+
+def _cardable_name(path: str) -> bool:
+    """文件 stem 是否为合法场景名（合法→出卡；否则该文件整体不出卡）。
+
+    R120：列表与读写删同口径——`a.b.yaml`（点号 stem）等文件名过不了场景名消毒，
+    GET/PUT/DELETE 一律 400 不可寻址，列表再出卡就是「看得见点不动」。过滤收在
+    卡片装配这一单点，三个列表路径（create_console_app GET /api/scenarios、
+    render_console_pages 装配期内嵌、serve_console._index_cards 编辑器区）自动
+    同口径，不各写一份判据。
+    """
+    name = os.path.splitext(os.path.basename(path))[0]
+    return (
+        bool(name)
+        and name == name.strip()
+        and not any(ch in name for ch in _INVALID_NAME_CHARS)
+        and name not in {".", ".."}
+    )
 
 
 def _strip_inline_comment(value: str) -> str:
@@ -122,8 +147,10 @@ def build_scenario_cards(scenario_files: list) -> list:
         scenario_files: 场景文件路径列表（通常 *.yaml/*.yml）。
 
     Returns:
-        卡片 dict 列表，逐文件对应：正常→{'name','desc','style_tags','risk',
-        'backend_hint'}；损坏（不可读/非 UTF-8）→{'name','error': 原因} 占位卡。
+        卡片 dict 列表：正常→{'name','desc','style_tags','risk','backend_hint'}；
+        损坏（不可读/非 UTF-8）→{'name','error': 原因} 占位卡；**stem 非法名
+        （点号等过不了场景名消毒的）整文件过滤不出卡**（R120——返回长度可小于
+        输入长度），非 str 路径维持既有 error 卡口径不丢。
 
     Raises:
         ValueError: scenario_files 非 list（空 list 合法→[]）。
@@ -133,4 +160,9 @@ def build_scenario_cards(scenario_files: list) -> list:
             f"scenario_files 必须为 list[str]，实际收到 {type(scenario_files).__name__}: "
             f"{scenario_files!r}"
         )
-    return [_card_for_file(path) for path in scenario_files]
+    cards = []
+    for path in scenario_files:
+        if isinstance(path, str) and not _cardable_name(path):
+            continue  # R120：非法名文件不出卡（读写删本就不可寻址，见 _cardable_name）
+        cards.append(_card_for_file(path))
+    return cards

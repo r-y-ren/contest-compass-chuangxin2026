@@ -197,7 +197,7 @@ def mount_console_extensions(app, deps: dict):
     # 族——文件损坏/零外链断言）→500 带指错（R60 口径）。report_root 请求期取
     # deps（五必查键，create_console_app 装配侧天然贯通——与 GET /api/runs 同源）。
 
-    def _serve_artifact(run_id: str, kind: str, name: "str | None" = None):
+    def _serve_artifact(run_id: str, kind: str, name: str | None = None):
         """serve_run_artifacts 薄转接：dict 标记→HTTPException；ok→Response。"""
         # 延迟 import：与 R56 块同口径（注册期不加载服务模块，请求期才 import）。
         from src.serve_run_artifacts.serve_run_artifacts import serve_run_artifacts
@@ -358,10 +358,10 @@ def mount_console_extensions(app, deps: dict):
         return dataset_index_path(root), root
 
     @app.get("/api/dataset")
-    async def browse_dataset(
-        style: "str | None" = None,
-        date_from: "str | None" = None,
-        date_to: "str | None" = None,
+    async def browse_dataset(  # R116：路由注解一律不加引号（字符串注解=ForwardRef 进 schema 的险径，见 _JSONResponse 注记）
+        style: str | None = None,
+        date_from: str | None = None,
+        date_to: str | None = None,
     ) -> dict:
         # 延迟 import：与 R60-R62 块同口径（注册期不加载服务模块，请求期才 import）。
         from src.index_dataset.index_dataset import QueryError
@@ -420,6 +420,13 @@ def mount_console_extensions(app, deps: dict):
     from datetime import datetime as _datetime
     from datetime import timezone as _timezone
 
+    # R116：本局部名被三处路由用作返回注解（replay/ai_train/emc_flow_run）——
+    # 注解必须**不加引号**在 def 时求值为真实 JSONResponse 类（本模块无
+    # `from __future__ import annotations`，加引号会留成字符串注解）。FastAPI
+    # 以字符串注解做响应模型时只查模块全局名，而 _JSONResponse 是函数局部
+    # 名→解析不成 ForwardRef→app.openapi() 序列化炸（/openapi.json 500，
+    # R116）。真实 Response 子类注解会被 FastAPI 置 response_model=None，不进
+    # schema 生成——正是本修复依赖的路径。
     from fastapi.responses import JSONResponse as _JSONResponse
 
     #: B26 对抗中2 转 B27 整改②：source_scenario 白名单（register 额外键透传的
@@ -502,7 +509,7 @@ def mount_console_extensions(app, deps: dict):
         return entry
 
     @app.post("/api/run/replay")
-    async def replay_run(request: Request) -> "_JSONResponse":
+    async def replay_run(request: Request) -> _JSONResponse:  # R116：注解须真类
         # 延迟 import：与 R60-R63 块同口径（请求期才 import 服务模块）。
         from src.index_dataset.index_dataset import index_dataset
 
@@ -603,7 +610,7 @@ def mount_console_extensions(app, deps: dict):
     # 无需路由序手术。
 
     @app.post("/api/ai/train")
-    async def ai_train(request: Request) -> "_JSONResponse":
+    async def ai_train(request: Request) -> _JSONResponse:  # R116：注解须真类
         # 延迟 import：与 R60-R64 块同口径（请求期才 import 服务模块）。
         from src.launch_classifier_training.launch_classifier_training import (
             DEFAULT_WHERE,
@@ -807,7 +814,7 @@ def mount_console_extensions(app, deps: dict):
     # 与既有路由无冲突，无需路由序手术。
 
     @app.post("/api/emc/{flow}")
-    async def emc_flow_run(flow: str, request: Request) -> "_JSONResponse":
+    async def emc_flow_run(flow: str, request: Request) -> _JSONResponse:  # R116
         # 延迟 import：与 R60-R67 块同口径（请求期才 import 服务模块）。
         from src.demo_emc_flows.demo_emc_flows import EMC_FLOWS, demo_emc_flows
 

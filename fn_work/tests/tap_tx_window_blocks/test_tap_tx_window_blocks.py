@@ -307,32 +307,47 @@ def _wait_until(predicate, timeout_s: float = 2.0) -> bool:
 def test_tap_b210_assembly_starts_capture_thread_and_close_joins():
     """R98② 装配即启动采集线程：read_samples 逐块以 1 为上限调用；块经 B210
     门控归一（ts=主机单调毫秒、block_index 保留原序号、device_ts 原样、只盖
-    一次标记在位）入 ctx 挂缓冲；close 置停止旗并 join（线程退出）、幂等。"""
+    一次标记在位）入 ctx 挂缓冲；close 置停止旗并 join（线程退出）、幂等。
+
+    B64 附带（R98 ts 收口）：盖戳断言改 before/after 相对窗（原 `> 1e7` 绝对
+    阈值=开机时长隐式下限，uptime<2.78h 假红）；断言失败路径经 finally 置停
+    +close 收线程——否则泄漏的 b210-* 采集线程会串扰后续用例（装配异常用例
+    的「无 b210-* 线程」断言）。"""
     backend = _BlockingB210Backend()
     ctx = {"backend": backend}
     kit = tap_fn(ctx)
-    assert set(kit) == {"dwell_cb", "blocks", "close"}
-    assert backend.calls in ([], [1])  # 装配即启动（线程可能已进入首次 read）
-    assert backend.entered.wait(2.0)  # 采集线程已启动并进入 read_samples
-    assert backend.calls == [1]  # 并发线程按 read_samples(1) 拉取
-    block = {"samples": [1 + 2j], "ts": 7, "overflow": False, "device_ts": 123456}
-    backend.feed([block])
-    assert _wait_until(lambda: len(ctx["tx_window_blocks"]) >= 1)
-    got = ctx["tx_window_blocks"][0]
-    assert got is block  # dict 就地归一（同对象）
-    assert got["block_index"] == 7  # 后端块序号降级
-    assert got["device_ts"] == 123456  # 原样保留
-    assert isinstance(got["ts"], float) and got["ts"] > 1e7
-    assert got[HOST_TS_NORMALIZED_KEY] is True
-    stamped = got["ts"]
-    calls_before_dwell = list(backend.calls)
-    kit["dwell_cb"](0.06)  # B210：dwell 不再拉数据（仅切片停检）
-    assert backend.calls == calls_before_dwell  # 无新增拉取（采集线程在 gate 上等）
-    backend.shutdown.set()  # 让阻塞中的 read 返回空读，close join 快速收敛
-    kit["close"]()
-    assert kit["close"]() is None  # 幂等：重复 close 不抛
-    assert got["ts"] == stamped  # 未重盖
-    assert not kit["blocks"] == [] and kit["blocks"][0] is got
+    try:
+        assert set(kit) == {"dwell_cb", "blocks", "close"}
+        assert backend.calls in ([], [1])  # 装配即启动（线程可能已进入首次 read）
+        assert backend.entered.wait(2.0)  # 采集线程已启动并进入 read_samples
+        assert backend.calls == [1]  # 并发线程按 read_samples(1) 拉取
+        block = {"samples": [1 + 2j], "ts": 7, "overflow": False, "device_ts": 123456}
+        before_stamp = time.monotonic() * 1000.0  # 盖戳窗起点（feed 之前）
+        backend.feed([block])
+        assert _wait_until(lambda: len(ctx["tx_window_blocks"]) >= 1)
+        after_stamp = time.monotonic() * 1000.0  # 观察到块之后=盖戳窗终点
+        got = ctx["tx_window_blocks"][0]
+        assert got is block  # dict 就地归一（同对象）
+        assert got["block_index"] == 7  # 后端块序号降级
+        assert got["device_ts"] == 123456  # 原样保留
+        assert isinstance(got["ts"], float)
+        assert before_stamp <= got["ts"] <= after_stamp  # 相对窗盖戳（不设绝对下限）
+        assert got[HOST_TS_NORMALIZED_KEY] is True
+        stamped = got["ts"]
+        calls_before_dwell = list(backend.calls)
+        kit["dwell_cb"](0.06)  # B210：dwell 不再拉数据（仅切片停检）
+        assert backend.calls == calls_before_dwell  # 无新增拉取（采集线程在 gate 上等）
+        backend.shutdown.set()  # 让阻塞中的 read 返回空读，close join 快速收敛
+        kit["close"]()
+        assert kit["close"]() is None  # 幂等：重复 close 不抛
+        assert got["ts"] == stamped  # 未重盖
+        assert not kit["blocks"] == [] and kit["blocks"][0] is got
+    finally:
+        backend.shutdown.set()
+        try:
+            kit["close"]()  # 失败路径同样收线程（幂等；不掩盖首个断言错）
+        except Exception:  # noqa: BLE001 - 收尾清理，异常以原断言为准
+            pass
 
 
 def test_tap_b210_thread_error_reraised_by_close_then_idempotent():
@@ -340,14 +355,21 @@ def test_tap_b210_thread_error_reraised_by_close_then_idempotent():
     backend = _BlockingB210Backend()
     ctx = {"backend": backend}
     kit = tap_fn(ctx)
-    assert backend.entered.wait(2.0)
-    boom = RuntimeError("rx stream lost")
-    backend.error = boom
-    backend.gate.set()
-    with pytest.raises(RuntimeError, match="rx stream lost") as excinfo:
-        kit["close"]()
-    assert excinfo.value is boom  # 原对象重抛
-    assert kit["close"]() is None  # 幂等：首抛后不再重复抛
+    try:
+        assert backend.entered.wait(2.0)
+        boom = RuntimeError("rx stream lost")
+        backend.error = boom
+        backend.gate.set()
+        with pytest.raises(RuntimeError, match="rx stream lost") as excinfo:
+            kit["close"]()
+        assert excinfo.value is boom  # 原对象重抛
+        assert kit["close"]() is None  # 幂等：首抛后不再重复抛
+    finally:
+        backend.shutdown.set()
+        try:
+            kit["close"]()  # 失败路径兜底收线程（正常路径此处为幂等 no-op）
+        except Exception:  # noqa: BLE001 - 收尾清理，异常以原断言为准
+            pass
 
 
 def test_start_capture_thread_caps_at_max_blocks_and_notes():
