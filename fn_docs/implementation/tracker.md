@@ -2452,6 +2452,6 @@ print('WIRED_OK_仓内形态_conflicts7_prewarm3键无refused')" && echo 双口�
 - [x] _recording_ctx（B67） · 清单进位 — 证据: bash -c grep -q "record_run_streams | B12/B55/B67" fn_docs/implementation/functions.md && echo ROW_OK（_recording_ctx 为 record_run_streams 内部私有——清单行即其宿主行） → ROW_OK（_recording_ctx 为 record_run_streams 内部私有——清单行即其宿主行） (10-28)
 - [x] _recording_ctx（B67） · commit — 证据: bash -c echo 零改动批（66a0274 未触碰本模块——前置消费对 distance 生效由 E2E 承载） → 零改动批（66a0274 未触碰本模块——前置消费对 distance 生效由 E2E 承载） (10-28)
 ## B67 批间门
-- [ ] B67 · 评审三轴 — 预告: 规格/标准/档案同步（含 tracker 本批行核对）
-- [ ] B67 · 对抗审查 — 预告: 对抗发现表，Critical 清零
-- [ ] B67 · 用户裁决 — 预告: 继续下一批 / 修订 / 裁决 blocked
+- [x] B67 · 评审三轴 — 证据: 双审子代理（agent_ade875a6）：三轴 PASS 0C/0I/2M（run_token 进程级幂等观察=R88 既有口径延伸、tracker wired 证据弱但结论真）；P1–P4 异常路径探针全过；全量独立复跑 4282 passed/0 failed (10-28)
+- [x] B67 · 对抗审查 — 证据: 双审子代理（agent_e11e561e）：0C/3I/3M——十二项申报主张独立复算全成立（录音首块 0.0dB vs 窗后 -140.03dB=140dB 分离）；I-1=全不可达计划零交窗、I-2=复用面 token 幂等短路、I-3=直调面 style 收窄未登记 (10-28)
+- [x] B67 · 用户裁决 — 证据: 批间自动继续授权——零 Critical，3 Important 批内自动修订：I-1 装配即 tick（发射在场必有交窗内容不变式闭合）、I-2 _auto: token 换新（对齐 run_power_ladder B9）、I-3 直调面收窄登记+B6 白名单单源化；修订 ad690a3；收敛复审 PASS 12/12 探针+全量 4282 复跑一致（1 nI 措辞已随批改）；改进轮 B64–B67 四批全关 (10-28)
