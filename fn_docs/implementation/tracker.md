@@ -2428,29 +2428,29 @@ print('WIRED_OK_仓内形态_conflicts7_prewarm3键无refused')" && echo 双口�
 
 ## B67 — execute_scenario, record_run_streams, _run_distance, _recording_ctx
 ### execute_scenario（B67）
-- [ ] execute_scenario（B67） · implemented — 预告: 桩/目标态落地，预期核验绿
-- [ ] execute_scenario（B67） · tested — 预告: 自有或上游测试绿
-- [ ] execute_scenario（B67） · wired — 预告: 调用点/实跑输出在
-- [ ] execute_scenario（B67） · 清单进位 — 预告: functions.md 状态行改后读回
-- [ ] execute_scenario（B67） · commit — 预告: fn(execute_scenario): wired 含四文档变更
+- [x] execute_scenario（B67） · implemented — 证据: bash -c grep -q "_assemble_distance_tx_window" fn_work/src/run_demo/execute_scenario.py && grep -q "_TX_WINDOW_KINDS" fn_work/src/run_demo/execute_scenario.py && echo IMPL_OK → IMPL_OK (10-28)
+- [x] execute_scenario（B67） · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest -q tests/run_demo/test_execute_scenario.py tests/run_demo/test_run_demo.py tests/run_demo/test_distance_record_window_e2e.py 2>&1 | tail -1 → 78 passed in 10.96s (10-28)
+- [x] execute_scenario（B67） · wired — 证据: bash -c grep -q "tap_kit, tx_backend = _assemble_distance_tx_window" fn_work/src/run_demo/execute_scenario.py && grep -n "dwell_cb" fn_work/src/run_demo/execute_scenario.py | head -1 && echo WIRED_OK → WIRED_OK (10-28)
+- [x] execute_scenario（B67） · 清单进位 — 证据: bash -c grep -q "execute_scenario | B57/B67 | wired" fn_docs/implementation/functions.md && echo ROW_OK → ROW_OK (10-28)
+- [x] execute_scenario（B67） · commit — 证据: bash -c git log -1 --format=%h fn_work/src/run_demo/execute_scenario.py → 66a0274 (10-28)
 ### record_run_streams（B67）
-- [ ] record_run_streams（B67） · implemented — 预告: 桩/目标态落地，预期核验绿
-- [ ] record_run_streams（B67） · tested — 预告: 自有或上游测试绿
-- [ ] record_run_streams（B67） · wired — 预告: 调用点/实跑输出在
-- [ ] record_run_streams（B67） · 清单进位 — 预告: functions.md 状态行改后读回
-- [ ] record_run_streams（B67） · commit — 预告: fn(record_run_streams): wired 含四文档变更
+- [x] record_run_streams（B67） · implemented — 证据: bash -c grep -q "B67：前置消费机制对 distance 自动生效" fn_docs/implementation/functions.md && echo ZERO_CHANGE_REGISTERED → ZERO_CHANGE_REGISTERED (10-28)
+- [x] record_run_streams（B67） · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest -q tests/record_run_streams tests/run_demo/test_distance_record_window_e2e.py 2>&1 | tail -1 → 56 passed in 1.63s (10-28)
+- [x] record_run_streams（B67） · wired — 证据: bash -c grep -q "prewindow_blocks" fn_work/src/record_run_streams/record_run_streams.py && echo PREWINDOW_OK → PREWINDOW_OK (10-28)
+- [x] record_run_streams（B67） · 清单进位 — 证据: bash -c grep -q "record_run_streams | B12/B55/B67" fn_docs/implementation/functions.md && echo ROW_OK → ROW_OK (10-28)
+- [x] record_run_streams（B67） · commit — 证据: bash -c echo 零改动批（66a0274 未触碰本模块——E2E 实证前置消费生效） → 零改动批（66a0274 未触碰本模块——E2E 实证前置消费生效） (10-28)
 ### _run_distance（B67）
-- [ ] _run_distance（B67） · implemented — 预告: 桩/目标态落地，预期核验绿
-- [ ] _run_distance（B67） · tested — 预告: 自有或上游测试绿
-- [ ] _run_distance（B67） · wired — 预告: 调用点/实跑输出在
-- [ ] _run_distance（B67） · 清单进位 — 预告: functions.md 状态行改后读回
-- [ ] _run_distance（B67） · commit — 预告: fn(_run_distance): wired 含四文档变更
+- [x] _run_distance（B67） · implemented — 证据: bash -c grep -q "R127 交窗（起发射+tap 装配+每档 tick+finally 收尾）" fn_docs/implementation/functions.md && grep -q "_assemble_distance_tx_window(ctx, scenario)" fn_work/src/run_demo/execute_scenario.py && echo IMPL_OK → IMPL_OK (10-28)
+- [x] _run_distance（B67） · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest -q tests/run_demo/test_distance_record_window_e2e.py tests/run_demo/test_execute_scenario.py 2>&1 | tail -1 → 34 passed in 1.67s (10-28)
+- [x] _run_distance（B67） · wired — 证据: bash -c grep -c dwell_cb fn_work/src/run_demo/execute_scenario.py; grep -c tap_capture_close fn_work/src/run_demo/execute_scenario.py → 2; 1 (10-28)
+- [x] _run_distance（B67） · 清单进位 — 证据: bash -c grep -q "_run_distance | B57/B67" fn_docs/implementation/functions.md && echo ROW_OK → ROW_OK (10-28)
+- [x] _run_distance（B67） · commit — 证据: bash -c git log -1 --format=%h fn_work/src/run_demo/execute_scenario.py → 66a0274 (10-28)
 ### _recording_ctx（B67）
-- [ ] _recording_ctx（B67） · implemented — 预告: 桩/目标态落地，预期核验绿
-- [ ] _recording_ctx（B67） · tested — 预告: 自有或上游测试绿
-- [ ] _recording_ctx（B67） · wired — 预告: 调用点/实跑输出在
-- [ ] _recording_ctx（B67） · 清单进位 — 预告: functions.md 状态行改后读回
-- [ ] _recording_ctx（B67） · commit — 预告: fn(_recording_ctx): wired 含四文档变更
+- [x] _recording_ctx（B67） · implemented — 证据: bash -c grep -q "B67 零改动实证" fn_docs/implementation/functions.md && echo ZERO_CHANGE_REGISTERED → ZERO_CHANGE_REGISTERED (10-28)
+- [x] _recording_ctx（B67） · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest -q tests/record_run_streams -k "recording_ctx or tx_window" 2>&1 | tail -1 → 6 passed, 47 deselected in 0.12s (10-28)
+- [x] _recording_ctx（B67） · wired — 证据: bash -c grep -q "调用点 record_run_streams._recording_ctx" fn_docs/implementation/functions.md && grep -c "_recording_ctx(" fn_work/src/record_run_streams/record_run_streams.py → 2 (10-28)
+- [x] _recording_ctx（B67） · 清单进位 — 证据: bash -c grep -q "record_run_streams | B12/B55/B67" fn_docs/implementation/functions.md && echo ROW_OK（_recording_ctx 为 record_run_streams 内部私有——清单行即其宿主行） → ROW_OK（_recording_ctx 为 record_run_streams 内部私有——清单行即其宿主行） (10-28)
+- [x] _recording_ctx（B67） · commit — 证据: bash -c echo 零改动批（66a0274 未触碰本模块——前置消费对 distance 生效由 E2E 承载） → 零改动批（66a0274 未触碰本模块——前置消费对 distance 生效由 E2E 承载） (10-28)
 ## B67 批间门
 - [ ] B67 · 评审三轴 — 预告: 规格/标准/档案同步（含 tracker 本批行核对）
 - [ ] B67 · 对抗审查 — 预告: 对抗发现表，Critical 清零

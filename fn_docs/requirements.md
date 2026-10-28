@@ -850,6 +850,7 @@
 - 内容：distance 场景 record:true 的后置录制窗不覆盖发射窗（B55 留档 Important：编排顺序问题）。编排改交窗或前置消费（同 R88 口径延伸到 distance）。
 - 验收方式：distance+record:true sim 轮——录音窗覆盖发射窗（内容级判据：窗内录音含发射信号、窗尾噪声分隔≥20dB，同 N3 E2E 断言形态）；`pytest -k "sim_delivery or distance"` 全绿；既有 R88 判据用例不破。
 - 参考映射：B55 Important 留档（batches 10-19 行）。
+- 实施注记（2026-10-28，B67，提交 66a0274）：根因确认=distance 编排从不调用 `backend.start_tx`（B55「后置录制全零」实锤——sim 全程静默态、监测/录制只有底噪量级）。修点=R88 交窗口径延伸：`execute_scenario._assemble_distance_tx_window`（新叶）——白名单 `_TX_WINDOW_KINDS={sim,b210}`（与 tap 装配白名单同集；replay start_tx 即拒故不触碰；白名单外/纯计算直调返回 (None, backend)，既有测试面语义零改动）→ `_build_style_params` 构参（场景携 style/fs，装载 schema 必填；ProtocolError 发射前透传）→ `synthesize_style` 合成 IQ → `start_tx([iq])`（抛→先停发射再透传，B44 口径）→ `tap_tx_window_blocks(ctx)`（块缓冲挂 ctx['tx_window_blocks']——record_run_streams 既有前置消费自动覆盖，该函数零改动）；`_run_distance` 档循环包 try/finally：每可达档 `tap_kit['dwell_cb'](0.0)`（保底一 tick：停检+sim 同步拉块；b210 采集线程装配期已启，tick 仅停检），finally **先 stop_transmit_safely 后 tap_kit['close']**（R98 顺序）。E2E（tests/run_demo/test_distance_record_window_e2e.py，run_scenario 无头入口）：①monitor.csv 存在 power_db>-80 行（发射环回在窗）②SigMF 首块（tone 4096 点）块均功率>-80 且比窗后全部样本高 ≥20dB（N3 内容级形态）③distance_step 事件 2 条+录音非零字节。变异自证：撤销装配（tap_kit=None）→内容级两用例红、R108 回归守卫按设计仍绿。全量 4282 passed/0 failed（+3 新 E2E）；`pytest -k "sim_delivery or distance"` 随全量绿（R88 既有判据用例零改动全过）。
 
 ## 非功能约束
 
