@@ -2422,9 +2422,9 @@ print('WIRED_OK_仓内形态_conflicts7_prewarm3键无refused')" && echo 双口�
 - [x] run_power_ladder（B66） · commit — 证据: git log -1 --format=%h → f7dcd91 (10-28)
 - [x] R126 · 数据动作 — 证据: bash -c cd fn_work && .venv/bin/python -m json.tool models/demo.json | grep -m 1 n_samples → "n_samples": 57, (10-28)
 ## B66 批间门
-- [ ] B66 · 评审三轴 — 预告: 规格/标准/档案同步（含 tracker 本批行核对）
-- [ ] B66 · 对抗审查 — 预告: 对抗发现表，Critical 清零
-- [ ] B66 · 用户裁决 — 预告: 继续下一批 / 修订 / 裁决 blocked
+- [x] B66 · 评审三轴 — 证据: 双审子代理（agent_b57b619c）：三轴 PASS 0C/1nI→nM/4nM；变异复核 V-A/V-B/V-C/V-D/V-E 全红如申报；R126 数字链逐个复算吻合；全量独立复跑 4279 passed/0 failed/0 skipped (10-28)
+- [x] B66 · 对抗审查 — 证据: 双审子代理（agent_0ef866f8）：0C/2I/3M——九项申报主张全部独立实证成立（chmod-a-w 锁死副本只读实证/生产路径键集独立采集/56/59 独立复算）；I-1=验收命令零判别力、I-2=R126 skipped 归因反向+真机缺席未披露 (10-28)
+- [x] B66 · 用户裁决 — 证据: 批间自动继续授权——零 Critical，2 Important 批内自动修订（纯注记勘正、代码零改动）：I-1 验收命令改 -k r121 口径、I-2 归因反向勘正+57 样本 100% SimBackend 真机缺席披露（user-guide AI 页节注）；修订提交 f6d89f2 (10-28)
 
 ## B67 — execute_scenario, record_run_streams, _run_distance, _recording_ctx
 ### execute_scenario（B67）

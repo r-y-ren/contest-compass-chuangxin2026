@@ -8,7 +8,7 @@
 | B63 ✅ 关批 | R102+R112–R115（双审 2I 清零，history 10-20 行） |
 | B64 ✅ 关批 | create_console_app（R116 openapi+R120 场景口径）, serve_console, _port_in_use（R119 三态）；附带：R98 测试 ts 绝对阈值改相对窗（对账发现·计划外）；R124 tracker 历史门行归档注记 | openapi 双端点 200 可解析（schemas=components.schemas）+故障注入 5xx 隔离+AST 注解不变式；点号不出卡（三处列表单点同口径）+双后缀 GET/PUT/DELETE 一致；端口四态真实 socket（半开带复用→occupied，无无效等待）；ts 断言相对窗不依赖 uptime；tracker 历史未勾（非预告）=0 | 3 顶层+2 附带；实现提交 62dd743+修订 a7a1a33；全量 4259 passed/0 failed（修订轮 +31：混态/sock_diag/一致性矩阵/#? 全链路）（基线 4210 passed+3 failed，+10 新用例；另 5 条设备门用例因 B210 会在位转真跑全过） |
 | B65 ✅ 关批 build_dataset_area（R117）, build_rff_pipeline_area, build_emc_area（R118） | Playwright 字段级错误上屏；合法路径不回归（修订轮 e2e 合法段加固：detached+计数真值断言） | 3 资产区块；实现提交 d0e8277+修订 e6ab24e/1c0daaa；全量 4266 passed/0 failed（+7 新用例：R117 e2e 1+R118 e2e 2+run.error 单测/真装配 2+资产断言 2）；双审 0C/2I 批内修订+收敛复审 PASS |
-| B66 | serve_run_artifacts, _reverify_report（R125）, run_power_ladder（R121 测试面）；R126 真模型（数据动作） | 按钮→徽标翻红点名（e2e 真跑）；attenuation 删键/撤端点/撤按钮变异红；n_samples=57>0+AI 页真标签模板路 | 3 函数+1 数据动作；实现提交 f7dcd91；全量 4279 passed/0 failed（基线 4266，+13=R121 四+reverify 单测 8+reverify e2e 1）；R126 模型产物 gitignored 不随提交（models/demo.json+models/style_classifier.json 双落点） |
+| B66 ✅ 关批 serve_run_artifacts, _reverify_report（R125）, run_power_ladder（R121 测试面）；R126 真模型（数据动作） | 按钮→徽标翻红点名（e2e 真跑）；attenuation 删键/撤端点/撤按钮变异红；n_samples=57>0+AI 页真标签模板路 | 3 函数+1 数据动作；实现提交 f7dcd91；全量 4279 passed/0 failed（基线 4266，+13=R121 四+reverify 单测 8+reverify e2e 1）；R126 模型产物 gitignored 不随提交（models/demo.json+models/style_classifier.json 双落点） |
 | B67 | execute_scenario, record_run_streams, _run_distance, _recording_ctx（R127 distance 交窗） | distance+record 录音窗覆盖发射窗（≥20dB 内容级）；R88 不破 | 4 函数 |
 
 
