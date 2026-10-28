@@ -2373,9 +2373,9 @@ print('WIRED_OK_仓内形态_conflicts7_prewarm3键无refused')" && echo 双口�
 - [x] B64修订 · F-3F-4文档 — 证据: bash -c grep -q "绑而未听的半开 socket 一律按" fn_docs/user-guide.md && grep -q "约 1 分钟" fn_docs/user-guide.md fn_docs/README.md && grep -q "勘正：tracker 实际变更在文档提交 dc5f189" fn_docs/requirements.md && echo DOC_ALL_FIXED → DOC_ALL_FIXED (10-28)
 - [x] B64修订 · 全量 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest -q 2>&1 | tail -1 → 4259 passed, 2 warnings in 178.80s (0:02:58) (10-28)
 ## B64 批间门
-- [ ] B64 · 评审三轴 — 预告: 规格/标准/档案同步（含 tracker 本批行核对）
-- [ ] B64 · 对抗审查 — 预告: 对抗发现表，Critical 清零
-- [ ] B64 · 用户裁决 — 预告: 继续下一批 / 修订 / 裁决 blocked
+- [x] B64 · 评审三轴 — 证据: 双审子代理报告（agent_216176c8）：规格/标准/档案三轴 PASS，0C/0I/4M（M-1 一致性测试缺失/M-2 桩未入库/M-3 重复行/M-4 行未刷）；全量独立复跑 4228 passed/0 failed (10-21)
+- [x] B64 · 对抗审查 — 证据: 双审子代理报告（agent_ad2c89f9）：0 Critical/4 Important（D-2 混态反例/D-6 #? 残口/C-1 提交号指错/C-2 user-guide 同文件矛盾）+若干 Minor（G-1 守卫覆盖/D-3 等数秒 64.1s 实测等）；用户裁决修订四 Important (10-21)
+- [x] B64 · 用户裁决 — 证据: 用户选「修订本批，批间自动继续」——四 Important 修复提交 a7a1a33（实现）+0c879f7（文档）；修订收敛复审 PASS 0C/0I/0M（netlink 12 项异常探针全保守、全量 4259 复跑一致、混态 states=[7,6] 实测归 occupied）(10-28)
 
 ## B65 — build_dataset_area, build_rff_pipeline_area, build_emc_area
 ### build_dataset_area
