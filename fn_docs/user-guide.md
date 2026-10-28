@@ -11,7 +11,7 @@
 cd fn_work
 python3 -m venv --system-site-packages .venv    # 必须带此参：继承系统 UHD/GNU Radio 绑定
 .venv/bin/pip install -r requirements.txt       # 16 条依赖（其中 5 条 numpy/scipy/matplotlib/markdown/pytest 由系统/用户 site 提供，装时多为 already satisfied）
-.venv/bin/playwright install chromium           # 仅浏览器自动化测试用（下载约 114MB，解压后约 660MB（含 headless_shell），装进 ~/.cache）
+.venv/bin/playwright install chromium           # 仅浏览器自动化测试用（下载约 114MB，解压后约 660MB（含 headless_shell），装进 ~/.cache；非官方支持的 Linux 发行版会打印 BEWARE 告警并回退 ubuntu 构建——属预期，能装能跑）
 ```
 
 验证：`.venv/bin/python -c "import markdown, playwright, fastapi"` 应无输出（即成功）。
