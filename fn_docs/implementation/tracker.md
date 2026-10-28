@@ -2445,6 +2445,13 @@ print('WIRED_OK_仓内形态_conflicts7_prewarm3键无refused')" && echo 双口�
 - [x] _run_distance（B67） · wired — 证据: bash -c grep -c dwell_cb fn_work/src/run_demo/execute_scenario.py; grep -c tap_capture_close fn_work/src/run_demo/execute_scenario.py → 2; 1 (10-28)
 - [x] _run_distance（B67） · 清单进位 — 证据: bash -c grep -q "_run_distance | B57/B67" fn_docs/implementation/functions.md && echo ROW_OK → ROW_OK (10-28)
 - [x] _run_distance（B67） · commit — 证据: bash -c git log -1 --format=%h fn_work/src/run_demo/execute_scenario.py → 66a0274 (10-28)
+### _assemble_distance_tx_window（B67 新叶）
+- [x] _assemble_distance_tx_window · wired — 证据: bash -c grep -c _assemble_distance_tx_window(ctx, scenario) fn_work/src/run_demo/execute_scenario.py → 1 (10-28)
+- [x] _assemble_distance_tx_window（B67） · implemented — 证据: bash -c grep -q "def _assemble_distance_tx_window" fn_work/src/run_demo/execute_scenario.py && echo IMPL_OK → IMPL_OK (10-28)
+- [x] _assemble_distance_tx_window（B67） · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest -q tests/run_demo/test_distance_record_window_e2e.py 2>&1 | tail -1 → 3 passed in 1.52s (10-28)
+- [x] _assemble_distance_tx_window（B67） · wired — 证据: bash -c grep -c "_assemble_distance_tx_window(ctx, scenario)" fn_work/src/run_demo/execute_scenario.py → 1 (10-28)
+- [x] _assemble_distance_tx_window（B67） · 清单进位 — 证据: bash -c grep -q "_assemble_distance_tx_window | B67" fn_docs/implementation/functions.md && echo ROW_OK → ROW_OK (10-28)
+- [x] _assemble_distance_tx_window（B67） · commit — 证据: bash -c git log -1 --format=%h fn_work/src/run_demo/execute_scenario.py → ad690a3 (10-28)
 ### _recording_ctx（B67）
 - [x] _recording_ctx（B67） · implemented — 证据: bash -c grep -q "B67 零改动实证" fn_docs/implementation/functions.md && echo ZERO_CHANGE_REGISTERED → ZERO_CHANGE_REGISTERED (10-28)
 - [x] _recording_ctx（B67） · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest -q tests/record_run_streams -k "recording_ctx or tx_window" 2>&1 | tail -1 → 6 passed, 47 deselected in 0.12s (10-28)
@@ -2455,3 +2462,10 @@ print('WIRED_OK_仓内形态_conflicts7_prewarm3键无refused')" && echo 双口�
 - [x] B67 · 评审三轴 — 证据: 双审子代理（agent_ade875a6）：三轴 PASS 0C/0I/2M（run_token 进程级幂等观察=R88 既有口径延伸、tracker wired 证据弱但结论真）；P1–P4 异常路径探针全过；全量独立复跑 4282 passed/0 failed (10-28)
 - [x] B67 · 对抗审查 — 证据: 双审子代理（agent_e11e561e）：0C/3I/3M——十二项申报主张独立复算全成立（录音首块 0.0dB vs 窗后 -140.03dB=140dB 分离）；I-1=全不可达计划零交窗、I-2=复用面 token 幂等短路、I-3=直调面 style 收窄未登记 (10-28)
 - [x] B67 · 用户裁决 — 证据: 批间自动继续授权——零 Critical，3 Important 批内自动修订：I-1 装配即 tick（发射在场必有交窗内容不变式闭合）、I-2 _auto: token 换新（对齐 run_power_ladder B9）、I-3 直调面收窄登记+B6 白名单单源化；修订 ad690a3；收敛复审 PASS 12/12 探针+全量 4282 复跑一致（1 nI 措辞已随批改）；改进轮 B64–B67 四批全关 (10-28)
+### _backfill_annotation_spans（F1 走查环修复：distance 标注窗落底噪区）
+- [x] _backfill_annotation_spans（F1） · implemented — 证据: bash -c grep -q "首档回贴窗首" fn_work/src/write_sigmf_recording/annotate_truth_labels.py && echo REPIN_OK → REPIN_OK (10-29)
+- [x] _backfill_annotation_spans（F1） · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest -q tests/write_sigmf_recording/test_annotate_truth_labels.py 2>&1 | tail -1 → 83 passed in 0.09s (10-29)
+- [x] _backfill_annotation_spans（F1） · E2E — 证据: bash -c cd fn_work && .venv/bin/python -m pytest -q tests/run_demo/test_distance_record_window_e2e.py 2>&1 | tail -1 → 4 passed in 1.54s (10-29)
+- [x] _backfill_annotation_spans（F1） · 变异自证 — 证据: bash /tmp/f1_mutation_check.sh → MUTATION_PROVEN 确定性单测红+E2E 断言③ N 轮内红（撤销修复被断言捕获） (10-29)
+- [x] _backfill_annotation_spans（F1） · 清单进位 — 证据: bash -c grep -q "F1 走查修复：块口径增**首档回贴窗首**" fn_docs/implementation/functions.md && echo ROW_OK → ROW_OK (10-29)
+- [x] _backfill_annotation_spans（F1） · 全量 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest -q 2>&1 | tail -1 → 4285 passed, 2 warnings in 181.08s (0:03:01) (10-29)
