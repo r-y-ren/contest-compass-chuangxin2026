@@ -65,6 +65,7 @@ import time
 
 from src.execute_gb42590_protocol.check_failure import check_failure
 from src.execute_gb42590_protocol.execute_gb42590_protocol import (
+    _build_style_params,
     _DEFAULT_DWELL_S,
     _DEFAULT_JUDGE_MIN_SAMPLES,
     _DEFAULT_PER_THRESHOLD,
@@ -92,9 +93,12 @@ from src.set_channel_attenuation.set_channel_attenuation import (
     set_channel_attenuation,
 )
 from src.shared.append_event import append_event
+from src.shared.stop_transmit_safely import stop_transmit_safely
 from src.simulate_link_degradation.simulate_link_degradation import (
     simulate_link_degradation,
 )
+from src.synthesize_style.synthesize_style import synthesize_style
+from src.tap_tx_window_blocks.tap_tx_window_blocks import tap_tx_window_blocks
 
 #: record_run_streams / run_baseline_check 随 gb 路径在
 #: execute_gb42590_protocol 内部生效；重导出供上游（run_demo 采集阶段/
@@ -226,6 +230,74 @@ def _distance_sim_step_events(
     ] * events_per_step
 
 
+#: 发射窗接线后端白名单（与 tap_tx_window_blocks._ENABLED_KINDS 同集——replay
+#: 无发射能力（start_tx 即拒），其余后端保持后置采集语义不接线不起发射）。
+_TX_WINDOW_KINDS = frozenset({"sim", "b210"})
+
+
+def _assemble_distance_tx_window(ctx: dict, scenario: dict):
+    """distance 发射窗装配（R127——R88 交窗口径延伸）：起发射+tap 接线。
+
+    distance 此前从不起发射（B55 留档「后置录制全零」根因：sim 静默、录制窗
+    只有底噪）。本函数对 sim/b210（_TX_WINDOW_KINDS，与 tap 装配白名单同集——
+    replay start_tx 即拒故不触碰）执行 gb 协议同款序列：_build_style_params
+    构参（场景须携 style/fs——装载 schema 必填；直接 API 调用经其域校验，
+    ProtocolError 发射前透传）→ synthesize_style 合成 IQ → backend.start_tx
+    （抛→先停发射再透传，B44 同口径）→ tap_tx_window_blocks 装配（块缓冲挂
+    ctx['tx_window_blocks']——record_run_streams 前置消费，录音窗覆盖发射窗；
+    抛→先停发射再透传）。read_samples 契约与 start_tx 同验在前（tap 内部同款
+    判据），保证装配成功即 tap_kit 非 None——调用方 finally 的「先停发射后
+    close」不落空。
+
+    返回 (tap_kit, backend)：tap_kit 非 None 时调用方每可达档调
+    tap_kit['dwell_cb'](0.0)（保底一 tick：停检+sim 同步拉块；b210 采集线程
+    已在装配期启动，tick 仅停检），收尾必须先 stop_transmit_safely 再
+    tap_kit['close']()（R98 顺序：b210 close join 采集线程在停发射之后）。
+    白名单外/无 backend/无能力方法 → (None, backend)（不发射不接线，纯计算
+    直调与既有测试面语义零改动）。
+    """
+    backend = ctx.get("backend")
+    start_tx = getattr(backend, "start_tx", None) if backend is not None else None
+    caps_getter = getattr(backend, "capabilities", None)
+    if not callable(start_tx) or not callable(caps_getter):
+        return None, backend
+    caps = caps_getter()
+    kind = caps.get("kind") if isinstance(caps, dict) else None
+    if kind not in _TX_WINDOW_KINDS:
+        return None, backend
+    if not callable(getattr(backend, "read_samples", None)):
+        return None, backend
+    canonical, params = _build_style_params(scenario)  # ProtocolError 域·发射前
+    iq, _meta = synthesize_style(params)  # StyleError 域·发射前（原样透传）
+    try:
+        start_tx([iq])
+    except BaseException as exc:  # noqa: BLE001 - 先停发射再透传（含信号族）
+        stop_transmit_safely(
+            backend,
+            context={
+                "origin": "_run_distance",
+                "reason": "start_tx_error",
+                "error": f"{type(exc).__name__}: {exc}",
+            },
+            run_token=ctx.get("run_token"),
+        )
+        raise
+    try:
+        tap_kit = tap_tx_window_blocks(ctx)
+    except BaseException as exc:  # noqa: BLE001 - 发射已起，先停发射再透传
+        stop_transmit_safely(
+            backend,
+            context={
+                "origin": "_run_distance",
+                "reason": "tap_assembly_error",
+                "error": f"{type(exc).__name__}: {exc}",
+            },
+            run_token=ctx.get("run_token"),
+        )
+        raise
+    return tap_kit, backend
+
+
 def _run_distance(ctx: dict, scenario: dict) -> dict:
     """距离演变编排：map_distance_to_loss 产计划→逐可达档下发衰减+KPI 窗口归一。
 
@@ -304,130 +376,150 @@ def _run_distance(ctx: dict, scenario: dict) -> dict:
     else:
         dut_iter, source = _open_dut_source(ctx, scenario)
 
-    kpi_rows: list[dict] = []
-    insufficient_count = 0
-    for point_index, point in enumerate(plan["points"]):
-        if not point["reachable"]:
-            # 计划级不可达（超衰减器可达域/负损耗）：不再静默——留痕
-            # type='distance_step_skipped' 事件（reason 携 map 计划 hint 与可达域，
-            # 与下发口径分歧的跳档事件同形状），不下发不采样，整计划继续。
-            ceiling_db = _reachable_ceiling_db(domain, cal_table)
-            skipped: dict = {
-                "type": "distance_step_skipped",
-                "step": len(kpi_rows),
-                "point_index": point_index,
-                "d_m": point["d_m"],
-                "loss_db": point["loss_db"],
-                "reason": (
-                    f"{point.get('hint', '计划点不可达')}；该点不在衰减器可达域 "
-                    f"[0.0, {ceiling_db}] dB 内，按计划口径跳过"
-                ),
-                "reachable_min_db": 0.0,
-                "reachable_max_db": ceiling_db,
-            }
-            if run_dir is not None:
-                append_event(run_dir, skipped)
-            continue
-        try:
-            attenuation = set_channel_attenuation(
-                ctx, float(point["loss_db"]), domain=domain, cal_table=cal_table
-            )
-        except AttenuationError as exc:
-            # R108②：下发级衰减不可达（B21 低#3 标定反杀 + R109 基线叠加后
-            # 请求超域）→ distance_step_insufficient(reason='attenuation_
-            # unreachable')——该档不采样不产 KPI 行，事件如实留痕（reason 含
-            # 可达域），不抛，整计划继续。
-            insufficient_count += 1
-            shorted: dict = {
-                "type": "distance_step_insufficient",
-                "reason": "attenuation_unreachable",
-                "step": len(kpi_rows),
-                "point_index": point_index,
-                "d_m": point["d_m"],
-                "loss_db": point["loss_db"],
-                "detail": (
-                    f"{exc}；该档衰减不可达（含基线叠加后请求），按可达域 "
-                    f"[{exc.reachable_min_db}, {exc.reachable_max_db}] dB 跳过"
-                ),
-                "reachable_min_db": exc.reachable_min_db,
-                "reachable_max_db": exc.reachable_max_db,
-            }
-            if run_dir is not None:
-                append_event(run_dir, shorted)
-            continue
-        # ---- 判据窗拉样（两型供给：每档重开 / 共享迭代器） ----
-        if sim_reopen:
-            generator = simulate_link_degradation(
-                _distance_sim_step_events(point, point_index, l0_ref, events_per_step),
-                model_params=sim_model_params,
-                ctx=None,  # loss 档自相对口径：不消费 signal_power_db
-                samples_per_event=spe,
-            )
-        else:
-            generator = dut_iter
-        pulled: list[dict] = []
-        for _ in range(min_samples):
-            try:
-                pulled.append(next(generator))
-            except StopIteration:
-                break
-        rows = [normalize_kpi(sample, source) for sample in pulled]
-        judged = [row["judge_per"] for row in rows if row.get("judge_per") is not None]
-        rssi = [row["rssi_dbm"] for row in rows if row.get("rssi_dbm") is not None]
-        kpi_row = {
-            "step": len(kpi_rows),
-            "point_index": point_index,
-            "d_m": point["d_m"],
-            "loss_db": point["loss_db"],
-            "combo": point["combo"],
-            "attenuation": {key: attenuation.get(key) for key in _ATTENUATION_KEYS},
-            "n_samples": len(pulled),
-            "judge_per_mean": (sum(judged) / len(judged)) if judged else None,
-            "rssi_dbm_mean": (sum(rssi) / len(rssi)) if rssi else None,
-            "source": source,
-            "timestamp_ms": int(time.monotonic() * 1000),  # 档位时刻（重追加保真）
-        }
-        kpi_rows.append(kpi_row)
-        if run_dir is not None:
-            append_event(
-                run_dir,
-                {
-                    "type": "distance_step",
-                    "step": kpi_row["step"],
+    # ---- R127 发射窗装配（R88 交窗口径延伸：sim/b210 起发射+tap 接线，
+    # 录音窗覆盖发射窗；白名单外/纯计算直调不接线——既有语义零改动） ----
+    tap_kit, tx_backend = _assemble_distance_tx_window(ctx, scenario)
+    try:
+        kpi_rows: list[dict] = []
+        insufficient_count = 0
+        for point_index, point in enumerate(plan["points"]):
+            if not point["reachable"]:
+                # 计划级不可达（超衰减器可达域/负损耗）：不再静默——留痕
+                # type='distance_step_skipped' 事件（reason 携 map 计划 hint 与可达域，
+                # 与下发口径分歧的跳档事件同形状），不下发不采样，整计划继续。
+                ceiling_db = _reachable_ceiling_db(domain, cal_table)
+                skipped: dict = {
+                    "type": "distance_step_skipped",
+                    "step": len(kpi_rows),
                     "point_index": point_index,
-                    "d_m": kpi_row["d_m"],
-                    "loss_db": kpi_row["loss_db"],
-                    "attenuation": kpi_row["attenuation"],
-                    "judge_per_mean": kpi_row["judge_per_mean"],
-                    "rssi_dbm_mean": kpi_row["rssi_dbm_mean"],
-                    "n_samples": kpi_row["n_samples"],
-                },
-            )
-            append_distance_kpi_rows(run_dir, [kpi_row])
-        if len(pulled) < min_samples:
-            # R108②：源耗尽（真链路/显式 sim 事件源——每档重开型容量恰供
-            # 不至此）→ insufficient 事件（KPI 行已落，n_samples 如实），
-            # 结果计数与 streams_note 同步——完成不静默（纯计算模式无事件
-            # 落盘，计数仍入结果对象：三处一致不因 run_dir 缺席破缺）。
-            insufficient_count += 1
+                    "d_m": point["d_m"],
+                    "loss_db": point["loss_db"],
+                    "reason": (
+                        f"{point.get('hint', '计划点不可达')}；该点不在衰减器可达域 "
+                        f"[0.0, {ceiling_db}] dB 内，按计划口径跳过"
+                    ),
+                    "reachable_min_db": 0.0,
+                    "reachable_max_db": ceiling_db,
+                }
+                if run_dir is not None:
+                    append_event(run_dir, skipped)
+                continue
+            try:
+                attenuation = set_channel_attenuation(
+                    ctx, float(point["loss_db"]), domain=domain, cal_table=cal_table
+                )
+            except AttenuationError as exc:
+                # R108②：下发级衰减不可达（B21 低#3 标定反杀 + R109 基线叠加后
+                # 请求超域）→ distance_step_insufficient(reason='attenuation_
+                # unreachable')——该档不采样不产 KPI 行，事件如实留痕（reason 含
+                # 可达域），不抛，整计划继续。
+                insufficient_count += 1
+                shorted: dict = {
+                    "type": "distance_step_insufficient",
+                    "reason": "attenuation_unreachable",
+                    "step": len(kpi_rows),
+                    "point_index": point_index,
+                    "d_m": point["d_m"],
+                    "loss_db": point["loss_db"],
+                    "detail": (
+                        f"{exc}；该档衰减不可达（含基线叠加后请求），按可达域 "
+                        f"[{exc.reachable_min_db}, {exc.reachable_max_db}] dB 跳过"
+                    ),
+                    "reachable_min_db": exc.reachable_min_db,
+                    "reachable_max_db": exc.reachable_max_db,
+                }
+                if run_dir is not None:
+                    append_event(run_dir, shorted)
+                continue
+            if tap_kit is not None:
+                # R127 每可达档一 tick：停检+sim 同步拉块入窗缓冲（b210 采集
+                # 线程已在装配期启动，tick 仅停检）——dwell=0 保底一次拉取。
+                tap_kit["dwell_cb"](0.0)
+            # ---- 判据窗拉样（两型供给：每档重开 / 共享迭代器） ----
+            if sim_reopen:
+                generator = simulate_link_degradation(
+                    _distance_sim_step_events(point, point_index, l0_ref, events_per_step),
+                    model_params=sim_model_params,
+                    ctx=None,  # loss 档自相对口径：不消费 signal_power_db
+                    samples_per_event=spe,
+                )
+            else:
+                generator = dut_iter
+            pulled: list[dict] = []
+            for _ in range(min_samples):
+                try:
+                    pulled.append(next(generator))
+                except StopIteration:
+                    break
+            rows = [normalize_kpi(sample, source) for sample in pulled]
+            judged = [row["judge_per"] for row in rows if row.get("judge_per") is not None]
+            rssi = [row["rssi_dbm"] for row in rows if row.get("rssi_dbm") is not None]
+            kpi_row = {
+                "step": len(kpi_rows),
+                "point_index": point_index,
+                "d_m": point["d_m"],
+                "loss_db": point["loss_db"],
+                "combo": point["combo"],
+                "attenuation": {key: attenuation.get(key) for key in _ATTENUATION_KEYS},
+                "n_samples": len(pulled),
+                "judge_per_mean": (sum(judged) / len(judged)) if judged else None,
+                "rssi_dbm_mean": (sum(rssi) / len(rssi)) if rssi else None,
+                "source": source,
+                "timestamp_ms": int(time.monotonic() * 1000),  # 档位时刻（重追加保真）
+            }
+            kpi_rows.append(kpi_row)
             if run_dir is not None:
                 append_event(
                     run_dir,
                     {
-                        "type": "distance_step_insufficient",
-                        "reason": "source_exhausted",
+                        "type": "distance_step",
                         "step": kpi_row["step"],
                         "point_index": point_index,
                         "d_m": kpi_row["d_m"],
                         "loss_db": kpi_row["loss_db"],
-                        "n_samples": len(pulled),
-                        "judge_min_samples": min_samples,
-                        "detail": (
-                            f"样本源耗尽：该档仅得 {len(pulled)}/{min_samples} 样本"
-                            "（n_samples 如实计，不补不造）"
-                        ),
+                        "attenuation": kpi_row["attenuation"],
+                        "judge_per_mean": kpi_row["judge_per_mean"],
+                        "rssi_dbm_mean": kpi_row["rssi_dbm_mean"],
+                        "n_samples": kpi_row["n_samples"],
                     },
                 )
+                append_distance_kpi_rows(run_dir, [kpi_row])
+            if len(pulled) < min_samples:
+                # R108②：源耗尽（真链路/显式 sim 事件源——每档重开型容量恰供
+                # 不至此）→ insufficient 事件（KPI 行已落，n_samples 如实），
+                # 结果计数与 streams_note 同步——完成不静默（纯计算模式无事件
+                # 落盘，计数仍入结果对象：三处一致不因 run_dir 缺席破缺）。
+                insufficient_count += 1
+                if run_dir is not None:
+                    append_event(
+                        run_dir,
+                        {
+                            "type": "distance_step_insufficient",
+                            "reason": "source_exhausted",
+                            "step": kpi_row["step"],
+                            "point_index": point_index,
+                            "d_m": kpi_row["d_m"],
+                            "loss_db": kpi_row["loss_db"],
+                            "n_samples": len(pulled),
+                            "judge_min_samples": min_samples,
+                            "detail": (
+                                f"样本源耗尽：该档仅得 {len(pulled)}/{min_samples} 样本"
+                                "（n_samples 如实计，不补不造）"
+                            ),
+                        },
+                    )
+    finally:
+        if tap_kit is not None:
+            # R98 顺序：先停发射（登记态清除）后 close（b210 join 采集线程）。
+            stop_transmit_safely(
+                tx_backend,
+                context={
+                    "origin": "_run_distance",
+                    "reason": "tap_capture_close",
+                },
+                run_token=ctx.get("run_token"),
+            )
+            tap_kit["close"]()
     return {
         "status": "completed",
         "distance_plan": plan,
