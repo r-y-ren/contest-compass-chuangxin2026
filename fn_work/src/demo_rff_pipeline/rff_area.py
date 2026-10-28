@@ -12,7 +12,7 @@ R70-R73 的 serve_console 缺省装配注入模式）：
 - 数据不足拒跑（400 TrainError 原文）→拒跑提示原样上屏（不静默）；
 - R118：提交非 ok（400 {'detail': {'field','error'}}）读响应体解析 detail
   （str 或 {field,error} dict 两形态）服务端原文上屏错误行——此前
-  JSON.stringify 把中文 detail 转 \\uXXXX 转义串，原文不可读；解析失败兜底
+  旧代码把整个 JSON 包裹串拼进错误行（结构噪声大、无字段前缀，且\n  resp.json() 无 catch——体不可读时二次报错）；解析失败兜底
   HTTP 状态码；
 - 零外链：仅同源相对路径 fetch（/api/demo/rff）。
 """
@@ -114,7 +114,7 @@ _BLOCK_TEMPLATE = r"""<section id="rff-pipeline-area" aria-label="RFF 管道演�
     }).then(function (resp) {
       if (!resp.ok) {
         // R118：读响应体取 detail 原文（str 或 {field,error} dict）上屏；体
-        // 不可读兜底 HTTP 状态——不再 JSON.stringify（中文 detail 被转义不可读）。
+        // 不可读兜底 HTTP 状态——不再 JSON.stringify（整串 JSON 包裹噪声大、无 [field] 前缀）。
         return resp.json().catch(function () { return null; }).then(function (body) {
           var info = detailText(resp.status, body);
           var err = new Error(info.text);

@@ -193,7 +193,7 @@ _BLOCK_TEMPLATE = r"""<section id="emc-flows-area" aria-label="EMC 三流程演�
     }).then(function (resp) {
       if (!resp.ok) {
         // R118：读响应体取 detail 原文（str 或 {field,error} dict）上屏；体
-        // 不可读兜底 HTTP 状态——不再 JSON.stringify（中文 detail 被转义不可读）。
+        // 不可读兜底 HTTP 状态——不再 JSON.stringify（整串 JSON 包裹噪声大、无 [field] 前缀）。
         return resp.json().catch(function () { return null; }).then(function (body) {
           var info = detailText(resp.status, body);
           var err = new Error(info.text);

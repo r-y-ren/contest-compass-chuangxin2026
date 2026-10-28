@@ -210,13 +210,27 @@ def test_browse_dataset_e2e_date_filter_field_error_on_screen(dataset_server):
             status_text = page.text_content("#dsla-status") or ""
             assert "dsla-error" in (page.get_attribute("#dsla-status", "class") or "")
             assert "2026-10-19" in status_text  # 服务端原文含得到的非法值
-            # 合法 YYYYMMDD → 过滤恢复正常
+            # 合法 YYYYMMDD → 过滤恢复正常。B65 修订轮（对抗 F-1）：仅等 1016
+            # 卡出现是空转断言（400 后旧卡未清，陈旧卡立即满足 wait）——改为
+            # ①等过滤前可见的 20261014 卡**消失**（date_from=20261016 真生效的
+            # 判别信号）②等状态行出现成功路径独有的计数文案③断言计数真值。
             page.fill("#dsla-date-from", "20261016")
             page.click("#dsla-apply")
             page.wait_for_selector(
-                "#dataset-grid .dataset-card[data-run='20261016-120000']",
+                "#dataset-grid .dataset-card[data-run='20261014-093000']",
+                state="detached",
                 timeout=10_000,
             )
+            page.wait_for_function(
+                "() => (document.getElementById('dsla-status').textContent || '')"
+                ".indexOf('可回放录音匹配当前筛选') >= 0",
+                timeout=10_000,
+            )
+            status_after = page.text_content("#dsla-status") or ""
             assert "dsla-error" not in (page.get_attribute("#dsla-status", "class") or "")
+            assert "共 1 /" in status_after  # date_from=20261016 起始→仅当日一条可回放
+            assert page.query_selector(
+                "#dataset-grid .dataset-card[data-run='20261016-120000']"
+            ) is not None
         finally:
             browser.close()
