@@ -2397,9 +2397,9 @@ print('WIRED_OK_仓内形态_conflicts7_prewarm3键无refused')" && echo 双口�
 - [x] build_emc_area · 清单进位 — 证据: bash -c grep -q "build_emc_area | B65 | wired" fn_docs/implementation/functions.md && echo ROW_OK → ROW_OK (10-28)
 - [x] build_emc_area · commit — 证据: git log -1 --format=%h → d0e8277 (10-28)
 ## B65 批间门
-- [ ] B65 · 评审三轴 — 预告: 规格/标准/档案同步（含 tracker 本批行核对）
-- [ ] B65 · 对抗审查 — 预告: 对抗发现表，Critical 清零
-- [ ] B65 · 用户裁决 — 预告: 继续下一批 / 修订 / 裁决 blocked
+- [x] B65 · 评审三轴 — 证据: 双审子代理（agent_96c946f8）：三轴 PASS 0C/0I/1M（M-1 成功摘要 error:null 键口径注记级）；全量独立复跑 4266 passed/0 failed (10-28)
+- [x] B65 · 对抗审查 — 证据: 双审子代理（agent_e35960bd）：0C/2I（F-1 e2e 合法段空转——V2/V4 变异绿；F-2 \uXXXX 动机伪——node 实测不转义非 ASCII）+3M；真起服四探针全部与注记形状一致 (10-28)
+- [x] B65 · 用户裁决 — 证据: 批间自动继续授权（B64 门用户裁决原文"修订本批，批间自动继续"）——零 Critical，2 Important 批内自动修订：F-1 e2e 合法段改 detached+计数真值断言（变异 V2 转红）、F-2 五处勘误+F-3 计数 5→6+F-4 措辞收窄+收敛复审 1M（测试注释 4 处残留）已清；修订 e6ab24e+1c0daaa，收敛复审 PASS (10-28)
 
 ## B66 — serve_run_artifacts, _reverify_report, run_power_ladder（+R126 数据动作）
 ### serve_run_artifacts（B66）

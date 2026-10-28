@@ -330,10 +330,10 @@ def test_emc_view_run_error_propagated_only_on_failure():
 
 def test_emc_view_area_parses_detail_and_shows_run_error():
     """R118②：页区资产 JS——400 detail 解析（str 与 {field,error} 两形态）+
-    失败态 run.error 上屏文案锚点（不再 JSON.stringify 转义中文 detail）。"""
+    失败态 run.error 上屏文案锚点（不再整串 JSON.stringify 包裹（结构噪声大、无字段前缀））。"""
     block = build_emc_area()
     assert "detailText" in block  # detail 解析函数锚点
     assert "detail.error" in block  # dict 形态 error 取值
     assert "run.error" in block  # 失败态错误原因上屏取值
     assert "EMC 演示未完成" in block  # 失败态文案锚点
-    assert "JSON.stringify(err)" not in block  # 旧口径（转义不可读）已除
+    assert "JSON.stringify(err)" not in block  # 旧口径（整串 JSON 包裹）已除

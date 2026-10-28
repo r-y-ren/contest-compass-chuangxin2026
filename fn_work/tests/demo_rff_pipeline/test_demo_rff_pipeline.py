@@ -242,9 +242,9 @@ def test_rff_query_field_name_spoofing_not_labelled(tmp_path):
 
 def test_rff_view_area_parses_detail_on_screen():
     """R118：页区资产 JS——400 detail 解析（str 与 {field,error} 两形态）上屏
-    （不再 JSON.stringify 转义中文 detail）；解析失败兜底 HTTP 状态码。"""
+    （不再整串 JSON.stringify 包裹（结构噪声大、无字段前缀））；解析失败兜底 HTTP 状态码。"""
     block = build_rff_pipeline_area()
     assert "detailText" in block  # detail 解析函数锚点
     assert "detail.error" in block  # dict 形态 error 取值
     assert "err.detailShown" in block  # 已带原文标记（兜底提示不重复叠加）
-    assert "JSON.stringify(err)" not in block  # 旧口径（转义不可读）已除
+    assert "JSON.stringify(err)" not in block  # 旧口径（整串 JSON 包裹）已除
