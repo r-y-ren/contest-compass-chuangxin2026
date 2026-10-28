@@ -2367,6 +2367,11 @@ print('WIRED_OK_仓内形态_conflicts7_prewarm3键无refused')" && echo 双口�
 - [x] _port_in_use（B64） · commit — 证据: bash -c git log -1 --format=%h → 62dd743 (10-21)
 - [x] R98-ts阈值修 · 附带 — 证据: bash -c set -o pipefail; cd fn_work && .venv/bin/python -m pytest -q tests/shared/test_normalize_monitor_block.py tests/tap_tx_window_blocks | tail -1 → 39 passed in 0.24s (10-21) — 归档: R124（B64 附带随批归档收口：5 条历史门行转勾+注记）
 - [x] R124 · 杂务 — 证据: bash -c n=$(grep -F -- "- [ ] " fn_docs/implementation/tracker.md | grep -Fvc "预告: "); echo 历史未勾非预告=$n; test $n -eq 0 && echo HIST_UNCHECKED_ZERO → HIST_UNCHECKED_ZERO (10-21) — 归档: R124（5 条历史门行 B54×2/B56×3 已转 `- [x] — 归档: R124`；非预告未勾=0）
+### B64 修订轮（对抗 D-2/D-6+C-1/C-2+三轴 M-1，用户裁决"修订本批"）
+- [x] B64修订 · F-1混态复探 — 证据: bash -c grep -q "_port_time_wait_verdict" fn_work/src/serve_console/serve_console.py && grep -q "_port_socket_states" fn_work/src/serve_console/serve_console.py && cd fn_work && .venv/bin/python -m pytest -q tests/serve_console -k "mixed or sock_diag" | tail -1 → 4 passed, 138 deselected, 1 warning in 0.30s (10-28)
+- [x] B64修订 · F-2禁用集收紧 — 证据: bash -c grep -c F_2 fn_work/tests/serve_console/test_create_console_app.py; cd fn_work && .venv/bin/python -m pytest -q tests/serve_console -k "consistent_across_three or hash_and_question" | tail -1 → 26 passed, 116 deselected, 1 warning in 0.31s (10-28)；三处 src 字符集含 #?（grep 实证三文件各 1 处命中）
+- [x] B64修订 · F-3F-4文档 — 证据: bash -c grep -q "绑而未听的半开 socket 一律按" fn_docs/user-guide.md && grep -q "约 1 分钟" fn_docs/user-guide.md fn_docs/README.md && grep -q "勘正：tracker 实际变更在文档提交 dc5f189" fn_docs/requirements.md && echo DOC_ALL_FIXED → DOC_ALL_FIXED (10-28)
+- [x] B64修订 · 全量 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest -q 2>&1 | tail -1 → 4259 passed, 2 warnings in 178.80s (0:02:58) (10-28)
 ## B64 批间门
 - [ ] B64 · 评审三轴 — 预告: 规格/标准/档案同步（含 tracker 本批行核对）
 - [ ] B64 · 对抗审查 — 预告: 对抗发现表，Critical 清零
