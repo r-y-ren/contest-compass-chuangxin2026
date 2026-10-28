@@ -98,7 +98,11 @@ from src.simulate_link_degradation.simulate_link_degradation import (
     simulate_link_degradation,
 )
 from src.synthesize_style.synthesize_style import synthesize_style
+from src.tap_tx_window_blocks.tap_tx_window_blocks import (
+    _ENABLED_KINDS as _TAP_ENABLED_KINDS,
+)
 from src.tap_tx_window_blocks.tap_tx_window_blocks import tap_tx_window_blocks
+from uuid import uuid4
 
 #: record_run_streams / run_baseline_check 随 gb 路径在
 #: execute_gb42590_protocol 内部生效；重导出供上游（run_demo 采集阶段/
@@ -230,9 +234,14 @@ def _distance_sim_step_events(
     ] * events_per_step
 
 
-#: 发射窗接线后端白名单（与 tap_tx_window_blocks._ENABLED_KINDS 同集——replay
-#: 无发射能力（start_tx 即拒），其余后端保持后置采集语义不接线不起发射）。
-_TX_WINDOW_KINDS = frozenset({"sim", "b210"})
+#: 发射窗接线后端白名单——单源引用 tap_tx_window_blocks._ENABLED_KINDS（B67
+#: 修订轮 B6：双份字面量收敛；replay 无发射能力（start_tx 即拒），其余后端保持
+#: 后置采集语义不接线不起发射）。
+_TX_WINDOW_KINDS = _TAP_ENABLED_KINDS
+
+#: 自动 token 前缀（与 run_power_ladder._AUTO_TOKEN_PREFIX 同值同义——自家旧
+#: token 跨轮复用时换新防幂等短路漏停）。
+_AUTO_TOKEN_PREFIX = "_auto:"
 
 
 def _assemble_distance_tx_window(ctx: dict, scenario: dict):
@@ -267,7 +276,18 @@ def _assemble_distance_tx_window(ctx: dict, scenario: dict):
         return None, backend
     if not callable(getattr(backend, "read_samples", None)):
         return None, backend
-    canonical, params = _build_style_params(scenario)  # ProtocolError 域·发射前
+    # B67 修订轮 I-2（对齐 run_power_ladder B9 口径）：ctx 未提供 run_token（生产
+    # manage_run 恒缺）时自生成 '_auto:' 前缀 token 写回 ctx——停发射按
+    # (backend, token) 运行级幂等，缺省 None 退化进程级幂等、同 backend 跨轮复用
+    # 第二轮 already_stopped 即漏停；自家旧 '_auto:' token 复用时换新（外部 token
+    # 不覆盖，调用方口径优先）。异常路径与 finally 经 ctx.get('run_token') 同源。
+    run_token = ctx.get("run_token")
+    if run_token is None or (
+        isinstance(run_token, str) and run_token.startswith(_AUTO_TOKEN_PREFIX)
+    ):
+        run_token = f"{_AUTO_TOKEN_PREFIX}{uuid4().hex}"
+        ctx["run_token"] = run_token
+    _canonical, params = _build_style_params(scenario)  # ProtocolError 域·发射前
     iq, _meta = synthesize_style(params)  # StyleError 域·发射前（原样透传）
     try:
         start_tx([iq])
@@ -279,7 +299,7 @@ def _assemble_distance_tx_window(ctx: dict, scenario: dict):
                 "reason": "start_tx_error",
                 "error": f"{type(exc).__name__}: {exc}",
             },
-            run_token=ctx.get("run_token"),
+            run_token=run_token,
         )
         raise
     try:
@@ -292,9 +312,14 @@ def _assemble_distance_tx_window(ctx: dict, scenario: dict):
                 "reason": "tap_assembly_error",
                 "error": f"{type(exc).__name__}: {exc}",
             },
-            run_token=ctx.get("run_token"),
+            run_token=run_token,
         )
         raise
+    # B67 修订轮 I-1：装配成功即补一次 tick（dwell=0 保底一拉）——「发射在场必有
+    # 交窗内容」不变式闭合：全不可达/全下发不可达计划下档循环零 tick，TX 起停
+    # 全程无一块交窗内容（对抗实证：monitor/录音纯底噪——B55 缺口边角复现）。
+    # b210 采集线程已在装配期启动，此 tick 仅停检（同档内 tick 语义）。
+    tap_kit["dwell_cb"](0.0)
     return tap_kit, backend
 
 
