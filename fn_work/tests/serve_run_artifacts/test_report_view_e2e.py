@@ -22,6 +22,7 @@ import socket
 import threading
 import time
 import urllib.request
+from pathlib import Path
 
 import pytest
 
@@ -240,5 +241,70 @@ def test_report_view_e2e_real_run_report_page(console_server, real_run):
 
             # plots 图列表：与三图对位
             assert page.locator("#report-view #plot-list a").count() == len(_PNG_NAMES)
+        finally:
+            browser.close()
+
+
+@needs_e2e
+def test_report_view_e2e_reverify_button(console_server, real_run):
+    """R125 e2e：报告页「重新校验」按钮——未改动报告点击后徽标仍绿；手改
+    report.md 后点击→徽标 data-passed 翻红+mismatches 点名行上屏；端点只读
+    （POST 前后 report.md 字节+mtime 零变化）；生成时快照默认行为保留
+    （打开页面不重算——手改后刷新页面徽标仍为生成期快照绿）。"""
+    base = console_server["base"]
+    run_name, result = real_run
+    run_dir = Path(result["run_dir"])
+
+    with sync_playwright() as p:
+        browser = p.chromium.launch(args=["--no-sandbox"])
+        try:
+            page = browser.new_page()
+            page.goto(f"{base}/pages/reports?run={run_name}", timeout=15000)
+            page.wait_for_selector("#report-view #report-html", timeout=10000)
+            badge = page.locator("#report-view #report-html #traceability-badge")
+            btn = page.locator("#report-view #rva-reverify")
+            assert badge.get_attribute("data-passed") == "true"  # 真跑快照绿
+
+            # ---- ① 未改动报告：点击后徽标仍绿（复算=快照同结论） ----
+            assert btn.count() == 1 and btn.is_visible()
+            btn.click()
+            page.wait_for_function(
+                "document.querySelector('#report-view #rva-reverify')"
+                ".disabled === false",
+                timeout=10000,
+            )  # 复算完成（按钮解锁）即渲染回写完成
+            assert badge.get_attribute("data-passed") == "true"
+
+            # ---- ② 手改报告：追加一行伪造读数（数据文件无此值→必被点名） ----
+            report = run_dir / "report.md"
+            original = report.read_text(encoding="utf-8")
+            tampered = original + "\n篡改注入：参考电平 12345.678 dB。\n"
+            report.write_text(tampered, encoding="utf-8")
+
+            # 生成时快照默认行为保留：刷新页面（不点按钮）徽标仍为快照绿
+            page.goto(f"{base}/pages/reports?run={run_name}", timeout=15000)
+            page.wait_for_selector(
+                "#report-view #report-html #traceability-badge", timeout=10000
+            )
+            assert badge.get_attribute("data-passed") == "true"
+
+            # ---- ③ 点按钮→徽标翻红+mismatches 点名行上屏 ----
+            before_bytes = report.read_bytes()
+            before_mtime = report.stat().st_mtime_ns
+            btn = page.locator("#report-view #rva-reverify")
+            btn.click()
+            page.wait_for_function(
+                "document.querySelector("
+                "'#report-view #report-html #traceability-badge')"
+                ".getAttribute('data-passed') === 'false'",
+                timeout=10000,
+            )
+            assert badge.get_attribute("data-passed") == "false"
+            rows = page.locator("#report-view #rva-mismatches li")
+            assert rows.count() >= 1  # mismatches 点名行上屏
+            assert "行" in rows.first.text_content()
+            # 端点只读不写：POST 前后 report.md 字节与 mtime 零变化
+            assert report.read_bytes() == before_bytes
+            assert report.stat().st_mtime_ns == before_mtime
         finally:
             browser.close()

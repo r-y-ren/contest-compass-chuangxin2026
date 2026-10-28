@@ -71,6 +71,11 @@ R104 追加在册：总览状态两端点——GET /api/status/backend（get_sta
 分支仅供显式注入后端——HTTP 端点不自动注入在途后端，避免状态查询重新驯服
 时钟/触碰设备影响运行）。两端点均为只读状态查询，失败收敛为 unavailable
 dict（不反杀），不引入 AppError 参数路径。
+R125 追加在册：报告页「重新校验」端点——POST /api/runs/{run_id}/reverify
+（_reverify_report 只读复调 verify_report_traceability 复算溯源结论，不写
+任何产物；生成时快照默认行为不变——打开页面仍读 result.json，仅报告页按钮
+点击才走本端点即时刷新徽标；NotFound 标记→404、校验自身异常→unverifiable
+六键形状 200 返回，不 500）。
 
 注意：本模块同 create_console_app，**不可**使用 `from __future__ import
 annotations`——路由处理器签名注解须在 def 时求值为真实类（FileResponse 是本函数
@@ -137,7 +142,9 @@ def mount_console_extensions(app, deps: dict):
     演示端点（POST /api/demo/rff——smoke 阶段进度+产物清单）；R104 总览状态
     两端点（GET /api/status/backend+/api/status/clock——只读探测/最近运行时钟
     口径，无设备或未记录 unavailable，不假绿不冒充实时；时钟端点不注入在途
-    后端，状态查询不重新驯服时钟）。
+    后端，状态查询不重新驯服时钟）；R125 报告页「重新校验」端点（POST
+    /api/runs/{run_id}/reverify——只读复调 verify_report_traceability，
+    不写产物，生成时快照默认行为不变）。
 
     Args:
         app: FastAPI 应用（须具备路由注册能力——get 装饰器+routes 路由表；
@@ -1213,6 +1220,45 @@ def mount_console_extensions(app, deps: dict):
                 "run_id": None,
                 "warnings": [],
             }
+
+    # ---- R125 serve_run_artifacts：报告页「重新校验」端点 ----
+    # 语义核心在 src.serve_run_artifacts._reverify_report（只读复算——复调
+    # verify_report_traceability，不写任何产物；生成时快照默认行为不变，本端点
+    # 仅服务报告页按钮的即时刷新）；本路由层薄转接：report_root 请求期取 deps
+    # （与 R60 同口径），NotFound 标记→404、校验异常→unverifiable dict 六键形状
+    # 原样返回（不 500）。POST 方法路径 /api/runs/{run_id}/reverify 与既有
+    # GET /api/runs/{run_id} 方法互异、段数更多，无路由冲突，无需路由序手术。
+
+    @app.post("/api/runs/{run_id}/reverify")
+    async def reverify_run_report(run_id: str) -> dict:
+        # 延迟 import：与 R60-R74 块同口径（请求期才 import 服务模块）。
+        from src.serve_run_artifacts.serve_run_artifacts import (
+            _has_traversal,
+            _reverify_report,
+        )
+
+        root = deps.get("report_root")
+        if not isinstance(root, str) or not root:
+            raise AppError(
+                f"deps['report_root'] 未注入或非非空 str（R125 重校验端点依赖），"
+                f"实际: {root!r}",
+                field="report_root",
+            )
+        if _has_traversal(run_id):
+            raise HTTPException(
+                status_code=400,
+                detail=f"run_id 非法（须为纯目录名，禁穿越形态）: {run_id!r}",
+            )
+        import os as _os
+
+        outcome = _reverify_report(_os.path.join(root, run_id))
+        if isinstance(outcome, dict) and outcome.get("ok") is False:
+            status = outcome.get("status")
+            raise HTTPException(
+                status_code=int(status) if status in (400, 404) else 500,
+                detail=str(outcome.get("detail")),
+            )
+        return outcome
 
     # ---- R75+ 后续批次注册块：到货批次按 R 号顺序在此逐批追加 ----
 

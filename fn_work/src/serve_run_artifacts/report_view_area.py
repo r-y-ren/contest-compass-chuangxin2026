@@ -10,7 +10,10 @@ edit_scenario_ui / R58 build_realtime_charts 的 serve_console 缺省装配注�
 - files 下载链接：白名单文件（与 serve_run_artifacts.FILES_WHITELIST 对齐的
   数据文件子集）逐个成下载链接；
 - 溯源结论徽标：随报告 HTML 服务端注入（#traceability-badge，data-passed=
-  true/false/none），区块只负责透显；
+  true/false/none），区块只负责透显；**「重新校验」按钮（R125）**：徽标旁
+  按钮→POST /api/runs/{id}/reverify 只读复算（不写产物）→徽标刷新（绿→红
+  翻转随复算结论）+mismatches 点名行（第 N 行+上下文）；生成时快照默认
+  行为保留——打开页面不重算，仅点击才走复算端点；
 - 未带 ?run= 参数：提示用法并列出 GET /api/runs 运行清单（run-list 挂载点
   消费，链接回本页 ?run=<name>）；请求失败（404 运行不存在/400 非法名/500
   渲染失败）如实入区块错误行，不静默。
@@ -41,6 +44,9 @@ _BLOCK_TEMPLATE = r"""<section id="report-view-area" aria-label="报告查看区
 #report-view-area #traceability-badge { display: inline-block; margin: 6px 0; padding: 4px 12px; border-radius: 12px; font-size: 13px; border: 1px solid #9fb3cd; background: #f2f6fb; }
 #report-view-area #traceability-badge[data-passed="true"] { border-color: #1e7a35; background: #eaf7ee; color: #1e7a35; }
 #report-view-area #traceability-badge[data-passed="false"] { border-color: #c0392b; background: #fdf0ee; color: #c0392b; }
+#report-view-area #rva-reverify { margin: 6px 0 6px 8px; padding: 3px 12px; border: 1px solid #2c5aa0; border-radius: 4px; background: #f2f6fb; color: #2c5aa0; cursor: pointer; font-size: 13px; }
+#report-view-area #rva-reverify:disabled { border-color: #b6bdc9; background: #f2f4f7; color: #b6bdc9; cursor: not-allowed; }
+#report-view-area #rva-mismatches { margin: 6px 0; padding-left: 22px; font-size: 13px; color: #c0392b; }
 #report-view-area h3 { font-size: 14px; color: #2c5aa0; margin: 12px 0 4px; }
 #report-view-area ul { margin: 4px 0; padding-left: 22px; font-size: 13px; }
 #report-view-area a { color: #2c5aa0; }
@@ -99,6 +105,64 @@ _BLOCK_TEMPLATE = r"""<section id="report-view-area" aria-label="报告查看区
     box.id = 'report-html';
     box.innerHTML = htmlText;
     mount.appendChild(box);
+
+    // R125「重新校验」按钮：徽标旁插入（报告 HTML 内联按钮不随正文消毒——由
+    // 本区块 JS 动态创建，事件处理器原生绑定）；点击→POST reverify 端点只读
+    // 复算→徽标刷新（data-passed 翻转随复算结论）+mismatches 点名行；生成时
+    // 快照默认行为保留（打开页面不重算，仅点击触发）。
+    var badge = box.querySelector('#traceability-badge');
+    if (badge) {
+      var reverifyBtn = document.createElement('button');
+      reverifyBtn.id = 'rva-reverify';
+      reverifyBtn.type = 'button';
+      reverifyBtn.textContent = '重新校验';
+      var mismatchList = document.createElement('ul');
+      mismatchList.id = 'rva-mismatches';
+      mismatchList.style.display = 'none';
+      badge.parentNode.insertBefore(reverifyBtn, badge.nextSibling);
+      reverifyBtn.parentNode.insertBefore(mismatchList, reverifyBtn.nextSibling);
+      var renderReverify = function (data) {
+        // 复算结论回写徽标（data-passed 翻转）+mismatches 点名行重建。
+        var passed = data && data.passed === true;
+        badge.setAttribute('data-passed', passed ? 'true' : 'false');
+        var parts = ['溯源校验：' + (passed ? '通过' : '未通过')];
+        if (data && typeof data.n_traced === 'number' &&
+            typeof data.n_numbers === 'number') {
+          parts.push('可溯 ' + data.n_traced + '/' + data.n_numbers);
+        }
+        var mismatches = (data && data.mismatches) || [];
+        parts.push('差异 ' + mismatches.length + ' 条');
+        if (data && data.status === 'unverifiable') {
+          parts.push('（不可验证：' + (data.error || '无法重算') + '）');
+        }
+        badge.textContent = parts.join(' · ');
+        mismatchList.textContent = '';
+        mismatches.forEach(function (m) {
+          var li = document.createElement('li');
+          li.textContent = '第 ' + (m.line_no !== undefined ? m.line_no : '?') +
+            ' 行：' + (m.context || '') +
+            (m.value !== undefined && m.value !== null ? '（' + m.value + (m.unit || '') + '）' : '');
+          mismatchList.appendChild(li);
+        });
+        mismatchList.style.display = mismatches.length ? '' : 'none';
+      };
+      reverifyBtn.addEventListener('click', function () {
+        reverifyBtn.disabled = true;
+        say('重新校验中：' + runId + '（只读复算，不写产物）');
+        fetch(base + '/reverify', { method: 'POST' }).then(function (resp) {
+          if (!resp.ok) { throw new Error('HTTP ' + resp.status); }
+          return resp.json();
+        }).then(function (data) {
+          renderReverify(data);
+          say('重新校验完成：运行 ' + runId + '——' + badge.textContent);
+        }).catch(function (err) {
+          say('重新校验失败（' + runId + '）：' + err.message +
+              '——404=运行/报告不存在，400=非法运行名', true);
+        }).then(function () {
+          reverifyBtn.disabled = false;
+        });
+      });
+    }
 
     // plots 图列表：从已渲染报告提取 img（服务端已改写为 plots 端点引用）。
     var imgs = Array.prototype.slice.call(box.querySelectorAll('img'));

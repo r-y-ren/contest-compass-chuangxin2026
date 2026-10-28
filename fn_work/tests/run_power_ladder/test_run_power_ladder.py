@@ -756,3 +756,176 @@ def test_power_ladder_r99_keyset_mutation_selfproof(tmp_path):
             mutated = {k: v for k, v in event.items() if k != key}
             assert set(mutated) != expected, f"{form} 删键 {key} 未被键集断言拦下"
         assert set(event) | {"extra_key"} != expected, f"{form} 杂键未被键集断言拦下"
+
+
+# ---- R121 ladder 生产 attenuation 事件键集逐形态钉住（六形态 16/17/17/14/13/14） ----
+# （与 R99 power_step 键集钉住对称；经 run_power_ladder 生产路径实测采集——B57 后
+#   run_demo 恒写 fixed_atten_db（0 也带），生产形态底盘含该键；已知限制 13 观察句
+#   "生产 attenuation 事件实测 16 键"即 b210_normal 形态，本批转精确钉住。）
+
+#: attenuation 事件公共底盘（append_event 自然戳 ts/wallclock + B57 fixed_atten_db）。
+_ATTENUATION_BASE_KEYS = {
+    "type",
+    "target_db",
+    "coarse",
+    "coarse_db",
+    "fine_step_db",
+    "fine_actual_db",
+    "achieved_db",
+    "residual_db",
+    "fine_from",
+    "fixed_atten_db",
+    "applied",
+    "ts",
+    "wallclock",
+}
+
+#: R121 六形态精确键集（2026-10-28 经 run_power_ladder 生产路径实跑采集写死：
+#: 16/17/17/14/13/14）。条件键锚定：applied_detail=增益地板、cal_unused=cal_table
+#: 0 命中、reason=无 backend、applied_via=形态①②（sim 形态事件体不带——R97 口径）。
+_ATTENUATION_KEYSETS = {
+    "b210_normal": _ATTENUATION_BASE_KEYS
+    | {"tx_gain_db", "coarse_semantics", "applied_via"},
+    "b210_floor": _ATTENUATION_BASE_KEYS
+    | {"tx_gain_db", "coarse_semantics", "applied_via", "applied_detail"},
+    "b210_cal_unused": _ATTENUATION_BASE_KEYS
+    | {"tx_gain_db", "coarse_semantics", "applied_via", "cal_unused"},
+    "attenuator": _ATTENUATION_BASE_KEYS | {"applied_via"},
+    "sim": _ATTENUATION_BASE_KEYS,
+    "no_backend": _ATTENUATION_BASE_KEYS | {"reason"},
+}
+
+
+def _single_attenuation(tmp_path, backend, params=None, **ctx_extra):
+    """跑单档阶梯并返回唯一 attenuation 事件（生产形态键集钉住专用，R121）。"""
+    run_dir = tmp_path / "run"
+    run_dir.mkdir(parents=True)
+    run_power_ladder(
+        {
+            "backend": backend,
+            "run_dir": str(run_dir),
+            "fixed_atten_db": 0.0,  # B57 生产形态（run_demo 恒写，0 也带）
+            **ctx_extra,
+        },
+        params or {"start_db": -20.0, "stop_db": -20.0},
+        dwell_s=0.0,
+    )
+    events = _read_events(run_dir)
+    attens = [event for event in events if event["type"] == "attenuation"]
+    assert len(attens) == 1
+    return attens[0]
+
+
+def test_power_ladder_r121_keysets_b210_three_forms(tmp_path, monkeypatch):
+    """R121① B210 三形态精确键集：正常 16（已知限制 13 实测数）/ 地板 17
+    （+applied_detail）/ cal_unused 17（+cal_unused）；条件键触发条件各自锚定。"""
+    backend = Mock(spec=["set_tx_gain", "get_tx_gain"])
+    backend.get_tx_gain.return_value = 60.0
+
+    normal = _single_attenuation(tmp_path / "normal", backend)
+    assert set(normal) == _ATTENUATION_KEYSETS["b210_normal"]
+    assert len(normal) == 16
+    assert normal["applied"] is True and normal["applied_via"] == "tx_gain"
+    assert normal["coarse_semantics"] == "gain_budget"
+    assert normal["fixed_atten_db"] == 0.0
+    assert "applied_detail" not in normal and "cal_unused" not in normal
+
+    # 增益地板：基准降到 40 → 请求衰减 46 > 基准 → target<0 → partial+gain_floor
+    monkeypatch.setattr(sca, "resolve_base_tx_gain", lambda: 40.0)
+    floored = _single_attenuation(
+        tmp_path / "floor", backend, {"start_db": -46.0, "stop_db": -46.0}
+    )
+    assert set(floored) == _ATTENUATION_KEYSETS["b210_floor"]
+    assert len(floored) == 17
+    assert floored["applied"] == "partial"
+    assert floored["applied_detail"] == "gain_floor"
+    assert floored["tx_gain_db"] == 0.0
+    assert "cal_unused" not in floored
+
+    # cal_unused：标定表键与细档列表 0 命中 → plan 增 cal_unused=True
+    cal_unused = _single_attenuation(
+        tmp_path / "cal_unused", backend, attenuator_cal={0.25: 0.2}
+    )
+    assert set(cal_unused) == _ATTENUATION_KEYSETS["b210_cal_unused"]
+    assert len(cal_unused) == 17
+    assert cal_unused["cal_unused"] is True
+    assert cal_unused["applied"] is True
+    assert "applied_detail" not in cal_unused
+
+
+def test_power_ladder_r121_keysets_attenuator_sim_no_backend(tmp_path):
+    """R121② 余三形态精确键集：attenuator 14 / sim 13 / 无 backend 14（+reason）。"""
+    attenuator = _single_attenuation(
+        tmp_path / "attenuator", Mock(spec=["set_attenuation"])
+    )
+    assert set(attenuator) == _ATTENUATION_KEYSETS["attenuator"]
+    assert len(attenuator) == 14
+    assert attenuator["applied"] is True
+    assert attenuator["applied_via"] == "set_attenuation"
+
+    sim = _single_attenuation(tmp_path / "sim", Mock(spec=["set_tx_gain"]))
+    assert set(sim) == _ATTENUATION_KEYSETS["sim"]
+    assert len(sim) == 13
+    assert sim["applied"] == "unknown_gain"
+
+    no_backend = _single_attenuation(tmp_path / "no_backend", None)
+    assert set(no_backend) == _ATTENUATION_KEYSETS["no_backend"]
+    assert len(no_backend) == 14
+    assert no_backend["applied"] is False
+    assert no_backend["reason"] == "no_backend"
+    assert "applied_via" not in no_backend
+
+
+def test_power_ladder_r121_sim_anti_assertion(tmp_path):
+    """R121③ sim 形态反断言（与 power_step sim 反断言对称）：键集与各值保持
+    R97/R109 口径——unknown_gain/无 applied_via/无 tx_gain_db/coarse_semantics/
+    applied_detail/reason；fixed_atten_db 照带（R109）。"""
+    event = _single_attenuation(tmp_path, Mock(spec=["set_tx_gain"]))
+    assert set(event) == _ATTENUATION_KEYSETS["sim"]
+    assert event["type"] == "attenuation"
+    assert event["target_db"] == 20.0
+    assert event["coarse"] == "bypass" and event["coarse_db"] == 0.0
+    assert event["fine_step_db"] == 20.0 and event["fine_actual_db"] == 20.0
+    assert event["achieved_db"] == 20.0 and event["residual_db"] == 0.0
+    assert event["fine_from"] == "nominal"
+    assert event["applied"] == "unknown_gain"
+    assert event["fixed_atten_db"] == 0.0  # R109：sim 无物理衰减但事件如实带列
+    assert isinstance(event["ts"], int) and isinstance(event["wallclock"], str)
+    for absent in (
+        "applied_via",
+        "tx_gain_db",
+        "coarse_semantics",
+        "cal_unused",
+        "applied_detail",
+        "reason",
+    ):
+        assert absent not in event
+
+
+def test_power_ladder_r121_keyset_mutation_selfproof(tmp_path, monkeypatch):
+    """R121④ 变异自证（仓内可重放）：对六形态任一钉住键做"删一键/加一键"变异，
+    键集比较必红——证明 set(event)==钉住集合 的断言对漏键/杂键敏感。"""
+    backend = Mock(spec=["set_tx_gain", "get_tx_gain"])
+    backend.get_tx_gain.return_value = 60.0
+    monkeypatch.setattr(sca, "resolve_base_tx_gain", lambda: 40.0)
+    observed = {
+        "b210_normal": _single_attenuation(tmp_path / "m_normal", backend),
+        "b210_floor": _single_attenuation(
+            tmp_path / "m_floor", backend, {"start_db": -46.0, "stop_db": -46.0}
+        ),
+        "b210_cal_unused": _single_attenuation(
+            tmp_path / "m_cal_unused", backend, attenuator_cal={0.25: 0.2}
+        ),
+        "attenuator": _single_attenuation(
+            tmp_path / "m_attenuator", Mock(spec=["set_attenuation"])
+        ),
+        "sim": _single_attenuation(tmp_path / "m_sim", Mock(spec=["set_tx_gain"])),
+        "no_backend": _single_attenuation(tmp_path / "m_no_backend", None),
+    }
+    for form, event in observed.items():
+        expected = _ATTENUATION_KEYSETS[form]
+        assert set(event) == expected
+        for key in expected:
+            mutated = {k: v for k, v in event.items() if k != key}
+            assert set(mutated) != expected, f"{form} 删键 {key} 未被键集断言拦下"
+        assert set(event) | {"extra_key"} != expected, f"{form} 杂键未被键集断言拦下"

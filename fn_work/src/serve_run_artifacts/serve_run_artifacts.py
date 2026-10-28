@@ -243,3 +243,49 @@ def serve_run_artifacts(run_root: str, run_id: str, kind: str, name: str | None 
             "name": name,
             "run_id": run_id,
         }
+
+
+def _reverify_report(run_dir: str) -> dict:
+    """重校验端点处理（R125）：读 run 目录复算溯源，返回六键 dict。
+
+    签名意图：输入: run_dir（运行目录路径）/ 输出: {'n_numbers','n_traced',
+    'n_contextual','mismatches','passed','status'} 六键原样透传
+    （verify_report_traceability 返回值）/ 错误: run_dir 缺失/不是目录或
+    report.md 缺失→{'ok': False, 'error': 'not_found', 'status': 404,
+    'detail': ...} 标记形状（与三 kind NotFound 型同构，路由层转 404）；
+    校验自身异常（ValueError 族）→{'n_numbers': 0, 'n_traced': 0,
+    'n_contextual': 0, 'mismatches': [], 'passed': False, 'status':
+    'unverifiable', 'error': '...'}——六键形状保持，不反杀端点。
+
+    只读复算，不写任何产物（生成时快照语义不变——本函数仅服务报告页
+    「重新校验」按钮的即时刷新，R125；生成期徽标仍读 result.json 快照
+    （_read_traceability），打开页面不重算）。调用方:
+    mount_console_extensions 的 POST /api/runs/{run_id}/reverify 路由。
+    """
+    if not isinstance(run_dir, str) or not run_dir or not os.path.isdir(run_dir):
+        return _not_found(
+            f"运行不存在: {run_dir!r}（重校验需运行目录在位）"
+        )
+    report_path = os.path.join(run_dir, _REPORT_FILENAME)
+    if not os.path.isfile(report_path):
+        return _not_found(f"报告不存在: {_REPORT_FILENAME}（重校验需报告在位）")
+    # 延迟 import：verify_report_traceability 依赖链较重（失效节重生成等），
+    # 报告页生成期路径（render_report_html）不消费——请求期才加载。
+    from src.verify_report_traceability.verify_report_traceability import (
+        verify_report_traceability,
+    )
+
+    try:
+        return verify_report_traceability(report_path, run_dir)
+    except ValueError as exc:
+        # 校验自身异常（占位报告/形状错等 ValueError 族）：如实 unverifiable，
+        # 六键形状保持（前端徽标 data-passed="false"+错误原文上屏，不 500）。
+        return {
+            "n_numbers": 0,
+            "n_traced": 0,
+            "n_contextual": 0,
+            "mismatches": [],
+            "passed": False,
+            "status": "unverifiable",
+            "error": f"{type(exc).__name__}: {exc}",
+        }
