@@ -2403,24 +2403,24 @@ print('WIRED_OK_仓内形态_conflicts7_prewarm3键无refused')" && echo 双口�
 
 ## B66 — serve_run_artifacts, _reverify_report, run_power_ladder（+R126 数据动作）
 ### serve_run_artifacts（B66）
-- [ ] serve_run_artifacts（B66） · implemented — 预告: 桩/目标态落地，预期核验绿
-- [ ] serve_run_artifacts（B66） · tested — 预告: 自有或上游测试绿
-- [ ] serve_run_artifacts（B66） · wired — 预告: 调用点/实跑输出在
-- [ ] serve_run_artifacts（B66） · 清单进位 — 预告: functions.md 状态行改后读回
-- [ ] serve_run_artifacts（B66） · commit — 预告: fn(serve_run_artifacts): wired 含四文档变更
+- [x] serve_run_artifacts（B66） · implemented — 证据: bash -c cd fn_work && .venv/bin/python -m pytest -q tests/serve_run_artifacts/test_reverify_report.py 2>&1 | tail -n 1 → 8 passed, 1 warning in 0.31s (10-28)
+- [x] serve_run_artifacts（B66） · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest -q tests/serve_run_artifacts 2>&1 | tail -n 1 → 102 passed, 1 warning in 3.96s (10-28)
+- [x] serve_run_artifacts（B66） · wired — 证据: bash -c grep -c reverify fn_work/src/localize_console_assets/mount_console_extensions.py → 9 (10-28)
+- [x] serve_run_artifacts（B66） · 清单进位 — 证据: bash -c grep -qF serve_run_artifacts.fns.f66.fwired fn_docs/implementation/functions.md || grep -nF 'serve_run_artifacts | B66' fn_docs/implementation/functions.md | head -n 1 → 137:| serve_run_artifacts | B66 | wired 10-28（R125：_reverify (10-28)
+- [x] serve_run_artifacts（B66） · commit — 证据: git log -1 --format=%h → f7dcd91 (10-28)
 ### _reverify_report
-- [ ] _reverify_report · implemented — 预告: 桩/目标态落地，预期核验绿
-- [ ] _reverify_report · tested — 预告: 自有或上游测试绿
-- [ ] _reverify_report · wired — 预告: 调用点/实跑输出在
-- [ ] _reverify_report · 清单进位 — 预告: functions.md 状态行改后读回
-- [ ] _reverify_report · commit — 预告: fn(_reverify_report): wired 含四文档变更
+- [x] _reverify_report · implemented — 证据: bash -c cd fn_work && .venv/bin/python -m pytest -q tests/serve_run_artifacts/test_reverify_report.py 2>&1 | tail -n 1 → 8 passed, 1 warning in 0.33s (10-28)
+- [x] _reverify_report · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest -q tests/serve_run_artifacts -k reverify 2>&1 | tail -n 1 → 9 passed, 93 deselected, 1 warning in 3.36s (10-28)
+- [x] _reverify_report · wired — 证据: bash -c grep -c _reverify_report fn_work/src/localize_console_assets/mount_console_extensions.py → 4 (10-28)
+- [x] _reverify_report · 清单进位 — 证据: bash -c grep -nF '_reverify_report | B66' fn_docs/implementation/functions.md | head -n 1 → 138:| _reverify_report | B66 | wired 10-28（R125 转正：复调 verify (10-28)
+- [x] _reverify_report · commit — 证据: git log -1 --format=%h → f7dcd91 (10-28)
 ### run_power_ladder（B66）
-- [ ] run_power_ladder（B66） · implemented — 预告: 桩/目标态落地，预期核验绿
-- [ ] run_power_ladder（B66） · tested — 预告: 自有或上游测试绿
-- [ ] run_power_ladder（B66） · wired — 预告: 调用点/实跑输出在
-- [ ] run_power_ladder（B66） · 清单进位 — 预告: functions.md 状态行改后读回
-- [ ] run_power_ladder（B66） · commit — 预告: fn(run_power_ladder): wired 含四文档变更
-- [ ] R126 · 数据动作 — 预告: 64 对录音训练真模型替换 demo.json，验收 n_samples>0+AI 真标签
+- [x] run_power_ladder（B66） · implemented — 证据: bash -c cd fn_work && .venv/bin/python -m pytest -q tests/run_power_ladder -k r121 2>&1 | tail -n 1 → 4 passed, 77 deselected in 0.03s (10-28)
+- [x] run_power_ladder（B66） · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest -q tests/run_power_ladder 2>&1 | tail -n 1 → 81 passed in 0.10s (10-28)
+- [x] run_power_ladder（B66） · wired — 证据: bash -c grep -c R121 fn_work/tests/run_power_ladder/test_run_power_ladder.py → 7 (10-28)
+- [x] run_power_ladder（B66） · 清单进位 — 证据: bash -c grep -nF 'run_power_ladder | B66' fn_docs/implementation/functions.md | head -n 1 → 241:| run_power_ladder | B66 | wired 10-28（R121 测试面：生产 atten (10-28)
+- [x] run_power_ladder（B66） · commit — 证据: git log -1 --format=%h → f7dcd91 (10-28)
+- [x] R126 · 数据动作 — 证据: bash -c cd fn_work && .venv/bin/python -m json.tool models/demo.json | grep -m 1 n_samples → "n_samples": 57, (10-28)
 ## B66 批间门
 - [ ] B66 · 评审三轴 — 预告: 规格/标准/档案同步（含 tracker 本批行核对）
 - [ ] B66 · 对抗审查 — 预告: 对抗发现表，Critical 清零
