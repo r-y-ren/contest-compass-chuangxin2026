@@ -505,15 +505,42 @@ def test_backfill_tx_blocks_maps_step_into_containing_block_span():
 
 
 def test_backfill_tx_blocks_step_ts_between_blocks_lands_in_next_block():
-    """档 ts 落在两块拉取时刻之间 → 定位到其后第一块（信号在该块内被捕获）。"""
+    """档 ts 落在两块拉取时刻之间 → 定位到其后第一块（信号在该块内被捕获）；
+    首档例外按 F1 回贴窗首（块0 在首档事件前拉取=窗首前置块，归属首档）。"""
     tx_blocks = [(100.0, 64), (200.0, 64), (300.0, 64)]
     steps = [
-        {"step": 0, "target_db": -3.0, "ts": 150.0},  # 块0/1 之间 → 块1
-        {"step": 1, "target_db": 0.0, "ts": 250.0},  # 块1/2 之间 → 块2
+        {"step": 0, "target_db": -3.0, "ts": 150.0},  # 块0/1 之间——首档 F1 回贴 0
+        {"step": 1, "target_db": 0.0, "ts": 250.0},  # 块1/2 之间 → 块2（非首档不变）
     ]
     annotations = _block_mode_annotations(steps, tx_blocks, num_samples=300)
-    assert [a["core:sample_start"] for a in annotations] == [64, 128]
-    assert [a["core:sample_count"] for a in annotations] == [64, 64]  # 末端至 W=192
+    assert [a["core:sample_start"] for a in annotations] == [0, 128]
+    assert [a["core:sample_count"] for a in annotations] == [128, 64]  # 末端至 W=192
+
+
+def test_backfill_tx_blocks_first_step_repin_covers_pre_event_head_block():
+    """F1（走查环 3）首档回贴窗首核心回归：窗首信号块在首个档事件前拉取
+    （distance R127 装配期 tick 实证形态——唯一信号块 ts 早于全部档 ts）→
+    首档起点回贴 0 如实覆盖信号区，次档顺延其真实定位点。"""
+    tx_blocks = [(100.0, 4096), (200.0, 256), (210.0, 256)]
+    steps = [
+        {"step": 0, "target_db": 30.0, "ts": 200.0},  # 晚于信号块 ts=100
+        {"step": 1, "target_db": 39.5, "ts": 210.0},
+    ]
+    annotations = _block_mode_annotations(steps, tx_blocks, num_samples=9000)
+    assert [a["core:sample_start"] for a in annotations] == [0, 4352]
+    assert [a["core:sample_count"] for a in annotations] == [4352, 256]  # 末端至 W=4608
+    assert all("jam:annotation_status" not in a for a in annotations)
+
+
+def test_backfill_tx_blocks_first_step_outside_window_no_repin():
+    """F1 回贴边界：首档越窗（ts 晚于末窗块拉取时刻）不回贴——窗内容先于全部
+    档事件、无可归属档，首档保持 W 起点+count=0+no_overlap 如实标注。"""
+    tx_blocks = [(100.0, 100), (200.0, 100)]
+    steps = [{"step": 0, "target_db": -10.0, "ts": 900.0}]  # 晚于末块 ts=200
+    annotations = _block_mode_annotations(steps, tx_blocks, num_samples=800)
+    assert annotations[0]["core:sample_start"] == 200  # W=200，未回贴 0
+    assert annotations[0]["core:sample_count"] == 0
+    assert annotations[0]["jam:annotation_status"] == "no_overlap"
 
 
 def test_backfill_tx_blocks_step_before_first_block_clamps_to_head():
@@ -547,15 +574,16 @@ def test_backfill_tx_blocks_step_after_last_block_no_overlap_zero_count():
 
 
 def test_backfill_tx_blocks_same_ts_first_zero_second_to_window_end():
-    """同毫秒档（块口径）：首档 count=0（下一档同定位起点），末档跨到窗区末端 W。"""
+    """同毫秒档（块口径）：首档按 F1 回贴窗首覆盖前置块（原 count=0 口径随
+    F1 进位——前置块归属首档），次档同定位起点、跨到窗区末端 W。"""
     tx_blocks = [(100.0, 80), (200.0, 80)]
     steps = [
         {"step": 1, "target_db": 0.0, "ts": 150.0},
         {"step": 2, "target_db": 3.0, "ts": 150.0},
     ]
     annotations = _block_mode_annotations(steps, tx_blocks, num_samples=600)
-    assert [a["core:sample_start"] for a in annotations] == [80, 80]
-    assert [a["core:sample_count"] for a in annotations] == [0, 80]  # 末端至 W=160
+    assert [a["core:sample_start"] for a in annotations] == [0, 80]
+    assert [a["core:sample_count"] for a in annotations] == [80, 80]  # 末端至 W=160
 
 
 def test_backfill_tx_blocks_window_samples_exceed_num_samples_clamped():

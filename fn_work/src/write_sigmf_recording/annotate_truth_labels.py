@@ -270,7 +270,7 @@ def _backfill_annotation_spans(power_steps, num_samples, window=None, tx_blocks=
     输入: 功率档+实际样本数+窗口+可选发射窗块到达序素材 / 输出: annotations
     列表 / 错误: 非有限/负值→ValueError。
 
-    映射口径（R106+N3）：
+    映射口径（R106+N3+F1）：
     - **块到达序映射**（tx_blocks 在场，N3 走查修复——生产路 record_run_streams
       传发射窗块清单）：样本轴真值=块到达序（发射窗块在文件头，窗后噪声块在尾，
       样本轴不是窗时间的均匀轴）。各档 ts 定位到**首个拉取 ts ≥ 档 ts 的窗块**
@@ -279,6 +279,13 @@ def _backfill_annotation_spans(power_steps, num_samples, window=None, tx_blocks=
       档下发时刻、首块拉取在其后）→ 贴首块起点（0）。窗区末端=W，**窗后噪声块
       不参与**（标注不被推到文件尾噪声区）。窗外语义：档 ts 晚于末窗块拉取时刻
       → count=0+no_overlap（该档信号未入录音）；早于窗口起点不再判窗外（贴首块）。
+      **首档回贴窗首（F1 走查环 3 修复）**：首档（最早档）未越窗时其定位起点
+      强制回贴 0——窗首前置块（首个档事件前拉取：distance R127 装配期 tick 的
+      发射信号块、B210 采集线程装配期块）此前定位到其后第一块，窗首信号区无
+      任何标注覆盖（F1 实证：distance 录音信号在 [0,4096)、三档标注全落窗区
+      末端底噪区）。前置窗块归属首档（无更早档可归属，首档是最近真值）；首档
+      越窗（no_overlap）不回贴——窗内容先于全部档事件、无可归属档，保持
+      W 起点+count=0 如实标注。
     - **线性映射**（tx_blocks 缺省/空，直接 API 调用行为不变）：窗口首末 ts 线性
       映射到 [0, num_samples]——sample_start = round((ts - start_ts) /
       (end_ts - start_ts) * num_samples)；每档跨度取下一档 ts（末档取窗口 end）
@@ -352,6 +359,13 @@ def _backfill_annotation_spans(power_steps, num_samples, window=None, tx_blocks=
         raw_starts = [_locate(ts) for ts, _ in entries]
         default_end = window_samples
         is_outside = lambda ts: ts > last_block_ts  # noqa: E731 - 局部口径谓词
+        # F1（走查环 3）首档回贴窗首：首档未越窗时起点强制 0——首个档事件前拉取
+        # 的窗首前置块（distance 装配期 tick 的发射信号块等）此前定位不到任何档，
+        # 窗首信号区无标注覆盖（F1 实证）。首档越窗（no_overlap）不回贴（见 docstring）。
+        # 缺陷本为时序依赖（事件 ts=int(ms) 截断 vs 块 ts=float ms：装配 tick 与首
+        # 事件盖戳同整数毫秒时首档自然贴 0 侥幸正确）——回贴使其确定性成立。
+        if raw_starts and not is_outside(entries[0][0]):
+            raw_starts[0] = 0
     else:
         span = float(end_ts) - float(start_ts)
         raw_starts = []

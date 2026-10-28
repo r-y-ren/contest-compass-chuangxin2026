@@ -9,7 +9,10 @@
   消费写入 monitor.csv/录音文件头；
 ② 录音窗覆盖发射窗（内容级，同 N3 E2E 断言形态）——SigMF 首个数据块
   （前置消费序=发射窗块先行）块均功率 dB > -80 且比其后全部样本（窗后底噪区）
-  高 ≥20dB——若窗内全为底噪块则不可能拉开 20dB（归谬旁证）。
+  高 ≥20dB——若窗内全为底噪块则不可能拉开 20dB（归谬旁证）；
+③（F1 走查环 3 修复，2026-10-29）标注窗覆盖信号区——.sigmf-data 中 RMS
+  高于底噪的样本区间被某档正计数标注覆盖 >90%、零计数标注落信号区必带
+  no_overlap（防「首档定位推到窗区末端、信号区零覆盖」回归）。
 
 另断 distance_step 事件在位（R108 档事件语义不破）与录音非空（AI 数据面）。
 既有 R88 判据用例（tests/run_demo/test_sim_delivery_record_true.py）与
@@ -125,3 +128,74 @@ def test_distance_delivery_distance_steps_and_recording_nonempty(distance_delive
     assert data_files and any(
         os.path.getsize(os.path.join(rec_dir, n)) > 0 for n in data_files
     ), "录音 data 文件缺失或全零字节"
+
+
+def test_distance_delivery_annotations_cover_signal_region(distance_delivered_run):
+    """③（F1 走查环 3 修复，2026-10-29）标注窗覆盖信号区（内容级防回归）：
+    .sigmf-data 中 RMS 明显高于底噪的样本区间（信号区）必须被某档正计数标注
+    覆盖；落在信号区的零计数标注必须带显式 jam:annotation_status='no_overlap'
+    （如实标记，不静默漏标）。
+
+    F1 缺陷背景：R127 装配期 tick（_assemble_distance_tx_window 末尾 dwell_cb(0)）
+    拉到唯一信号块（ts=t0），随后每档 distance_step 事件盖戳均晚于 t0——
+    _backfill_annotation_spans 按「首个拉取 ts≥档 ts」映射，全部档被推到窗区
+    末端（信号块之后=底噪区）：实证首档 {start:4096,count:0}（count=0 无
+    no_overlap 标记）、二三档落底噪区，信号区 [0,4096) 零覆盖。修复=首档未越窗
+    时起点回贴窗首 0（前置窗块归属首档）。
+    """
+    _, run_dir = distance_delivered_run
+    samples = _recording_samples(run_dir)
+    with open(
+        os.path.join(
+            run_dir,
+            "recordings",
+            sorted(n for n in os.listdir(os.path.join(run_dir, "recordings"))
+                   if n.endswith(".sigmf-meta"))[0],
+        ),
+        encoding="utf-8",
+    ) as fh:
+        meta = json.load(fh)
+
+    # 信号区判定（内容级，不硬编码块长）：逐 256 样本滑窗 RMS，> -80dB 即信号
+    # （sim 环回 ~0dB vs 底噪 ~-140dB，量级分隔充分——_NOT_NOISE_FLOOR_DB 同阈）。
+    win = 256
+    n_wins = samples.size // win
+    assert n_wins > 0, "录音不足一个判定窗"
+    win_db = np.array(
+        [
+            10.0
+            * math.log10(
+                float(np.mean(np.abs(samples[i * win : (i + 1) * win]) ** 2)) + 1e-30
+            )
+            for i in range(n_wins)
+        ]
+    )
+    signal_mask = win_db > _NOT_NOISE_FLOOR_DB
+    assert signal_mask.any(), "录音无信号区样本（发射环回未入带——前置消费失效）"
+    # 连续信号区（滑窗域）→ 样本区间清单 [lo, hi)。
+    edges = np.where(np.diff(signal_mask.astype(np.int8)) != 0)[0] + 1
+    starts_idx = np.concatenate(([0], edges))
+    ends_idx = np.concatenate((edges, [n_wins]))
+    signal_spans = [
+        (int(s) * win, int(e) * win) for s, e in zip(starts_idx, ends_idx) if signal_mask[s]
+    ]
+    # 断言：每个信号区样本区间被某档正计数标注覆盖 >90%；零计数标注起点落信号区
+    # 必须带显式 no_overlap（F1 静默漏标防回归）。
+    covered = np.zeros(samples.size, dtype=bool)
+    for ann in meta["annotations"]:
+        start = ann["core:sample_start"]
+        count = ann["core:sample_count"]
+        if count <= 0:
+            for lo, hi in signal_spans:
+                assert not (lo <= start < hi) or ann.get("jam:annotation_status") == "no_overlap", (
+                    f"零计数标注起点 {start} 落信号区 [{lo},{hi}) 但无 no_overlap 标记"
+                    "（F1：静默漏标）"
+                )
+            continue
+        covered[start : start + count] = True
+    for lo, hi in signal_spans:
+        coverage = float(np.count_nonzero(covered[lo:hi])) / (hi - lo)
+        assert coverage > 0.9, (
+            f"信号区 [{lo},{hi}) 标注覆盖率仅 {coverage:.0%}（>90% 达标线）"
+            "——F1 首档回贴修复未生效（标注窗落底噪区）"
+        )
