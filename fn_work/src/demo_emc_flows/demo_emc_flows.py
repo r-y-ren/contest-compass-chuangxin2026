@@ -191,7 +191,9 @@ def demo_emc_flows(flow: str, params: dict, runner) -> dict:
 
     输出:
         演示视图 dict：{'ok': True, 'flow', 'scenario': 发起场景（审计留痕）,
-        'run': {'run_id','status','exit_code','run_dir'}（runner 结果运行学摘要）,
+        'run': {'run_id','status','exit_code','run_dir','error'}（runner 结果
+            运行学摘要；error=失败/校验拒跑原文——仅失败态携带，R118 表单
+            错误原因上屏数据源）,
         'simulated': True, 'disclaimer': make_disclaimer_block('emc'),
         'chart': 图谱段（freq/power 平行列表；负载不可得 → None）, 'payload':
         sim 编排结果原对象（收割所得；None=未读到）, 'warnings': 裁剪/收割标注
@@ -256,6 +258,11 @@ def demo_emc_flows(flow: str, params: dict, runner) -> dict:
             "status": result.get("status"),
             "exit_code": result.get("exit_code"),
             "run_dir": run_dir if isinstance(run_dir, str) else None,
+            # R118：失败/校验拒跑原文随视图上行（仅失败态携带——run_scenario
+            # 'error' 键；成功态 None），表单前端据此显示服务端错误原因。
+            "error": result.get("error")
+            if isinstance(result.get("error"), str)
+            else None,
         },
         "simulated": True,
         "disclaimer": make_disclaimer_block("emc"),

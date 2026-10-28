@@ -22,7 +22,10 @@ build_run_list_area 的 serve_console 缺省装配注入模式）：
   保留回放按钮；
 - 零外链：仅同源相对路径 fetch（/api/dataset、/api/dataset/rebuild、
   /api/run/replay、/api/runs/{id}），无任何 http(s) 外部资源引用
-  （R56/R63 断网全可用口径）。
+  （R56/R63 断网全可用口径）；
+- R117：GET /api/dataset 非 ok（如 date_from/date_to 非 YYYYMMDD →400
+  {'detail': {'field', 'error'}}）读响应体解析 detail（str 或 {field,error}
+  dict 两形态）服务端原文上屏错误行；解析失败兜底 HTTP 状态码+通用口径提示。
 """
 
 #: 卡片网格元素 class（e2e/页区协作锚点；模板内字面引用与此常量同值）。
@@ -76,6 +79,21 @@ _BLOCK_TEMPLATE = r"""<section id="dataset-library-area" aria-label="录音库�
     if (!statusLine) { return; }
     statusLine.textContent = text;
     statusLine.className = isError ? 'dsla-error' : 'dsla-status';
+  };
+  // R117：非 ok 响应体 detail 透出——AppError→400 JSON {'detail': {'field',
+  // 'error'}}（create_console_app 统一处理器），detail 也可能是 str（框架/其他
+  // 路由）；逐层解析取服务端原文（err.detailText 标记已带原文），解析失败
+  // 兜底 'HTTP <status>'（无标记→调用方补通用提示）。
+  var detailText = function (status, body) {
+    var detail = body ? body.detail : null;
+    if (typeof detail === 'string' && detail) { return { text: detail, hasDetail: true }; }
+    if (detail && typeof detail === 'object') {
+      var msg = detail.error || detail.message;
+      if (typeof msg === 'string' && msg) {
+        return { text: (detail.field ? '[' + detail.field + '] ' : '') + msg, hasDetail: true };
+      }
+    }
+    return { text: 'HTTP ' + status, hasDetail: false };
   };
   // ---- 筛选器（#filters 挂载点）：样式/日期 → /api/dataset 查询参数 ----
   var styleInput = document.createElement('input');
@@ -176,7 +194,16 @@ _BLOCK_TEMPLATE = r"""<section id="dataset-library-area" aria-label="录音库�
   var load = function () {
     say('载入数据集卡片中……');
     fetch('/api/dataset' + query()).then(function (resp) {
-      if (!resp.ok) { throw new Error('HTTP ' + resp.status); }
+      if (!resp.ok) {
+        // R117：读响应体取 detail 原文（str 或 {field,error} dict）上屏；体
+        // 不可读（空/非 JSON）兜底 HTTP 状态——不再只显示通用"条件非法"。
+        return resp.json().catch(function () { return null; }).then(function (body) {
+          var info = detailText(resp.status, body);
+          var err = new Error(info.text);
+          err.detailShown = info.hasDetail;
+          throw err;
+        });
+      }
       return resp.json();
     }).then(function (data) {
       grid.textContent = '';
@@ -200,7 +227,10 @@ _BLOCK_TEMPLATE = r"""<section id="dataset-library-area" aria-label="录音库�
       rows.forEach(function (row) { grid.appendChild(card(row)); });
       say('共 ' + rows.length + ' / ' + (data.total || rows.length) + ' 条可回放录音匹配当前筛选。');
     }).catch(function (err) {
-      say('数据集载入失败: ' + err.message + '——400=条件非法/未配置，500=索引读失败', true);
+      // R117：已取到服务端 detail 原文→原样上屏；否则（网络错/体不可读）补
+      // 通用口径提示兜底。
+      say('数据集载入失败: ' + err.message +
+          (err.detailShown ? '' : '——400=条件非法/未配置，500=索引读失败'), true);
     });
   };
   // ---- 重建（index_dataset rebuild 口径：POST /api/dataset/rebuild）----

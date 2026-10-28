@@ -177,3 +177,46 @@ def test_browse_dataset_e2e_replayable_only_footer_and_legacy_note(dataset_serve
             assert errors == []
         finally:
             browser.close()
+
+
+@needs_e2e
+def test_browse_dataset_e2e_date_filter_field_error_on_screen(dataset_server):
+    """R117：日期过滤字段级错误上屏——date_from='2026-10-19'（非 YYYYMMDD）→
+    服务端 400 detail.error 原文（"必须为 8 位数字日期"）经内联 JS 解析后显示
+    在错误行（此前只显示通用"400=条件非法"）；随后改回合法 '20261016' → 过滤
+    正常（20261016 起始→该日卡可见）。"""
+    base = dataset_server["base"]
+    with sync_playwright() as p:
+        browser = p.chromium.launch(args=["--no-sandbox"])
+        try:
+            page = browser.new_page()
+            page.goto(f"{base}/pages/data", wait_until="load", timeout=10_000)
+            # 索引就绪前置（模块内前一用例已重建→直接等卡；单独跑本用例时
+            # 未建→先点重建）——顺序无关
+            page.wait_for_function(
+                "() => document.getElementById('dsla-status')", timeout=10_000
+            )
+            if "未建" in (page.text_content("#dsla-status") or ""):
+                page.click("#dsla-rebuild")
+            page.wait_for_selector("#dataset-grid .dataset-card", timeout=10_000)
+            # 非法日期（带连字符）→ 服务端原文上屏（字段级指错）
+            page.fill("#dsla-date-from", "2026-10-19")
+            page.click("#dsla-apply")
+            page.wait_for_function(
+                "() => (document.getElementById('dsla-status').textContent || '')"
+                ".indexOf('必须为 8 位数字日期') >= 0",
+                timeout=10_000,
+            )
+            status_text = page.text_content("#dsla-status") or ""
+            assert "dsla-error" in (page.get_attribute("#dsla-status", "class") or "")
+            assert "2026-10-19" in status_text  # 服务端原文含得到的非法值
+            # 合法 YYYYMMDD → 过滤恢复正常
+            page.fill("#dsla-date-from", "20261016")
+            page.click("#dsla-apply")
+            page.wait_for_selector(
+                "#dataset-grid .dataset-card[data-run='20261016-120000']",
+                timeout=10_000,
+            )
+            assert "dsla-error" not in (page.get_attribute("#dsla-status", "class") or "")
+        finally:
+            browser.close()

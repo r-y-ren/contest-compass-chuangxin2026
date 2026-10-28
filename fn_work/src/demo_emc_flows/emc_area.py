@@ -11,7 +11,12 @@ serve_console 缺省装配注入模式）：
 - 终态上屏：done 附 demo_emc_flows 演示视图——图谱段（chart 平行列表→内联
   canvas 2D 折线，频轴 MHz 对数口径——R58 三路实时图同口径，不引入 SVG 命名
   空间字面量以保零外链文本断言）+ make_disclaimer_block('emc') 口径声明原文+
-  warnings 裁剪标注逐条上屏；failed 附错误原文（不静默）；
+  warnings 裁剪标注逐条上屏；failed 附错误原文（不静默）；run 状态停
+  validation_failed/failed（如多传未知键→场景校验拒跑）时 view.run.error
+  原文上屏错误行（R118——此前只显示笼统 run status，原因不可见）；
+- R118：提交非 ok（400 {'detail': {'field','error'}}）读响应体解析 detail
+  （str 或 {field,error} dict 两形态）服务端原文上屏错误行；解析失败兜底
+  HTTP 状态码；
 - 零外链：仅同源相对路径 fetch（/api/emc/{flow}、/api/runs/{id}），无任何
   http(s) 外部资源引用（R56 断网全可用口径）。
 """
@@ -59,6 +64,20 @@ _BLOCK_TEMPLATE = r"""<section id="emc-flows-area" aria-label="EMC 三流程演�
     if (!statusLine) { return; }
     statusLine.textContent = text;
     statusLine.className = isError ? 'efa-error' : 'efa-status';
+  };
+  // R118：非 ok 响应体 detail 透出——AppError→400 JSON {'detail': {'field',
+  // 'error'}}，detail 也可能是 str；逐层解析取服务端原文，解析失败兜底
+  // 'HTTP <status>'。
+  var detailText = function (status, body) {
+    var detail = body ? body.detail : null;
+    if (typeof detail === 'string' && detail) { return { text: detail, hasDetail: true }; }
+    if (detail && typeof detail === 'object') {
+      var msg = detail.error || detail.message;
+      if (typeof msg === 'string' && msg) {
+        return { text: (detail.field ? '[' + detail.field + '] ' : '') + msg, hasDetail: true };
+      }
+    }
+    return { text: 'HTTP ' + status, hasDetail: false };
   };
   // ---- 表单：流程选择+参数 JSON → POST /api/emc/{flow} ----
   var flowSel = document.createElement('select');
@@ -111,13 +130,17 @@ _BLOCK_TEMPLATE = r"""<section id="emc-flows-area" aria-label="EMC 三流程演�
     wrap.appendChild(canvas); wrap.appendChild(caption);
     return wrap;
   };
-  // ---- 终态上屏：图谱+声明+warnings ----
+  // ---- 终态上屏：图谱+声明+warnings；失败/校验拒跑（run.error 原文，R118）----
   var renderOutcome = function (view) {
     var out = document.createElement('div');
-    var head = document.createElement('p');
-    head.className = 'efa-status';
     var run = view.run || {};
-    head.textContent = 'EMC 演示完成：flow=' + view.flow + ' run status=' + run.status +
+    // R118：run 状态停 validation_failed/failed 时错误原因随视图上行
+    // （view.run.error）——如实显示服务端原文，不再只显示笼统状态。
+    var failed = run.status !== 'completed' && run.status !== 'done';
+    var head = document.createElement('p');
+    head.className = failed ? 'efa-error' : 'efa-status';
+    head.textContent = (failed ? 'EMC 演示未完成：flow=' : 'EMC 演示完成：flow=') + view.flow +
+        ' run status=' + run.status +
         ' exit_code=' + run.exit_code + (run.run_id ? '（运行 ' + run.run_id + '，实时曲线/报告中心可见）' : '');
     out.appendChild(head);
     var chartNode = renderChart(view.chart);
@@ -143,7 +166,13 @@ _BLOCK_TEMPLATE = r"""<section id="emc-flows-area" aria-label="EMC 三流程演�
       out.appendChild(ul);
     }
     box.appendChild(out);
-    say('EMC 演示完成（flow=' + view.flow + '）——图谱与口径声明已上屏；warnings ' + warns.length + ' 条。');
+    if (failed) {
+      // R118：失败态错误原因保留在错误行（覆盖回"完成"文案即失真）。
+      say('EMC 演示未完成（flow=' + view.flow + '，run status=' + run.status +
+          '）: ' + (run.error || 'unknown'), true);
+    } else {
+      say('EMC 演示完成（flow=' + view.flow + '）——图谱与口径声明已上屏；warnings ' + warns.length + ' 条。');
+    }
   };
   // ---- 发起：POST /api/emc/{flow} → 轮询 GET /api/runs/{run_id} ----
   runBtn.addEventListener('click', function () {
@@ -162,9 +191,16 @@ _BLOCK_TEMPLATE = r"""<section id="emc-flows-area" aria-label="EMC 三流程演�
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ params: params })
     }).then(function (resp) {
-      if (!resp.ok) { return resp.json().then(function (err) {
-        throw new Error('HTTP ' + resp.status + ' ' + JSON.stringify(err));
-      }); }
+      if (!resp.ok) {
+        // R118：读响应体取 detail 原文（str 或 {field,error} dict）上屏；体
+        // 不可读兜底 HTTP 状态——不再 JSON.stringify（中文 detail 被转义不可读）。
+        return resp.json().catch(function () { return null; }).then(function (body) {
+          var info = detailText(resp.status, body);
+          var err = new Error(info.text);
+          err.detailShown = info.hasDetail;
+          throw err;
+        });
+      }
       return resp.json();
     }).then(function (data) {
       var poll = function () {
@@ -177,7 +213,12 @@ _BLOCK_TEMPLATE = r"""<section id="emc-flows-area" aria-label="EMC 三流程演�
       };
       say('EMC 演示已受理（运行 ' + data.run_id + '）——轮询终态中……');
       setTimeout(poll, 500);
-    }).catch(function (err) { say('EMC 演示提交失败: ' + err.message, true); });
+    }).catch(function (err) {
+      // R118：已取到服务端 detail 原文→原样上屏；否则（网络错/体不可读）补
+      // 通用口径提示兜底。
+      say('EMC 演示提交失败: ' + err.message +
+          (err.detailShown ? '' : '——400=flow/params 条件非法'), true);
+    });
   });
 })();
 </script>

@@ -684,6 +684,11 @@ def test_dataset_area_zero_external_links_and_wiring():
     assert "dsla-legacy-note" in block
     assert "旧口径" in block
     assert "btn.disabled = !row.replayable" in block
+    # R117：非 ok 响应体 detail 解析（str 与 {field,error} 两形态）上屏——
+    # 不再只显示通用"400=条件非法"；解析失败兜底 HTTP 状态码。
+    assert "detailText" in block  # detail 解析函数锚点
+    assert "detail.error" in block  # dict 形态 error 取值
+    assert "err.detailShown" in block  # 已带原文标记（兜底提示不重复叠加）
 
 
 # ---- B60 门禁 I1/I2/I3：旧口径判据不得误标含发射段录音 ----

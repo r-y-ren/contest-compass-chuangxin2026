@@ -10,6 +10,10 @@ R70-R73 的 serve_console 缺省装配注入模式）：
   evaluation/deployment 行）上屏；macro_f1/参数量/latency_note 缺位申报如实
   回显；
 - 数据不足拒跑（400 TrainError 原文）→拒跑提示原样上屏（不静默）；
+- R118：提交非 ok（400 {'detail': {'field','error'}}）读响应体解析 detail
+  （str 或 {field,error} dict 两形态）服务端原文上屏错误行——此前
+  JSON.stringify 把中文 detail 转 \\uXXXX 转义串，原文不可读；解析失败兜底
+  HTTP 状态码；
 - 零外链：仅同源相对路径 fetch（/api/demo/rff）。
 """
 
@@ -48,6 +52,20 @@ _BLOCK_TEMPLATE = r"""<section id="rff-pipeline-area" aria-label="RFF 管道演�
     if (!statusLine) { return; }
     statusLine.textContent = text;
     statusLine.className = isError ? 'rfa-error' : 'rfa-status';
+  };
+  // R118：非 ok 响应体 detail 透出——AppError→400 JSON {'detail': {'field',
+  // 'error'}}，detail 也可能是 str；逐层解析取服务端原文，解析失败兜底
+  // 'HTTP <status>'。
+  var detailText = function (status, body) {
+    var detail = body ? body.detail : null;
+    if (typeof detail === 'string' && detail) { return { text: detail, hasDetail: true }; }
+    if (detail && typeof detail === 'object') {
+      var msg = detail.error || detail.message;
+      if (typeof msg === 'string' && msg) {
+        return { text: (detail.field ? '[' + detail.field + '] ' : '') + msg, hasDetail: true };
+      }
+    }
+    return { text: 'HTTP ' + status, hasDetail: false };
   };
   var makeTable = function (headers, rows, rowClass) {
     var table = document.createElement('table');
@@ -94,15 +112,25 @@ _BLOCK_TEMPLATE = r"""<section id="rff-pipeline-area" aria-label="RFF 管道演�
       headers: { 'Content-Type': 'application/json' },
       body: '{}'
     }).then(function (resp) {
-      if (!resp.ok) { return resp.json().then(function (err) {
-        throw new Error('HTTP ' + resp.status + ' ' + JSON.stringify(err));
-      }); }
+      if (!resp.ok) {
+        // R118：读响应体取 detail 原文（str 或 {field,error} dict）上屏；体
+        // 不可读兜底 HTTP 状态——不再 JSON.stringify（中文 detail 被转义不可读）。
+        return resp.json().catch(function () { return null; }).then(function (body) {
+          var info = detailText(resp.status, body);
+          var err = new Error(info.text);
+          err.detailShown = info.hasDetail;
+          throw err;
+        });
+      }
       return resp.json();
     }).then(function (data) {
       render(data);
       say('smoke 完成（有效样本 ' + data.n_samples + '，跳段 ' + data.skipped +
           '，macro_f1=' + data.evaluation.macro_f1 + '）——部署时延为缺位申报（simulated）。');
-    }).catch(function (err) { say('管道演示拒跑/失败: ' + err.message, true); });
+    }).catch(function (err) {
+      say('管道演示拒跑/失败: ' + err.message +
+          (err.detailShown ? '' : '——400=params/query 非法或数据不足拒跑'), true);
+    });
   };
   runBtn.addEventListener('click', run);
 })();

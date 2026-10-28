@@ -301,3 +301,39 @@ def test_emc_view_params_cannot_hijack_reserved_flow_keys():
     assert captured["band"] == "cispr_a"  # 业务键原样并入
     assert view["scenario"]["scenario_type"] == "emc"
     assert view["scenario"]["emc_flow"] == "sweep"
+
+
+# ---- R118：表单错误原因上屏（run.error 随视图上行 + 内联 JS detail 解析） ----
+
+
+def test_emc_view_run_error_propagated_only_on_failure():
+    """R118①：runner 失败/校验拒跑（结果 dict 携 'error'）→view.run.error 原文
+    上行；成功态 error=None（不误带）。"""
+    # 失败态：run_scenario 校验拒跑同款 {'status','error',...} 形状
+    view = demo_emc_flows(
+        "conduction",
+        {},
+        lambda sc: {
+            "status": "validation_failed",
+            "exit_code": 2,
+            "error": "ScenarioError: 场景字段校验未通过（1 处）: 未知键: bogus_z",
+        },
+    )
+    assert view["run"]["status"] == "validation_failed"
+    assert "未知键: bogus_z" in view["run"]["error"]
+    # 成功态：error=None
+    view_ok = demo_emc_flows(
+        "sweep", {}, lambda sc: {"status": "completed", "exit_code": 0}
+    )
+    assert view_ok["run"]["error"] is None
+
+
+def test_emc_view_area_parses_detail_and_shows_run_error():
+    """R118②：页区资产 JS——400 detail 解析（str 与 {field,error} 两形态）+
+    失败态 run.error 上屏文案锚点（不再 JSON.stringify 转义中文 detail）。"""
+    block = build_emc_area()
+    assert "detailText" in block  # detail 解析函数锚点
+    assert "detail.error" in block  # dict 形态 error 取值
+    assert "run.error" in block  # 失败态错误原因上屏取值
+    assert "EMC 演示未完成" in block  # 失败态文案锚点
+    assert "JSON.stringify(err)" not in block  # 旧口径（转义不可读）已除

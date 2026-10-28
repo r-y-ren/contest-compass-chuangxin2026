@@ -120,3 +120,21 @@ def test_emc_view_real_assembly_scenario_run_lands_in_report_root(client):
     assert run_dir and os.path.isdir(run_dir)
     assert os.path.basename(run_dir) not in before  # 本次真跑新建
     assert os.path.isfile(os.path.join(run_dir, "result.json"))
+
+
+@needs_fastapi
+def test_emc_view_real_assembly_validation_failed_carries_error_text(client):
+    """R118③ 真装配：表单多传未知键（user-guide 14③ 场景）→run_scenario 校验
+    拒跑停 validation_failed——视图 run.error 携服务端原文（含「未知键」与键
+    名），前端据此上屏错误原因（此前只显示笼统 run status）。"""
+    test_client, _ = client
+    resp = test_client.post(
+        "/api/emc/conduction", json={"params": {"bogus_key_r118": 1}}
+    )
+    assert resp.status_code == 202
+    entry = _poll_done(test_client, resp.json()["run_id"])
+    assert entry["status"] == "done"  # 端点线程不炸——拒跑落在视图内
+    view = entry["result"]
+    assert view["run"]["status"] == "validation_failed"
+    error = view["run"]["error"]
+    assert isinstance(error, str) and "未知键" in error and "bogus_key_r118" in error
