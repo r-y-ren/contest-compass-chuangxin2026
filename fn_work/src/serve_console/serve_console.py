@@ -63,6 +63,7 @@
 import json
 import os
 import socket
+import struct
 import threading
 
 from src.browse_dataset_library.dataset_area import build_dataset_area
@@ -310,6 +311,16 @@ _PORT_OCCUPIED = "occupied"  # 活动监听占用（SO_REUSEADDR 也绑不上）
 #: 内核残留表读取源（R119 细分判据专用；仅 reuse 探测成功、需细分二义时才读）。
 _PROC_NET_TCP_FILES = ("/proc/net/tcp", "/proc/net/tcp6")
 
+#: NETLINK_SOCK_DIAG 复探常量（F-1 混态细分：bind 未 listen 的半开占用不出
+#: /proc/net/tcp，仅 sock_diag 全量枚举可见——见 _port_socket_states）。
+_NETLINK_SOCK_DIAG = 4
+_SOCK_DIAG_BY_FAMILY = 20
+_NLM_F_REQUEST = 0x01
+_NLM_F_DUMP = 0x300
+_NLMSG_DONE = 3
+_NLMSG_ERROR = 2
+_TCP_STATE_TIME_WAIT = 6  # inet_diag 内核态枚举：TIME_WAIT；bind 未 listen=7（TCP_CLOSE）
+
 
 def _probe_bind(host: str, port: int, *, reuse: bool) -> bool:
     """单次 bind 探测：True=成功（端口可绑定），False=被占。
@@ -330,14 +341,19 @@ def _probe_bind(host: str, port: int, *, reuse: bool) -> bool:
 
 
 def _time_wait_residual(port: int) -> bool:
-    """该端口是否为**纯 TIME_WAIT 残留**（/proc/net/tcp(+6) 本地条目全为 06）。
+    """该端口在 /proc/net/tcp(+6) 的本地条目是否**非空且全为 06（TIME_WAIT）**。
 
     R119 细分判据：两探（无 reuse 失败 + 有 reuse 成功）对两种情形同形——
-    ①真 TIME_WAIT 残留（等待数秒即释放→可提示等待）；②占用方 bind 未 listen
+    ①真 TIME_WAIT 残留（等待即释放→可提示等待）；②占用方 bind 未 listen
     且带 SO_REUSEADDR 的半开占用（等待并不释放→须提示换端口，不得给无效等待）。
-    内核残留表可分：TIME_WAIT 连接有条目（状态 06），半开占用（TCP_CLOSE 仅
-    bind 不 listen）不出表——故本地地址含该端口的条目**全为 06 才判真**；
-    无条目或混入其他态（LISTEN/ESTABLISHED/…）判 False（归 occupied，保守）。
+    内核残留表可分其一：TIME_WAIT 连接有条目（状态 06），半开占用（TCP_CLOSE
+    仅 bind 不 listen）不出表——故本地地址含该端口的条目**非空且全为 06 才
+    命中**；无条目或混入其他态（LISTEN/ESTABLISHED/…）判 False（归
+    occupied，保守）。
+    F-1 修点（B64 修订轮）：命中≠定论——「真 TIME_WAIT 残留 + 半开占用并存」
+    的**混态**下，半开占用不出表，残留表条目仍全为 06，本判据同形命中，但
+    占用方永不释放、等待无效（D-2 反例）。故命中后必须续走
+    _port_time_wait_verdict 复探细分，本函数只负责表检一义。
     /proc 不可读（非 Linux/受限容器）同样 False——按占用保守处理，与
     _port_in_use「探测异常按占用处理」同口径，任何环境都不给无效等待。
     """
@@ -362,20 +378,112 @@ def _time_wait_residual(port: int) -> bool:
     return saw_time_wait
 
 
+def _port_socket_states(port: int) -> list[int] | None:
+    """NETLINK_SOCK_DIAG 枚举该端口本机 TCP 套接字的内核态列表（v4+v6 合并）。
+
+    F-1 混态细分复探（D-2 反例修点）：/proc/net/tcp 只列 ehash 内的套接字
+    （TW/监听/连接中），「bind 未 listen 的半开占用」不在 ehash、不出表——
+    混态（真 TW 残留+半开占用并存）下残留表条目仍全为 06，与纯 TW 同形。
+    实测（B64 修订轮）：内核 bind 逻辑对「TCP_CLOSE+SO_REUSEADDR 半开占用」
+    与 TW 残留**完全同待遇**——reuse-bind、bind+listen、二次 bind 等全部
+    探针对两态返回一致（混态同样可绑可听），bind 层无任何区分信号；唯一
+    廉价可见信号是 sock_diag：它经 netlink 全量枚举，半开占用以 TCP_CLOSE
+    （7，UNCONN）态现身，纯 TW 端口则只有 6（TIME_WAIT）。
+
+    返回本地端口命中套接字的内核态 int 列表（如 [6]=纯 TW、[7,6]=混态）；
+    netlink 不可用/读写失败返回 None——调用方按占用保守处理（无法证伪即不
+    给等待提示，与「探测异常按占用」同口径）。复探直接收发 netlink 报文
+    （无 sleep，带 1s 收超时护栏），微秒~毫秒级。
+    """
+    states: list[int] = []
+    for family in (socket.AF_INET, socket.AF_INET6):
+        # inet_diag_req_v2：family/protocol/ext/pad + 全态掩码 + sockid 通配
+        req_v2 = struct.pack("BBBBI", family, socket.IPPROTO_TCP, 0, 0, 0xFFFFFFFF)
+        req_v2 += struct.pack("!HH4I4II2I", *([0] * 13))  # sockid 全零=不过滤
+        nlh = struct.pack(
+            "IHHII",
+            16 + len(req_v2),
+            _SOCK_DIAG_BY_FAMILY,
+            _NLM_F_REQUEST | _NLM_F_DUMP,
+            1,
+            0,
+        )
+        try:
+            with socket.socket(
+                socket.AF_NETLINK, socket.SOCK_RAW, _NETLINK_SOCK_DIAG
+            ) as sock:
+                sock.settimeout(1.0)  # 护栏超时（正常单次往返，毫秒级）
+                sock.send(nlh + req_v2)
+                done = False
+                while not done:
+                    data = sock.recv(65535)
+                    offset = 0
+                    while offset + 16 <= len(data):
+                        length, msg_type, _flags, _seq, _pid = struct.unpack_from(
+                            "IHHII", data, offset
+                        )
+                        if length < 16:
+                            break
+                        if msg_type in (_NLMSG_DONE, _NLMSG_ERROR):
+                            if msg_type == _NLMSG_ERROR:
+                                err = struct.unpack_from("i", data, offset + 16)[0]
+                                if err:  # 内核报错→本族枚举失败（整体 None）
+                                    raise OSError(-err, "NETLINK_SOCK_DIAG 报错")
+                            done = True
+                            break
+                        payload = data[offset + 16 : offset + length]
+                        if len(payload) >= 52:  # inet_diag_msg：state@1、sport@4(BE)
+                            local_port = struct.unpack_from("!H", payload, 4)[0]
+                            if local_port == port:
+                                states.append(payload[1])
+                        offset += (length + 3) // 4 * 4  # NLMSG_ALIGN
+        except OSError:
+            return None
+    return states
+
+
+def _port_time_wait_verdict(host: str, port: int) -> str:
+    """残留表命中后的 time_wait/occupied 终判（F-1 两层复探，均亚秒廉价）。
+
+    _time_wait_residual 命中只说明「表内条目全为 TW」，混态（真 TW 残留 +
+    bind 未 listen 的 SO_REUSEADDR 半开占用并存，D-2 反例）与之同形，而半开
+    占用永不释放、给「等待」提示即无效等待。两层复探：
+    ① bind 复探——与 serve_console 自身起服 bind 完全同参（uvicorn 起服即
+      SO_REUSEADDR + bind，见 uvicorn.config bind_socket）：失败
+      EADDRINUSE=探测窗口内已转活动占用（TOCTOU 守卫）→ occupied；
+    ② sock_diag 复探（_port_socket_states）——bind 层对混态/纯 TW 无区分
+      （内核对 TCP_CLOSE+reuse 半开占用与 TW 残留同待遇，实测 reuse-bind/
+      bind+listen 全同形），唯一信号是 sock_diag 可见半开占用的 TCP_CLOSE
+      态：命中端口存在**非 TIME_WAIT 态**套接字（[7,6] 混态 / [7] 半开
+      / [10] 监听…）→混态/占用→occupied；仅 [6]（纯 TW）→time_wait；
+      枚举不可用（None）→无法证伪→occupied（保守，不给无效等待）。
+    """
+    if not _probe_bind(host, port, reuse=True):
+        return _PORT_OCCUPIED  # 复探窗口内转活动占用（TOCTOU）
+    states = _port_socket_states(port)
+    if states is None or any(s != _TCP_STATE_TIME_WAIT for s in states):
+        return _PORT_OCCUPIED
+    return _PORT_TIME_WAIT
+
+
 def _port_status(host: str, port: int) -> str:
-    """端口三态：free / time_wait / occupied（R114 两探 + R119 内核细分）。
+    """端口三态：free / time_wait / occupied（R114 两探 + R119 内核细分 + F-1 混态复探）。
 
     先按上游缺省 bind（无 SO_REUSEADDR）——成功即 free；失败再按 SO_REUSEADDR
     探测——成功=无活动监听，但含两种同形情形：真 TIME_WAIT 残留（可等待）与
     「bind 未 listen+SO_REUSEADDR」半开占用（等待不释放，R119 修点）。两探对
-    此二义无能为力，故续查内核残留表细分：仅「端口纯 TIME_WAIT 残留」归
-    time_wait（提示等待），其余（含半开占用、表不可读）归 occupied（提示换
-    端口）；再失败=活动占用。
+    此二义无能为力，故续查内核残留表细分：表检命中（条目非空且全为 06）后
+    **再经 _port_time_wait_verdict 两层复探终判**（F-1：混态——真 TW 残留与
+    半开占用并存——表检同形命中但占用方永不释放，bind 复探+sock_diag 复探
+    剔除后才归 time_wait 提示等待）；其余（含半开占用、表不可读、复探证伪）
+    归 occupied（提示换端口）；再失败=活动占用。
     """
     if _probe_bind(host, port, reuse=False):
         return _PORT_FREE
     if _probe_bind(host, port, reuse=True):
-        return _PORT_TIME_WAIT if _time_wait_residual(port) else _PORT_OCCUPIED
+        if _time_wait_residual(port):
+            return _port_time_wait_verdict(host, port)
+        return _PORT_OCCUPIED
     return _PORT_OCCUPIED
 
 
@@ -386,8 +494,9 @@ def _port_in_use(host: str, port: int) -> tuple[bool, str]:
     state='time_wait'，调用方据此给「等待数秒/换端口」提示；活动监听
     (True, 'occupied') 拒绝；'free' 可启动（R114）。R119：半开占用（bind 未
     listen+SO_REUSEADDR，旧口径误归 time_wait 提示无效等待）归 (True,
-    'occupied')——等待不释放，按占用提示换端口；探测/残留表异常一律按占用
-    保守处理。
+    'occupied')——等待不释放，按占用提示换端口；F-1：**混态**（真 TW 残留与
+    半开占用并存——表检同形命中）同样归 (True, 'occupied')（_port_status 两层
+    复探细分），不给无效等待；探测/残留表异常一律按占用保守处理。
     """
     state = _port_status(host, port)
     return state == _PORT_OCCUPIED, state

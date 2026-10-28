@@ -15,7 +15,13 @@ import time
 import pytest
 
 from src.load_scenario.load_scenario import load_scenario
-from src.serve_console.create_console_app import AppError, create_console_app
+from src.read_scenario.read_scenario import _validate_name
+from src.render_console_pages.build_scenario_cards import _cardable_name
+from src.serve_console.create_console_app import (
+    AppError,
+    _validate_scenario_name,
+    create_console_app,
+)
 
 try:  # TestClient 同源依赖 fastapi+httpx——任一缺失即整族 skip
     from fastapi.testclient import TestClient
@@ -493,11 +499,22 @@ def test_post_scenario_redline_rejected_400_no_write(tmp_path):
 
 @pytest.mark.parametrize(
     "bad_name",
-    ["../evil", "a/b", "a\\b", "..", "", "   ", "demo.yaml", "demo.txt"],
+    [
+        "../evil",
+        "a/b",
+        "a\\b",
+        "..",
+        "",
+        "   ",
+        "demo.yaml",
+        "demo.txt",
+        "demo#x",  # B64 修订轮 F-2：URL 片段分界符
+        "demo?x",  # B64 修订轮 F-2：URL 查询分界符
+    ],
 )
 @needs_fastapi
 def test_post_scenario_bad_name_rejected_400(tmp_path, bad_name):
-    """㉔ name 非法（路径穿越/空/非纯 stem 名）→400 field='name'，目录内外均无落盘。"""
+    """㉔ name 非法（路径穿越/空/非纯 stem 名/#? [F-2]）→400 field='name'，目录内外均无落盘。"""
     app = create_console_app(_base_deps(tmp_path))
     with TestClient(app) as client:
         resp = client.post(
@@ -1133,6 +1150,98 @@ def test_illegal_dot_stem_scenario_hidden_from_list_and_unaddressable(tmp_path):
             assert resp.json()["detail"]["field"] == "name"
     # 零命中：文件原样在盘、内容未被改
     assert (sdir / "a.b.yaml").read_text(encoding="utf-8") == _VALID_SCENARIO_YAML
+
+
+# ---- B64 修订轮 F-2：三处场景名禁用字符集跨模块一致性 ----
+
+#: 一致性矩阵样本（≥20 名）：# ? [F-2 新增禁用]、点号/斜杠/NUL/首尾空白/./..
+#: [既有禁用]、内部空白/unicode/emoji/部分控制符 [未禁用——三处同放行]。
+_NAME_VALIDITY_MATRIX = [
+    ("plain", True),
+    ("场景一", True),
+    ("风格-v2_x", True),
+    ("a b", True),  # 内部空白合法（仅首尾空白拒）
+    ("a\tb", True),
+    ("emoji🎚", True),
+    ("a\x1fb", True),  # 内部控制符未在禁用集——三处一致放行
+    ("a\r\nb", True),
+    ("#", False),
+    ("?", False),
+    ("a#b", False),
+    ("a?b", False),
+    ("a#b?c", False),
+    ("a.b", False),
+    (".hidden", False),
+    ("..", False),
+    (".", False),
+    ("", False),
+    ("   ", False),
+    (" a", False),
+    ("a ", False),
+    ("a/b", False),
+    ("a\\b", False),
+    ("../evil", False),
+    ("a\x00b", False),
+]
+
+
+def _read_validator_ok(name):
+    """read_scenario._validate_name 判定：合法 True / 非法 ValueError False。"""
+    try:
+        _validate_name(name)
+        return True
+    except ValueError:
+        return False
+
+
+def _api_validator_ok(name):
+    """create_console_app._validate_scenario_name 判定：合法 True / 非法 False。"""
+    try:
+        _validate_scenario_name(name)
+        return True
+    except AppError:
+        return False
+
+
+@pytest.mark.parametrize("name,expected", _NAME_VALIDITY_MATRIX)
+def test_scenario_name_validity_consistent_across_three_modules(name, expected):
+    """F-2 三处禁用字符集一致性（B64 修订轮）：同一批名字分别喂
+    read_scenario._validate_name、create_console_app._validate_scenario_name、
+    build_scenario_cards._cardable_name（按 <name>.yaml 文件口径），判定矩阵
+    必须一致——任一处漂移（如卡面加 '#' 禁用而 API 放行）即红。
+    路径形名（含 / \\）只比两个 name 校验器：_cardable_name 生产输入恒为
+    glob 扁平路径（basename 后无分隔符，三轴 M-1 注记），斜杠在它入口已被
+    剥除，喂路径形名给它是人工假象、非漂移信号。
+    样本含 #/?/点号/斜杠/NUL/首尾空白/./..（禁用侧）与内部空白/unicode/emoji/
+    控制符（未禁用侧），≥20 名。"""
+    verdicts = {
+        "read_scenario._validate_name": _read_validator_ok(name),
+        "create_console_app._validate_scenario_name": _api_validator_ok(name),
+    }
+    if "/" not in name and "\\" not in name:
+        verdicts["build_scenario_cards._cardable_name"] = _cardable_name(
+            name + ".yaml"
+        )
+    assert set(verdicts.values()) == {expected}, (
+        f"各处判定须与预期 {expected} 一致，实际: {verdicts}（name={name!r}）"
+    )
+
+
+@needs_fastapi
+def test_illegal_hash_and_question_mark_names_hidden_from_list(tmp_path):
+    """F-2 全链路：#/? stem 文件不出卡（与 #/? 名 API 400 同口径——URL 片段/
+    查询分界符不可寻址，列表再出卡就是「看得见点不动」）。"""
+    sdir = tmp_path / "scenarios"
+    sdir.mkdir()
+    (sdir / "a#b.yaml").write_text(_VALID_SCENARIO_YAML, encoding="utf-8")
+    (sdir / "a?b.yaml").write_text(_VALID_SCENARIO_YAML, encoding="utf-8")
+    (sdir / "ok.yaml").write_text(_VALID_SCENARIO_YAML, encoding="utf-8")
+    app = create_console_app(_base_deps(tmp_path))
+    with TestClient(app) as client:
+        listing = client.get("/api/scenarios").json()
+        names = [card["name"] for card in listing["cards"]]
+        assert "a#b" not in names and "a?b" not in names
+        assert names == ["ok"]
 
 
 @needs_fastapi

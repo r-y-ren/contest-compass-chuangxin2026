@@ -157,8 +157,10 @@ def _count_ledger(path: str) -> dict:
     return {"done": done, "total": total, "available": True, "path": path}
 
 
-#: 场景名 stem 禁含字符（路径分隔/点号[穿越与双后缀]/NUL）——落盘统一 <name>.yaml。
-_FORBIDDEN_NAME_CHARS = ("/", "\\", ".", "\x00")
+#: 场景名 stem 禁含字符（路径分隔/点号[穿越与双后缀]/#?[URL 片段与查询分界符——
+#: 落卡链接与控制台路由按 URL 寻址，含这两字符「看得见点不动」，B64 修订轮收窄]/
+#: NUL）——落盘统一 <name>.yaml。
+_FORBIDDEN_NAME_CHARS = ("/", "\\", ".", "#", "?", "\x00")
 
 #: 场景文件后缀（与 GET /api/scenarios 的 *.yaml|*.yml 扫描口径一致；
 #: 读取/覆写按此优先级解析既有文件，POST 新建固定落 .yaml）。
@@ -248,7 +250,7 @@ def _format_guard_rejection(verdict: dict) -> str:
 
 
 def _validate_scenario_name(name: object) -> str:
-    """场景名消毒：非空 str、纯文件名 stem（无 / \\ . NUL、无首尾空白、非 ./..）。
+    """场景名消毒：非空 str、纯文件名 stem（无 / \\ . # ? NUL、无首尾空白、非 ./..）。
 
     合法→原样返回（落盘 scenario_dir/<name>.yaml）；非法→AppError(field='name')
     ——路径穿越（../evil、a/b）与非 stem 名（demo.yaml/demo.txt——避免
@@ -262,10 +264,12 @@ def _validate_scenario_name(name: object) -> str:
     if name != name.strip():
         raise AppError(f"场景名不得含首尾空白: {name!r}", field="name")
     if any(ch in name for ch in _FORBIDDEN_NAME_CHARS) or name in {".", ".."}:
+        printable = "/".join(
+            repr(ch) for ch in _FORBIDDEN_NAME_CHARS if ch != "\x00"
+        )
         raise AppError(
             f"非法场景名 {name!r}（路径穿越或非纯 stem 名——仅允许不含 "
-            f"{'/'.join(repr(c) for c in _FORBIDDEN_NAME_CHARS[:3])} 的文件名 stem，"
-            f"落盘为 <name>.yaml）",
+            f"{printable} 的文件名 stem，落盘为 <name>.yaml）",
             field="name",
         )
     return name

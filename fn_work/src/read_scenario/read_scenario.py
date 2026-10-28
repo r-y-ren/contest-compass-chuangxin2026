@@ -6,7 +6,7 @@
   由调用方按本函数口径消解）。
 - 返回原文文本：不做 YAML 解析/重排，newline='' 保留 CRLF/LF 原样，空文件
   合法（content 为空串）。编码固定 UTF-8。
-- 非法场景名（空/首尾空白/路径分隔/点号/NUL）→ValueError；名字合法但两个
+- 非法场景名（空/首尾空白/路径分隔/点号/#?/NUL）→ValueError；名字合法但两个
   后缀都不存在→FileNotFoundError（消息点名已查后缀）；读取/解码失败原样
   透传 OSError/UnicodeDecodeError（调用方按 500 如实上报）。
 """
@@ -19,8 +19,10 @@ __all__ = ["read_scenario"]
 #: 场景文件后缀，按优先级排列（与 serve_console 列表扫描的 *.yaml|*.yml 同口径）。
 _SCENARIO_SUFFIXES = (".yaml", ".yml")
 
-#: 场景名禁含字符（路径分隔/点号[穿越与双后缀]/NUL）——与 POST/PUT 消毒同口径。
-_FORBIDDEN_NAME_CHARS = ("/", "\\", ".", "\x00")
+#: 场景名禁含字符（路径分隔/点号[穿越与双后缀]/#?[URL 片段与查询分界符——落卡
+#: 链接与控制台路由按 URL 寻址，含这两字符「看得见点不动」，B64 修订轮收窄]/NUL）
+#: ——与 POST/PUT 消毒同口径。
+_FORBIDDEN_NAME_CHARS = ("/", "\\", ".", "#", "?", "\x00")
 
 
 def _validate_name(name: object) -> str:
@@ -34,7 +36,7 @@ def _validate_name(name: object) -> str:
         raise ValueError(f"场景名不得含首尾空白: {name!r}")
     if any(ch in name for ch in _FORBIDDEN_NAME_CHARS) or name in {".", ".."}:
         raise ValueError(
-            f"非法场景名 {name!r}（仅允许不含 '/'、'\\\\'、'.'、NUL 的文件名 stem）"
+            f"非法场景名 {name!r}（仅允许不含 '/'、'\\\\'、'.'、'#'、'?'、NUL 的文件名 stem）"
         )
     return name
 

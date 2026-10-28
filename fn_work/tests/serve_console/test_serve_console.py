@@ -103,6 +103,21 @@ def _half_open_reuse_port() -> tuple[int, socket.socket]:
     return occupier.getsockname()[1], occupier
 
 
+def _mixed_time_wait_half_open_port() -> tuple[int, list[socket.socket]]:
+    """造一个**混态**端口（F-1/D-2 反例夹具）：真 TIME_WAIT 残留表项（主动关+
+    双关落表）+ 同端口 bind 未 listen+SO_REUSEADDR 半开占用 socket 并存。
+
+    残留表条目仍全为 06（半开占用不出 /proc/net/tcp），_time_wait_residual 与
+    纯 TW 同形命中；但占用方永不释放，给「等待」提示即无效等待。返回 (port,
+    待清理 socket 列表)，调用方 finally 关闭。
+    """
+    port, sockets = _time_wait_port()
+    occupier = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    occupier.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    occupier.bind(("127.0.0.1", port))
+    return port, sockets + [occupier]
+
+
 # ---- dry_run：装配不出网 ----
 
 
@@ -589,6 +604,58 @@ def test_console_api_kernel_table_unreadable_falls_back_occupied(monkeypatch):
     monkeypatch.setattr(
         "src.serve_console.serve_console._PROC_NET_TCP_FILES",
         ("/proc/net/b64-nonexistent",),
+    )
+    port, sockets = _time_wait_port()
+    try:
+        assert _port_in_use("127.0.0.1", port) == (True, "occupied")
+    finally:
+        for sock in sockets:
+            sock.close()
+
+
+# ---- B64 修订轮 F-1：混态（真 TW 残留+半开占用并存）复探细分（D-2 反例） ----
+
+
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="TIME_WAIT 语义按 Linux 验证")
+def test_console_api_port_mixed_time_wait_and_half_open_occupied():
+    """F-1 混态直测（D-2 反例）：真 TW 残留表项 + 半开占用并存——残留表全 06
+    与纯 TW 同形命中，但占用方永不释放：_port_status 两层复探（bind 复探+
+    sock_diag 枚举半开 TCP_CLOSE 态）细分须判 (True,'occupied')。既有四态用例
+    保证纯 TW 仍归 time_wait（变异自证：去掉 _port_time_wait_verdict 复探即红）。"""
+    port, sockets = _mixed_time_wait_half_open_port()
+    try:
+        assert _port_in_use("127.0.0.1", port) == (True, "occupied")
+    finally:
+        for sock in sockets:
+            sock.close()
+
+
+@needs_fastapi
+def test_console_api_mixed_time_wait_occupied_hint_not_wait(tmp_path):
+    """F-1 全路径（serve_console 真实起服路径，非 dry_run）：混态端口给「已被
+    占用/换端口」提示，不得含「等待数秒」——TW 残留表项不使半开占用获免。"""
+    port, sockets = _mixed_time_wait_half_open_port()
+    try:
+        cfg = _base_config(tmp_path)
+        cfg["port"] = port
+        with pytest.raises(ConsoleError) as ei:
+            serve_console(cfg)
+        msg = str(ei.value)
+        assert "已被占用" in msg and str(port) in msg
+        assert "等待数秒" not in msg and "TIME_WAIT" not in msg
+    finally:
+        for sock in sockets:
+            sock.close()
+
+
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="TIME_WAIT 语义按 Linux 验证")
+def test_console_api_sock_diag_unavailable_falls_back_occupied(monkeypatch):
+    """F-1 错误面：sock_diag 复探不可用（netlink 受限/不可读→None）→ 无法证伪
+    混态 → 按占用保守处理——真 TW 在该环境归 (True,'occupied') 提示换端口，
+    任何环境都不给无效等待（与 R119「探测异常按占用」同口径）。"""
+    monkeypatch.setattr(
+        "src.serve_console.serve_console._port_socket_states",
+        lambda port: None,
     )
     port, sockets = _time_wait_port()
     try:

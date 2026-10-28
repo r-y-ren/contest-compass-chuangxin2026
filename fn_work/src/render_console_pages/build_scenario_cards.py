@@ -35,9 +35,10 @@ _TAG_SPLIT_RE = re.compile(r"[,/;]")
 # 卡片轻量解析不跑 PyYAML，须自行剥除，否则注释文本混入 style/desc 值。
 _INLINE_COMMENT_RE = re.compile(r"\s+#.*$")
 
-#: 场景名禁含字符（路径分隔/点号/NUL）——与 create_console_app._validate_scenario_name、
-#: read_scenario._validate_name **同口径**（R120 场景文件名口径统一）。
-_INVALID_NAME_CHARS = ("/", "\\", ".", "\x00")
+#: 场景名禁含字符（路径分隔/点号/#?[URL 片段与查询分界符，B64 修订轮收窄]/NUL）——
+#: 与 create_console_app._validate_scenario_name、read_scenario._validate_name
+#: **同口径**（R120 场景文件名口径统一）。
+_INVALID_NAME_CHARS = ("/", "\\", ".", "#", "?", "\x00")
 
 
 def _cardable_name(path: str) -> bool:
