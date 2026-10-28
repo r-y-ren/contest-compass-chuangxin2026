@@ -792,11 +792,13 @@
 - 内容：服务端 `date_from`/`date_to` 非 YYYYMMDD 已 400 指错字段（7ef5cf9），但前端只显示通用"条件非法"。改 dataset_area.js 透出 `detail.error` 原文。输出：错误行含字段级原文；合法 YYYYMMDD 行为不变。
 - 验收方式：Playwright 输入 `2026-10-19` → 页面显示"必须为 8 位数字日期"原文；输入 `20261019` → 过滤正确；TestClient 400 field 断言保留。
 - 参考映射：走查环 M4 修复观察项（7ef5cf9 注记）。
+- 实施注记（2026-10-28，B65，提交 d0e8277）：①实测服务端 400 响应体真实形状：`{"detail": {"field": "date_from", "error": "date_from 必须为 8 位数字日期（YYYYMMDD，如 20261019），得到 '2026-10-19'"}}`（create_console_app 统一 AppError 处理器）；dataset_area 内联 JS 新增 `detailText(status, body)` 逐层解析——detail 为 str 直接上屏、为 dict 取 `error`（或 `message`）并带 `[field]` 前缀，两形态皆不可得时兜底 `'HTTP <status>'`；catch 行按 `err.detailShown` 标记决定是否追加原通用口径提示（带原文时不叠加）。②测试：Playwright e2e `test_browse_dataset_e2e_date_filter_field_error_on_screen`（先填非法 `2026-10-19`→错误行含「必须为 8 位数字日期」与非法值原文+dsla-error class，再改 `20261016`→该日卡可见、错误 class 消退）；既有 TestClient 400 field 断言（test_endpoint_dataset_rejects_non_yyyymmdd_dates）保留未改。③变异自证：/tmp 隔离副本撤掉 resp.ok 分支的 detail 解析（回旧 `throw new Error('HTTP ' + resp.status)`）→ e2e 超时红。
 
 **R118 RFF/EMC 表单错误原因上屏 [P0]**
 - 内容：demo_rff 与 EMC 两表单提交失败时前端显示服务端 `detail.error` 原文（现状 run 状态停在 validation_failed、原因不可见）。
 - 验收方式：Playwright 两表单各注入非法字段 → 页面出现服务端原文；合法路径与既有 e2e 不回归。
 - 参考映射：user-guide 已知限制 14③。
+- 实施注记（2026-10-28，B65，提交 d0e8277）：①400 路径：rff_area/emc_area 提交非 ok 分支由 `JSON.stringify(err)`（中文 detail 被转 `\uXXXX` 转义不可读）改为与 R117 同款 `detailText` 逐层解析（str/{field,error} 两形态，兜底 HTTP 状态）。②validation_failed 路径：EMC 未知键拒跑发生在后台线程（run_scenario 返回 validation_failed dict 而非抛异常），错误文本原先不在视图内——demo_emc_flows `run` 摘要新增 `error` 键（`result.get('error')` 仅失败态携带，成功态 None）上行；emc_area 终态渲染按 `run.status` 分流：非 completed/done → 状态行改「EMC 演示未完成（run status=…）: <run.error 原文>」错误行（含既有 done 卡片头同步改「未完成」），成功路径文案不变。③测试：Playwright e2e `test_forms_error_e2e_emc_unknown_key_shows_server_reason`（params 注入 `{"bogus_key_r118": 1}`→错误行含「未知键」+键名）与 `test_forms_error_e2e_rff_reject_shows_server_detail`（空数据集→400 拒跑→错误行含「[params] 数据不足拒训…」）；run.error 单测（失败态携带/成功态 None）+真装配 validation_failed 用例；既有 e2e（emc_real_assembly 三流程、replay 数据页主链路）不回归。④变异自证：/tmp 隔离副本把三个源文件回退 HEAD 版→e2e+单测 5 用例红。
 
 **R119 半开端口不再误判 TIME_WAIT [P0]**
 - 内容：`_port_in_use` 对 bind 未 listen 且带 SO_REUSEADDR 的 socket 归类 TIME_WAIT 并提示"等数秒"（无效等待）。改探测细分或改提示为占用换端口。输出：三态语义（free/time_wait/occupied）各自提示可执行。

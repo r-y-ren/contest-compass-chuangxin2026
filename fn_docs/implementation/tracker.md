@@ -2379,23 +2379,23 @@ print('WIRED_OK_仓内形态_conflicts7_prewarm3键无refused')" && echo 双口�
 
 ## B65 — build_dataset_area, build_rff_pipeline_area, build_emc_area
 ### build_dataset_area
-- [ ] build_dataset_area · implemented — 预告: 桩/目标态落地，预期核验绿
-- [ ] build_dataset_area · tested — 预告: 自有或上游测试绿
-- [ ] build_dataset_area · wired — 预告: 调用点/实跑输出在
-- [ ] build_dataset_area · 清单进位 — 预告: functions.md 状态行改后读回
-- [ ] build_dataset_area · commit — 预告: fn(build_dataset_area): wired 含四文档变更
+- [x] build_dataset_area · implemented — 证据: bash -c grep -n def.build_dataset_area fn_work/src/browse_dataset_library/dataset_area.py → 35:def build_dataset_area() -> str: (10-28)
+- [x] build_dataset_area · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest -q tests/browse_dataset_library 2>&1 | tail -n 1 → 32 passed, 1 warning in 1.55s (10-28)
+- [x] build_dataset_area · wired — 证据: bash -c grep -c build_dataset_area fn_work/src/serve_console/serve_console.py → 2 (10-28)
+- [x] build_dataset_area · 清单进位 — 证据: bash -c grep -q "build_dataset_area | B65 | wired" fn_docs/implementation/functions.md && echo ROW_OK → ROW_OK (10-28)
+- [x] build_dataset_area · commit — 证据: git log -1 --format=%h → d0e8277 (10-28)
 ### build_rff_pipeline_area
-- [ ] build_rff_pipeline_area · implemented — 预告: 桩/目标态落地，预期核验绿
-- [ ] build_rff_pipeline_area · tested — 预告: 自有或上游测试绿
-- [ ] build_rff_pipeline_area · wired — 预告: 调用点/实跑输出在
-- [ ] build_rff_pipeline_area · 清单进位 — 预告: functions.md 状态行改后读回
-- [ ] build_rff_pipeline_area · commit — 预告: fn(build_rff_pipeline_area): wired 含四文档变更
+- [x] build_rff_pipeline_area · implemented — 证据: bash -c grep -n def.build_rff_pipeline_area fn_work/src/demo_rff_pipeline/rff_area.py → 24:def build_rff_pipeline_area() -> str: (10-28)
+- [x] build_rff_pipeline_area · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest -q tests/demo_rff_pipeline 2>&1 | tail -n 1 → 9 passed, 1 warning in 0.25s (10-28)
+- [x] build_rff_pipeline_area · wired — 证据: bash -c grep -n 'build_rff_pipeline_area()' fn_work/src/serve_console/serve_console.py | head -n 1 → 676:            + build_rff_pipeline_area() (10-28)
+- [x] build_rff_pipeline_area · 清单进位 — 证据: bash -c grep -q "build_rff_pipeline_area | B65 | wired" fn_docs/implementation/functions.md && echo ROW_OK → ROW_OK (10-28)
+- [x] build_rff_pipeline_area · commit — 证据: git log -1 --format=%h → d0e8277 (10-28)
 ### build_emc_area
-- [ ] build_emc_area · implemented — 预告: 桩/目标态落地，预期核验绿
-- [ ] build_emc_area · tested — 预告: 自有或上游测试绿
-- [ ] build_emc_area · wired — 预告: 调用点/实跑输出在
-- [ ] build_emc_area · 清单进位 — 预告: functions.md 状态行改后读回
-- [ ] build_emc_area · commit — 预告: fn(build_emc_area): wired 含四文档变更
+- [x] build_emc_area · implemented — 证据: bash -c grep -n def.build_emc_area fn_work/src/demo_emc_flows/emc_area.py → 28:def build_emc_area() -> str: (10-28)
+- [x] build_emc_area · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest -q tests/demo_emc_flows 2>&1 | tail -n 1 → 23 passed, 1 warning in 11.87s (10-28)
+- [x] build_emc_area · wired — 证据: bash -c grep -n 'build_emc_area()' fn_work/src/serve_console/serve_console.py | head -n 1 → 630:            build_emc_area() (10-28)
+- [x] build_emc_area · 清单进位 — 证据: bash -c grep -q "build_emc_area | B65 | wired" fn_docs/implementation/functions.md && echo ROW_OK → ROW_OK (10-28)
+- [x] build_emc_area · commit — 证据: git log -1 --format=%h → d0e8277 (10-28)
 ## B65 批间门
 - [ ] B65 · 评审三轴 — 预告: 规格/标准/档案同步（含 tracker 本批行核对）
 - [ ] B65 · 对抗审查 — 预告: 对抗发现表，Critical 清零
