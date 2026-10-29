@@ -2445,13 +2445,13 @@
 （块引言：R128 双链路串口归属核对——两块被测链路板经同款 CP210x 接入 /dev/ttyUSB0|ttyUSB1，USB 枚举信息同 VID:PID 不可区分；两固件均以 115200 波特持续吐自定义文本帧（`ESP,<seq>,<sent>,<err>,<retries>,<rssi>` / `NRF,<seq>,<sent>,<lost>,<retries>,<rpd>`，\r\n 结尾——esp32_wifi/tasks.cpp:185、nrf24_link/tasks.cpp:196 实证），故归属判定=被动听窗内何者解析器接受，无需向板卡发命令。固件状态行（如 `[tx] ...`、`[reporter] ...`）两解析器皆拒→不参与判属、仅入 evidence 原样留档。本功能口产出=串口归属表（写 docs/设备清单.txt 台账小节）；归属串口随后供 drive_esp32_link/drive_nrf24_link（source='serial'）跑通信自检——自检是既有函数的实跑动作，无新代码。）
 
 - **probe_serial_ports** [L0|新增]
-  - 职责：串口归属探测编排——候选口枚举（ports=None 时 glob /dev/ttyUSB* 升序；显式传入则用传入表）→ 逐口探测（source='serial'：115200/8N1 打开→听窗收行——read_timeout_s 秒内最多 max_lines 行；单口串口打不开→该口 'unknown'+open 错误原因，不中断其余口）→ 逐口经 _classify_link_lines 判属 → 汇总归属表（探测端口序）。测试口径与 drive_*_link 同款双源：source='lines' 直供各口行序列（不依赖硬件与串口打开，lines 源时 ports 即键集）。
+  - 职责：串口归属探测编排——候选口枚举（ports=None 时 glob /dev/ttyUSB* 升序；显式传入则用传入表）→ 逐口探测（source='serial'：115200/8N1 打开→听窗收行——read_timeout_s 秒内最多 max_lines 行；单口串口打不开（open_error）或听窗读期异常如设备中途拔出（read_error，已收行留档）→该口 'unknown'+原因，不中断其余口〔B68 修订轮 2026-10-29：读期隔离经对抗 D3 扩展〕）→ 逐口经 _classify_link_lines 判属 → 汇总归属表（探测端口序）。测试口径与 drive_*_link 同款双源：source='lines' 直供各口行序列（不依赖硬件与串口打开，lines 源时 ports 即键集；各口值须可独立遍历——共享生成器时第二口因迭代器耗尽被标 no_frames，属用法契约〔B68 修订轮 F7〕）。
   - 签名意图：输入: ports: list[str] | None, source: 'serial' | 'lines', lines: dict[port, Iterable[str]]（lines 源）, read_timeout_s: float, max_lines: int / 输出: list[dict]——每口 {port, link: 'esp32' | 'nrf24' | 'unknown', reason, evidence: [原始行 str]} / 错误: 全局参数非法（source 非法、read_timeout_s/max_lines 非正、lines 源缺 lines 或键不覆盖 ports）→ ValueError 调用时即抛；单口打开失败→该口结果项 unknown+原因（不杀全局）。
   - 调用方：B1 现场探测动作（助手直跑）+ 自有单测
   - tested 策略：自有单测
   - 核验命令：测试: tests/probe_serial_ports（继承 R128 验收②——判属与驱动规约帧形态一致：ESP 帧/状态行混排→esp32、NRF 帧→nrf24、噪声或空→unknown+原因；双源口径同 drive_*_link）
   - **_classify_link_lines** [L1|新增]
-    - 职责：纯分类叶——输入行序列逐行先试 parse_esp32_frame、FrameError 再试 parse_nrf24_frame（两前缀互斥天然无歧义），任一成功即定归属返回 (link, 定属行原文)；全失败→('unknown', None)。无 I/O、不开串口、不抛解析异常（FrameError 被吞为"该行不定属"）。
+    - 职责：纯分类叶——输入行序列逐行先试 parse_esp32_frame、FrameError 再试 parse_nrf24_frame（两前缀互斥天然无歧义），任一成功即定归属返回 (link, 定属行原文)；全失败→('unknown', None)。无 I/O、不开串口、不抛解析异常（FrameError 被吞为"该行不定属"；非 str 项跳过——签名口径 Iterable[str]、bytes 由调用方归一，防病态 __str__ 逃逸〔B68 修订轮〕）。
     - 签名意图：输入: lines: Iterable[str] / 输出: tuple[str, str | None]——('esp32'|'nrf24', 定属行) 或 ('unknown', None) / 错误: 不抛（解析失败即不定属）。
     - 调用方：probe_serial_ports
     - tested 策略：自有单测

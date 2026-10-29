@@ -2492,6 +2492,12 @@ print('WIRED_OK_仓内形态_conflicts7_prewarm3键无refused')" && echo 双口�
 - [x] probe_serial_ports · commit — 预告: fn(probe_serial_ports): wired 含四文档变更 — 证据: bash -c git log -1 --format=%s | grep -q "fn(probe_serial_ports): wired" && git show --stat --format= HEAD | grep -q "probe_serial_ports.py" && echo COMMIT_OK → COMMIT_OK (10-29)
 
 ## B68 批间门
-- [ ] B68 · 评审三轴 — 预告: 规格/标准/档案同步（含 tracker 本批行核对）
-- [ ] B68 · 对抗审查 — 预告: 对抗发现表（假设 | 证据 | 判定），Critical 清零
+- [x] B68 · 评审三轴 — 预告: 规格/标准/档案同步（含 tracker 本批行核对） — 证据: bash -c cd fn_work && ! grep -rq --include="*.py" "unimplemented:fn:" src && .venv/bin/python -m pytest -q tests/probe_serial_ports 2>&1 | tail -1 && cd .. && test "$(git diff --name-only bec455c..HEAD | wc -l)" = 6 && echo THREE_AXIS_PASS → THREE_AXIS_PASS (10-29)
+- [x] B68 · 对抗审查 — 预告: 对抗发现表（假设 | 证据 | 判定），Critical 清零 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest -q tests/probe_serial_ports 2>&1 | tail -1 && cd .. && git log --oneline -4 | grep -c "fn("  → 2 (10-29)
 - [ ] B68 · 用户裁决 — 预告: 继续 B69 / 修订 / 裁决 blocked
+
+## B68 修订轮（对抗 6 Minor：D3/A4/B2/F2F3/F7；用户裁决"修后过门" 2026-10-29）
+- [x] B68修订 · D3 读期隔离 — 预告: readline 纳入逐口 try/except→read_error+已收行留档，预期 -k read_phase → 1 passed — 证据: bash -c cd fn_work && .venv/bin/python -m pytest -q tests/probe_serial_ports -k read_phase 2>&1 | tail -1 → 1 passed, 29 deselected in 0.02s (10-29)
+- [x] B68修订 · A4 参数校验 — 预告: read_timeout_s 非有限/非数值、max_lines bool 拒收，预期 -k 选择器 → passed — 证据: bash -c cd fn_work && .venv/bin/python -m pytest -q tests/probe_serial_ports -k "non_finite or bool_rejected" 2>&1 | tail -1 → 6 passed, 24 deselected in 0.02s (10-29)
+- [x] B68修订 · B2 分支区分+F2F3 叶 str 卫 — 预告: 两 open_error 分支断言可区分；bytes 帧跳过、Evil __str__ 不逃逸，预期 -k 选择器 → passed — 证据: bash -c cd fn_work && .venv/bin/python -m pytest -q tests/probe_serial_ports -k "branch or bytes_frame or evil" 2>&1 | tail -1 → 4 passed, 26 deselected in 0.02s (10-29)
+- [x] B68修订 · 全量回归 — 预告: 4315 passed/0 failed（基线 4304+11） — 证据: bash -c cd fn_work && .venv/bin/python -m pytest -q 2>&1 | tail -1 → 4315 passed, 2 warnings in 181.41s (0:03:01) (10-29)
