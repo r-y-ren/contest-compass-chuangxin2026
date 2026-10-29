@@ -635,7 +635,24 @@ def _execute_stage(
     streams_ctx = dict(ctx)
     streams_ctx["record"] = bool(scenario.get("record", False))
     streams_ctx["stop"] = stop  # B24 C1：协作停凭据透传（None=既有不停检口径）
-    state["streams"] = record_run_streams(streams_ctx)
+    # R130 方案①采集护栏（B71，2026-10-29）：录音长度真控制量=采集泵块上限
+    # （b210 缺省 1000 块×65536 样本=65.5M，恒超训练帧上限 33.5M——在库两段
+    # 65.4M 真机录音即此形态，dwell 切短不可达）；场景可选键 record_max_blocks
+    # 透传 max_monitor_blocks，发射前二道防线校验（同 dwell_s 先例，第一道
+    # schema 装载期 exit 2）。
+    record_max_blocks = scenario.get("record_max_blocks")
+    if record_max_blocks is not None and (
+        isinstance(record_max_blocks, bool)
+        or not isinstance(record_max_blocks, int)
+        or record_max_blocks < 1
+    ):
+        raise ValueError(f"record_max_blocks 须为正整数，得到 {record_max_blocks!r}")
+    if record_max_blocks is not None:
+        state["streams"] = record_run_streams(
+            streams_ctx, max_monitor_blocks=record_max_blocks
+        )
+    else:
+        state["streams"] = record_run_streams(streams_ctx)
 
     # ---- 走查环 F2：gb 判据窗样本重追加（kpi.csv 被 record_run_streams 以 'w'
     # 重写——判据路行在 ladder 期产生（各 power_step 窗内，主机单调钟），采集后

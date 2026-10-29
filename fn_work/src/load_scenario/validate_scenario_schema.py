@@ -61,6 +61,10 @@ _ENVELOPE_KEYS = frozenset(
         "ladder_params",
         "record",
         "sim_events",
+        # R130 方案①采集护栏（B71，2026-10-29）：场景可选键——录音长度真控制量=
+        # 采集泵块上限（b210 1000 块×65536 样本恒 65.5M 超训练帧上限），本键
+        # 透传 record_run_streams max_monitor_blocks；正 int（bool/float 拒）。
+        "record_max_blocks",
     }
 )
 
@@ -262,6 +266,8 @@ def _check_envelope_keys(raw: dict, errors: list) -> None:
         _int_field(raw, "judge_min_samples", errors)
     if "baseline_samples" in raw:
         _int_field(raw, "baseline_samples", errors)
+    if "record_max_blocks" in raw:
+        _int_field(raw, "record_max_blocks", errors)
     if "dwell_s" in raw:
         dwell = _number_field(raw, "dwell_s", errors)
         if dwell is not None and dwell < 0:

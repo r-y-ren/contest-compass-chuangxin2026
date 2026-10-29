@@ -56,7 +56,7 @@ def test_responsibility_alignment_real_doc_all_registered():
     # 2026-10-20 R109：_KNOWN_KEYS 增顶层键 atten_db（固定衰减基线 0–50）→ 64→65。
     from src.load_scenario.validate_scenario_schema import _KNOWN_KEYS
 
-    assert anchors["known_keys_len"] == len(_KNOWN_KEYS) == 65
+    assert anchors["known_keys_len"] == len(_KNOWN_KEYS) == 66
     assert anchors["whitelist_keys_needle"] == f"{len(_KNOWN_KEYS)} 键"
     assert anchors["run_scenario_exported"] is True
     assert "run_scenario" in anchors["run_demo___all__"]
@@ -93,13 +93,13 @@ def test_responsibility_alignment_whitelist_count_drift_detected(tmp_path):
     """③ 键数漂移：副本把「65 键」改口「999 键」（模拟代码键数演进后文档
     静态数失配）→ scenario_whitelist_keys 检出；键数锚仍报代码真值 65。
     （2026-10-17 R95：tx_gain_db 顶层键入册 _KNOWN_KEYS，代码真值 63→64；
-    2026-10-20 R109：atten_db 顶层键入册，64→65——漂移针与锚同步更新。）"""
-    doc = _copy_doc(tmp_path, lambda lines: [line.replace("65 键", "999 键") for line in lines])
+    2026-10-20 R109：atten_db 顶层键入册，64→65；2026-10-29 R130 方案① B71：record_max_blocks 顶层键入册，65→66——漂移针与锚同步更新。）"""
+    doc = _copy_doc(tmp_path, lambda lines: [line.replace("66 键", "999 键") for line in lines])
     result = audit_responsibility_alignment(doc, str(_REAL_CODE_ROOT))
     assert result["ok"] is False
     assert any("scenario_whitelist_keys" in item for item in result["missing"])
-    assert result["code_anchors"]["whitelist_keys_needle"] == "65 键"
-    assert result["code_anchors"]["known_keys_len"] == 65
+    assert result["code_anchors"]["whitelist_keys_needle"] == "66 键"
+    assert result["code_anchors"]["known_keys_len"] == 66
 
 
 def test_responsibility_alignment_domain_gap_and_assets_detected(tmp_path):

@@ -433,3 +433,20 @@ def test_r109_atten_db_numeric_str_passes_and_normalizes():
     assert validate_scenario_schema(raw) == []
     out = normalize_scenario(raw)
     assert out["atten_db"] == 30.0 and isinstance(out["atten_db"], float)
+
+
+# ---- R130 方案①采集护栏（B71，2026-10-29）：record_max_blocks 键面 ----
+
+
+def test_record_max_blocks_legal_positive_int_passes():
+    raw = _legal_scenario("tone")
+    raw["record_max_blocks"] = 350
+    assert validate_scenario_schema(raw) == []
+
+
+def test_record_max_blocks_rejects_non_positive_bool_float():
+    for bad in (0, -1, True, 2.5):
+        raw = _legal_scenario("tone")
+        raw["record_max_blocks"] = bad
+        errs = validate_scenario_schema(raw)
+        assert errs and any("record_max_blocks" in e for e in errs), bad
