@@ -25,7 +25,7 @@ cd fn_work
 .venv/bin/python -c "from src.serve_console.serve_console import serve_console; serve_console({'scenario_dir': 'scenarios', 'report_root': 'runs', 'port': 8000, 'dry_run': False})"
 ```
 
-浏览器访问 `http://localhost:8000/pages/index`（Ctrl+C 关服务）。Ctrl+C 后立即同端口重启若提示 `TIME_WAIT`（进程刚退出、端口尚未完全释放——R119 细分后仅**真 TIME_WAIT 残留**归此类，绑而未听的半开 socket 一律按"已被占用"提示换 `port` 不劝等），等待释放或换 `port` 即可（本机实测残留最长约 1 分钟释放）；活动监听仍报"端口已被占用"（R114/R119）。顶部导航七页：**总览 / 运行 / 报告 / 数据 / AI / 仪表 / 台账**。往 `scenarios/` 放场景文件（写法见 README.md）后**重启服务**，运行页卡片才会出现（卡片为装配期快照，运行期放入不自动刷新；页内场景编辑器保存的场景即时可见）。
+浏览器访问 `http://localhost:8000/pages/index`（Ctrl+C 关服务）。Ctrl+C 后立即同端口重启若提示 `TIME_WAIT`（进程刚退出、端口尚未完全释放——R119 细分后仅**真 TIME_WAIT 残留**归此类，绑而未听的半开 socket 一律按"已被占用"提示换 `port` 不劝等），等待释放或换 `port` 即可（本机实测残留最长约 1 分钟释放）；活动监听仍报"端口已被占用"（R114/R119）。顶部导航七页：**总览 / 运行 / 报告 / 数据 / AI / 仪表 / 台账**。往 `scenarios/` 放场景文件（写法见 README.md）后**重启服务或刷新浏览器页面**（场景列表为页面装载期读取，刷新即重拉），运行页卡片才会出现（卡片为装配期快照，运行期放入不自动刷新；页内场景编辑器保存的场景即时可见）。
 
 ## 使用方法
 
@@ -63,6 +63,25 @@ cd fn_work
 ### 真机发射与功率阶梯（演进轮⑤：功率→增益映射修复）
 此前真机"干扰发射"以缺省 0dB 增益耳语发射（物理不可见）；现已修复：**B210 打开即带 60dB 基准增益**（场景可写顶层键 `tx_gain_db`（域 0–89.75 由电台工厂校验拒，专家直通——仅对非阶梯发射生效，阶梯档位由映射接管）），功率阶梯每档真实下发增益 30/40/45/50/55/60（首档差 10dB、其余 5dB）——**基准增益与阶梯映射路径**另设 80dB 硬拒上限（纵深防御），专家直通键不在此层、走工厂域。事件流如实双列：`tx_gain_db`（物理下发增益）与名义档位 dBm 并存、`coarse_semantics='gain_budget'`（粗档=增益预算分量）、`applied_via='tx_gain'`——**真机（B210）事件流已无 unknown_gain**（sim/replay 名义模型口径有意保留 unknown_gain，非缺陷）；报告对增益换算自动加"未标定换算"脚注。sim/模拟口径不受该键影响（有意保留名义模型）。真机物理实证（**实验内读数，跨实验不可通约**）：顶档信号峰高出底噪 +67dB（六档扫 g60=67.0；A/B/C 四相位顶档 66.5——fn_docs/实施-B53真机实证-20261019.json）；另次复测峰均比为 57.6dB（≥15dB 判据仍成立，R112/M7 登记在案——不同实验的幅度/占空/天线摆放不同，不可直接比较）。
 
+### B 组现场三件：串口核对 / 固件烧录 / 真机录音闭环（R128–R130，2026-10-29）
+> 命令均已真机实跑验证（fn_docs/实施-B69现场自检-20261029.txt、实施-B70固件烧录-20261029.txt、实施-B71真机闭环-20261029.txt 三份原文在案）；**真机发射（B210）每轮需现场明示授权并有人守急停**——急停第一动作=先停发射再终止编排，SIGTERM/SIGKILL 不会执行停发射兜底。
+
+1. **串口归属探测**（两块链路板经 CP210x 接入后，判谁是谁）：
+   `cd fn_work && .venv/bin/python -c "from src.probe_serial_ports.probe_serial_ports import probe_serial_ports; [print(r['port'], r['link'], r['reason']) for r in probe_serial_ports(source='serial', read_timeout_s=4.0)]"`
+   输出每口判属（esp32/nrf24/unknown+原因）。注意：打开串口会使板卡复位一次（内核串口驱动层行为、软件不可免），复位后偶见短暂重启环暂态——需要观察板卡稳态时用"单开长听窗"（≥45 秒不关重开）；归属结论与依据见 docs/设备清单.txt 串口归属表。
+2. **链路自检**（归属口上跑驱动收 KPI 帧）：
+   `cd fn_work && .venv/bin/python -c "import itertools; from src.drive_nrf24_link.drive_nrf24_link import drive_nrf24_link; g=drive_nrf24_link({'source':'serial','port':'/dev/ttyUSB0','baud':115200,'bad_frame_limit':60}); print(list(itertools.islice(g,6)))"`
+   `bad_frame_limit=60` 用来跨过开串口复位后的启动横幅（横幅十余行、缺省阈 5 会误判流损坏）。ESP32 链路同款换 drive_esp32_link。
+3. **固件构建烧录**（PlatformIO，四环境：nrf24_link 的 reporter/peer、esp32_wifi 的 tx/rx）：
+   `cd fn_work/firmware/nrf24_link && ../../.venv/bin/pio run -e reporter -t upload --upload-port /dev/ttyUSB0`（peer→USB1、tx/rx 同理换工程与口）
+   板卡自动复位电路生效，无需按 BOOT。烧录后自检复跑见上条；**两块板=同一对硬件**，烧哪对固件板子就是哪条链路形态（NRF 对 / WiFi 对二选一）。
+4. **真机录音（AI 训练数据攒样）**：场景写 `record: true` + `record_max_blocks: 350`（采集护栏——录音长度的真控制量是采集泵块上限，B210 缺省 1000 块×65536 样本=65.5M 会超训练帧上限 33.5M；350 块≈23M 样本安全入训）。运行：`cd fn_work && .venv/bin/python -c "import sys; from src.run_demo.run_demo import run_demo; sys.exit(run_demo(['scenarios/b71_rec_sweep.yaml', '--backend', 'auto']))"`（b71_rec_tone/chirp 同款；跑完核 recordings/ 的 sigmf-data 字节数÷8 ≤ 3350 万）。
+5. **入索→训练→识别闭环**：
+   入索 `index_dataset('register', record={'run_id':…, 'path': 'runs/<id>/recordings', 'style':…, 'freq_mhz':2450.0, 'date':…, 'backend':'B210Backend'}, index_path='dataset/index.json')`（**path 必须带 /recordings 层**；在 fn_work 目录下运行防相对路径误写）；
+   训练 `train_classifier({}, where='local', hyperparams={'out_path':'models/demo.json','index_path':'dataset/index.json','runs_root':'runs'})`（真机样本计入 n_samples）；
+   识别 `infer_style_entry({'sigmf_path':'runs/<id>/recordings/<id>.sigmf-meta'})`（返回 label/confidence/truth/hit）。
+   **索引口径注记**：本节 CLI 用 `dataset/index.json`（B71 口径，201 条）；AI 页训练按钮缺省用页面侧索引（重建后为 runs 扫描全量，条目更多）——两处口径不同，页面上重新训练得到的 n_samples 可能大于 CLI 口径（如 68 vs 60），以显式 index_path 参数为准。当前真机识别水平：3 条真机录音 1/3 命中（chirp✔、sweep/tone 判 chirp）——错判归因与改进方向见 AI 页节注。
+
 ## 已知限制
 
 1. **sim 发射窗外数据为合成底噪**（标注窗修复说明：SigMF 档位标注窗按块到达序对齐发射窗的口径自 af9c6c5/2026-10-21 起写入生效（当时实测限 gb/ladder 路径）——**此前落盘录音的标注窗仍为旧线性口径**，信号区可能无标注覆盖；`jam:style` 标签不受影响，训练/识别均不消费标注窗，故主链路不受染）：采集窗与发射窗对齐（R88 闭合；**distance 场景同款对齐，R127 已修 2026-10-28**——此前 distance 从不起发射、录音只有底噪，现编排起发射+装配即采+档循环内逐档补采，录音窗覆盖发射窗；sim 单块 TX 语义下首档窗承载发射内容、其后档窗为底噪——与 gb 路径同构；**distance 标注窗 F1 走查修复 2026-10-29**——B67 装配期 tick 的信号块在首个档事件前拉取，旧块映射把全部档标注推到窗区末端底噪区（信号区零覆盖），现首档未越窗时回贴窗首如实覆盖信号区，实测首档 [0,4096) 覆盖 0dB 信号、次档顺延，信号区覆盖率 100%——「gb/ladder 路径实测」限定自此解除，gb/distance 两路径标注窗均实测在信号区）——发射窗内录音/监测采到含样式调制的环回信号，窗外仍回低功率底噪块（与发射环回块以功率量级内容级可辨：实测录音块功率——信号区环回块中位约 0dB、窗尾噪声 min=-140.10dB（10·log10 均方，样本域），分隔约 140dB；synthetic 标注仅存在于后端内存块元数据，不落盘）；真机（B210）路径同一编排，实测随真机复查阶段。
@@ -81,7 +100,7 @@ cd fn_work
 13. **功率档位为名义值（未标定）**：阶梯档位 dBm=GB 42590 口径名义值；物理发射=基准−实达衰减的**换算值**（报告脚注自动标注"未标定换算"）——标定三件实测前绝对功率不可信，跨实验 dB 标度不通约（判据一律实验内自对照）；power_step 事件键集已按 B57 后生产形态钉住（18/19/19/16/16/16 六形态精确 set，R99/B62）；`set_channel_attenuation` 直连路径的 attenuation 事件为 15/12 键钉住（B51/B52 断言）；ladder 阶梯下发出的生产 attenuation 事件键集（**R121 已钉住，2026-10-28**：b210 正常 16/地板 17/cal_unused 17/attenuator 14/sim 13/无 backend 14 六形态精确 set，含 fixed_atten_db——原观察句"实测 16 键"即 b210 正常形态）。
 14. **走查环登记项（c6，Minor 留档）**：①网页运行列表（/api/runs/summaries）会把 runs/models 目录当运行列出（同已知限制 10 的目录过滤问题——页内同样受染，后续 UI 过滤项）；②（**R116 已修，2026-10-21**）/openapi.json 与 /api/openapi.json 均 200 可解析——`_JSONResponse` 字符串返回注解改真类注解（ForwardRef 序列化炸除）；schema 生成不可用时该端点如实 5xx、不牵连其他端点；③（**R117/R118 已修，2026-10-28**）EMC 表单多传未知键时 run 停 validation_failed 且错误原因上屏（demo_emc_flows run 摘要携 error 原文+emc_area 错误行显示「未知键…」）；RFF/EMC 表单 400 与数据页日期过滤 400 的服务端 detail.error 原文均上屏错误行（不再只显示笼统状态/转义 JSON）；④评测表单暂无 protocol 下拉（切换口径走 API 检索条件，见 AI 页节注）。
 15. **B54–B60 登记不修的边界（随批如实登记）**：显式 `out_path`/`hyperparams.out_path` 可写任意可写路径（CLI 或操控台 API 输入，服务默认绑 127.0.0.1 无认证——操作者/容器权限层边界，未加围栏）；场景文件名口径（**R120 已修，2026-10-21；B64 修订轮收紧 2026-10-21**：禁用字符集现为 `/` `\` `.` `#` `?` NUL——点号 stem（`a.b.yaml`）与含 `#`/`?` 的名字（URL 片段/查询分界符，落卡链接不可寻址）一律不过 name 消毒：API 400、列表不出卡，列表与页面装配同口径，GET/PUT/DELETE 本就 400 不可寻址——「看得见点不动」就该禁用集而言消除（禁用集外的名字（如内部空白/unicode）如可寻址则不在其列）；三处校验器（read_scenario/create_console_app/build_scenario_cards）由跨模块一致性用例钉住防漂移；`.yaml`/`.yml` 双后缀并存读恒取 `.yaml`、PUT 覆写确定在 `.yaml`、DELETE 两份一并删）；场景守卫只比顶层键集与频段多重集，**嵌套子键值的缩减不拦**（实测成立例：`model_params` 子键删除可 200 通过；而 **composite 样式**的 `components: []` 由样式 schema 层硬拦（schema 只对 composite 强制非空，其他样式放行空表）、`allow_drop` 不解锁——两层防线各管各的）。顶层键丢失须显式 `allow_drop=true` 放行；数据页隐藏计数为查询域口径（样式过滤后不二次收窄）；`runs/` 外软链录音可出卡但回放端 400（围栏在回放侧）；半开端口（**R119 已修，2026-10-21；B64 修订轮补混态 2026-10-21**：bind 未 listen+SO_REUSEADDR 不再误归 TIME_WAIT 提示无效等待——按占用提示换端口；**混态**（真 TIME_WAIT 残留与半开占用并存，表检同形命中）经 bind 复探+sock_diag 枚举细分同样归占用、不给无效等待；仅纯真 TIME_WAIT 残留提示等待释放/换端口、活动监听仍「已被占用」）。
-16. **溯源校验（R105）已知限界**：手改报告的常见手法（改值/换行/删节/改名/零宽/HTML 藏匿/同形字符等）四轮对抗实测必拦；但**任意 Unicode/HTML/布局组合级的刻意构造不作密码学完整性承诺**（已裁决收敛，长尾登记不修）；普通数字回查只证**同值出现在任一数据文件**，不绑定字段与单位（如 `-7.0 dBm` 可命中数据中的 `-7.0 dB`）；失效电平对比节整节重生成不受此限；报告页徽标默认是生成时快照（打开页面不重算）——**R125（2026-10-28）起徽标旁有「重新校验」按钮**：点击才即时复算（POST /api/runs/{run_id}/reverify 只读复调，不写产物），手改报告后可点按钮看翻红与差异点名行，刷新页面又回到生成期快照。events.jsonl 被改不在能力内（数据文件即真值源）。
+16. **溯源校验（R105）已知限界**：手改报告的常见手法（改值/换行/删节/改名/零宽/HTML 藏匿/同形字符等）四轮对抗实测必拦（「必拦」指失效电平节重生成防线与对抗轮构造手法；普通数字改值存在与数据文件子串碰撞而放行的可能，见本条后文披露）；但**任意 Unicode/HTML/布局组合级的刻意构造不作密码学完整性承诺**（已裁决收敛，长尾登记不修）；普通数字回查只证**同值出现在任一数据文件**，不绑定字段与单位（如 `-7.0 dBm` 可命中数据中的 `-7.0 dB`）；失效电平对比节整节重生成不受此限；报告页徽标默认是生成时快照（打开页面不重算）——**R125（2026-10-28）起徽标旁有「重新校验」按钮**：点击才即时复算（POST /api/runs/{run_id}/reverify 只读复调，不写产物），手改报告后可点按钮看翻红与差异点名行，刷新页面又回到生成期快照。events.jsonl 被改不在能力内（数据文件即真值源）。
 
 ---
-以上为使用说明；平台验收事实见同目录 acceptance.md（当前 c9；历史分卷 acceptance-c1…c8.md）。
+以上为使用说明；平台验收事实见同目录 acceptance.md（当前 c11；历史分卷 acceptance-c1…c10.md）。
