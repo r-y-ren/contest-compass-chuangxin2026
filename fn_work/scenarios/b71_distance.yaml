@@ -1,0 +1,21 @@
+# B71 R127 真机实证：distance+record（monitor 窗覆盖发射窗判据；录音不用于训练） 带 record:true——record_max_blocks=350（≈23M 样本，
+# 采集护栏压单段进训练帧上限内）；dut=真 NRF24 发送板串口 KPI（bad_frame_limit=60
+# 骑过 open 复位 boot 横幅）；真机运行 --backend auto（B210 在位即 b210）。
+style: tone
+fs: 1000000
+freq_hz: 2450000000
+power_dbm: -15
+duration_s: 0.005
+record: true
+record_max_blocks: 200
+dwell_s: 0.5
+baseline_samples: 10
+distances: [1, 3, 7]
+model_params: {d0_m: 1, l0_db: 30, n: 2}
+backend: sim
+bands: [[2400, 2483.5]]
+shielded_box: true
+dut_scope: self_built
+dut:
+  source: nrf24
+  serial_config: {source: serial, port: /dev/ttyUSB0, baud: 115200, bad_frame_limit: 60}
