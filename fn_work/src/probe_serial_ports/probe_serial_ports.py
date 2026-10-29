@@ -108,7 +108,8 @@ def probe_serial_ports(
                                     buf = bytearray(rest)
                                     got.append((line + b"\n").decode("utf-8", "replace"))
                             if buf and len(got) < max_lines:
-                                got.append(bytes(buf).decode("utf-8", "replace"))  # 窗尾残行
+                                # 窗尾残行：多段无换行内容并为一条（判属隐含条件=帧独占残行）
+                                got.append(bytes(buf).decode("utf-8", "replace"))
                     except Exception as exc:  # 听窗读期异常（设备中途拔出等）→已收行留档
                         port_err = f"read_error: {type(exc).__name__}: {exc}"
         else:

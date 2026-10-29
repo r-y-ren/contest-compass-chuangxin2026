@@ -1,0 +1,24 @@
+# B69 现场动作输出原文（R128 验收②证据落档，2026-10-29）
+
+- 采集命令见各行标注；真机=USB0 NRF24 发送板 / USB1 NRF24 接收板（B210 未触碰）。
+
+=== probe_serial_ports(source=serial, read_timeout_s=12, max_lines=60) 全量输出 ===
+/dev/ttyUSB0 -> nrf24 | frame_match | 行数: 34
+    'NRF,501,501,0,10,0'
+    'NRF,526,526,0,11,0'
+    'NRF,551,551,0,11,1'
+    'NRF,576,576,0,15,0'
+/dev/ttyUSB1 -> unknown | no_match | 行数: 11
+    'load:0x40078000,len:13232'
+    'load:0x40080400,len:3028'
+    'entry 0x400805e4'
+    '[peer] ESB 通道 76（2476 MHz）RX 管已开，纯接收排空'
+
+=== drive_nrf24_link USB0 自检（bad_frame_limit=60）6 样本全量输出 ===
+样本数: 6
+  KPI: {'timestamp_ms': 103888248.11791, 'link': 'nrf24', 'per_raw': 0.007550335570469799, 'retries': 175, 'rpd': False}
+  KPI: {'timestamp_ms': 103888748.162501, 'link': 'nrf24', 'per_raw': 0.0, 'retries': 0, 'rpd': False}
+  KPI: {'timestamp_ms': 103889248.289847, 'link': 'nrf24', 'per_raw': 0.0, 'retries': 5, 'rpd': False}
+  KPI: {'timestamp_ms': 103889748.037158, 'link': 'nrf24', 'per_raw': 0.0, 'retries': 0, 'rpd': False}
+  KPI: {'timestamp_ms': 103890248.109289, 'link': 'nrf24', 'per_raw': 0.0, 'retries': 0, 'rpd': False}
+  KPI: {'timestamp_ms': 103890748.248288, 'link': 'nrf24', 'per_raw': 0.0, 'retries': 3, 'rpd': False}

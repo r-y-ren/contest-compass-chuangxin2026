@@ -2510,6 +2510,11 @@ print('WIRED_OK_仓内形态_conflicts7_prewarm3键无refused')" && echo 双口�
 - [x] B69 · 全量回归 — 预告: 4317 passed/0 failed（基线 4316+1） — 证据: bash -c cd fn_work && .venv/bin/python -m pytest -q 2>&1 | tail -1 → 4317 passed, 2 warnings in 182.19s (0:03:02) (10-29)
 
 ## B69 批间门
-- [ ] B69 · 评审三轴 — 预告: 规格/标准/档案同步（含 R128 实施注记与归属表核对）
-- [ ] B69 · 对抗审查 — 预告: 现场修复×2 与证据真实性，Critical 清零
+- [x] B69 · 评审三轴 — 预告: 规格/标准/档案同步（含 R128 实施注记与归属表核对） — 证据: bash -c grep -q "实施注记（2026-10-29，B69 现场动作" fn_docs/requirements.md && grep -q "串口归属表（B1 现场核对" docs/设备清单.txt && echo AXIS_OK → AXIS_OK (10-29)
+- [x] B69 · 对抗审查 — 预告: 现场修复×2 与证据真实性，Critical 清零 — 证据: bash -c grep -q "B69 门审勘正（对抗 I-1/M-1/M-2" fn_docs/implementation/batches.md && echo ADV_OK → ADV_OK (10-29)
 - [ ] B69 · 用户裁决 — 预告: 继续 B70（含烧录对象裁决）/ 修订 / 裁决 blocked
+
+### B69 门审勘正（对抗 I-1/M-1/M-2）
+- [x] B69修订 · I-1 措辞勘正 — 预告: 设备清单/requirements"防复位"改实测口径，预期 grep 勘正句在案 — 证据: bash -c grep -q "内核 tty 层 open/close 仍脉冲控制线" docs/设备清单.txt && grep -q "门审 I-1 勘正" fn_docs/requirements.md && echo I1_OK → I1_OK (10-29)
+- [x] B69修订 · M-1 原文落档 — 预告: fn_docs/实施-B69现场自检-20261029.txt 含 probe+自检全量，预期 grep 读回 — 证据: bash -c grep -q "样本数: 6" fn_docs/实施-B69现场自检-20261029.txt && grep -q "KPI:" fn_docs/实施-B69现场自检-20261029.txt && echo M1_OK → M1_OK (10-29)
+- [x] B69修订 · M-2 残行注记 — 预告: probe docstring 残行合并语义，预期 grep 命中 — 证据: bash -c grep -q "多段无换行内容并为一条" fn_work/src/probe_serial_ports/probe_serial_ports.py && echo M2_OK → M2_OK (10-29)

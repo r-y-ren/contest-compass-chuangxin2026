@@ -151,4 +151,4 @@
 | /dev/ttyUSB1 | NRF24 链路·接收板（nrf24_link 固件） | 固件状态行 `[peer] ESB 通道 76（2476 MHz）RX 管已开，纯接收排空`；接收板不吐计数帧 → probe 听窗判 unknown/no_match 属预期口径 |
 | ESP32-WiFi 链路板 | 不在任何串口 | 全 USB 树仅双 CP210x（10c4:ea60 ×2）+ B210（Ettus 2500:0020）；WiFi 形态待固件烧录（B2）后经烧录口自检 |
 
-> 判属环境：双 CP210x 同 VID:PID，USB 枚举信息不可区分，以 115200 波特听窗内容判属；探测=非侵入打开（DTR/RTS 不断言——防 ESP32 自动复位电路触发复位/卡 bootloader，两板均实证该现象）。
+> 判属环境：双 CP210x 同 VID:PID，USB 枚举信息不可区分，以 115200 波特听窗内容判属。打开采用 rts/dtr=False 配方（pyserial 层不主动断言复位线）——实测效果=不再卡 bootloader/74880 乱码挂死；但内核 tty 层 open/close 仍脉冲控制线使板卡每周期复位（软件层不可免，B69 门审 I-1 实证：USB1 窗内新鲜 boot 横幅 3/3、USB0 seq 31201→13176→25 重启链），跨 probe 观察计数器会清零。
