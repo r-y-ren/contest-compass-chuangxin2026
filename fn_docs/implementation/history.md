@@ -96,3 +96,4 @@
 | 10-28 | B67 | execute_scenario（R127 新叶 _assemble_distance_tx_window）, record_run_streams（零改动——前置消费通用）, _run_distance, _recording_ctx（零改动） | distance 录音窗覆盖发射窗（≥20dB 内容级 E2E）；R88 判据用例零改动全过；实现 66a0274+修订 ad690a3（I-1 装配即 tick/I-2 token 换新/I-3 直调面收窄）；全量 4282 passed/0 failed；变异撤销装配→内容级两用例红 |
 
 > 补记（2026-10-29，B 组轮进入对账）：B64–B67 四行原留驻 batches.md 关批行未按模板移行（改进轮收口漏档），按 B48 先例补入本表；B61–B63 关批行同因滞留 batches.md（history 已有行，纯重复）已从批表删除；functions.md 两处计数滞后（tap_tx_window_blocks 族 29→30、_port_in_use port/half_open 14→15）同批勘正。证据：对账子代理报告（fn-check 全量 4285 passed/0 failed、collect=4285 与基线严格相等、commit 哈希三发三中、无预期外工作树改动）。
+| 10-29 | B68 | probe_serial_ports, _classify_link_lines（R128 代码面：串口归属探测——枚举→逐口听窗→判属→归属表，serial/lines 双源；叶=ESP/NRF 帧前缀互斥判属） | 模块 30 passed（首轮 19+修订 11）；全量 4315 passed/0 failed（基线 4285）；三轴 PASS（规格八项兑现/树外零改动/档案一致）+对抗 0C/0I/6M——6 Minor 经用户裁决"修后过门"全修（D3 读期隔离/A4 参数校验/B2 分支区分/F2F3 叶 str 卫/F7 契约注记）、scoped 复审 PASS；实现 50d69b9+79f7c0b+修订 18dac2a+记账 6652e44/f0ae818；规约三处快速通道对齐 |

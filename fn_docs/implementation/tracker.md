@@ -2494,7 +2494,7 @@ print('WIRED_OK_仓内形态_conflicts7_prewarm3键无refused')" && echo 双口�
 ## B68 批间门
 - [x] B68 · 评审三轴 — 预告: 规格/标准/档案同步（含 tracker 本批行核对） — 证据: bash -c cd fn_work && ! grep -rq --include="*.py" "unimplemented:fn:" src && .venv/bin/python -m pytest -q tests/probe_serial_ports 2>&1 | tail -1 && cd .. && test "$(git diff --name-only bec455c..HEAD | wc -l)" = 6 && echo THREE_AXIS_PASS → THREE_AXIS_PASS (10-29)
 - [x] B68 · 对抗审查 — 预告: 对抗发现表（假设 | 证据 | 判定），Critical 清零 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest -q tests/probe_serial_ports 2>&1 | tail -1 && cd .. && git log --oneline -4 | grep -c "fn("  → 2 (10-29)
-- [ ] B68 · 用户裁决 — 预告: 继续 B69 / 修订 / 裁决 blocked
+- [x] B68 · 用户裁决 — 预告: 继续 B69 / 修订 / 裁决 blocked — 证据: bash -c git log --format=%h -8 | grep -q 18dac2a && grep -q "修后过门" fn_docs/implementation/batches.md && echo GATE_CLOSED_PER_RULING → GATE_CLOSED_PER_RULING (10-29)
 
 ## B68 修订轮（对抗 6 Minor：D3/A4/B2/F2F3/F7；用户裁决"修后过门" 2026-10-29）
 - [x] B68修订 · D3 读期隔离 — 预告: readline 纳入逐口 try/except→read_error+已收行留档，预期 -k read_phase → 1 passed — 证据: bash -c cd fn_work && .venv/bin/python -m pytest -q tests/probe_serial_ports -k read_phase 2>&1 | tail -1 → 1 passed, 29 deselected in 0.02s (10-29)
