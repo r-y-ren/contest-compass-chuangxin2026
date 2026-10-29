@@ -1,0 +1,60 @@
+# B70 固件构建烧录输出原文（R129 证据落档，2026-10-29）
+
+- 编排=用户裁决 A：NRF 对（repo 源复烧）→NRF 自检复跑→WiFi 对烧录→ESP 自检（补 R128②）→终态复烧 NRF 对（B71 用 NRF 链路）。
+- 烧录均无需按 BOOT（板卡自动复位电路生效，esptool 经 DTR/RTS 自动进 bootloader）。
+
+=== pio run -e reporter -t upload --upload-port /dev/ttyUSB0 ===
+========================= [SUCCESS] Took 7.41 seconds =========================
+
+Environment    Status    Duration
+-------------  --------  ------------
+reporter       SUCCESS   00:00:07.406
+========================= 1 succeeded in 00:00:07.406 =========================
+
+=== pio run -e peer -t upload --upload-port /dev/ttyUSB1 ===
+========================= [SUCCESS] Took 8.70 seconds =========================
+
+Environment    Status    Duration
+-------------  --------  ------------
+peer           SUCCESS   00:00:08.702
+========================= 1 succeeded in 00:00:08.702 =========================
+
+=== pio run -e tx -e rx（构建）===
+Environment    Status    Duration
+-------------  --------  ------------
+tx             SUCCESS   00:00:03.310
+rx             SUCCESS   00:00:02.609
+========================= 2 succeeded in 00:00:05.919 =========================
+
+=== pio run -e tx -t upload --upload-port /dev/ttyUSB0 ===
+
+Environment    Status    Duration
+-------------  --------  ------------
+tx             SUCCESS   00:00:16.009
+========================= 1 succeeded in 00:00:16.009 =========================
+
+=== pio run -e rx -t upload --upload-port /dev/ttyUSB1 ===
+
+Environment    Status    Duration
+-------------  --------  ------------
+rx             SUCCESS   00:00:15.562
+========================= 1 succeeded in 00:00:15.562 =========================
+
+=== 终态复烧（B70，2026-10-29）===
+-------------  --------  ------------
+reporter       SUCCESS   00:00:07.322
+========================= 1 succeeded in 00:00:07.322 =========================
+-------------  --------  ------------
+peer           SUCCESS   00:00:07.103
+========================= 1 succeeded in 00:00:07.103 =========================
+
+=== WiFi 链路实证（60s 并行长听，2026-10-29）===
+TX: [tx] seq=501→1251→2001 fail=5 rssi=-6/-7（50 包/s）
+RX: ESP,725→1475→2225（计数与 tx seq 同步推进）
+=== ESP 自检（drive_esp32_link USB1）===
+B70_ESP_SELFTEST_OK n=6 link=esp32 rssi[0]=None per[0]=None
+=== 终态终检（45s 并行稳定听窗，2026-10-29）===
+USB0: 45s 内 NRF 帧行 218、计数推进（NRF,2225,2225,0,48,0）
+USB1: peer 状态行「RX 管已开，纯接收排空」在案
+=== 观察注记：复位/烧录后暂态 ===
+每次烧录/开串口复位后，板卡有数十秒重启环暂态（rst:ets 残缺横幅重复+乱码团），随后自稳——长听窗（≥45s 单开不复开）观察即可；立开短窗探测会捕到 no_match 暂态，属已知现象非缺陷。

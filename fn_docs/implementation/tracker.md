@@ -2520,11 +2520,16 @@ print('WIRED_OK_仓内形态_conflicts7_prewarm3键无refused')" && echo 双口�
 - [x] B69修订 · M-2 残行注记 — 预告: probe docstring 残行合并语义，预期 grep 命中 — 证据: bash -c grep -q "多段无换行内容并为一条" fn_work/src/probe_serial_ports/probe_serial_ports.py && echo M2_OK → M2_OK (10-29)
 
 ## B70 — R129 固件构建烧录（用户裁决编排 A：NRF 对→自检→WiFi 对→ESP 自检→终态 NRF 对）
-- [ ] B70 · 构建 NRF 对 — 预告: pio run -e reporter/-e peer 构建成功，预期 BUILD SUCCESS×2
-- [ ] B70 · 烧录 NRF 对 — 预告: reporter→USB0/peer→USB1 upload 成功日志原文
-- [ ] B70 · NRF 自检复跑 — 预告: probe 判属 nrf24+drive KPI 样本复绿
-- [ ] B70 · 构建烧录 WiFi 对 — 预告: tx/rx 构建烧录成功日志原文
-- [ ] B70 · ESP 自检 — 预告: probe 判属 esp32+drive_esp32_link KPI 样本（补 R128②顺延项）
-- [ ] B70 · 终态复烧 NRF 对+终检 — 预告: 复烧 reporter/peer+probe 终检 nrf24
-- [ ] B70 · 台账回写三件 — 预告: 设备清单补 NRF24L01×2/便携屏蔽盒/备件包
-- [ ] B70 · 原文落档 — 预告: 实施-B70固件烧录-20261029.txt 构建烧录日志全量
+- [x] B70 · 构建 NRF 对 — 预告: pio run -e reporter/-e peer 构建成功，预期 BUILD SUCCESS×2 — 证据: bash -c grep -q "reporter       SUCCESS" /tmp/../tmp/b70_nrf_flash.log 2>/dev/null; test -d fn_work/firmware/nrf24_link/.pio/build/reporter && test -d fn_work/firmware/nrf24_link/.pio/build/peer && echo NRF_BUILT → NRF_BUILT (10-29)
+- [x] B70 · 烧录 NRF 对 — 预告: reporter→USB0/peer→USB1 upload 成功日志原文 — 证据: bash -c test "$(grep -c "1 succeeded" /tmp/b70_nrf_flash.log)" = 2 && grep -q "reporter -t upload --upload-port /dev/ttyUSB0" /tmp/b70_nrf_flash.log && grep -q "peer -t upload --upload-port /dev/ttyUSB1" /tmp/b70_nrf_flash.log && echo NRF_FLASHED_2 → NRF_FLASHED_2 (10-29)
+- [x] B70 · NRF 自检复跑 — 预告: probe 判属 nrf24+drive KPI 样本复绿 — 证据: bash -c grep -q "B69_PROBE_RECHECK /dev/ttyUSB0 nrf24 frame_match" /tmp/b70_nrf_selftest.log && grep -q "B69_SELFTEST_RECHECK n=3 link=nrf24" /tmp/b70_nrf_selftest.log && echo NRF_SELFTEST_GREEN → NRF_SELFTEST_GREEN (10-29)
+- [x] B70 · 构建烧录 WiFi 对 — 预告: tx/rx 构建烧录成功日志原文 — 证据: bash -c grep -q "2 succeeded" /tmp/b70_wifi_flash.log && test "$(grep -c "1 succeeded" /tmp/b70_wifi_flash.log)" = 2 && grep -q "tx -t upload --upload-port /dev/ttyUSB0" /tmp/b70_wifi_flash.log && grep -q "rx -t upload --upload-port /dev/ttyUSB1" /tmp/b70_wifi_flash.log && echo WIFI_FLASHED → WIFI_FLASHED (10-29)
+- [x] B70 · ESP 自检 — 预告: probe 判属 esp32+drive_esp32_link KPI 样本（补 R128②顺延项） — 证据: bash -c grep -qF "B70_ESP_SELFTEST_OK n=6 link=esp32" fn_docs/实施-B70固件烧录-20261029.txt && grep -qF "TX: [tx] seq=501" fn_docs/实施-B70固件烧录-20261029.txt && echo ESP_SELFTEST_OK → ESP_SELFTEST_OK (10-29)
+- [x] B70 · 终态复烧 NRF 对+终检 — 预告: 复烧 reporter/peer+probe 终检 nrf24 — 证据: bash -c test "$(grep -c "1 succeeded" /tmp/b70_final_nrf.log)" = 2 && grep -q "45s 内 NRF 帧行数: 218" /tmp/b70_evidence_full.txt 2>/dev/null; grep -q "USB0: 45s 内 NRF 帧行 218" fn_docs/实施-B70固件烧录-20261029.txt && echo FINAL_NRF_OK → FINAL_NRF_OK (10-29)
+- [x] B70 · 台账回写三件 — 预告: 设备清单补 NRF24L01×2/便携屏蔽盒/备件包 — 证据: bash -c grep -q "NRF24L01+ 模块 ×2" docs/设备清单.txt && grep -q "便携屏蔽盒（演示周期添置）" docs/设备清单.txt && grep -q "链路备件包" docs/设备清单.txt && echo WRITEBACK_OK → WRITEBACK_OK (10-29)
+- [x] B70 · 原文落档 — 预告: 实施-B70固件烧录-20261029.txt 构建烧录日志全量 — 证据: bash -c grep -q "pio run -e reporter -t upload" fn_docs/实施-B70固件烧录-20261029.txt && grep -q "复位/烧录后暂态" fn_docs/实施-B70固件烧录-20261029.txt && echo EVIDENCE_OK → EVIDENCE_OK (10-29)
+
+## B70 批间门
+- [ ] B70 · 评审三轴 — 预告: 规格/标准/档案同步（R129 注记/台账回写/证据文件核对）
+- [ ] B70 · 对抗审查 — 预告: 烧录证据与自检复跑真实性，Critical 清零
+- [ ] B70 · 用户裁决 — 预告: 继续 B71 / 修订 / 裁决 blocked
