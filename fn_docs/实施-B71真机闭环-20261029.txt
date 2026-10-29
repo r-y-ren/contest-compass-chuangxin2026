@@ -1,0 +1,27 @@
+# B71 真机闭环输出原文（R130 证据落档，2026-10-29）
+
+## 发射轮次（5 轮，逐次授权；第 6 轮起用户预授权"后续自动进行"）
+1. sweep+真串口dut：runs/20261029-181657 baseline_rejected（NRF 500ms/帧攒不满基线窗 10 判据样本，n_judged=1）——防御中止零发射，12.2M 纯底噪录音弃用
+2. sweep+sim dut：runs/20261029-182148 completed/6 档/录音 22,875,991 样本（护栏 350 块生效）/traceability passed
+3. tone：runs/20261029-182305 completed/6 档/22,875,991 样本
+4. chirp：runs/20261029-182408 completed/6 档/22,875,991 样本
+5. distance 缺类型键误走 GB 路径：runs/20261029-182522 基线拒收零阶梯发射（monitor 60.7dB 落差系环境 2.4GHz 邻带信号）；场景修订 5fef526
+6. distance 修正版：runs/20261029-182852 completed/3 档 distance_step（1/3/7 米、attenuation 逐档 applied）/录音 13,107,200 样本
+
+## R127 真机实证判据（distance 轮）
+monitor power_db：max=-55.5dB、低 10% 分位均值（底噪）=-89.2dB、差=33.7dB——发射窗内容被监测窗覆盖（窗外底噪自对照，同 R98/R127 判据族）
+
+## 入索（dataset/index.json 真索引，198→201；首登误写 fn_work/fn_work/ 相对路径已勘正删除）
+register ×3（path=runs/<id>/recordings——首登 path 少 /recordings 层致 no_data 跳过，update=True 勘正）：total=199/200/201，批内 matched=3
+
+## 训练（train_classifier local，真语料+真机 3 条）
+n_samples=60（57 sim + 3 真机——真机样本首次入训）；skipped=141（历史 no_data 139+帧上限 2）；models/demo.json + style_classifier.json 双落点（gitignored）
+
+## 识别对照表（infer_style_entry，模型=上步 demo.json）
+20261029-182148 真值=sweep   识别=chirp  置信度=0.705  ✘错判
+20261029-182305 真值=tone    识别=chirp  置信度=0.667  ✘错判
+20261029-182408 真值=chirp   识别=chirp  置信度=0.665  ✔命中
+命中 1/3
+
+## 错判原因分析（如实登记，验收口径：错判≠失败、瞒判才是）
+①模板路=时间平均谱模板：sweep 与 chirp 长时平均谱同构（宽带平铺）先天近邻；②真机录音发射窗占比低（22.9M 样本中 ladder 发射仅数秒、其余底噪段）——时均谱被底噪稀释拉平各类距离；③训练集 100% sim（R126 在册缺口），真机谱形状系统性差异未入模。改进方向（登记不扩批）：录音窗裁剪至发射段/真机样本扩量/方案②训练侧切分。

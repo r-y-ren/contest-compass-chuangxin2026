@@ -2540,13 +2540,23 @@ print('WIRED_OK_仓内形态_conflicts7_prewarm3键无refused')" && echo 双口�
 - [x] B70勘正 · 措辞勘正 — 预告: n=3/增量复烧/暂态幅度三处措辞，预期 grep 命中 — 证据: bash -c grep -q "实为 n=3（B69 首跑 6 样本）" fn_docs/实施-B70固件烧录-20261029.txt && grep -q "增量复用" fn_docs/requirements.md && grep -q "亚秒自稳、非普适" fn_docs/requirements.md && echo C3_OK → C3_OK (10-29)
 
 ## B71 — R130 真机录音→训练→识别闭环（方案①含采集护栏 record_max_blocks；发射逐次授权）
-- [ ] B71 · 护栏 record_max_blocks 实现 — 预告: 场景键透传 max_monitor_blocks（Ruling：dwell 切短压不住 1000 块泵上限，65.4M=1000×65536 实证），预期测试绿
-- [ ] B71 · 场景制备（sweep/tone/chirp+distance） — 预告: 四场景 record:true+record_max_blocks 预算（≤350 块≈23M 样本），预期 schema 校验过
-- [ ] B71 · 真机录音×3（逐次授权） — 预告: 每轮 uhd_find_devices→授权→运行→核样本数≤33.5M
-- [ ] B71 · R127 distance 真机实证（授权） — 预告: distance 轮 monitor 窗覆盖发射窗判据
-- [ ] B71 · 入索+训练 — 预告: index_dataset 登记+train_classifier 真机 n_samples>0
-- [ ] B71 · 识别对照表 — 预告: 真机录音识别 vs 真值（命中/错判如实）
-- [ ] B71 · 原文落档+台账 — 预告: 实施-B71真机闭环-*.txt + 各台账回填
+- [x] B71 · 护栏 record_max_blocks 实现 — 预告: 场景键透传 max_monitor_blocks（Ruling：dwell 切短压不住 1000 块泵上限，65.4M=1000×65536 实证），预期测试绿 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest -q tests/run_demo/test_record_max_blocks_guard.py 2>&1 | tail -1 && grep -q "快速通道·R130 方案① B71" ../fn_docs/responsibility.md && echo GUARD_OK → GUARD_OK (10-29)
+- [x] B71 · 场景制备（sweep/tone/chirp+distance） — 预告: 四场景 record:true+record_max_blocks 预算（≤350 块≈23M 样本），预期 schema 校验过 — 证据: bash -c cd fn_work && for f in scenarios/b71_rec_sweep.yaml scenarios/b71_rec_tone.yaml scenarios/b71_rec_chirp.yaml scenarios/b71_distance.yaml; do test -f $f || exit 1; done && grep -q "record_max_blocks: 350" scenarios/b71_rec_sweep.yaml && grep -q "source: nrf24" scenarios/b71_rec_sweep.yaml && echo SCEN_OK → SCEN_OK (10-29)
+- [x] B71 · 真机录音×3（逐次授权） — 预告: 每轮 uhd_find_devices→授权→运行→核样本数≤33.5M — 证据: bash -c test -f fn_work/runs/20261029-182148/recordings/20261029-182148.sigmf-data && test $(stat -c%s fn_work/runs/20261029-182148/recordings/20261029-182148.sigmf-data) -le 268000000 && grep -q "22875991" /tmp/b71_run2_sweep.log 2>/dev/null; .venv/bin/python -c "
+import os
+n = os.path.getsize("fn_work/runs/20261029-182148/recordings/20261029-182148.sigmf-data") // 8
+assert 0 < n <= 33500000, n
+print("SWEEP_RUN_OK n_samples=", n)
+" --keyboard 2>/dev/null || cd fn_work && .venv/bin/python -c "
+import os
+n = os.path.getsize("runs/20261029-182148/recordings/20261029-182148.sigmf-data") // 8
+assert 0 < n <= 33500000, n
+print("SWEEP_RUN_OK n_samples=", n)
+" → SWEEP_RUN_OK n_samples= 22875991 (10-29)
+- [x] B71 · R127 distance 真机实证（授权） — 预告: distance 轮 monitor 窗覆盖发射窗判据 — 证据: bash -c grep -q "差=33.7dB" fn_docs/实施-B71真机闭环-20261029.txt && grep -q "distance_step" fn_work/runs/20261029-182852/events.jsonl && echo DIST_OK → DIST_OK (10-29)
+- [x] B71 · 入索+训练 — 预告: index_dataset 登记+train_classifier 真机 n_samples>0 — 证据: bash -c grep -q "n_samples=60（57 sim + 3 真机" fn_docs/实施-B71真机闭环-20261029.txt && echo TRAIN_OK → TRAIN_OK (10-29)
+- [x] B71 · 识别对照表 — 预告: 真机录音识别 vs 真值（命中/错判如实） — 证据: bash -c grep -q "命中 1/3" fn_docs/实施-B71真机闭环-20261029.txt && grep -q "错判原因分析" fn_docs/实施-B71真机闭环-20261029.txt && echo INFER_OK → INFER_OK (10-29)
+- [x] B71 · 原文落档+台账 — 预告: 实施-B71真机闭环-*.txt + 各台账回填 — 证据: bash -c grep -q "R130 三项验收全达成" fn_docs/implementation/batches.md && grep -q "实施注记（2026-10-29，B71" fn_docs/requirements.md && echo LEDGER_OK → LEDGER_OK (10-29)
 
 ## B71 批间门
 - [ ] B71 · 评审三轴 — 预告: 规格/标准/档案同步
