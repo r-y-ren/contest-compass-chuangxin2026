@@ -2532,9 +2532,23 @@ print('WIRED_OK_仓内形态_conflicts7_prewarm3键无refused')" && echo 双口�
 ## B70 批间门
 - [x] B70 · 评审三轴 — 预告: 规格/标准/档案同步（R129 注记/台账回写/证据文件核对） — 证据: bash -c grep -q "R129 三项验收全达成" fn_docs/implementation/batches.md && grep -q "已交付（2026-10-29 B70/R129）" fn_docs/user-guide.md && echo AXIS_OK → AXIS_OK (10-29)
 - [x] B70 · 对抗审查 — 预告: 烧录证据与自检复跑真实性，Critical 清零 — 证据: bash -c grep -q "B70 门审勘正（对抗 #2/#3/#4/#5/#6/#8/#9）" fn_docs/implementation/tracker.md && echo ADV_OK → ADV_OK (10-29)
-- [ ] B70 · 用户裁决 — 预告: 继续 B71 / 修订 / 裁决 blocked
+- [x] B70 · 用户裁决 — 预告: 继续 B71 / 修订 / 裁决 blocked — 证据: bash -c git log --format=%h -5 | grep -q 25343e7 && echo B70_CLOSED_GO_B71 → B70_CLOSED_GO_B71 (10-29)
 
 ### B70 门审勘正（对抗 #2/#3/#4/#5/#6/#8/#9）
 - [x] B70勘正 · 218 行算术勘正 — 预告: 三处引用改门审实测口径（119 行/60s、计数 26→2976），预期 grep 旧值仅存于勘正节 — 证据: bash -c grep -q "门审 60s 独立实测" fn_docs/requirements.md && grep -q "119 帧行" fn_docs/implementation/batches.md && grep -q "勘正：与固件 kReportPeriodMs=500" fn_docs/实施-B70固件烧录-20261029.txt && echo C1_OK → C1_OK (10-29)
 - [x] B70勘正 · 原文抢救补录 — 预告: NRF 复跑+ESP 失败诊断原文入证据文件，预期 grep 读回 — 证据: bash -c grep -q "B69_SELFTEST_RECHECK n=3 link=nrf24" fn_docs/实施-B70固件烧录-20261029.txt && grep -q "errno 118" fn_docs/实施-B70固件烧录-20261029.txt && echo C2_OK → C2_OK (10-29)
 - [x] B70勘正 · 措辞勘正 — 预告: n=3/增量复烧/暂态幅度三处措辞，预期 grep 命中 — 证据: bash -c grep -q "实为 n=3（B69 首跑 6 样本）" fn_docs/实施-B70固件烧录-20261029.txt && grep -q "增量复用" fn_docs/requirements.md && grep -q "亚秒自稳、非普适" fn_docs/requirements.md && echo C3_OK → C3_OK (10-29)
+
+## B71 — R130 真机录音→训练→识别闭环（方案①含采集护栏 record_max_blocks；发射逐次授权）
+- [ ] B71 · 护栏 record_max_blocks 实现 — 预告: 场景键透传 max_monitor_blocks（Ruling：dwell 切短压不住 1000 块泵上限，65.4M=1000×65536 实证），预期测试绿
+- [ ] B71 · 场景制备（sweep/tone/chirp+distance） — 预告: 四场景 record:true+record_max_blocks 预算（≤350 块≈23M 样本），预期 schema 校验过
+- [ ] B71 · 真机录音×3（逐次授权） — 预告: 每轮 uhd_find_devices→授权→运行→核样本数≤33.5M
+- [ ] B71 · R127 distance 真机实证（授权） — 预告: distance 轮 monitor 窗覆盖发射窗判据
+- [ ] B71 · 入索+训练 — 预告: index_dataset 登记+train_classifier 真机 n_samples>0
+- [ ] B71 · 识别对照表 — 预告: 真机录音识别 vs 真值（命中/错判如实）
+- [ ] B71 · 原文落档+台账 — 预告: 实施-B71真机闭环-*.txt + 各台账回填
+
+## B71 批间门
+- [ ] B71 · 评审三轴 — 预告: 规格/标准/档案同步
+- [ ] B71 · 对抗审查 — 预告: 护栏正确性+证据真实性，Critical 清零
+- [ ] B71 · 用户裁决 — 预告: 关批→fn-close / 修订 / blocked
