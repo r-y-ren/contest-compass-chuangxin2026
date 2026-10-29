@@ -2512,9 +2512,19 @@ print('WIRED_OK_仓内形态_conflicts7_prewarm3键无refused')" && echo 双口�
 ## B69 批间门
 - [x] B69 · 评审三轴 — 预告: 规格/标准/档案同步（含 R128 实施注记与归属表核对） — 证据: bash -c grep -q "实施注记（2026-10-29，B69 现场动作" fn_docs/requirements.md && grep -q "串口归属表（B1 现场核对" docs/设备清单.txt && echo AXIS_OK → AXIS_OK (10-29)
 - [x] B69 · 对抗审查 — 预告: 现场修复×2 与证据真实性，Critical 清零 — 证据: bash -c grep -q "B69 门审勘正（对抗 I-1/M-1/M-2" fn_docs/implementation/batches.md && echo ADV_OK → ADV_OK (10-29)
-- [ ] B69 · 用户裁决 — 预告: 继续 B70（含烧录对象裁决）/ 修订 / 裁决 blocked
+- [x] B69 · 用户裁决 — 预告: 继续 B70（含烧录对象裁决）/ 修订 / 裁决 blocked — 证据: bash -c grep -q "B69 门审勘正" fn_docs/implementation/batches.md && git log --format=%h -6 | grep -q c482500 && echo B69_CLOSED_OPTION_A → B69_CLOSED_OPTION_A (10-29)
 
 ### B69 门审勘正（对抗 I-1/M-1/M-2）
 - [x] B69修订 · I-1 措辞勘正 — 预告: 设备清单/requirements"防复位"改实测口径，预期 grep 勘正句在案 — 证据: bash -c grep -q "内核 tty 层 open/close 仍脉冲控制线" docs/设备清单.txt && grep -q "门审 I-1 勘正" fn_docs/requirements.md && echo I1_OK → I1_OK (10-29)
 - [x] B69修订 · M-1 原文落档 — 预告: fn_docs/实施-B69现场自检-20261029.txt 含 probe+自检全量，预期 grep 读回 — 证据: bash -c grep -q "样本数: 6" fn_docs/实施-B69现场自检-20261029.txt && grep -q "KPI:" fn_docs/实施-B69现场自检-20261029.txt && echo M1_OK → M1_OK (10-29)
 - [x] B69修订 · M-2 残行注记 — 预告: probe docstring 残行合并语义，预期 grep 命中 — 证据: bash -c grep -q "多段无换行内容并为一条" fn_work/src/probe_serial_ports/probe_serial_ports.py && echo M2_OK → M2_OK (10-29)
+
+## B70 — R129 固件构建烧录（用户裁决编排 A：NRF 对→自检→WiFi 对→ESP 自检→终态 NRF 对）
+- [ ] B70 · 构建 NRF 对 — 预告: pio run -e reporter/-e peer 构建成功，预期 BUILD SUCCESS×2
+- [ ] B70 · 烧录 NRF 对 — 预告: reporter→USB0/peer→USB1 upload 成功日志原文
+- [ ] B70 · NRF 自检复跑 — 预告: probe 判属 nrf24+drive KPI 样本复绿
+- [ ] B70 · 构建烧录 WiFi 对 — 预告: tx/rx 构建烧录成功日志原文
+- [ ] B70 · ESP 自检 — 预告: probe 判属 esp32+drive_esp32_link KPI 样本（补 R128②顺延项）
+- [ ] B70 · 终态复烧 NRF 对+终检 — 预告: 复烧 reporter/peer+probe 终检 nrf24
+- [ ] B70 · 台账回写三件 — 预告: 设备清单补 NRF24L01×2/便携屏蔽盒/备件包
+- [ ] B70 · 原文落档 — 预告: 实施-B70固件烧录-20261029.txt 构建烧录日志全量
