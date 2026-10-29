@@ -86,7 +86,10 @@ def test_read_phase_exception_isolated_with_partial_evidence(monkeypatch):
             return self
         def __exit__(self, *exc):
             return False
-        def readline(self):
+        @property
+        def in_waiting(self):
+            return 1
+        def read(self, n=1):
             if self.port == "/dev/flaky":
                 if self.n < 2:
                     self.n += 1
@@ -132,3 +135,32 @@ def test_max_lines_bool_rejected():
     """A4：bool 是 int 子类但不算正整数。"""
     with pytest.raises(ValueError):
         probe_serial_ports(source="lines", lines={}, max_lines=True)
+
+
+def test_no_newline_flood_bounded_by_deadline(monkeypatch):
+    """B69 现场修复回归：连续无换行字节洪泛（open 复位 bootloader 乱码形态）
+    不得绕过听窗 deadline——readline 语义下会永久阻塞，修复后按窗截断。"""
+    import time as _time
+    import serial as pyserial
+
+    class FloodSerial:
+        def __init__(self, port=None, **kw):
+            self.timeout = kw.get("timeout")
+        def __enter__(self):
+            return self
+        def __exit__(self, *exc):
+            return False
+        @property
+        def in_waiting(self):
+            return 64
+        def read(self, n=1):
+            return b"\xf0pp\x8c\xf0\x80\x0c\x0c\x8c|" * 4  # 永远有数据、永无换行
+
+    monkeypatch.setattr(pyserial, "Serial", FloodSerial)
+    t0 = _time.monotonic()
+    out = probe_serial_ports(ports=["/dev/flood"], source="serial", read_timeout_s=0.3, max_lines=20)
+    elapsed = _time.monotonic() - t0
+    assert elapsed < 2.0, f"deadline 被绕过: {elapsed:.2f}s"
+    assert out[0]["link"] == "unknown"
+    assert out[0]["reason"] == "no_match"
+    assert len(out[0]["evidence"]) == 1  # 窗尾残行原样留档

@@ -80,16 +80,27 @@ def probe_serial_ports(
                 else:
                     try:
                         with ser:
+                            # 分块读+手工切行（B69 现场修复）：readline 在"连续字节流
+                            # 无换行"时（如 open 复位触发 bootloader 74880 波特乱码）
+                            # 每 1 字节读取均即时成功、永不超时——deadline 必须由
+                            # 逐块 read（timeout=剩余窗）承载，不能交给 readline。
                             deadline = time.monotonic() + read_timeout_s
+                            buf = bytearray()
                             while len(got) < max_lines:
                                 remain = deadline - time.monotonic()
                                 if remain <= 0:
                                     break
                                 ser.timeout = remain
-                                raw = ser.readline()
-                                if not raw:  # 听窗内无更多行（超时返回空）
+                                chunk = ser.read(ser.in_waiting or 1)
+                                if not chunk:  # 听窗内无更多数据（超时返回空）
                                     break
-                                got.append(raw.decode("utf-8", "replace"))
+                                buf.extend(chunk)
+                                while b"\n" in buf and len(got) < max_lines:
+                                    line, _, rest = bytes(buf).partition(b"\n")
+                                    buf = bytearray(rest)
+                                    got.append((line + b"\n").decode("utf-8", "replace"))
+                            if buf and len(got) < max_lines:
+                                got.append(bytes(buf).decode("utf-8", "replace"))  # 窗尾残行
                     except Exception as exc:  # 听窗读期异常（设备中途拔出等）→已收行留档
                         port_err = f"read_error: {type(exc).__name__}: {exc}"
         else:
