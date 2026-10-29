@@ -2501,3 +2501,15 @@ print('WIRED_OK_仓内形态_conflicts7_prewarm3键无refused')" && echo 双口�
 - [x] B68修订 · A4 参数校验 — 预告: read_timeout_s 非有限/非数值、max_lines bool 拒收，预期 -k 选择器 → passed — 证据: bash -c cd fn_work && .venv/bin/python -m pytest -q tests/probe_serial_ports -k "non_finite or bool_rejected" 2>&1 | tail -1 → 6 passed, 24 deselected in 0.02s (10-29)
 - [x] B68修订 · B2 分支区分+F2F3 叶 str 卫 — 预告: 两 open_error 分支断言可区分；bytes 帧跳过、Evil __str__ 不逃逸，预期 -k 选择器 → passed — 证据: bash -c cd fn_work && .venv/bin/python -m pytest -q tests/probe_serial_ports -k "branch or bytes_frame or evil" 2>&1 | tail -1 → 4 passed, 26 deselected in 0.02s (10-29)
 - [x] B68修订 · 全量回归 — 预告: 4315 passed/0 failed（基线 4304+11） — 证据: bash -c cd fn_work && .venv/bin/python -m pytest -q 2>&1 | tail -1 → 4315 passed, 2 warnings in 181.41s (0:03:01) (10-29)
+
+## B69 — R128 现场验收动作（助手直跑；含现场发现修复×2 附带）
+- [x] B69 · 真串口探测 — 预告: 非侵入听窗判属，预期 USB0→nrf24/frame_match、USB1 状态行定性 — 证据: bash -c cd fn_work && PYTHONPATH=. timeout 30 .venv/bin/python /tmp/b69_probe_check.py → B69_PROBE_RECHECK /dev/ttyUSB0 nrf24 frame_match (10-29)
+- [x] B69 · NRF24 链路自检 — 预告: drive_nrf24_link 真机 KPI 样本，预期 6 样本键集合规约 — 证据: bash -c cd fn_work && PYTHONPATH=. timeout 60 .venv/bin/python /tmp/b69_selftest.py → B69_SELFTEST_RECHECK n=3 link=nrf24 per_raw[0]=0.00574712643 (10-29)
+- [x] B69 · 归属表落档 — 预告: docs/设备清单.txt 串口归属表三行+判属环境注记，预期 grep 读回 — 证据: bash -c grep -q "串口归属表（B1 现场核对，2026-10-29）" docs/设备清单.txt && grep -q "NRF24 链路·接收板" docs/设备清单.txt && grep -q "不在任何串口" docs/设备清单.txt && echo ATTR_TABLE_OK → ATTR_TABLE_OK (10-29)
+- [x] B69 · 现场修复×2 附带 — 预告: a538e0e（deadline 分块承载）+678e84f（非侵入打开）在 git，预期模块 32 passed — 证据: bash -c git log --format=%h -12 | grep -q a538e0e && git log --format=%h -12 | grep -q 678e84f && cd fn_work && .venv/bin/python -m pytest -q tests/probe_serial_ports 2>&1 | tail -1 → 32 passed in 0.34s (10-29)
+- [x] B69 · 全量回归 — 预告: 4317 passed/0 failed（基线 4316+1） — 证据: bash -c cd fn_work && .venv/bin/python -m pytest -q 2>&1 | tail -1 → 4317 passed, 2 warnings in 182.19s (0:03:02) (10-29)
+
+## B69 批间门
+- [ ] B69 · 评审三轴 — 预告: 规格/标准/档案同步（含 R128 实施注记与归属表核对）
+- [ ] B69 · 对抗审查 — 预告: 现场修复×2 与证据真实性，Critical 清零
+- [ ] B69 · 用户裁决 — 预告: 继续 B70（含烧录对象裁决）/ 修订 / 裁决 blocked

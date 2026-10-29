@@ -142,3 +142,13 @@
 |  | 定制电路 | 嘉立创 PCB 打样（电机驱动/接口转接板）
 
  | 1 批 |
+
+## 串口归属表（B1 现场核对，2026-10-29）
+
+| 串口 | 判属 | 依据（实跑原文摘录） |
+|---|---|---|
+| /dev/ttyUSB0 | NRF24 链路·发送板（nrf24_link 固件） | 持续 NRF 帧流（`NRF,1450,1249,120,3019,0` 每 ≈50ms 一帧）；probe_serial_ports → nrf24/frame_match；drive_nrf24_link 真机自检 6 KPI 样本（per_raw=0.00016 实测、后续帧计数无增量按规约标 no_delta） |
+| /dev/ttyUSB1 | NRF24 链路·接收板（nrf24_link 固件） | 固件状态行 `[peer] ESB 通道 76（2476 MHz）RX 管已开，纯接收排空`；接收板不吐计数帧 → probe 听窗判 unknown/no_match 属预期口径 |
+| ESP32-WiFi 链路板 | 不在任何串口 | 全 USB 树仅双 CP210x（10c4:ea60 ×2）+ B210（Ettus 2500:0020）；WiFi 形态待固件烧录（B2）后经烧录口自检 |
+
+> 判属环境：双 CP210x 同 VID:PID，USB 枚举信息不可区分，以 115200 波特听窗内容判属；探测=非侵入打开（DTR/RTS 不断言——防 ESP32 自动复位电路触发复位/卡 bootloader，两板均实证该现象）。
