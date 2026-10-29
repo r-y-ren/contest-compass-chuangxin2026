@@ -6,7 +6,7 @@
 | B68 | probe_serial_ports, _classify_link_lines（R128 代码面） | 两函数七步走满：lines 双源自测绿+顶层实跑判属演示+全量回归 4285 基线不破 | 桩在位（scaffold 10-29）；2 函数<6，建议主会话连续档 |
 | B69 | R128 现场验收动作（无代码单元）：真串口 probe_serial_ports 实跑+双链路 drive_*_link 自检（source='serial'）+归属表落 docs/设备清单.txt | R128 ①归属表可查②两自检输出原文在案（帧形态与规约一致） | 助手直跑（用户裁决 10-29）；纯串口无射频、低风险先行 |
 | B70 | R129 固件构建烧录（无代码单元）：pio run 两工程+upload（串口取 B69 归属）+烧录后复跑 B69 自检+设备清单台账回写三件 | 构建烧录日志原文+复跑通过+台账三行回写 | 烧录窗口若板卡无自动复位→停等用户按 BOOT（物理动作归用户） |
-| ▶ B71 | R130 真机闭环（无代码单元）：≤30s 预算场景真机录音（方案①采集侧切短）→index_dataset→train_classifier→infer_style_entry 对照表；顺带 R127 distance 真机 monitor 交窗实证 | train_meta 真机 n_samples>0 可数+识别对照表（命中/错判如实登记）+monitor 窗覆盖发射窗判据 | 发射逐次用户明示授权+用户在场守急停；每轮发射前 uhd_find_devices 确认 B210 空闲 |
+| B71 | R130 真机闭环（无代码单元）：≤30s 预算场景真机录音（方案①采集侧切短）→index_dataset→train_classifier→infer_style_entry 对照表；顺带 R127 distance 真机 monitor 交窗实证 | train_meta 真机 n_samples>0 可数+识别对照表（命中/错判如实登记）+monitor 窗覆盖发射窗判据 | 发射逐次用户明示授权+用户在场守急停；每轮发射前 uhd_find_devices 确认 B210 空闲 |
 
 
 ## 变更记录（计划层事件：签名微调、需求变更往返、放弃等）

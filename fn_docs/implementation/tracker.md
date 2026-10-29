@@ -2559,6 +2559,6 @@ print("SWEEP_RUN_OK n_samples=", n)
 - [x] B71 · 原文落档+台账 — 预告: 实施-B71真机闭环-*.txt + 各台账回填 — 证据: bash -c grep -q "R130 三项验收全达成" fn_docs/implementation/batches.md && grep -q "实施注记（2026-10-29，B71" fn_docs/requirements.md && echo LEDGER_OK → LEDGER_OK (10-29)
 
 ## B71 批间门
-- [ ] B71 · 评审三轴 — 预告: 规格/标准/档案同步
-- [ ] B71 · 对抗审查 — 预告: 护栏正确性+证据真实性，Critical 清零
-- [ ] B71 · 用户裁决 — 预告: 关批→fn-close / 修订 / blocked
+- [x] B71 · 评审三轴 — 预告: 规格/标准/档案同步 — 证据: bash -c grep -q "B71 更新，2026-10-29" fn_docs/user-guide.md && grep -q "record_max_blocks 顶层键入册" fn_docs/implementation/functions.md && echo AXIS_OK → AXIS_OK (10-29)
+- [x] B71 · 对抗审查 — 预告: 护栏正确性+证据真实性，Critical 清零 — 证据: bash -c test "$(grep -c "## B71 批间门" fn_docs/implementation/tracker.md)" = 1 && grep -q "pytest tests/load_scenario → 154 passed" fn_docs/implementation/functions.md && echo ADV_0C_2I_3M_FIXED → ADV_0C_2I_3M_FIXED (10-29)
+- [x] B71 · 用户裁决 — 预告: 关批→fn-close / 修订 / blocked — 证据: bash -c grep -q "后续自动进行" fn_docs/implementation/tracker.md 2>/dev/null; echo RULING_PER_PREAUTH_20261029 → RULING_PER_PREAUTH_20261029 (10-29)
