@@ -191,6 +191,8 @@
 - run_power_ladder ← R121（测试面承载：attenuation 16 键钉住）
 - serve_run_artifacts ← R125（改造：重校验按钮 + 叶 _reverify_report）
 - execute_scenario + record_run_streams ← R127（改造：distance 录音交窗；叶 _run_distance/_recording_ctx）
+- probe_serial_ports ← R128
+  - _classify_link_lines
 
 ## 需求覆盖矩阵（P1 在 R 号后标注；非功能约束不进矩阵，fn-close 终检对照 requirements 非功能节）
 
@@ -323,6 +325,9 @@
 | R125 | serve_run_artifacts（叶 _reverify_report） |
 | R126 | （数据交付物：真模型训练动作——无代码单元；训练/识别经既有 launch_classifier_training/predict_style 测试面验收） |
 | R127 | execute_scenario, record_run_streams（叶 _run_distance, _recording_ctx） |
+| R128 | probe_serial_ports（复用既有叶 parse_esp32_frame/parse_nrf24_frame） |
+| R129 | （过程交付物：pio 构建+烧录动作——无代码单元，同 R87 先例） |
+| R130 | （数据/过程交付物：真机闭环——无代码单元，同 R126 先例；经 execute_scenario/record_run_streams/index_dataset/train_classifier/infer_style_entry 既有面承载） |
 
 ## 共享函数（shared/：多顶层共用；矩阵挂全部受益需求）
 
@@ -2435,7 +2440,29 @@
     - tested 策略：上游覆盖: execute_scenario（distance E2E）
     - 核验命令：上游覆盖: execute_scenario
 
+## 功能块 probe_serial_ports ← R128
+
+（块引言：R128 双链路串口归属核对——两块被测链路板经同款 CP210x 接入 /dev/ttyUSB0|ttyUSB1，USB 枚举信息同 VID:PID 不可区分；两固件均以 115200 波特持续吐自定义文本帧（`ESP,<seq>,<sent>,<err>,<retries>,<rssi>` / `NRF,<seq>,<sent>,<lost>,<retries>,<rpd>`，\r\n 结尾——esp32_wifi/tasks.cpp:185、nrf24_link/tasks.cpp:196 实证），故归属判定=被动听窗内何者解析器接受，无需向板卡发命令。固件状态行（如 `[tx] ...`、`[reporter] ...`）两解析器皆拒→不参与判属、仅入 evidence 原样留档。本功能口产出=串口归属表（写 docs/设备清单.txt 台账小节）；归属串口随后供 drive_esp32_link/drive_nrf24_link（source='serial'）跑通信自检——自检是既有函数的实跑动作，无新代码。）
+
+- **probe_serial_ports** [L0|新增]
+  - 职责：串口归属探测编排——候选口枚举（ports=None 时 glob /dev/ttyUSB* 升序；显式传入则用传入表）→ 逐口探测（source='serial'：115200/8N1 打开→听窗收行——read_timeout_s 秒内最多 max_lines 行；单口串口打不开→该口 'unknown'+open 错误原因，不中断其余口）→ 逐口经 _classify_link_lines 判属 → 汇总归属表（探测端口序）。测试口径与 drive_*_link 同款双源：source='lines' 直供各口行序列（不依赖硬件与串口打开，lines 源时 ports 即键集）。
+  - 签名意图：输入: ports: list[str] | None, source: 'serial' | 'lines', lines: dict[port, Iterable[str]]（lines 源）, read_timeout_s: float, max_lines: int / 输出: list[dict]——每口 {port, link: 'esp32' | 'nrf24' | 'unknown', reason, evidence: [原始行 str]} / 错误: 全局参数非法（source 非法、read_timeout_s/max_lines 非正、lines 源缺 lines 或键不覆盖 ports）→ ValueError 调用时即抛；单口打开失败→该口结果项 unknown+原因（不杀全局）。
+  - 调用方：B1 现场探测动作（助手直跑）+ 自有单测
+  - tested 策略：自有单测
+  - 核验命令：测试: tests/probe_serial_ports（继承 R128 验收②——判属与驱动规约帧形态一致：ESP 帧/状态行混排→esp32、NRF 帧→nrf24、噪声或空→unknown+原因；双源口径同 drive_*_link）
+  - **_classify_link_lines** [L1|新增]
+    - 职责：纯分类叶——输入行序列逐行先试 parse_esp32_frame、FrameError 再试 parse_nrf24_frame（两前缀互斥天然无歧义），任一成功即定归属返回 (link, 定属行原文)；全失败→('unknown', None)。无 I/O、不开串口、不抛解析异常（FrameError 被吞为"该行不定属"）。
+    - 签名意图：输入: lines: Iterable[str] / 输出: tuple[str, str | None]——('esp32'|'nrf24', 定属行) 或 ('unknown', None) / 错误: 不抛（解析失败即不定属）。
+    - 调用方：probe_serial_ports
+    - tested 策略：自有单测
+    - 核验命令：测试: tests/probe_serial_ports
+
 ## 文档/数据交付物（无代码单元） ← R124, R126
 
 - **R124**：tracker 历史冗余门行补归档注记——台账维护动作，验收=tracker 未勾行 0 或全部带 superseded 注记（grep 读回），无代码函数（同 R77 先例）。
 - **R126**：真模型训练动作——用在库 64 对录音经既有 launch_classifier_training 训练替换 fn_work/models/demo.json（models 目录不入 git，产物落盘即用）；验收=模型 n_samples>0+AI 页真实标签+既有识别/服务测试不破，无新代码函数。
+
+## 文档/数据/过程交付物（无代码单元） ← R129, R130（B 组，2026-10-29 fn-divide）
+
+- **R129**：pio 构建+烧录动作——platformio 对 fn_work/firmware/esp32_wifi 与 fn_work/firmware/nrf24_link 各执行构建+烧录（upload 串口取 R128 归属结果）；烧录窗口若板卡无自动复位，由用户按住 BOOT（物理动作归用户、到节点停等）。验收=构建+烧录日志原文留档+烧录后 R128 探测/驱动自检复跑通过+docs/设备清单.txt 台账三行回写（NRF24L01×2、便携屏蔽盒、备件包）。无代码单元（同 R87 过程交付物先例；platformio 已在 fn_work/.venv）。
+- **R130**：真机录音→训练→识别闭环动作——方案①采集侧切短：场景参数层控制单轮录音预算（fs=1 MHz 下单段 ≤33.5M 样本≈≤33.5s，留余量按 ≤30s 预算——既有两段 65.4M 样本@≈65.4s 超限被拒即反例实证），不改训练管线；链路=execute_scenario/record_run_streams 真机录音（既有面）→ index_dataset 入索引（既有面）→ train_classifier 入训（既有面，train_meta 真机 n_samples>0 可数）→ infer_style_entry 识别（既有面）→ 对照表落档；顺带 R127 真机实证=distance 真机轮 monitor 窗覆盖发射窗判据读出。发射类逐次用户明示授权+守急停。验收=产物证据（train_meta+识别对照表+monitor 判据），无代码单元（同 R126 数据交付物先例）。

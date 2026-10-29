@@ -2469,3 +2469,29 @@ print('WIRED_OK_仓内形态_conflicts7_prewarm3键无refused')" && echo 双口�
 - [x] _backfill_annotation_spans（F1） · 变异自证 — 证据: bash /tmp/f1_mutation_check.sh → MUTATION_PROVEN 确定性单测红+E2E 断言③ N 轮内红（撤销修复被断言捕获） (10-29)
 - [x] _backfill_annotation_spans（F1） · 清单进位 — 证据: bash -c grep -q "F1 走查修复：块口径增**首档回贴窗首**" fn_docs/implementation/functions.md && echo ROW_OK → ROW_OK (10-29)
 - [x] _backfill_annotation_spans（F1） · 全量 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest -q 2>&1 | tail -1 → 4285 passed, 2 warnings in 181.08s (0:03:01) (10-29)
+
+## B 组现场三项轮进入五步（R128–R130，2026-10-29）
+- [x] 1 前置检查 — 预告: responsibility.md 在、probe 桩在位、fn_work/.venv 在 — 证据: bash -c test -f fn_docs/responsibility.md && grep -q 'unimplemented:fn:probe_serial_ports' fn_work/src/probe_serial_ports/probe_serial_ports.py && fn_work/.venv/bin/python --version && echo PRECOND_OK → PRECOND_OK (10-29)
+- [x] 2 轻量对账 — 预告: fn-check+对账子代理三方对账（4285 基线核） — 证据: bash -c ! grep -qF "✅ 关批" fn_docs/implementation/batches.md && grep -qF "补记（2026-10-29，B 组轮进入对账）" fn_docs/implementation/history.md && echo RECON_FIXED → RECON_FIXED (10-29)
+- [x] 3 批次计划 — 预告: B68–B71 追加 batches.md（演进模式续号），恢复协议续走 — 证据: bash -c grep -qF "| ▶ B68 | probe_serial_ports, _classify_link_lines" fn_docs/implementation/batches.md && grep -qF "| B69 | R128 现场验收动作" fn_docs/implementation/batches.md && grep -qF "| B70 | R129 固件构建烧录" fn_docs/implementation/batches.md && grep -qF "| B71 | R130 真机闭环" fn_docs/implementation/batches.md && echo PLAN_OK → PLAN_OK (10-29)
+- [x] 4 中断恢复检查 — 预告: batches.md 关批行清零、无滞留批 — 证据: bash -c ! grep -qF "✅ 关批" fn_docs/implementation/batches.md && grep -qF "### probe_serial_ports" fn_docs/implementation/tracker.md && echo NO_STALE → NO_STALE (10-29)
+- [x] 5 功能演进判定 — 预告: acceptance.md 在→演进模式（B 编号续 B68） — 证据: bash -c test -f fn_docs/acceptance.md && echo EVOLUTION_OK → EVOLUTION_OK (10-29)
+
+## B68 — probe_serial_ports, _classify_link_lines
+### _classify_link_lines
+- [ ] _classify_link_lines · implemented — 预告: 桩替换真值，预期 fn-check 桩 grep 仅剩 probe_serial_ports
+- [ ] _classify_link_lines · tested — 预告: 自有单测绿，预期 pytest tests/probe_serial_ports/test__classify_link_lines.py → passed
+- [ ] _classify_link_lines · wired — 预告: 调用点存在，预期 grep probe_serial_ports.py 命中 _classify_link_lines
+- [ ] _classify_link_lines · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] _classify_link_lines · commit — 预告: fn(_classify_link_lines) 提交含四文档变更
+### probe_serial_ports
+- [ ] probe_serial_ports · implemented — 预告: 桩替换真值，预期 fn-check 桩 grep 0 残留
+- [ ] probe_serial_ports · tested — 预告: 自有单测绿，预期 pytest tests/probe_serial_ports → passed
+- [ ] probe_serial_ports · wired — 预告: 顶层实跑一次（lines 源判属演示）有可观察输出
+- [ ] probe_serial_ports · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] probe_serial_ports · commit — 预告: fn(probe_serial_ports): wired 含四文档变更
+
+## B68 批间门
+- [ ] B68 · 评审三轴 — 预告: 规格/标准/档案同步（含 tracker 本批行核对）
+- [ ] B68 · 对抗审查 — 预告: 对抗发现表（假设 | 证据 | 判定），Critical 清零
+- [ ] B68 · 用户裁决 — 预告: 继续 B69 / 修订 / 裁决 blocked
