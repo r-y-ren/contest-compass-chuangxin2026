@@ -2479,17 +2479,17 @@ print('WIRED_OK_仓内形态_conflicts7_prewarm3键无refused')" && echo 双口�
 
 ## B68 — probe_serial_ports, _classify_link_lines
 ### _classify_link_lines
-- [ ] _classify_link_lines · implemented — 预告: 桩替换真值，预期 fn-check 桩 grep 仅剩 probe_serial_ports
-- [ ] _classify_link_lines · tested — 预告: 自有单测绿，预期 pytest tests/probe_serial_ports/test__classify_link_lines.py → passed
-- [ ] _classify_link_lines · wired — 预告: 调用点存在，预期 grep probe_serial_ports.py 命中 _classify_link_lines
-- [ ] _classify_link_lines · 清单进位 — 预告: functions.md 状态行改后读回
-- [ ] _classify_link_lines · commit — 预告: fn(_classify_link_lines) 提交含四文档变更
+- [x] _classify_link_lines · implemented — 预告: 桩替换真值，预期 fn-check 桩 grep 仅剩 probe_serial_ports — 证据: bash -c grep -qL x /dev/null; cd fn_work && ! grep -q "unimplemented:fn:_classify_link_lines" src/probe_serial_ports/_classify_link_lines.py && .venv/bin/python -c "import src.probe_serial_ports._classify_link_lines as m; print(m._classify_link_lines.__name__)" && echo IMPL_OK → IMPL_OK (10-29)
+- [x] _classify_link_lines · tested — 预告: 自有单测绿，预期 pytest tests/probe_serial_ports/test__classify_link_lines.py → passed — 证据: bash -c cd fn_work && .venv/bin/python -m pytest -q tests/probe_serial_ports/test__classify_link_lines.py 2>&1 | tail -1 → 9 passed in 0.02s (10-29)
+- [x] _classify_link_lines · wired — 预告: 调用点存在，预期 grep probe_serial_ports.py 命中 _classify_link_lines — 证据: bash -c grep -n "_classify_link_lines(got)" fn_work/src/probe_serial_ports/probe_serial_ports.py && echo WIRED_OK → WIRED_OK (10-29)
+- [x] _classify_link_lines · 清单进位 — 预告: functions.md 状态行改后读回 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest -q tests/probe_serial_ports/test__classify_link_lines.py 2>&1 | tail -1 && grep -q "wired 10-29（R128 叶" ../fn_docs/implementation/functions.md && echo ROW_OK → ROW_OK (10-29)
+- [x] _classify_link_lines · commit — 预告: fn(_classify_link_lines) 提交含四文档变更 — 证据: bash -c git log -1 --format=%s | grep -q "fn(_classify_link_lines): wired" && git show --stat --format= HEAD | grep -q "_classify_link_lines.py" && echo COMMIT_OK → COMMIT_OK (10-29)
 ### probe_serial_ports
-- [ ] probe_serial_ports · implemented — 预告: 桩替换真值，预期 fn-check 桩 grep 0 残留
-- [ ] probe_serial_ports · tested — 预告: 自有单测绿，预期 pytest tests/probe_serial_ports → passed
-- [ ] probe_serial_ports · wired — 预告: 顶层实跑一次（lines 源判属演示）有可观察输出
-- [ ] probe_serial_ports · 清单进位 — 预告: functions.md 状态行改后读回
-- [ ] probe_serial_ports · commit — 预告: fn(probe_serial_ports): wired 含四文档变更
+- [x] probe_serial_ports · implemented — 预告: 桩替换真值，预期 fn-check 桩 grep 0 残留 — 证据: bash -c cd fn_work && ! grep -rq --include="*.py" "unimplemented:fn:" src/probe_serial_ports && .venv/bin/python -c "import src.probe_serial_ports.probe_serial_ports as m; print(m.probe_serial_ports.__name__)" && echo IMPL_OK → IMPL_OK (10-29)
+- [x] probe_serial_ports · tested — 预告: 自有单测绿，预期 pytest tests/probe_serial_ports → passed — 证据: bash -c cd fn_work && .venv/bin/python -m pytest -q tests/probe_serial_ports 2>&1 | tail -1 → 19 passed in 0.02s (10-29)
+- [x] probe_serial_ports · wired — 预告: 顶层实跑一次（lines 源判属演示）有可观察输出 — 证据: bash -c cd fn_work && PYTHONPATH=. .venv/bin/python /tmp/probe_wired_demo.py → WIRED_DEMO ['esp32', 'nrf24'] (10-29)
+- [x] probe_serial_ports · 清单进位 — 预告: functions.md 状态行改后读回 — 证据: bash -c grep -q "wired 10-29（R128 顶层：串口归属探测编排" fn_docs/implementation/functions.md && grep -q "4304 passed/0 failed（基线 4285+19）" fn_docs/implementation/functions.md && echo ROW_OK → ROW_OK (10-29)
+- [x] probe_serial_ports · commit — 预告: fn(probe_serial_ports): wired 含四文档变更 — 证据: bash -c git log -1 --format=%s | grep -q "fn(probe_serial_ports): wired" && git show --stat --format= HEAD | grep -q "probe_serial_ports.py" && echo COMMIT_OK → COMMIT_OK (10-29)
 
 ## B68 批间门
 - [ ] B68 · 评审三轴 — 预告: 规格/标准/档案同步（含 tracker 本批行核对）
