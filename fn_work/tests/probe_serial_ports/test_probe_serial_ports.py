@@ -82,6 +82,8 @@ def test_read_phase_exception_isolated_with_partial_evidence(monkeypatch):
             self.port = port
             self.timeout = kw.get("timeout")
             self.n = 0
+        def open(self):
+            pass
         def __enter__(self):
             return self
         def __exit__(self, *exc):
@@ -144,8 +146,13 @@ def test_no_newline_flood_bounded_by_deadline(monkeypatch):
     import serial as pyserial
 
     class FloodSerial:
-        def __init__(self, port=None, **kw):
+        def __init__(self, **kw):
             self.timeout = kw.get("timeout")
+            self.port = None
+            self.rts = None
+            self.dtr = None
+        def open(self):
+            pass
         def __enter__(self):
             return self
         def __exit__(self, *exc):
@@ -164,3 +171,32 @@ def test_no_newline_flood_bounded_by_deadline(monkeypatch):
     assert out[0]["link"] == "unknown"
     assert out[0]["reason"] == "no_match"
     assert len(out[0]["evidence"]) == 1  # 窗尾残行原样留档
+
+
+def test_open_is_nonintrusive_no_dtr_rts(monkeypatch):
+    """B69 现场修复：打开不断言 DTR/RTS——防 ESP32 自动复位电路被触发。"""
+    import serial as pyserial
+    seen = {}
+
+    class RecordingSerial:
+        def __init__(self, **kw):
+            seen.update(kw)
+            self.port = None
+            self.rts = True
+            self.dtr = True
+        def open(self):
+            seen["open_rts"] = self.rts
+            seen["open_dtr"] = self.dtr
+        def __enter__(self):
+            return self
+        def __exit__(self, *exc):
+            return False
+        @property
+        def in_waiting(self):
+            return 0
+        def read(self, n=1):
+            return b""
+
+    monkeypatch.setattr(pyserial, "Serial", RecordingSerial)
+    probe_serial_ports(ports=["/dev/rec"], source="serial", read_timeout_s=0.1)
+    assert seen.get("open_rts") is False and seen.get("open_dtr") is False

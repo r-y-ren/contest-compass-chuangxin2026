@@ -71,10 +71,18 @@ def probe_serial_ports(
                 port_err = "open_error: pyserial 未安装（pip install pyserial）"
             else:
                 try:
+                    # rts/dtr 不断言（B69 现场修复）：pyserial 默认开即断言 DTR/RTS，
+                    # 经 ESP32 自动复位电路会把板卡复位、反复开甚至卡进 bootloader
+                    # （74880 波特乱码流）。非侵入监听配方=先建对象不连口、复位线
+                    # 置 False 后再 open()——pyserial 构造器不收 rts/dtr kwargs。
                     ser = serial.Serial(
-                        port=port, baudrate=_DEFAULT_BAUD, bytesize=8, parity="N", stopbits=1,
+                        baudrate=_DEFAULT_BAUD, bytesize=8, parity="N", stopbits=1,
                         timeout=read_timeout_s,
                     )
+                    ser.port = port
+                    ser.rts = False
+                    ser.dtr = False
+                    ser.open()
                 except Exception as exc:  # 单口打不开→如实登记，不中断其余口
                     port_err = f"open_error: {type(exc).__name__}: {exc}"
                 else:
