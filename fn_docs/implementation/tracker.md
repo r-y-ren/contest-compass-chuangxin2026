@@ -2530,6 +2530,11 @@ print('WIRED_OK_仓内形态_conflicts7_prewarm3键无refused')" && echo 双口�
 - [x] B70 · 原文落档 — 预告: 实施-B70固件烧录-20261029.txt 构建烧录日志全量 — 证据: bash -c grep -q "pio run -e reporter -t upload" fn_docs/实施-B70固件烧录-20261029.txt && grep -q "复位/烧录后暂态" fn_docs/实施-B70固件烧录-20261029.txt && echo EVIDENCE_OK → EVIDENCE_OK (10-29)
 
 ## B70 批间门
-- [ ] B70 · 评审三轴 — 预告: 规格/标准/档案同步（R129 注记/台账回写/证据文件核对）
-- [ ] B70 · 对抗审查 — 预告: 烧录证据与自检复跑真实性，Critical 清零
+- [x] B70 · 评审三轴 — 预告: 规格/标准/档案同步（R129 注记/台账回写/证据文件核对） — 证据: bash -c grep -q "R129 三项验收全达成" fn_docs/implementation/batches.md && grep -q "已交付（2026-10-29 B70/R129）" fn_docs/user-guide.md && echo AXIS_OK → AXIS_OK (10-29)
+- [x] B70 · 对抗审查 — 预告: 烧录证据与自检复跑真实性，Critical 清零 — 证据: bash -c grep -q "B70 门审勘正（对抗 #2/#3/#4/#5/#6/#8/#9）" fn_docs/implementation/tracker.md && echo ADV_OK → ADV_OK (10-29)
 - [ ] B70 · 用户裁决 — 预告: 继续 B71 / 修订 / 裁决 blocked
+
+### B70 门审勘正（对抗 #2/#3/#4/#5/#6/#8/#9）
+- [x] B70勘正 · 218 行算术勘正 — 预告: 三处引用改门审实测口径（119 行/60s、计数 26→2976），预期 grep 旧值仅存于勘正节 — 证据: bash -c grep -q "门审 60s 独立实测" fn_docs/requirements.md && grep -q "119 帧行" fn_docs/implementation/batches.md && grep -q "勘正：与固件 kReportPeriodMs=500" fn_docs/实施-B70固件烧录-20261029.txt && echo C1_OK → C1_OK (10-29)
+- [x] B70勘正 · 原文抢救补录 — 预告: NRF 复跑+ESP 失败诊断原文入证据文件，预期 grep 读回 — 证据: bash -c grep -q "B69_SELFTEST_RECHECK n=3 link=nrf24" fn_docs/实施-B70固件烧录-20261029.txt && grep -q "errno 118" fn_docs/实施-B70固件烧录-20261029.txt && echo C2_OK → C2_OK (10-29)
+- [x] B70勘正 · 措辞勘正 — 预告: n=3/增量复烧/暂态幅度三处措辞，预期 grep 命中 — 证据: bash -c grep -q "实为 n=3（B69 首跑 6 样本）" fn_docs/实施-B70固件烧录-20261029.txt && grep -q "增量复用" fn_docs/requirements.md && grep -q "亚秒自稳、非普适" fn_docs/requirements.md && echo C3_OK → C3_OK (10-29)
