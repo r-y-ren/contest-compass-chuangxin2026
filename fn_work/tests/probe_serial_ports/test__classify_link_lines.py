@@ -44,3 +44,18 @@ def test_non_text_item_swallowed_as_unclassifiable():
 
 def test_nrf_bad_field_then_valid_esp():
     assert _classify_link_lines(["NRF,1,abc,4,1,1", ESP_OK]) == ("esp32", ESP_OK)
+
+
+# ---- B68 修订轮（F2/F3：非 str 项跳过）----
+
+
+def test_bytes_frame_skipped_not_classified():
+    # 签名口径 Iterable[str]：bytes 帧不判属不返回（调用方负责归一）
+    assert _classify_link_lines([b"ESP,1,100,5,2,-52.5"]) == ("unknown", None)
+
+
+def test_evil_str_object_no_escape():
+    class Evil:
+        def __str__(self):
+            raise ValueError("boom-from-str")
+    assert _classify_link_lines([Evil(), ESP_OK]) == ("esp32", ESP_OK)

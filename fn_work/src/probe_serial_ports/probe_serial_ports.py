@@ -1,6 +1,7 @@
 """串口归属探测（R128 顶层：双 CP210x 口→ESP32/NRF24 判属）——重写规约与签名意图详见 fn_docs/responsibility.md。"""
 from __future__ import annotations
 
+import math
 import time
 from collections.abc import Iterable
 from glob import glob
@@ -28,15 +29,23 @@ def probe_serial_ports(
     """候选串口逐口听窗判属，汇总归属表。
 
     source='serial'：逐口 115200/8N1 打开→听窗收行（read_timeout_s 秒内最多
-    max_lines 行）→判属；单口打不开→该口 'unknown'+open 错误原因，不中断其余口。
-    source='lines'：lines 直供各口行序列（不依赖硬件；ports 缺省即 lines 键集）。
+    max_lines 行）→判属；单口打不开（open_error）或听窗读期异常如设备中途
+    拔出（read_error，已收行留档）→该口 'unknown'+原因，不中断其余口。
+    source='lines'：lines 直供各口行序列（不依赖硬件；ports 缺省即 lines 键集；
+    各口值须为可独立遍历的序列——两口共享同一生成器时第二口将因迭代器
+    耗尽被标 no_frames，属用法契约）。
     """
     if source not in _VALID_SOURCES:
         raise ValueError(f"source 非法: {source!r}（要求 {' | '.join(_VALID_SOURCES)}）")
-    if read_timeout_s <= 0:
-        raise ValueError(f"read_timeout_s 须为正数，得到 {read_timeout_s!r}")
-    if not isinstance(max_lines, int) or max_lines <= 0:
-        raise ValueError(f"max_lines 须为正整数，得到 {max_lines!r}")
+    if (
+        isinstance(read_timeout_s, bool)
+        or not isinstance(read_timeout_s, (int, float))
+        or not math.isfinite(read_timeout_s)
+        or read_timeout_s <= 0
+    ):
+        raise ValueError(f"read_timeout_s 须为正有限数，得到 {read_timeout_s!r}")
+    if isinstance(max_lines, bool) or not isinstance(max_lines, int) or max_lines <= 0:
+        raise ValueError(f"max_lines 须为正整数（bool 不算），得到 {max_lines!r}")
     if source == "lines":
         if not isinstance(lines, dict):
             raise ValueError("source='lines' 须提供 lines: dict[port, Iterable[str]]")
@@ -56,10 +65,10 @@ def probe_serial_ports(
     results: list[dict] = []
     for port in ports:
         got: list[str] = []
-        open_err: str | None = None
+        port_err: str | None = None
         if source == "serial":
             if serial is None:
-                open_err = "open_error: pyserial 未安装（pip install pyserial）"
+                port_err = "open_error: pyserial 未安装（pip install pyserial）"
             else:
                 try:
                     ser = serial.Serial(
@@ -67,24 +76,28 @@ def probe_serial_ports(
                         timeout=read_timeout_s,
                     )
                 except Exception as exc:  # 单口打不开→如实登记，不中断其余口
-                    open_err = f"open_error: {type(exc).__name__}: {exc}"
+                    port_err = f"open_error: {type(exc).__name__}: {exc}"
                 else:
-                    with ser:
-                        deadline = time.monotonic() + read_timeout_s
-                        while len(got) < max_lines:
-                            remain = deadline - time.monotonic()
-                            if remain <= 0:
-                                break
-                            ser.timeout = remain
-                            raw = ser.readline()
-                            if not raw:  # 听窗内无更多行（超时返回空）
-                                break
-                            got.append(raw.decode("utf-8", "replace"))
+                    try:
+                        with ser:
+                            deadline = time.monotonic() + read_timeout_s
+                            while len(got) < max_lines:
+                                remain = deadline - time.monotonic()
+                                if remain <= 0:
+                                    break
+                                ser.timeout = remain
+                                raw = ser.readline()
+                                if not raw:  # 听窗内无更多行（超时返回空）
+                                    break
+                                got.append(raw.decode("utf-8", "replace"))
+                    except Exception as exc:  # 听窗读期异常（设备中途拔出等）→已收行留档
+                        port_err = f"read_error: {type(exc).__name__}: {exc}"
         else:
             got = list(lines[port])  # type: ignore[index]（键覆盖已在上方校验）
 
-        if open_err is not None:
-            results.append({"port": port, "link": "unknown", "reason": open_err, "evidence": []})
+        if port_err is not None:
+            partial = got if port_err.startswith("read_error:") else []
+            results.append({"port": port, "link": "unknown", "reason": port_err, "evidence": partial})
             continue
         link, _hit = _classify_link_lines(got)
         if link != "unknown":

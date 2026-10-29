@@ -68,3 +68,67 @@ def test_serial_source_open_failure_isolated_per_port():
         assert r["link"] == "unknown"
         assert r["reason"].startswith("open_error: ")
         assert r["evidence"] == []
+
+
+# ---- B68 修订轮（对抗 6 Minor 修复面）----
+
+
+def test_read_phase_exception_isolated_with_partial_evidence(monkeypatch):
+    """D3：听窗读期异常（如设备中途拔出）→该口 read_error+已收行留档，其余口照常。"""
+    import serial as pyserial
+
+    class FakeSerial:
+        def __init__(self, port=None, **kw):
+            self.port = port
+            self.timeout = kw.get("timeout")
+            self.n = 0
+        def __enter__(self):
+            return self
+        def __exit__(self, *exc):
+            return False
+        def readline(self):
+            if self.port == "/dev/flaky":
+                if self.n < 2:
+                    self.n += 1
+                    return b"ESP,1,100,5,2,-52.5\r\n"
+                raise pyserial.SerialException("device disconnected mid-window")
+            if self.n == 0:
+                self.n += 1
+                return b"NRF,2,160,40,3,0\r\n"
+            return b""  # 听窗耗尽
+
+    monkeypatch.setattr(pyserial, "Serial", FakeSerial)
+    out = probe_serial_ports(ports=["/dev/flaky", "/dev/steady"], source="serial",
+                             read_timeout_s=0.5, max_lines=5)
+    assert out[0]["link"] == "unknown"
+    assert out[0]["reason"].startswith("read_error: SerialException")
+    assert out[0]["evidence"] == ["ESP,1,100,5,2,-52.5\r\n", "ESP,1,100,5,2,-52.5\r\n"]  # 已收行留档
+    assert out[1]["link"] == "nrf24"  # 其余口不受读期异常影响
+    assert out[1]["reason"] == "frame_match"
+
+
+def test_open_error_branch_distinguishes_missing_pyserial(monkeypatch):
+    """B2：pyserial 未安装分支与真打不开分支可区分。"""
+    import sys
+    monkeypatch.setitem(sys.modules, "serial", None)
+    out = probe_serial_ports(ports=["/dev/whatever"], source="serial", read_timeout_s=0.2)
+    assert out[0]["reason"] == "open_error: pyserial 未安装（pip install pyserial）"
+
+
+def test_open_error_branch_real_serial_exception_names_type():
+    """B2 补：真实 pyserial 路径的 open_error 带异常类型名（非安装提示分支）。"""
+    out = probe_serial_ports(ports=["/dev/nonexistent-real-branch"], source="serial", read_timeout_s=0.2)
+    assert out[0]["reason"].startswith("open_error: SerialException")
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), -float("inf"), 0, "3"])
+def test_read_timeout_non_finite_or_non_numeric_rejected(bad):
+    """A4：NaN/inf/非数值拒收（全库非有限拒口径对齐）。"""
+    with pytest.raises(ValueError):
+        probe_serial_ports(source="lines", lines={}, read_timeout_s=bad)
+
+
+def test_max_lines_bool_rejected():
+    """A4：bool 是 int 子类但不算正整数。"""
+    with pytest.raises(ValueError):
+        probe_serial_ports(source="lines", lines={}, max_lines=True)
