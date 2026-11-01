@@ -1,0 +1,19 @@
+R134 历史证据行全量回改（B74，2026-11-01）
+== 统计（改写前） ==
+checked_rows=1779  bare=1673  single_q=0  double_q=0  non_bash_c=106  empty=0
+（全部历史证据行为裸串形态——fn-step-done $* 空格连接落盘所致；106 非 bash-c=纯命令/脚本路径形态）
+== 机械改写（2026-11-01 执行） ==
+1673 裸串行 → 单引号整串（命令内 ' → '\'' 转义），幂等跳过 106 非 bash-c 行
+改写后形态复核：bare=0 single_q=1673 non_bash_c=106；R133 工具 43 passed 不受影响
+== 抽样基线重放（改写前，121 行≈7%） ==
+green=100 red=16：12=commit 时点行（git log -1 HEAD 断言，随批前进恒红）+4=/tmp 脚本依赖行
+（/tmp/scaffold/verify_gc_wired.py、probe_b2.py——历史 /tmp 件早失，I10/F6 同族教训）
+== 环境依赖集分类规则（五子类，R134 验收口径） ==
+a. commit 时点行：ident 尾「 · commit」——HEAD 断言随批前进恒红
+b. /tmp 脚本依赖行：命令引用 /tmp/ 路径且现不存在
+c. lint 计数时点行：命令含 fn-doc-lint.py（错误数随批自然增长）
+d. 硬件/现场行：命令含 ttyUSB/uhd_/pio/发射授权类
+e. 计数时点断言行：全量 pytest 计数断言（测试数随批增长）
+可重放集=其余全部；两集清单由改写后全量重放（/tmp/b74_after.jsonl）按本规则生成
+== 改写后全量重放（1779 行，后台运行） ==
+结果待补：可重放集 100% exit 0 预期+环境集逐行标注+与抽样基线同集对比通过数不减
