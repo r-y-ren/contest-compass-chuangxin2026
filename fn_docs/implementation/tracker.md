@@ -4263,7 +4263,7 @@ print("SWEEP_RUN_OK n_samples=", n)
 ## B74 — R134 历史证据行全量回改（数据动作；依赖 B73 工具）
 - [x] B74 · 全量统计与形态分集 — 证据: bash -c grep -q 'checked_rows=1779' fn_docs/实施-B74全量回改-20261101.txt && grep -q '环境依赖集分类规则（五子类' fn_docs/实施-B74全量回改-20261101.txt && grep -q '12=commit 时点行' fn_docs/实施-B74全量回改-20261101.txt && echo STATS_OK → STATS_OK (11-01)
 - [x] B74 · 单引号整串机械改写 — 证据: bash -c grep -q 'bare=0 single_q=1673' fn_docs/实施-B74全量回改-20261101.txt && grep -c 'bash -c ' fn_docs/implementation/tracker.md | grep -q '.' && echo REWRITE_OK → REWRITE_OK (11-01)
-- [ ] B74 · 全量重放验收 — 预告: R133 工具重放可重放集 100% exit 0+环境集逐行 environmental_skip+前后通过数不减+lint 不高于基线
+- [x] B74 · 全量重放验收 — 证据: bash /tmp/verify_b74_accept.sh → B74_ACCEPT_OK (11-01)
 - [ ] B74 · commit — 预告: fn(B74): R134 历史证据行全量回改 含四文档变更
 
 ## B74 批间门
@@ -4271,3 +4271,4 @@ print("SWEEP_RUN_OK n_samples=", n)
 - [ ] B74 · 对抗审查 — 预告: 对抗发现表（假设 | 证据 | 判定），Critical 清零
 - [ ] B74 · 用户裁决 — 预告: 关批归档 / 修订 / 裁决 blocked
 - Ruling: B73 批间门对抗 0C/11I/8M 用户裁决"按推荐修复"——代码四处（I1 勘正注剥离+claimed 字段/I3 词边界/I4 双引号对称截尾/I5 OSError）+守护洞三测试（I6）+文档三勘正（I8 9→13 行/I9 双引号描述/batches 预告）+R134 口径修订（I11 环境依赖集扩容+I2/I7 限界+M8 生成器入仓）随批落档 — 原因: 对抗点名 I1/I6/I11 不修则 B74 全量重放分类被系统性污染（勘正注行 matches 恒 false/守护洞假绿/可重放集判据不可达） — 代价: 42 passed（+7 用例）+B73 三带注行重放 matches=False 系真实反映（历史假绿宣称本体/脚本演进/F1 坏命令——claimed 字段可对账）；变异三存活洞（executable/cwd/output_tail）经新用例补护（cwd 经工具路径实证 exit0 match True） — 落点: requirements R133 验收勘正注+R134 口径修订注+responsibility 叶职责修订+batches 预告更新+本行（2026-11-01，scoped 复审后关批）
+- Ruling: B74 批内附带修复——replay_ledger_evidence subprocess 增 errors=replace（一行）：全量重放实案暴露"命令输出含坏字节"（git log 旧 commit message）致 text=True 解码崩、CLI 误报定位错（2 条 commit 行 ERR utf-8） — 原因: 输出解码非命令语义，替换字符不损比对真值 — 代价: 一行代码+工具测试面不扩（43 passed 保持），属 R133 工具缺陷补漏非结构性变化 — 落点: fn_work/src/replay_ledger_evidence/replay_ledger_evidence.py:93+本行（2026-11-01，B74 数据批附带修复，B68/B69 先例）

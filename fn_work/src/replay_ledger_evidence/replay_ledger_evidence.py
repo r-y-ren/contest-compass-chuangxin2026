@@ -91,6 +91,7 @@ def replay_ledger_evidence(
         cwd=str(root),
         capture_output=True,
         text=True,
+        errors="replace",  # 历史命令输出可能含坏字节（B74 实案：git log 旧 commit message）——替换不崩、比对仍真
     )
     combined = (proc.stdout + proc.stderr).strip()
     output_tail = combined.splitlines()[-1] if combined else ""

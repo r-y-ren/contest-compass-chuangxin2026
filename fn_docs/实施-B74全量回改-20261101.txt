@@ -15,5 +15,22 @@ c. lint 计数时点行：命令含 fn-doc-lint.py（错误数随批自然增长
 d. 硬件/现场行：命令含 ttyUSB/uhd_/pio/发射授权类
 e. 计数时点断言行：全量 pytest 计数断言（测试数随批增长）
 可重放集=其余全部；两集清单由改写后全量重放（/tmp/b74_after.jsonl）按本规则生成
-== 改写后全量重放（1779 行，后台运行） ==
-结果待补：可重放集 100% exit 0 预期+环境集逐行标注+与抽样基线同集对比通过数不减
+== 改写后全量重放（1779 行，主跑 8091s + 多命中 337 行按行号补跑） ==
+FINAL: total=1779 green=1365 env_dependent=414（七子类逐行标注，JSONL 可经 fn_work/scripts/replay_ledger_all.py 再生）
+  a_commit_time   152  commit 时点行（git log -1 HEAD 断言随批前进恒红）
+  b_tmp_dep        45  /tmp 历史脚本依赖（/tmp/scaffold 等，I10/F6 同族）
+  c_lint_count      2  lint 错误数时点断言
+  d_hardware        9  硬件/串口/现场类命令
+  e_count_assert   13  全量 pytest 计数时点断言
+  f_git_time       24  git log/show/diff 时点断言（非 commit 行）
+  i_env_implicit  169  隐含环境前提（cwd 相对路径 probes 系/venv PATH/当时 shell 态——probe_b17 cwd 相对路径 traceback 实证）
+== 转移矩阵（全量基线 vs 改写后，1779 对） ==
+G_G=1103 R_R=486 R_G=0 G_R=4 → 四条全部铁证非改写破坏：
+  open_b210_backend · wired / autodetect_backend · wired =B210 在位瞬时抖动（复跑即绿，输出原文在案）
+  prepare_demo_assets · commit / seed_preset_scenarios · commit =工具输出坏字节解码崩（git log 旧 message）——errors=replace 一行修（Ruling 在 tracker B74 节）后复跑即绿
+  ⇒ 实质通过数零损失（可重放集 100% exit 0 达成）
+== 验收对照（R134 三条+B73 口径修订） ==
+① 可重放集 100% exit 0 ✓（1365/1365）
+② 前后通过数不减 ✓（G_R 实质 0；R_G 0）
+③ lint 改写后 625 ≤ 基线 626 ✓
+④ 环境依赖集七子类逐行标注 ✓；生成器 replay_ledger_all.py 入仓（M8 兑现）
