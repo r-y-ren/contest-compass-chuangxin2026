@@ -8,6 +8,7 @@
 > **设备真值轮（2026-10-15）**：R94 设备接口真值同步（编号让号——并行演进轮④先占 R91–R93）——文档交付物+DEMO_CHECKLIST 常量行修订（改造点·快速通道登记于 R76 块）；旧块其余不动。
 > **修订轮（2026-10-15）**：R90 手册结构 v2（单一真机方案+章级三件套；编号让号——并行缺陷修复会话先占 R88/R89）——文档交付物+两处既有函数改造点（check_demo_manual 契约 v2、prepare_demo_assets DEMO_CHECKLIST 单列化），改造点以各既有块引言内「改造点·快速通道（R90）」登记；旧块其余不动。
 > **演进轮②（2026-10-14）**：域二十一 R76–R87 新增块见文末（R82 演示批、R87 延后为 P1）；旧块不动、无旧函数改造。**承载方式例外**：R77–R83 为手册章节文档交付物、R87 为真机复查过程交付物——矩阵注明"无代码单元"（规格=需求条目，结构自检经 check_demo_manual 承载、命令走查按批执行）；代码单元=prepare_demo_assets / check_demo_manual / 固件两工程（esp32_wifi_firmware、nrf24_link_firmware）及 Python 帧参考实现两叶。
+> **审查收口轮（2026-11-01）**：域二十八 R131–R132——纯文档/台账交付物（无代码单元、无新函数、旧块零改动）：R131 手册与外围文档口径收口（九处锚点更正/丰富，手册面经 check_demo_manual 既有结构自检承载+grep 锚点验收，prepare_demo_assets 仅注释勘正、职责不变）；R132 台账两族格式对账（batches.md 删 B68–B71 四行+tracker.md 双段行改证据首段，验收=fn-doc-lint 错误数 675→618+grep 归零）。承载方式同 R124/R112 先例（矩阵括注交付物），不新开功能块。
 
 ## 结构概览（纯结构，不带职责）
 
@@ -328,6 +329,8 @@
 | R128 | probe_serial_ports（复用既有叶 parse_esp32_frame/parse_nrf24_frame） |
 | R129 | （过程交付物：pio 构建+烧录动作——无代码单元，同 R87 先例） |
 | R130 | （数据/过程交付物：真机闭环——无代码单元，同 R126 先例；经 execute_scenario/record_run_streams/index_dataset/train_classifier/infer_style_entry 既有面承载） |
+| R131 | （文档交付物：手册四处更正/丰富+外围五处勘正——无代码单元，同 R112 先例；手册面经 check_demo_manual 既有结构自检承载+逐处 grep 锚点验收；prepare_demo_assets 仅注释勘正、职责不变） |
+| R132 | （文档交付物：台账两族格式对账——无代码单元，同 R124 先例；验收=fn-doc-lint 错误数 675→618+batches 行与双段行 grep 归零） |
 
 ## 共享函数（shared/：多顶层共用；矩阵挂全部受益需求）
 

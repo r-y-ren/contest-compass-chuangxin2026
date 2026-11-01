@@ -1,4 +1,4 @@
-# B71 真机录音①：sweep 带 record:true——record_max_blocks=350（≈23M 样本，
+# B71 真机录音③：chirp 带 record:true——record_max_blocks=350（≈23M 样本，
 # 采集护栏压单段进训练帧上限内）；dut=sim（第 1 轮真串口 dut 基线拒收实证——NRF 500ms/帧
 # 节奏攒不满基线窗 10 判据样本，baseline_rejected 防御中止；录音/KPI 口径正交，
 # B210 真发射真录音不变）；真机运行 --backend auto（B210 在位即 b210）。
