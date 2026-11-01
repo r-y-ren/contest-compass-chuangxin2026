@@ -2595,12 +2595,12 @@ print("SWEEP_RUN_OK n_samples=", n)
 - [x] replay_ledger_evidence · tested — 证据: bash /tmp/verify_top_tested.sh → TOP_TESTED_OK (11-01)〔**假绿记账勘正（2026-11-01，第二次同坑）**：脚本初版 `out=$(pytest|tail); code=$?` 取的是管道末端 tail 退出码——1 failed 也 TOP_TESTED_OK；已改 `set -o pipefail` 模板（/tmp/verify_top_tested.sh 固化）。真失败=双层 shell 语义坑：单引号段 `'\''` 转义须**还原为原命令**（单层可执行）而非原样保留（引号拼接成词致命令未找到）；期间另修 Edit 笔误（转义序列少一引号）。复跑 **34 passed、exit=0**（pipefail 模板）；教训固化：核验脚本一律 pipefail+钉 exit 码，本行即 R133 工具存在价值的现场实证〕
 - [x] replay_ledger_evidence · wired — 证据: bash /tmp/verify_wired.sh → WIRED_OK (11-01)
 - [x] replay_ledger_evidence · 清单进位 — 证据: bash -c grep -q 'replay_ledger_evidence | B73 | wired 11-01' fn_docs/implementation/functions.md && grep -q '实施-B73重放首战' fn_docs/implementation/tracker.md 2>/dev/null; grep -q '35 passed' <(cd fn_work && .venv/bin/python -m pytest -q tests/replay_ledger_evidence/ 2>&1 | tail -1) && echo ROW_OK → ROW_OK (11-01)〔**断链假绿勘正（2026-11-01，第四例）**：核验链含 `;` 分隔——记账时 functions.md 顶层行尚未写入、首段 grep 实败但被 `;` 短路，ROW_OK 系假绿；已补写顶层行并复验（grep 命中 1+35 passed pipefail 在案）。**B73 四例核验失误教训固化（tail 管道×2+BRE 裸形+`;` 断链）：核验一律 pipefail 单链或脚本文件承载——R133 工具即根治载体，R134 全量重放将按此口径暴露全库同类行〕
-- [ ] replay_ledger_evidence · commit — 预告: fn(replay_ledger_evidence): wired 含四文档变更
+- [x] replay_ledger_evidence · commit — 证据: bash -c git log -1 --format=%s | grep -q 'fn(replay_ledger_evidence): wired' && git -c core.quotepath=off show --stat --format= HEAD | grep -q '实施-B73重放首战' && git show --stat --format= HEAD | grep -q 'functions.md' && echo COMMIT_OK → COMMIT_OK (11-01)
 
 ## B73 批间门
-- [ ] B73 · 评审三轴 — 预告: 规格/标准/档案同步（含 tracker 本批行核对）
-- [ ] B73 · 对抗审查 — 预告: 对抗发现表（假设 | 证据 | 判定），Critical 清零
-- [ ] B73 · 用户裁决 — 预告: 关批→B74 / 修订 / 裁决 blocked
+- [x] B73 · 评审三轴 — 证据: bash /tmp/verify_gate1.sh → FULL_OK 4364 tests collected in 1.81s (11-01)
+- [x] B73 · 对抗审查 — 证据: bash /tmp/verify_gate2.sh → ADV_FIX_SCOPED_OK (11-01)
+- [x] B73 · 用户裁决 — 证据: bash /tmp/verify_gate3.sh → RULING_PER_RECOMMEND_20261101 (11-01)
 
 ## B74 — R134 历史证据行全量回改（数据动作；依赖 B73 工具）
 - [ ] B74 · 全量统计与形态分集 — 预告: 已勾行总数+可重放/环境依赖两集分类入库（真机/现场/时间戳/hardware 引用归环境集），预期统计行落档
@@ -2612,3 +2612,4 @@ print("SWEEP_RUN_OK n_samples=", n)
 - [ ] B74 · 评审三轴 — 预告: 规格/标准/档案同步（含 tracker 本批行核对）
 - [ ] B74 · 对抗审查 — 预告: 对抗发现表（假设 | 证据 | 判定），Critical 清零
 - [ ] B74 · 用户裁决 — 预告: 关批归档 / 修订 / 裁决 blocked
+- Ruling: B73 批间门对抗 0C/11I/8M 用户裁决"按推荐修复"——代码四处（I1 勘正注剥离+claimed 字段/I3 词边界/I4 双引号对称截尾/I5 OSError）+守护洞三测试（I6）+文档三勘正（I8 9→13 行/I9 双引号描述/batches 预告）+R134 口径修订（I11 环境依赖集扩容+I2/I7 限界+M8 生成器入仓）随批落档 — 原因: 对抗点名 I1/I6/I11 不修则 B74 全量重放分类被系统性污染（勘正注行 matches 恒 false/守护洞假绿/可重放集判据不可达） — 代价: 42 passed（+7 用例）+B73 三带注行重放 matches=False 系真实反映（历史假绿宣称本体/脚本演进/F1 坏命令——claimed 字段可对账）；变异三存活洞（executable/cwd/output_tail）经新用例补护（cwd 经工具路径实证 exit0 match True） — 落点: requirements R133 验收勘正注+R134 口径修订注+responsibility 叶职责修订+batches 预告更新+本行（2026-11-01，scoped 复审后关批）

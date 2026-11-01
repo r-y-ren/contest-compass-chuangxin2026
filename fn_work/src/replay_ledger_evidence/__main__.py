@@ -19,7 +19,8 @@ def main(argv=None) -> int:
         report = replay_ledger_evidence(
             args.tracker, line_no=args.line, ident=args.ident, dry_run=args.dry_run
         )
-    except ValueError as exc:
+    except (ValueError, OSError) as exc:
+        # OSError 族（文件不存在/不可读等）同样如实报不抛崩（对抗 I5）
         print(f"ERR {exc}", file=sys.stderr)
         return 2
     print(json.dumps(report, ensure_ascii=False))

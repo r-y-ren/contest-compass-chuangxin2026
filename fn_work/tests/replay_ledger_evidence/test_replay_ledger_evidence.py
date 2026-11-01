@@ -27,6 +27,8 @@ FAKE = "\n".join(
         "- [x] dup · 行 — 证据: bash -c echo D1 → D1 (11-01)",
         "- [x] dup · 行 — 证据: bash -c echo D2 → D2 (11-01)",
         "- [x] t7 · quoted — 证据: bash -c \"echo QT\" → QT (11-01)",
+        "- [x] t8a · 勘正注 — 证据: bash -c echo OK8A → OK8A (11-01)〔**勘正注（2026-11-01）**：某勘正说明文本〕",
+        "- [x] t8b · 多行输出 — 证据: bash -c printf 'L1\\nL2\\nL3' → L3 (11-01)",
         "",
     ]
 )
@@ -109,8 +111,36 @@ class TestReplay:
         assert r["command"] == "echo QT"
         assert r["output_tail"] == "QT"
 
+    def test_correction_note_stripped_from_claim(self, fake_tracker):
+        # 对抗 I1：〔勘正注〕尾注不剥则带注行 matches 恒 false
+        r = replay_ledger_evidence(fake_tracker, ident="t8a · 勘正注")
+        assert r["claimed"] == "OK8A"
+        assert r["matches_claimed"] is True
+
+    def test_output_tail_is_last_line(self, fake_tracker):
+        # 对抗 I6 守护洞：多行输出取末行
+        r = replay_ledger_evidence(fake_tracker, ident="t8b · 多行输出")
+        assert r["output_tail"] == "L3"
+        assert r["matches_claimed"] is True
+
+    def test_report_contains_claimed_field(self, fake_tracker):
+        r = replay_ledger_evidence(fake_tracker, ident="t1 · ok")
+        assert r["claimed"] == "HELLO_T1"
+
+    def test_cwd_via_tool_path(self, fake_tracker):
+        # 对抗 I6 守护洞：pwd 写进证据命令、经工具执行路径断言 cwd=root
+        root = Path(fake_tracker).resolve().parents[2]
+        with fake_tracker.open("a", encoding="utf-8") as fh:
+            fh.write(f"- [x] t9 · cwdprobe — 证据: bash -c pwd → {root} (11-01)\n")
+        r = replay_ledger_evidence(fake_tracker, ident="t9 · cwdprobe")
+        assert r["exit"] == 0
+        assert r["output_tail"] == str(root)
+        assert r["matches_claimed"] is True
+
     def test_bashism_process_substitution(self, tmp_path):
         # 台账命令含 <(...) 进程替换——/bin/sh 拒、bash 接（B72 评审三轴行实案）
+        # 平台限界注（对抗 I6）：Arch 上 /bin/sh→bash，本用例在本平台不可证伪
+        # executable=/bin/bash 的守护——跨 POSIX 平台（dash 系）才具判别力
         p = tmp_path / TRACKER_REL
         p.parent.mkdir(parents=True)
         p.write_text(

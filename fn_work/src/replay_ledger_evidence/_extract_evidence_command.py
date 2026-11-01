@@ -18,10 +18,16 @@ def _extract_evidence_command(text: str) -> str:
     错误: 引号不闭合→ValueError
     """
     src = text.strip()
-    if not src.startswith(_BASH_C_PREFIX):
+    # 词边界：`bash -c` 后须空白或行尾——`bash -command`/`bash -cXYZ`
+    # 等非 -c 调用不剥（对抗 I3）
+    after = src[len(_BASH_C_PREFIX) :]
+    if not (
+        src.startswith(_BASH_C_PREFIX)
+        and (len(src) == len(_BASH_C_PREFIX) or after[:1] in (" ", "\t"))
+    ):
         # 非 bash -c 证据（如 `bash /path/x.sh` 或纯 pytest 命令）：原样返回
         return src
-    rest = src[len(_BASH_C_PREFIX):].lstrip(" \t")
+    rest = after.lstrip(" \t")
     if not rest:
         raise ValueError("bash -c 后为空")
     if rest.startswith("'"):
@@ -48,11 +54,25 @@ def _extract_evidence_command(text: str) -> str:
             raise ValueError("单引号不闭合")
         return "".join(parts)
     if rest.startswith('"'):
-        # 双引号：引号内取原文，`\"` 归约为 `"`（粘贴运行的规范命令串语义）；
-        # $ 展开不在本层处理（交执行层 shell）
-        end = rest.rfind('"')
-        if end <= 0:
-            raise ValueError("双引号不闭合")
-        return rest[1:end].replace('\\"', '"')
+        # 双引号：首个未转义闭引号截尾（与单引号对称——对抗 I4：rfind 会把
+        # 尾随文本并入命令体）；转义判定按**前导反斜杠奇偶**（scoped 复审：
+        # `\\"` 偶数反斜杠=字面反斜杠+真闭引号，单看前一字符会误报不闭合）；
+        # 引号内 `\"` 归约为 `"`、$ 展开交执行层 shell
+        i = 1
+        while i < len(rest):
+            if rest[i] == '"':
+                j = i
+                while j > 0 and rest[j - 1] == "\\":
+                    j -= 1
+                if (i - j) % 2 == 0:  # 前导反斜杠偶数=非转义闭引号
+                    body = rest[1:i]
+                    # 双引号内 shell 转义全集归约：\\→\、\"→"（占位防二次替换）
+                    return (
+                        body.replace("\\\\", "\x00")
+                        .replace('\\"', '"')
+                        .replace("\x00", "\\")
+                    )
+            i += 1
+        raise ValueError("双引号不闭合")
     # 裸串：bash -c 后全段即命令体（历史形态——fn-step-done $* 空格连接落盘）
     return rest

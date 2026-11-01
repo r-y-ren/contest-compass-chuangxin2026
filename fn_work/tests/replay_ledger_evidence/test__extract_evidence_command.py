@@ -64,6 +64,16 @@ class TestDoubleQuoteForm:
         src = 'bash -c "test \\"$(date +%s)\\" -gt 0 && echo T"'
         assert _extract_evidence_command(src) == 'test "$(date +%s)" -gt 0 && echo T'
 
+    def test_trailing_text_after_close_ignored(self):
+        # 对抗 I4：闭引号后的尾随文本不并入命令体（与单引号形态对称）
+        src = 'bash -c "echo hi" → say "hi" (11-01)'
+        assert _extract_evidence_command(src) == "echo hi"
+
+    def test_even_backslash_before_close_is_real_close(self):
+        # scoped 复审回归：`\\"`=字面反斜杠+真闭引号（偶数反斜杠非转义）
+        src = 'bash -c "echo A\\\\" → A (11-01)'
+        assert _extract_evidence_command(src) == "echo A\\"
+
     def test_unclosed_raises(self):
         with pytest.raises(ValueError):
             _extract_evidence_command('bash -c "echo x')
@@ -83,6 +93,16 @@ class TestNonBashC:
             _extract_evidence_command("pytest -q tests/x.py")
             == "pytest -q tests/x.py"
         )
+
+    def test_word_boundary_bash_dash_command(self):
+        # 对抗 I3：`bash -command` 非 -c 调用——原样返回不剥
+        assert (
+            _extract_evidence_command("bash -command foo") == "bash -command foo"
+        )
+
+    def test_word_boundary_bash_cxyz(self):
+        # 对抗 I3：`bash -cXYZ` 前缀撞车——原样返回不剥
+        assert _extract_evidence_command("bash -cXYZ echo hi") == "bash -cXYZ echo hi"
 
     def test_whitespace_stripped(self):
         assert _extract_evidence_command("  bash -c echo ok  ") == "echo ok"

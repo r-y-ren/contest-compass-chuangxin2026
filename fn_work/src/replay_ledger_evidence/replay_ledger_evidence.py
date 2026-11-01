@@ -26,7 +26,9 @@ def _split_evidence(text: str) -> tuple[str, str]:
         cmd_part, claimed = ev.rsplit(" → ", 1)
     else:
         cmd_part, claimed = ev, ""
-    # 剥行尾日期括注与「（预告存档: …）」尾注（B72 改格式行带）
+    # 剥尾注：〔勘正注…〕（B72/B73 起主力格式）与「（预告存档: …）」（B72
+    # 改格式行带），再剥行尾日期括注（对抗 I1：勘正注不剥则带注行比对恒 false）
+    claimed = claimed.split("〔")[0]
     claimed = claimed.split("（预告存档: ")[0]
     claimed = _DATE_SUFFIX.sub("", claimed).strip()
     return cmd_part.strip(), claimed
@@ -73,6 +75,7 @@ def replay_ledger_evidence(
         return {
             "ident": row_ident,
             "command": command,
+            "claimed": claimed,
             "exit": None,
             "output_tail": None,
             "matches_claimed": None,
@@ -95,6 +98,7 @@ def replay_ledger_evidence(
     return {
         "ident": row_ident,
         "command": command,
+        "claimed": claimed,
         "exit": proc.returncode,
         "output_tail": output_tail,
         "matches_claimed": matches_claimed,
