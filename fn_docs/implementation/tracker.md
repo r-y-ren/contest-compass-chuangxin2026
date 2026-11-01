@@ -2582,3 +2582,33 @@ print("SWEEP_RUN_OK n_samples=", n)
   — blocked: 用户裁决=「裁决 blocked 项」（2026-11-01）——对抗 F5/F6/F7/F9 系统级建议与 lint 目录口径待集中裁决；B72 主体（R131/R132 交付+双审 0C/3I 修复+4321 绿）不受阻断，裁决完成后择关批或续挂
   — 裁决落点（2026-11-01 用户四项表态）：①F5+F6（裸串不可照抄+弱校验脚本）=**立即立项修**——B72 关批后进 fn-grill 立新 R 条目（台账证据命令形态加固）；②F9=补新证据行（只钉错误数——「B72 · R132 验收补证」行已勾 F9_ERRONLY_OK）；③lint 目录口径=user-guide 环境配置节补工程工具口径句；④F7 自举时序=流程设计使然（纪律明说 commit 行证据=该 commit），本注记即说明不再另立；⑤B72 本体=关批归档
 - Ruling: R132 验收数字勘正 675→618 改为 678→621（批前基线实测 678、双段实数 57、差值 57） — 原因: grill 立项算术两处错——①首跑 lint 分布统计 sed 归一化把 57 条双段行切成 56+1 两桶（读数只取 56 桶）；②未计入域二十八矩阵 R131/R132 两行带来的同族假阳 +4（矩阵引用 +2/矩阵顶层 +2，675→678） — 代价: 验收判据数字随批勘正、requirements R132 条目加勘正注+变更记录行 — 落点: requirements R132 验收①勘正括注+变更记录 2026-11-01 行+本行（B72 批内，2026-11-01）
+
+## B73 — replay_ledger_evidence, _extract_evidence_command（R133 台账证据重放工具；2026-11-01 立项）
+### _extract_evidence_command
+- [x] _extract_evidence_command · implemented — 证据: bash -c cd fn_work && ! grep -q 'unimplemented:fn:_extract_evidence_command' src/replay_ledger_evidence/_extract_evidence_command.py && .venv/bin/python -c 'import src.replay_ledger_evidence._extract_evidence_command as m; print(m._extract_evidence_command.__name__)' && echo IMPL_OK → IMPL_OK (11-01)
+- [x] _extract_evidence_command · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest -q tests/replay_ledger_evidence/test__extract_evidence_command.py 2>&1 | tail -1 → 2 failed, 11 passed in 0.03s (11-01)〔**假绿记账勘正（2026-11-01，同轮修复）**：核验命令管道 tail 吃掉 pytest 退出码致 2 failed 也被记账——两失败（`bash -c` 裸形空参数未抛/双引号 `\"` 未归约）已修实现（_BASH_C_PREFIX 无空格前缀判定+replace('\\\"','\"')），复跑 **13 passed、pytest exit=0**；本批后续核验命令一律钉 exit 码（PIPESTATUS），R133 工具重放时本行按修正后实现复验〕
+- [x] _extract_evidence_command · wired — 证据: bash -c grep -qn '_extract_evidence_command,' fn_work/src/replay_ledger_evidence/replay_ledger_evidence.py && grep -qn 'command = _extract_evidence_command(cmd_part)' fn_work/src/replay_ledger_evidence/replay_ledger_evidence.py && echo WIRED_OK → WIRED_OK (11-01)
+- [x] _extract_evidence_command · 清单进位 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest -q tests/replay_ledger_evidence/test__extract_evidence_command.py >/dev/null 2>&1 && test ${PIPESTATUS[0]} -eq 0; grep -q '_extract_evidence_command | B73 | wired 11-01' ../fn_docs/implementation/functions.md && echo ROW_OK → ROW_OK (11-01)
+- [ ] _extract_evidence_command · commit — 预告: fn(_extract_evidence_command): wired 含四文档变更
+### replay_ledger_evidence
+- [ ] replay_ledger_evidence · implemented — 预告: 桩替换真值（行定位 ident 唯一命中/证据列提取/仓库根 subprocess/宣称比对/dry_run/CLI 薄壳 __main__.py），预期 fn-check 桩 grep 0 残留
+- [ ] replay_ledger_evidence · tested — 预告: 自有单测绿（伪造 tracker 行：定位/多命中/坏命令/无证据列+dry_run），预期 pytest → passed
+- [ ] replay_ledger_evidence · wired — 预告: B72 九行重放实跑（验收命令），预期可重放行 exit 0 全绿+CLI -m 实跑有输出
+- [ ] replay_ledger_evidence · 清单进位 — 预告: functions.md 状态行改后读回
+- [ ] replay_ledger_evidence · commit — 预告: fn(replay_ledger_evidence): wired 含四文档变更
+
+## B73 批间门
+- [ ] B73 · 评审三轴 — 预告: 规格/标准/档案同步（含 tracker 本批行核对）
+- [ ] B73 · 对抗审查 — 预告: 对抗发现表（假设 | 证据 | 判定），Critical 清零
+- [ ] B73 · 用户裁决 — 预告: 关批→B74 / 修订 / 裁决 blocked
+
+## B74 — R134 历史证据行全量回改（数据动作；依赖 B73 工具）
+- [ ] B74 · 全量统计与形态分集 — 预告: 已勾行总数+可重放/环境依赖两集分类入库（真机/现场/时间戳/hardware 引用归环境集），预期统计行落档
+- [ ] B74 · 单引号整串机械改写 — 预告: 全量改写（仅引号包裹、命令内单引号 '\''转义、零语义变化），预期裸串形态计数归零
+- [ ] B74 · 全量重放验收 — 预告: R133 工具重放可重放集 100% exit 0+环境集逐行 environmental_skip+前后通过数不减+lint 不高于基线
+- [ ] B74 · commit — 预告: fn(B74): R134 历史证据行全量回改 含四文档变更
+
+## B74 批间门
+- [ ] B74 · 评审三轴 — 预告: 规格/标准/档案同步（含 tracker 本批行核对）
+- [ ] B74 · 对抗审查 — 预告: 对抗发现表（假设 | 证据 | 判定），Critical 清零
+- [ ] B74 · 用户裁决 — 预告: 关批归档 / 修订 / 裁决 blocked

@@ -9,6 +9,7 @@
 > **修订轮（2026-10-15）**：R90 手册结构 v2（单一真机方案+章级三件套；编号让号——并行缺陷修复会话先占 R88/R89）——文档交付物+两处既有函数改造点（check_demo_manual 契约 v2、prepare_demo_assets DEMO_CHECKLIST 单列化），改造点以各既有块引言内「改造点·快速通道（R90）」登记；旧块其余不动。
 > **演进轮②（2026-10-14）**：域二十一 R76–R87 新增块见文末（R82 演示批、R87 延后为 P1）；旧块不动、无旧函数改造。**承载方式例外**：R77–R83 为手册章节文档交付物、R87 为真机复查过程交付物——矩阵注明"无代码单元"（规格=需求条目，结构自检经 check_demo_manual 承载、命令走查按批执行）；代码单元=prepare_demo_assets / check_demo_manual / 固件两工程（esp32_wifi_firmware、nrf24_link_firmware）及 Python 帧参考实现两叶。
 > **审查收口轮（2026-11-01）**：域二十八 R131–R132——纯文档/台账交付物（无代码单元、无新函数、旧块零改动）：R131 手册与外围文档口径收口（九处锚点更正/丰富，手册面经 check_demo_manual 既有结构自检承载+grep 锚点验收，prepare_demo_assets 仅注释勘正、职责不变）；R132 台账两族格式对账（batches.md 删 B68–B71 四行+tracker.md 双段行改证据首段，验收=fn-doc-lint 错误数 675→618〔勘正：批前基线实测 678→批末 621，Ruling 在 tracker B72 节〕+grep 归零）。承载方式同 R124/R112 先例（矩阵括注交付物），不新开功能块。
+> **台账加固轮（2026-11-01）**：域二十九 R133–R134（B72 对抗 F5+F6 裁决"立即立项"兑现）——R133 新功能块 replay_ledger_evidence（台账证据重放工具，一顶一叶）见文末；R134 历史证据行全量回改为数据交付物（矩阵括注+文末交付物节条目，同 R126 先例；验收经 R133 工具承载，环境依赖行豁免标注）。
 
 ## 结构概览（纯结构，不带职责）
 
@@ -194,6 +195,8 @@
 - execute_scenario + record_run_streams ← R127（改造：distance 录音交窗；叶 _run_distance/_recording_ctx）
 - probe_serial_ports ← R128
   - _classify_link_lines
+- replay_ledger_evidence ← R133
+  - _extract_evidence_command
 
 ## 需求覆盖矩阵（P1 在 R 号后标注；非功能约束不进矩阵，fn-close 终检对照 requirements 非功能节）
 
@@ -331,6 +334,8 @@
 | R130 | （数据/过程交付物：真机闭环——无代码单元，同 R126 先例；经 execute_scenario/record_run_streams/index_dataset/train_classifier/infer_style_entry 既有面承载） |
 | R131 | （文档交付物：手册四处更正/丰富+外围五处勘正——无代码单元，同 R112 先例；手册面经 check_demo_manual 既有结构自检承载+逐处 grep 锚点验收；prepare_demo_assets 仅注释勘正、职责不变） |
 | R132 | （文档交付物：台账两族格式对账——无代码单元，同 R124 先例；验收=fn-doc-lint 错误数 675→618〔勘正：678→621，Ruling 在 tracker B72 节〕+batches 行与双段行 grep 归零） |
+| R133 | replay_ledger_evidence（叶 _extract_evidence_command） |
+| R134 | （数据交付物：tracker 历史证据行全量回改单引号整串——无代码单元，同 R126 先例；验收经 R133 replay_ledger_evidence 既有面承载，环境依赖行豁免标注） |
 
 ## 共享函数（shared/：多顶层共用；矩阵挂全部受益需求）
 
@@ -2469,3 +2474,24 @@
 
 - **R129**：pio 构建+烧录动作——platformio 对 fn_work/firmware/esp32_wifi 与 fn_work/firmware/nrf24_link 各执行构建+烧录（upload 串口取 R128 归属结果）；烧录窗口若板卡无自动复位，由用户按住 BOOT（物理动作归用户、到节点停等）。验收=构建+烧录日志原文留档+烧录后 R128 探测/驱动自检复跑通过+docs/设备清单.txt 台账三行回写（NRF24L01×2、便携屏蔽盒、备件包）。无代码单元（同 R87 过程交付物先例；platformio 已在 fn_work/.venv）。
 - **R130**：真机录音→训练→识别闭环动作——方案①采集侧切短：场景参数层控制单轮录音预算（fs=1 MHz 下单段 ≤33.5M 样本≈≤33.5s，留余量按 ≤30s 预算——既有两段 65.4M 样本@≈65.4s 超限被拒即反例实证），不改训练管线；链路=execute_scenario/record_run_streams 真机录音（既有面）→ index_dataset 入索引（既有面）→ train_classifier 入训（既有面，train_meta 真机 n_samples>0 可数）→ infer_style_entry 识别（既有面）→ 对照表落档；顺带 R127 真机实证=distance 真机轮 monitor 窗覆盖发射窗判据读出。发射类逐次用户明示授权+守急停。验收=产物证据（train_meta+识别对照表+monitor 判据），无代码单元（同 R126 数据交付物先例）。
+
+## 功能块 replay_ledger_evidence ← R133（台账证据重放工具；域二十九，2026-11-01）
+
+（R133：B72 对抗 F5+F6 兑底——台账证据命令"裸串"照抄必败、/tmp 弱校验重启即失。本块给"可照抄"以操作化定义：重放成功即可照抄。CLI 入口 `-m src.replay_ledger_evidence <tracker路径> <行号|步骤标识> [--dry-run]` 归顶层函数承载（run_leakage_calibration cli.py 先例形态）；dry_run 只解析剥壳不执行。）
+
+- **replay_ledger_evidence** [L0|新增]
+  - 职责：定位 tracker 步骤行（行号或步骤标识二选一，标识须唯一命中）→提取「证据: 」列文本→交 _extract_evidence_command 剥壳得命令串→在**仓库根**以 subprocess 执行（捕获 exit 码与末行输出）→组装报告：ident/命令串/exit/输出末行/与行内「→ 宣称输出」片段的包含比对布尔；dry_run=True 时到命令串为止不执行、报告含 parsed_only 标记。只读台账、不修改任何文件（重放命令自身的写副作用随命令语义，报告不改仓库）。
+  - 签名意图：输入: tracker 路径+行号或步骤标识（二选一）+dry_run=False / 输出: 报告 dict（ident/command/exit/output_tail/matches_claimed/parsed_only） / 错误: 行定位失败（0 命中或标识多命中）→ValueError 带定位信息；壳识别失败由叶上抛。
+  - 调用方：程序入口
+  - tested 策略：自有单测
+  - 核验命令：测试: tests/replay_ledger_evidence（继承 R133 验收：B72 九行重放+三形态/坏命令/无证据列行单测）
+  - **_extract_evidence_command** [L1|新增]
+    - 职责：证据列文本→可执行命令串。三形态识别：①裸串（`bash -c ` 后无引号包裹——现行历史形态，取 bash -c 后全段）②单引号整串（`bash -c '...'`——R134 回改目标形态，内部 `'\''` 还原为单引号）③双引号（`bash -c "..."`，保持原样传 bash）。统一剥 `bash -c ` 前缀输出纯命令串；非 bash -c 开头的证据文本（如 `bash /tmp/x.sh` 或纯 pytest 命令）原样返回。形态不可判定（引号不闭合等）→ValueError。
+    - 签名意图：输入: 证据列文本（str） / 输出: 纯命令串（str） / 错误: 引号不闭合→ValueError
+    - 调用方：replay_ledger_evidence
+    - tested 策略：自有单测
+    - 核验命令：测试: tests/replay_ledger_evidence（三形态+`'\''` 转义+不闭合+无 bash -c 四族用例）
+
+## 文档/数据/过程交付物（无代码单元）·台账加固轮 ← R134（2026-11-01 fn-divide）
+
+- **R134**：tracker 历史证据行全量回改——全部已勾步骤行证据命令改写为单引号整串形态（`bash -c '...'`，命令内单引号 `'\''` 转义），逐行机械改写零语义变化（仅引号包裹）；改写后 R133 工具全量重放：可重放集 100% exit 0、环境依赖集（真机/现场/时间戳/hardware 引用）逐行 environmental_skip+原因分类；回改前后可重放集通过数不减（零语义变化证明）。范围=tracker.md 已勾行全量（数量实施时统计入库）；B72 勘正注行复核不改写内容。验收经 R133 replay_ledger_evidence 既有面承载，无代码单元（同 R126 数据交付物先例）。
