@@ -78,10 +78,16 @@ def replay_ledger_evidence(
             "matches_claimed": None,
             "parsed_only": True,
         }
-    # 仓库根执行：tracker 在 <root>/fn_docs/implementation/ 下，上溯两级
+    # 仓库根执行：tracker 在 <root>/fn_docs/implementation/ 下，上溯两级；
+    # 用 bash 而非 /bin/sh——台账命令含 bashism（如 <(...) 进程替换）
     root = Path(tracker_path).resolve().parents[2]
     proc = subprocess.run(
-        command, shell=True, cwd=str(root), capture_output=True, text=True
+        command,
+        shell=True,
+        executable="/bin/bash",
+        cwd=str(root),
+        capture_output=True,
+        text=True,
     )
     combined = (proc.stdout + proc.stderr).strip()
     output_tail = combined.splitlines()[-1] if combined else ""

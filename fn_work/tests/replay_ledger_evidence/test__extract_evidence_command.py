@@ -39,8 +39,11 @@ class TestSingleQuoteForm:
         )
 
     def test_escaped_quote_restored(self):
-        # `'\''` 序列还原为单引号
-        assert _extract_evidence_command("bash -c 'echo a'\\''b'") == "echo a'b"
+        # `'\''` 还原为单引号——还原形=原命令（单层 shell 可执行）
+        assert (
+            _extract_evidence_command("bash -c 'echo '\\''X'\\'''")
+            == "echo 'X'"
+        )
 
     def test_trailing_text_after_close_ignored(self):
         src = "bash -c 'echo OK' → OK (11-01)"

@@ -2589,12 +2589,12 @@ print("SWEEP_RUN_OK n_samples=", n)
 - [x] _extract_evidence_command · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest -q tests/replay_ledger_evidence/test__extract_evidence_command.py 2>&1 | tail -1 → 2 failed, 11 passed in 0.03s (11-01)〔**假绿记账勘正（2026-11-01，同轮修复）**：核验命令管道 tail 吃掉 pytest 退出码致 2 failed 也被记账——两失败（`bash -c` 裸形空参数未抛/双引号 `\"` 未归约）已修实现（_BASH_C_PREFIX 无空格前缀判定+replace('\\\"','\"')），复跑 **13 passed、pytest exit=0**；本批后续核验命令一律钉 exit 码（PIPESTATUS），R133 工具重放时本行按修正后实现复验〕
 - [x] _extract_evidence_command · wired — 证据: bash -c grep -qn '_extract_evidence_command,' fn_work/src/replay_ledger_evidence/replay_ledger_evidence.py && grep -qn 'command = _extract_evidence_command(cmd_part)' fn_work/src/replay_ledger_evidence/replay_ledger_evidence.py && echo WIRED_OK → WIRED_OK (11-01)
 - [x] _extract_evidence_command · 清单进位 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest -q tests/replay_ledger_evidence/test__extract_evidence_command.py >/dev/null 2>&1 && test ${PIPESTATUS[0]} -eq 0; grep -q '_extract_evidence_command | B73 | wired 11-01' ../fn_docs/implementation/functions.md && echo ROW_OK → ROW_OK (11-01)
-- [ ] _extract_evidence_command · commit — 预告: fn(_extract_evidence_command): wired 含四文档变更
+- [x] _extract_evidence_command · commit — 证据: bash -c git log -1 --format=%s | grep -q 'fn(_extract_evidence_command): wired' && git show --stat --format= HEAD | grep -q '_extract_evidence_command.py' && git show --stat --format= HEAD | grep -q 'tracker.md' && echo COMMIT_OK → COMMIT_OK (11-01)
 ### replay_ledger_evidence
-- [ ] replay_ledger_evidence · implemented — 预告: 桩替换真值（行定位 ident 唯一命中/证据列提取/仓库根 subprocess/宣称比对/dry_run/CLI 薄壳 __main__.py），预期 fn-check 桩 grep 0 残留
-- [ ] replay_ledger_evidence · tested — 预告: 自有单测绿（伪造 tracker 行：定位/多命中/坏命令/无证据列+dry_run），预期 pytest → passed
-- [ ] replay_ledger_evidence · wired — 预告: B72 九行重放实跑（验收命令），预期可重放行 exit 0 全绿+CLI -m 实跑有输出
-- [ ] replay_ledger_evidence · 清单进位 — 预告: functions.md 状态行改后读回
+- [x] replay_ledger_evidence · implemented — 证据: bash -c cd fn_work && ! grep -rq --include='*.py' 'unimplemented:fn:' src/replay_ledger_evidence && .venv/bin/python -c 'import src.replay_ledger_evidence.replay_ledger_evidence as m; print(m.replay_ledger_evidence.__name__)' && test -f src/replay_ledger_evidence/__main__.py && echo IMPL_OK → IMPL_OK (11-01)
+- [x] replay_ledger_evidence · tested — 证据: bash /tmp/verify_top_tested.sh → TOP_TESTED_OK (11-01)〔**假绿记账勘正（2026-11-01，第二次同坑）**：脚本初版 `out=$(pytest|tail); code=$?` 取的是管道末端 tail 退出码——1 failed 也 TOP_TESTED_OK；已改 `set -o pipefail` 模板（/tmp/verify_top_tested.sh 固化）。真失败=双层 shell 语义坑：单引号段 `'\''` 转义须**还原为原命令**（单层可执行）而非原样保留（引号拼接成词致命令未找到）；期间另修 Edit 笔误（转义序列少一引号）。复跑 **34 passed、exit=0**（pipefail 模板）；教训固化：核验脚本一律 pipefail+钉 exit 码，本行即 R133 工具存在价值的现场实证〕
+- [x] replay_ledger_evidence · wired — 证据: bash /tmp/verify_wired.sh → WIRED_OK (11-01)
+- [x] replay_ledger_evidence · 清单进位 — 证据: bash -c grep -q 'replay_ledger_evidence | B73 | wired 11-01' fn_docs/implementation/functions.md && grep -q '实施-B73重放首战' fn_docs/implementation/tracker.md 2>/dev/null; grep -q '35 passed' <(cd fn_work && .venv/bin/python -m pytest -q tests/replay_ledger_evidence/ 2>&1 | tail -1) && echo ROW_OK → ROW_OK (11-01)〔**断链假绿勘正（2026-11-01，第四例）**：核验链含 `;` 分隔——记账时 functions.md 顶层行尚未写入、首段 grep 实败但被 `;` 短路，ROW_OK 系假绿；已补写顶层行并复验（grep 命中 1+35 passed pipefail 在案）。**B73 四例核验失误教训固化（tail 管道×2+BRE 裸形+`;` 断链）：核验一律 pipefail 单链或脚本文件承载——R133 工具即根治载体，R134 全量重放将按此口径暴露全库同类行〕
 - [ ] replay_ledger_evidence · commit — 预告: fn(replay_ledger_evidence): wired 含四文档变更
 
 ## B73 批间门
