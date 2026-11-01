@@ -16,6 +16,8 @@ python3 -m venv --system-site-packages .venv    # 必须带此参：继承系统
 
 验证：`.venv/bin/python -c "import markdown, playwright, fastapi"` 应无输出（即成功）。
 
+工程工具口径：fn-ladder 检查脚本（`fn-doc-lint.py`/`fn-check.sh`）**必须在仓库根目录执行**——在 `fn_work/` 等子目录跑 `fn-doc-lint.py` 会得到错误口径（约 5 错——脚本按相对路径找 `fn_docs/` 落空）；lint 汇总行的错误数是钉死判据、警告数与 git 环境耦合（干净导出目录 39 警告 vs 仓内 100），断言只看错误数。
+
 ## 快速开始
 
 一条命令起操控台，浏览器打开就是七页全能力界面（断网也可用——全部页面资源已本地化）：
