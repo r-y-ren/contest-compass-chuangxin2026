@@ -2644,12 +2644,12 @@ print("SWEEP_RUN_OK n_samples=", n)
 - [x] attach_tx_stats · tested — 证据: fn_work/.venv/bin/python -m pytest fn_work/tests/attach_tx_stats/ -q → 5 passed in 0.11s (11-02)
 - [x] attach_tx_stats · wired — 证据: fn_work/.venv/bin/python -m pytest fn_work/tests/run_demo/test_sim_delivery_record_true.py -k tx_stats -q → 1 passed, 12 deselected in 1.98s (11-02)
 - [x] attach_tx_stats · 清单进位 — 证据: grep -c attach_tx_stats | B75 | wired fn_docs/implementation/functions.md → 1 (11-02)
-- [ ] attach_tx_stats · commit — 预告: fn(attach_tx_stats): wired 含四文档
+- [x] attach_tx_stats · commit — 证据: git log --oneline -1 --grep=fn(attach_tx_stats) → 685b7b2 fn(attach_tx_stats): wired — 域三十 B75③（R135）：result.j (11-02)
 ### execute_scenario（改造：start_tx 调用点传 ctx["log"]）
-- [ ] execute_scenario · implemented — 预告: distance 路径 start_tx 调用（_assemble_distance_tx_window 内）传 ctx.get("log")（缺省 None 兼容直调/测试），预期一行透传+零回归
-- [ ] execute_scenario · tested — 预告: 既有 tests/run_demo/test_execute_scenario.py 31 用例零回归+透传断言，预期绿
-- [ ] execute_scenario · wired — 预告: 调用点 run_demo._execute_stage 既有，预期 grep 命中
-- [ ] execute_scenario · 清单进位 — 预告: functions.md 行更新读回
+- [x] execute_scenario · implemented — 证据: grep -c tx_kwargs fn_work/src/run_demo/execute_scenario.py → 2 (11-02)
+- [x] execute_scenario · tested — 证据: fn_work/.venv/bin/python -m pytest fn_work/tests/run_demo/test_execute_scenario.py -q → 32 passed in 0.10s (11-02)
+- [x] execute_scenario · wired — 证据: grep -c _DISPATCHERS fn_work/src/run_demo/execute_scenario.py → 3 (11-02)
+- [x] execute_scenario · 清单进位 — 证据: grep -c execute_scenario | B75 fn_docs/implementation/functions.md → 1 (11-02)
 - [ ] execute_scenario · commit — 预告: fn(execute_scenario): wired 含四文档
 ### execute_gb42590_protocol（改造：start_tx 调用点传 ctx["log"]）
 - [ ] execute_gb42590_protocol · implemented — 预告: gb 路径 start_tx 调用同款传 ctx.get("log")，预期零回归
@@ -2657,6 +2657,8 @@ print("SWEEP_RUN_OK n_samples=", n)
 - [ ] execute_gb42590_protocol · wired — 预告: 调用点 execute_scenario 分派既有，预期 grep 命中
 - [ ] execute_gb42590_protocol · 清单进位 — 预告: functions.md 行更新读回
 - [ ] execute_gb42590_protocol · commit — 预告: fn(execute_gb42590_protocol): wired 含四文档
+
+- Ruling: R136 log 透传收窄为鸭子判据（仅 hasattr(backend, "last_tx_stats") 的后端=b210 传 log；log 为 None 时**不传关键字**——SimBackend.start_tx 无 log 参数，log=None 关键字同样 TypeError，首版实现此处实错致定向 15 红、当步修复） — 原因: R96 sim 口径零改红线；观察面（逐块发送记录）语义只对有流写层的 b210 成立 — 代价: 零行为代价（sim/replay 零扰动恰是非功能约束本身）；判据与 R96 get_tx_gain 鸭子机制同构 — 落点: execute_scenario.py/_assemble_distance_tx_window+execute_gb42590_protocol.py 两调用点（**tx_kwargs 条件展开**）+batches 变更记录+本行（2026-11-02）
 
 ## B75 批间门
 - [ ] B75 · 评审三轴 — 预告: 规格/标准/档案同步（含 tracker 本批行核对）

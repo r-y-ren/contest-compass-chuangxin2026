@@ -289,8 +289,12 @@ def _assemble_distance_tx_window(ctx: dict, scenario: dict):
         ctx["run_token"] = run_token
     _canonical, params = _build_style_params(scenario)  # ProtocolError 域·发射前
     iq, _meta = synthesize_style(params)  # StyleError 域·发射前（原样透传）
+    # R136（域三十）：log 观察回调透传——仅对有 last_tx_stats 的后端（b210 鸭子
+    # 判据，R96 get_tx_gain 同构机制）；sim/replay 无流写层恒不传=零扰动。
+    log_cb = ctx.get("log") if hasattr(backend, "last_tx_stats") else None
+    tx_kwargs = {"log": log_cb} if log_cb is not None else {}
     try:
-        start_tx([iq])
+        start_tx([iq], **tx_kwargs)
     except BaseException as exc:  # noqa: BLE001 - 先停发射再透传（含信号族）
         stop_transmit_safely(
             backend,

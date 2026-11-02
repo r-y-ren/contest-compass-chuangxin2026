@@ -808,3 +808,52 @@ def test_r109_distance_baseline_overlay_pushes_step_unreachable(tmp_path):
     steps = [e for e in events if e.get("type") == "distance_step"]
     assert steps[0]["attenuation"]["fixed_atten_db"] == pytest.approx(15.0)
     assert steps[0]["attenuation"]["target_db"] == pytest.approx(35.0)  # B63/F1
+
+
+def test_r136_distance_assemble_log_passthrough_duck_typed(monkeypatch):
+    """R136（B75）：distance 装配把 ctx["log"] 透传给有 last_tx_stats 的后端
+    （b210 鸭子判据，R96 get_tx_gain 同构）；sim 形态不出现 log 关键字——
+    SimBackend.start_tx 无该参数，log=None 关键字同样 TypeError。"""
+    from types import SimpleNamespace
+
+    from src.run_demo import execute_scenario as es
+
+    seen: list[dict] = []
+
+    def make_backend(*, with_stats: bool):
+        def start_tx(iq_blocks, effects=None, **kwargs):  # noqa: ANN001, ARG001
+            seen.append(dict(kwargs))
+            return {"samples_sent": 0, "blocks": 0, "underruns": 0, "invalid_zeroed": 0}
+
+        namespace = SimpleNamespace(
+            capabilities=lambda: {"kind": "b210" if with_stats else "sim"},
+            start_tx=start_tx,
+            read_samples=lambda n: {"samples": [0j] * min(n, 1)},
+        )
+        if with_stats:
+            namespace.last_tx_stats = None
+        return namespace
+
+    def rec(level, message, context=None):
+        return None
+
+    monkeypatch.setattr(
+        es,
+        "tap_tx_window_blocks",
+        lambda ctx: {"dwell_cb": lambda t: None, "close": lambda: None},
+    )
+    scenario = {
+        "style": "tone",
+        "fs": 1.0e6,
+        "freq_hz": 2.4e9,
+        "power_dbm": -10.0,
+        "duration_s": 0.005,
+    }
+    es._assemble_distance_tx_window(
+        {"backend": make_backend(with_stats=True), "log": rec}, dict(scenario)
+    )
+    assert seen[-1] == {"log": rec}  # b210：ctx log 原样到达 start_tx
+    es._assemble_distance_tx_window(
+        {"backend": make_backend(with_stats=False), "log": rec}, dict(scenario)
+    )
+    assert seen[-1] == {}  # sim：零关键字（缺省路径字节不变）
