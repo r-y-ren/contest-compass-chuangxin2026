@@ -2708,19 +2708,19 @@ print("SWEEP_RUN_OK n_samples=", n)
 - [x] _assemble_distance_tx_window · tested — 证据: fn_work/.venv/bin/python -m pytest fn_work/tests/run_demo/test_distance_record_window_e2e.py -q → 4 passed in 1.54s (11-02)
 - [x] _assemble_distance_tx_window · wired — 证据: grep -c _assemble_distance_tx_window fn_work/src/run_demo/execute_scenario.py → 6 (11-02)
 - [x] _assemble_distance_tx_window · 清单进位 — 证据: grep -c _assemble_distance_tx_window | B76 fn_docs/implementation/functions.md → 1 (11-02)
-- [ ] _assemble_distance_tx_window · commit — 预告: fn(_assemble_distance_tx_window): wired 含四文档
+- [x] _assemble_distance_tx_window · commit — 证据: git log --oneline -1 --grep=fn(_assemble_distance_tx_window) → 305a435 fn(_assemble_distance_tx_window): wired — 域三十一 B76⑥（ (11-02)
 ### _run_distance（改造：每可达档发射）
-- [ ] _run_distance · implemented — 预告: 每可达档 set 后 tick 前插 start_tx（tx_payload 来自装配），预期 R98 收尾次序不变
-- [ ] _run_distance · tested — 预告: 上游覆盖（distance 每档发射判据），预期定向绿
-- [ ] _run_distance · wired — 预告: 调用点 execute_scenario 既有，预期 grep 命中
-- [ ] _run_distance · 清单进位 — 预告: functions 行更新读回
-- [ ] _run_distance · commit — 预告: fn(_run_distance): wired 含四文档
+- [x] _run_distance · implemented — 证据: grep -c tx_payload..iq.. fn_work/src/run_demo/execute_scenario.py → 1 (11-02)
+- [x] _run_distance · tested — 证据: fn_work/.venv/bin/python -m pytest fn_work/tests/run_demo/test_execute_scenario.py -q → 33 passed in 0.22s (11-02)
+- [x] _run_distance · wired — 证据: grep -c _run_distance fn_work/src/run_demo/execute_scenario.py → 10 (11-02)
+- [x] _run_distance · 清单进位 — 证据: grep -c _run_distance | B76 fn_docs/implementation/functions.md → 1 (11-02)
+- [x] _run_distance · commit — 证据: git log --oneline -1 --grep=fn(_assemble_distance_tx_window) → 305a435 fn(_assemble_distance_tx_window): wired — 域三十一 B76⑥（ (11-02)
 ### execute_scenario（改造：distance 通道）
-- [ ] execute_scenario · implemented — 预告: distance 分派接线三元组（tx_payload 传 _run_distance），预期其余类型分派零改
-- [ ] execute_scenario · tested — 预告: 全量回归绿（含 tx_stats e2e/C1 管线用例/透传双形态零回归）
-- [ ] execute_scenario · wired — 预告: 调用点 run_demo._execute_stage 既有+e2e 实跑（每档发射判据），预期绿
-- [ ] execute_scenario · 清单进位 — 预告: functions 行更新读回
-- [ ] execute_scenario · commit — 预告: fn(execute_scenario): wired 含四文档
+- [x] execute_scenario · implemented — 证据: grep -c tap_kit, tx_backend, tx_payload fn_work/src/run_demo/execute_scenario.py → 2 (11-02)
+- [x] execute_scenario · tested — 证据: fn_work/.venv/bin/python -m pytest fn_work/tests/run_demo/ -q → 141 passed in 37.33s (11-02)
+- [x] execute_scenario · wired — 证据: grep -c execute_scenario fn_work/src/run_demo/run_demo.py → 7 (11-02)
+- [x] execute_scenario · 清单进位 — 证据: grep -c execute_scenario | B76 fn_docs/implementation/functions.md → 1 (11-02)
+- [x] execute_scenario · commit — 证据: git log --oneline -1 --grep=fn(_assemble_distance_tx_window) → 305a435 fn(_assemble_distance_tx_window): wired — 域三十一 B76⑥（ (11-02)
 
 ## B76 批间门
 - [ ] B76 · 评审三轴 — 预告: 规格/标准/档案同步（含 tracker 本批行核对）
