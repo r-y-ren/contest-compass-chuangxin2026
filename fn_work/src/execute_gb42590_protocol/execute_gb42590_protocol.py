@@ -722,8 +722,12 @@ def execute_gb42590_protocol(ctx: dict, scenario: dict | None = None) -> dict:
     start_tx = getattr(backend, "start_tx", None) if backend is not None else None
     tap_kit = None  # R88 交错缝装配结果：None=不接线（ladder 调用不传 dwell_cb）
     if callable(start_tx):
+        # R136（域三十）：log 观察回调透传——仅对有 last_tx_stats 的后端（b210
+        # 鸭子判据，R96 get_tx_gain 同构机制）；sim/replay 恒不传=零扰动。
+        log_cb = ctx.get("log") if hasattr(backend, "last_tx_stats") else None
+        tx_kwargs = {"log": log_cb} if log_cb is not None else {}
         try:
-            start_tx([iq])  # 干扰波形装载发射（功率由 ladder 衰减档调制）
+            start_tx([iq], **tx_kwargs)  # 干扰波形装载发射（功率由 ladder 衰减档调制）
         except BaseException as exc:  # noqa: BLE001 - 先停发射再透传（含信号族）
             stop_transmit_safely(
                 backend,
