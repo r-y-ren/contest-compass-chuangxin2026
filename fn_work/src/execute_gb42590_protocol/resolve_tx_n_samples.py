@@ -3,7 +3,8 @@
 职责规约见 fn_docs/responsibility.md 域三十一功能块：三档优先级
 **显式 n_samples > round(显式 duration_s×fs) > round(dwell_s×fs)**输出样本数
 （发射时长旋钮首次接线——dwell 满档缺省即"每档波形覆盖驻留期"）；
-输出 >2^26 → ValueError（防病态时长内存炸，与 make_spectrogram 帧上限同量级）；
+输出 >2^26 → ValueError（防病态时长内存炸，与 make_spectrogram 帧上限同量级；
+上限常量 MAX_TX_SAMPLES 公开导出——B76 起显式档护栏同源复用，勿复制魔数）；
 三源全无 → None（调用方回落配方缺省）。仅数值解析、不触碰场景 dict。
 """
 from __future__ import annotations
@@ -11,9 +12,15 @@ from __future__ import annotations
 import math
 from numbers import Integral, Real
 
-__all__ = ["resolve_tx_n_samples"]
+__all__ = ["MAX_TX_SAMPLES", "check_explicit_n_samples", "resolve_tx_n_samples"]
 
-_MAX_TX_SAMPLES = 2**26  # 与 make_spectrogram 帧上限同量级的防呆护栏
+#: 上限护栏（B76 起公开常量）：与 make_spectrogram 帧上限同量级的防呆上限
+#: 2^26——显式档（_build_style_params 对 params['n_samples'] 的注入/透传前
+#: 校验）与三档解析结果共用同一上限（勿复制粘贴阈值魔数，从此处引用）。
+MAX_TX_SAMPLES = 2**26
+
+# 模块内既有私有名（历史引用口径不变，外部新代码用 MAX_TX_SAMPLES）。
+_MAX_TX_SAMPLES = MAX_TX_SAMPLES
 
 
 def _positive_real(name: str, value: object) -> float:
@@ -60,6 +67,24 @@ def _check_cap(label: str, resolved: int) -> int:
     return resolved
 
 
+def check_explicit_n_samples(n_samples: object) -> int:
+    """显式 n_samples 判定（正 Integral + MAX_TX_SAMPLES 护栏），通过返回 int。
+
+    与 resolve_tx_n_samples 显式档同判（bool/非整型/非正拒、>2^26 拒——样本数
+    语义同 gen_tone 口径）；B76（F2）起 _build_style_params 对显式携带
+    n_samples 的场景参数在注入/透传前复用本函数统一过同一上限校验（显式档
+    不再绕过护栏——旧路径 2^26+1 直入合成内存炸）。仅数值判定、不触碰场景。
+    """
+    if isinstance(n_samples, bool) or not isinstance(n_samples, Integral):
+        raise ValueError(
+            f"n_samples 须为正整数（拒 bool/非整型），收到 {n_samples!r}"
+        )
+    resolved = int(n_samples)
+    if resolved < 1:
+        raise ValueError(f"n_samples 须为正整数（非正拒），收到 {n_samples!r}")
+    return _check_cap("n_samples", resolved)
+
+
 def resolve_tx_n_samples(
     n_samples: object, duration_s: object, dwell_s: object, fs: object
 ) -> int | None:
@@ -68,20 +93,14 @@ def resolve_tx_n_samples(
     输入: n_samples/duration_s/dwell_s（场景值或 None）、fs（>0）
     输出: int|None（round(时长×fs) 取整；三源全无 → None）
     错误: fs 非正/非数值；选定源非正/非数值（bool/NaN/±inf 拒）；显式
-    n_samples 非正整数（拒 bool/非整型/分数——样本数语义同 gen_tone 口径）；
-    时长×fs 乘积非有限或取整后 <1（0 样本波形病态）；解析结果 >2^26 →
-    ValueError。仅数值解析、不触碰场景 dict。
+      n_samples 非正整数（拒 bool/非整型/分数——样本数语义同 gen_tone 口径，
+      判定归 check_explicit_n_samples）；时长×fs 乘积非有限或取整后 <1
+      （0 样本波形病态）；解析结果 >2^26 → ValueError。仅数值解析、不触碰
+      场景 dict。
     """
     fs_hz = _positive_real("fs", fs)
     if n_samples is not None:
-        if isinstance(n_samples, bool) or not isinstance(n_samples, Integral):
-            raise ValueError(
-                f"n_samples 须为正整数（拒 bool/非整型），收到 {n_samples!r}"
-            )
-        resolved = int(n_samples)
-        if resolved < 1:
-            raise ValueError(f"n_samples 须为正整数（非正拒），收到 {n_samples!r}")
-        return _check_cap("n_samples", resolved)
+        return check_explicit_n_samples(n_samples)
     if duration_s is not None:
         seconds = _positive_real("duration_s", duration_s)
         return _check_cap(

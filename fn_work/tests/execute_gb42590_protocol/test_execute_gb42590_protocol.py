@@ -642,3 +642,44 @@ def test_build_style_params_junk_duration_rejected_pre_tx():
     """duration_s 非数值（字符串）→ 发射前 ProtocolError（域校验前置）。"""
     with pytest.raises(ProtocolError, match="duration_s"):
         _build_style_params({"style": "tone", "fs": 1e6, "duration_s": "0.5s"})
+
+
+# ---------------------------------------------------------------------------
+# ⑲ B76（F2）显式档护栏：显式 n_samples 与 resolve 同一 2^26 上限/正 Integral
+#     判定（check_explicit_n_samples 就近复用，MAX_TX_SAMPLES 常量同源）
+# ---------------------------------------------------------------------------
+def test_build_style_params_explicit_n_samples_over_cap_rejected_pre_tx():
+    """显式 n_samples=2^26+1（平铺）→ 发射前 ProtocolError（不再绕护栏直入
+    合成内存炸——旧路径显式档唯一不过上限校验的裂缝）。"""
+    with pytest.raises(ProtocolError, match="n_samples.*超上限"):
+        _build_style_params(
+            {"style": "tone", "fs": 1e6, "n_samples": 2**26 + 1}
+        )
+
+
+def test_build_style_params_nested_n_samples_over_cap_rejected_pre_tx():
+    """嵌套 params 的 n_samples=2^26+1（合并后在 params）→ 同一护栏拒
+    （显式档判定对平铺/嵌套合并后统一生效）。"""
+    with pytest.raises(ProtocolError, match="n_samples.*超上限"):
+        _build_style_params(
+            {"style": "tone", "fs": 1e6, "params": {"n_samples": 2**26 + 1}}
+        )
+
+
+def test_build_style_params_explicit_n_samples_exactly_cap_passes():
+    """恰 2^26=MAX_TX_SAMPLES 过（严格大于才拒——边界内不误伤；本函数只构参
+    不合成，无内存分配）。"""
+    from src.execute_gb42590_protocol.resolve_tx_n_samples import MAX_TX_SAMPLES
+
+    _, params = _build_style_params(
+        {"style": "tone", "fs": 1e6, "n_samples": MAX_TX_SAMPLES}
+    )
+    assert params["n_samples"] == MAX_TX_SAMPLES == 2**26
+
+
+def test_build_style_params_explicit_n_samples_bad_shape_rejected_pre_tx():
+    """显式 n_samples 非 Integral（4096.5）/bool（True）/非正（0）→ 发射前
+    ProtocolError（与 resolve 显式档同判口径——非整型/bool/非正拒）。"""
+    for bad in (4096.5, True, 0, -64):
+        with pytest.raises(ProtocolError, match="n_samples"):
+            _build_style_params({"style": "tone", "fs": 1e6, "n_samples": bad})

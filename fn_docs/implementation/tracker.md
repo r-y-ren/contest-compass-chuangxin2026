@@ -2722,6 +2722,9 @@ print("SWEEP_RUN_OK n_samples=", n)
 - [x] execute_scenario · 清单进位 — 证据: grep -c execute_scenario | B76 fn_docs/implementation/functions.md → 1 (11-02)
 - [x] execute_scenario · commit — 证据: git log --oneline -1 --grep=fn(_assemble_distance_tx_window) → 305a435 fn(_assemble_distance_tx_window): wired — 域三十一 B76⑥（ (11-02)
 
+- Ruling: dwell_s 双角色边界扩展（阶梯节奏键兼任 R138 波形时长满档缺省源——无显式 n_samples/duration_s 且 dwell_s≤0 的场景由"合法节奏值"变为发射前 ProtocolError；15 例 dwell_s:0.0 测试夹具数据面修正为 0.002（断言零改，demo_failure 先例）；responsibility 错误清单经批间修复注扩为 check_explicit_n_samples/resolve 单一判定源） — 原因: 满档缺省语义（用户裁决"缺省=驻留时长"）的必然边界——0 时长波形物理无意义；评审 I-2 判定"需补 Ruling" — 代价: dwell_s=0+无显式时长的存量自定义场景需显式给时长（内置 11 场景全 dwell>0 不受影响） — 落点: 本行+functions _build_style_params 行注记+测试夹具修正随批（2026-11-02）
+- Ruling: B76 批间对抗 F1 修复——normalize_scenario 删 duration_s 缺省注入 1.0（原"缺省回落 dwell_s"档生产路径死码：装载链恒显式 1.0，实测每档 1e6 样本≠5e5、dwell>1.0 场景覆盖缺口；单测绕 normalize 全绿=假绿结构）→键不在不写，缺省语义归还编排层 dwell 档；生产路径 E2E（yaml→load 三件套→run_scenario 断言 protocol_start n_samples=round(dwell×fs)，参数化 0.5/500000+2.0/2000000）堵假绿 — 原因: 对抗 F1 Critical 成立（手册"默认发满驻留期"承诺名不副实） — 代价: normalize 既有 duration_s 注入断言随新语义改写 1 例（注入行为删除）+下游缺键容忍已核（browse/sweep 配方/check/schema） — 落点: normalize_scenario.py+test_b76_dwell_duration_gates.py+本行（2026-11-02，F2 显式档护栏/F3 节奏用例同批）
+
 ## B76 批间门
 - [ ] B76 · 评审三轴 — 预告: 规格/标准/档案同步（含 tracker 本批行核对）
 - [ ] B76 · 对抗审查 — 预告: 对抗发现表（假设 | 证据 | 判定），Critical 清零

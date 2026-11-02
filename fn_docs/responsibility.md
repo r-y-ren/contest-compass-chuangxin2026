@@ -201,6 +201,13 @@
 - write_b210_tx_stream（改造承载） ← R135, R136（域三十：异常统计挂载+逐块发送记录）
   - B210Backend.start_tx（改造：异常兜底+log 回调透传）
 - execute_scenario / execute_gb42590_protocol（改造：start_tx 调用点传 ctx["log"]） ← R136
+- run_power_ladder（改造承载） ← R137（域三十一：rung_tx_cb 每档发射钩子）
+- execute_gb42590_protocol + execute_scenario（改造承载） ← R137, R138（每档重发接线+时长旋钮接线）
+  - _build_style_params（改造：注入解析后 n_samples）
+    - resolve_tx_n_samples（新增：时长优先级三档+2²⁶ 护栏）
+  - _assemble_distance_tx_window（改造：装配期单发移除，iq 供档循环）
+  - _run_distance（改造：每可达档先增益后发射）
+- gen_sweep（改造：n_samples 统一） ← R138
 
 ## 需求覆盖矩阵（P1 在 R 号后标注；非功能约束不进矩阵，fn-close 终检对照 requirements 非功能节）
 
@@ -342,6 +349,8 @@
 | R134 | （数据交付物：tracker 历史证据行全量回改单引号整串——无代码单元，同 R126 先例；验收经 R133 replay_ledger_evidence 既有面承载，环境依赖行豁免标注） |
 | R135 | attach_tx_stats（改造承载链：write_b210_tx_stream 异常统计挂载+B210Backend.start_tx 异常兜底；user-guide 判读两句=文档面随验收） |
 | R136 | write_b210_tx_stream（改造承载：逐块发送记录+汇总；B210Backend.start_tx log 透传+编排调用点 execute_scenario/execute_gb42590_protocol 传 ctx["log"]） |
+| R137 | run_power_ladder（改造承载：rung_tx_cb 每档发射钩子）+ execute_gb42590_protocol / _assemble_distance_tx_window / _run_distance / execute_scenario（改造接线：先增益后发射+装配期单发移除）；含 sim_delivery ⑤b/N3 判据族口径改写（测试面随批如实改写非放松） |
+| R138 | _build_style_params（改造承载：注入解析后 n_samples，叶 resolve_tx_n_samples=显式 n_samples>duration_s×fs>dwell_s×fs 三档+2²⁶ 上限护栏）+ gen_sweep（改造：n_samples 统一，duration_s 兼容保留）；含 14 内置场景 duration_s 行清理+手册两句（数据/文档面随验收） |
 
 ## 共享函数（shared/：多顶层共用；矩阵挂全部受益需求）
 
@@ -2538,3 +2547,57 @@
   - 调用方：execute_scenario（缺省分派）
   - tested 策略：上游覆盖: run_demo
   - 核验命令：上游覆盖: run_demo
+
+
+## 功能块 run_power_ladder（改造承载：每档发射钩子）+ execute_gb42590_protocol + execute_scenario（改造承载：每档重发与时长接线）← R137, R138（域三十一，2026-11-02 fn-divide）
+
+（域三十一：真机实锤（实施-B75真机实锤-20261102.txt）——tx_stats={4096,1,0,0} 零欠载，发送链完好、缺口=编排层整轮仅一段 4ms 波形、六档阶梯 3.7s DAC 无流；duration_s 旋钮断线（仅 sweep 消费、五类静默丢弃）。用户裁决方案 A=每档重发：gb 与 distance 两路径档循环内每可达档**先增益后发射**（与现有次序同构零新并发；B210 流重复突发=start→send→end 设计内已测语义）；每档波形经 R138 接线覆盖驻留时长；SimBackend 零代码改动（重复 start_tx 隐式重开在案）——环回块布局随新语义（每档一块），sim_delivery ⑤b（首块 vs 其余 +20dB）/N3 两条断言随新语义如实改写（强度不降前提更新：形态=各档环回块 vs 窗内底噪）。非功能：每档 power_step 间隔仍 ≤1.2×dwell_s（R98 沿用）；每档主线程 start_tx 与 b210 采集线程并发=TX/RX 独立流、join/急停次序不变。R135/R136 观察面（tx_stats/逐块/汇总/异常兜底）全部沿用零改——blocks=档数即新判读。数据/文档面随验收：14 内置场景 duration_s 行清理（历史误用，缺省=dwell_s 满档接管）+手册 duration_s 语义两句（首次承诺）。真机轮降级判据五件见 requirements R137 验收节。）
+
+- **run_power_ladder** [L0|改造]
+  - 职责（改造后目标态）：既有阶梯语义全部不变（逐档 set_channel_attenuation→power_step 事件→dwell_cb/dwell→failure_cb 早停）。唯一新增：可选 `rung_tx_cb` 回调（缺省 None=既有调用方行为零变），每档在 set_channel_attenuation 之后、power_step 事件之前调用一次（发射=档内动作先于事件盖戳，事件时序即"该档发射中"）；回调异常原样透传（停发射兜底归编排层既有 finally/stop_transmit_safely 链）。
+  - 签名意图：输入: 既有参数+可选 rung_tx_cb（Callable[[], dict]|None） / 输出: 既有阶梯结果（事件/返回结构不变） / 错误: 沿既有；rung_tx_cb 异常透传。
+  - 调用方：execute_gb42590_protocol（distance 不走 ladder，由 _run_distance 同构实现）
+  - tested 策略：自有单测
+  - 核验命令：测试: tests/run_power_ladder（继承 R137 验收：rung_tx_cb 每档调用且次序=set 后事件前/缺省 None 既有 77 用例零回归/节奏 ≤1.2×dwell）
+- **execute_gb42590_protocol** [L0|改造]
+  - 职责（改造后目标态）：**移除开场单次 start_tx**（现 :726-730 段）——iq 仍合成一次（波形与档无关，功率由每档增益承担）；构造 `rung_tx_cb = lambda: start_tx([iq], **tx_kwargs)`（鸭子判据透传 ctx["log"] 沿用域三十口径）传入 run_power_ladder；tap 装配保持（首档发射发生在装配后=窗覆盖每档）；tap_kit close/停发射收尾次序（R98）不变。
+  - 签名意图：沿既有 / 错误: 沿既有（每档发射异常经 rung_tx_cb 透传→编排层停发射链）。
+  - 调用方：execute_scenario（缺省分派）
+  - tested 策略：上游覆盖: run_demo（sim 轮每档环回块新判据族）
+  - 核验命令：上游覆盖: run_demo（继承 R137 验收①：每档环回块在窗+改写后 ⑤b/N3 绿+全量回归）
+- **_assemble_distance_tx_window** [L1|改造]
+  - 职责（改造后目标态）：**移除装配期 start_tx（现 :297）**——iq 合成后经返回值供档循环（返回值由 (tap_kit, backend) 扩为三元组含 iq/发射 kwargs——结构性签名变化经本块申报）；tap 装配与装配期保底 tick（I-1）保留；白名单/replay 拒语义不变（白名单外仍不合成不发射，返回 iq=None 供调用方跳过）。
+  - 签名意图：输入: ctx+scenario / 输出: (tap_kit, backend, tx_payload|None)——tx_payload 含 iq 与鸭子判据发射 kwargs / 错误: 合成域错误沿既有（ProtocolError/StyleError 发射前透传）。
+  - 调用方：execute_scenario
+  - tested 策略：上游覆盖: execute_scenario（distance E2E 改写承载）
+  - 核验命令：上游覆盖: run_demo（继承 R137：distance 轮每档发射+既有 distance 判据族）
+- **_run_distance** [L1|改造]
+  - 职责（改造后目标态）：每可达档在 set_channel_attenuation 之后、dwell_cb tick 之前插 `start_tx([iq], **tx_kwargs)`（tx_payload 来自装配返回值；无 payload=白名单外零发射沿旧）；档循环 try/finally 停发射/close 次序（R98）不变。
+  - 签名意图：沿既有（内部插发射） / 错误: 每档发射异常→既有透传链（先停发射再透传）。
+  - 调用方：execute_scenario
+  - tested 策略：上游覆盖: execute_scenario
+  - 核验命令：上游覆盖: run_demo（继承 R137：distance 每档发射判据）
+- **execute_scenario** [L0|改造]
+  - 职责（改造后目标态）：distance 分派接线装配三元组（tx_payload 传入 _run_distance）；gb 分派零改（改造在 execute_gb42590_protocol 内）；其余类型分派零改。
+  - 签名意图：沿既有 / 错误: 沿既有。
+  - 调用方：run_demo
+  - tested 策略：上游覆盖: run_demo
+  - 核验命令：上游覆盖: run_demo
+- **_build_style_params** [L1|改造]
+  - 职责（改造后目标态）：既有构参不变（别名归一/白名单直传/GB 三口径/params 嵌套合并）；新增：合成参数未显式携带 n_samples 时调 resolve_tx_n_samples 解析（显式 n_samples>显式 duration_s×fs>dwell_s×fs）并把结果注入 params["n_samples"]（覆盖配方缺省——synthesize_style 合并机制 {**defaults, **params} 显式优先）；显式 duration_s 场景同步换算注入（n_samples=round(duration_s×fs)）。
+  - 签名意图：输入: scenario / 输出: (canonical, params 含解析后 n_samples) / 错误: 解析越上限 ValueError（发射前，经 ProtocolError 域或直抛按实现就近）。
+  - 调用方：execute_gb42590_protocol, execute_scenario（distance 装配经 import 共用）
+  - tested 策略：自有单测
+  - 核验命令：测试: tests/execute_gb42590_protocol（继承 R138 验收：优先级三档+六类定长+上限拒绝）
+- **resolve_tx_n_samples** [L2|新增]
+  - 职责：发射时长旋钮解析（单一转变）：输入场景时长三源（n_samples/duration_s/dwell_s）+fs，按优先级**显式 n_samples > round(显式 duration_s×fs) > round(dwell_s×fs)**输出样本数；输出 >2²⁶ → ValueError（防病态时长内存炸，与 make_spectrogram 帧上限同量级）；三源全无 → None（调用方回落配方缺省）。
+  - 签名意图：输入: n_samples|None, duration_s|None, dwell_s|None, fs>0 / 输出: int|None / 错误: fs 非正/解析结果>2²⁶ → ValueError。
+  - 调用方: _build_style_params
+  - tested 策略：自有单测
+  - 核验命令：测试: tests/execute_gb42590_protocol（三档逐档+全无回落+上限拒）
+- **gen_sweep** [L0|改造]
+  - 职责（改造后目标态）：新增 n_samples 形参（显式样本数直接定长——六类生成器统一口径）；duration_s 形参兼容保留（仅当 n_samples 未给时 n_per=round(duration_s×fs)，既有调用方零断）；两者都给 n_samples 优先。
+  - 签名意图：输入: 既有+可选 n_samples / 输出: 既有 (samples, meta) / 错误: 沿既有域校验。
+  - 调用方：synthesize_style（配方分派）
+  - tested 策略：自有单测
+  - 核验命令：测试: tests/synthesize_style 或 tests/switch_style（继承 R138：n_samples 定长/duration_s 兼容/双给优先级）

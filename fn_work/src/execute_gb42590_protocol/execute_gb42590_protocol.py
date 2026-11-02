@@ -67,7 +67,7 @@ from numbers import Real
 
 from .check_failure import check_failure
 from .record_failure_level import record_failure_level
-from .resolve_tx_n_samples import resolve_tx_n_samples
+from .resolve_tx_n_samples import check_explicit_n_samples, resolve_tx_n_samples
 from src.drive_esp32_link.drive_esp32_link import drive_esp32_link
 from src.drive_nrf24_link.drive_nrf24_link import drive_nrf24_link
 from src.lookup_jsr.lookup_jsr import lookup_jsr
@@ -198,7 +198,9 @@ def _build_style_params(scenario: dict) -> tuple[str, dict]:
     params['n_samples']（覆盖配方缺省——synthesize_style 合并 {**defaults,
     **params} 显式优先）；None 不注入（回落配方缺省）。解析 ValueError 就近
     按本函数既有域口径包装 ProtocolError（发射前——与带宽/形状错同域，
-    StyleError 包装同口径）。
+    StyleError 包装同口径）。B76（F2）：显式携带 n_samples（平铺/嵌套合并
+    后在 params）时经 check_explicit_n_samples 统一过 MAX_TX_SAMPLES 同一
+    护栏与正 Integral 判定（显式档不再绕过——越限发射前拒）。
     """
     raw_style = scenario.get("style")
     if raw_style is None:
@@ -257,7 +259,18 @@ def _build_style_params(scenario: dict) -> tuple[str, dict]:
     # （显式 n_samples > round(duration_s×fs) > round(dwell_s×fs)；三源全无→
     # None 不注入，回落配方缺省）。resolve ValueError 包装 ProtocolError
     # （发射前，本函数既有形状错同口径——与 StyleError/带宽校验同一域）。
-    if "n_samples" not in params:
+    if "n_samples" in params:
+        # B76（F2）：显式档护栏——显式携带的 n_samples（平铺/嵌套合并后）在
+        # 注入/透传前统一过 resolve 同一判定（正 Integral + MAX_TX_SAMPLES
+        # 上限，check_explicit_n_samples 就近复用——不复制阈值魔数）；越限
+        # 发射前拒（ProtocolError 同包装口径），不再直入合成内存炸。
+        try:
+            params["n_samples"] = check_explicit_n_samples(params["n_samples"])
+        except ValueError as exc:
+            raise ProtocolError(
+                f"发射时长旋钮解析失败（显式 n_samples 护栏，发射前）: {exc}"
+            ) from exc
+    else:
         try:
             resolved_n = resolve_tx_n_samples(
                 None, params.get("duration_s"), scenario.get("dwell_s"), fs

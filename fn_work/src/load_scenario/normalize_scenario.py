@@ -13,8 +13,9 @@ __all__ = ["BACKEND_WHITELIST", "normalize_scenario"]
 BACKEND_WHITELIST = frozenset({"auto", "b210", "sim", "replay"})
 
 # 缺省值常量（上游 validate_scenario_schema 已把过关，此处只补缺不判域）。
+# 注：无 DEFAULT_DURATION_S——域三十一 R138 起 duration_s 不再缺省注入（缺省
+# 语义归编排层 dwell_s 满档，见 normalize_scenario docstring）。
 DEFAULT_POWER_DBM = -10.0
-DEFAULT_DURATION_S = 1.0
 DEFAULT_DUTY_CYCLE = 0.5  # pulse 占空比缺省；统一填充保证场景形状唯一
 DEFAULT_REPEATS = 1
 DEFAULT_BACKEND = "auto"
@@ -112,7 +113,10 @@ def normalize_scenario(valid: dict) -> dict:
       - atten_db: 若存在则数值化 float（'30'→30.0，R109——I4 同款；缺失
         不填，缺省 0=无基线语义由 run_demo 编排层取键缺省实现）；
       - power_dbm: 缺省 -10.0；
-      - duration_s: 缺省 1.0；
+      - duration_s: 若存在则数值化 float；**域三十一 R138：duration_s 不再
+        缺省注入**——发射时长缺省=编排层 dwell_s 满档（resolve_tx_n_samples
+        三档：显式 n_samples > duration_s×fs > dwell_s×fs；键不在则不写，
+        装载链缺省回落 dwell 档，不再恒显式 1.0 顶住第二档使 dwell 档不可达）；
       - duty_cycle: 缺省 0.5（pulse 占空比，统一填充保形状唯一）；
       - repeats: 缺省 1（整型化宽容：整值 float/整数 str 亦收）；
       - backend: 缺省 'auto'；显式值 strip().lower() 归一（'SIM'→'sim'）
@@ -178,11 +182,12 @@ def normalize_scenario(valid: dict) -> dict:
         if "power_dbm" in out
         else DEFAULT_POWER_DBM
     )
-    out["duration_s"] = (
-        _to_float("duration_s", out["duration_s"])
-        if "duration_s" in out
-        else DEFAULT_DURATION_S
-    )
+    # duration_s：域三十一 R138 新语义——不再缺省注入（缺省=编排层 dwell_s
+    # 满档，resolve_tx_n_samples 三档）；键不在则不写（freq/bandwidth 同款
+    # 「存在即数值化、缺失不虚构」口径），下游容忍缺键（browse lenient 显
+    # "—"、sweep 配方缺省 1e-3 兜底、check_style_params 键在校验、schema 可选）。
+    if "duration_s" in out:
+        out["duration_s"] = _to_float("duration_s", out["duration_s"])
     out["duty_cycle"] = (
         _to_float("duty_cycle", out["duty_cycle"])
         if "duty_cycle" in out

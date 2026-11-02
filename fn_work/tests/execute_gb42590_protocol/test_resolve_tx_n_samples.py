@@ -130,3 +130,30 @@ def test_huge_but_finite_inputs_product_overflow_rejected():
     """时长×fs 乘积溢出 float（inf）→ 病态拒（防 round(inf) 崩溃）。"""
     with pytest.raises(ValueError, match="非有限"):
         resolve_tx_n_samples(None, 1e300, None, 1e300)
+
+
+# ---------------------------------------------------------------------------
+# ⑥ B76（F2）常量导出与显式档判定复用：MAX_TX_SAMPLES 公开（显式档护栏
+#     同源引用，勿复制魔数）；check_explicit_n_samples 与 resolve 显式档同判
+# ---------------------------------------------------------------------------
+def test_max_tx_samples_exported_constant():
+    """MAX_TX_SAMPLES 公开导出=2^26（与模块内私有名同源同值）。"""
+    import src.execute_gb42590_protocol.resolve_tx_n_samples as mod
+
+    assert mod.MAX_TX_SAMPLES == 2**26 == mod._MAX_TX_SAMPLES
+
+
+def test_check_explicit_n_samples_same_verdict_as_resolve_branch():
+    """check_explicit_n_samples 与 resolve 显式档逐值同判（通过值原样返回
+    int；越限/非整型/bool/非正同文案拒）——B76 显式档护栏就近复用的契约。"""
+    from src.execute_gb42590_protocol.resolve_tx_n_samples import (
+        check_explicit_n_samples,
+    )
+
+    assert check_explicit_n_samples(4096) == 4096
+    assert check_explicit_n_samples(2**26) == 2**26  # 边界内过
+    for bad in (2**26 + 1, 4096.5, True, 0, -5, "4096"):
+        with pytest.raises(ValueError, match="n_samples"):
+            check_explicit_n_samples(bad)
+        with pytest.raises(ValueError, match="n_samples"):
+            resolve_tx_n_samples(bad, None, None, 1e6)  # 两路口径一致

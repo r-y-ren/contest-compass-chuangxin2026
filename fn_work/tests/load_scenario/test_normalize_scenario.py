@@ -18,7 +18,9 @@ def test_all_defaults_filled():
     assert isinstance(out["fs"], float)
     assert out["fs"] == 1e6
     assert out["power_dbm"] == -10.0
-    assert out["duration_s"] == 1.0
+    # 域三十一 R138 新语义改写：duration_s 不再缺省注入 1.0——键不在则不写
+    # （缺省语义归编排层 dwell_s 满档，resolve_tx_n_samples 三档 dwell 档可达）。
+    assert "duration_s" not in out
     assert out["duty_cycle"] == 0.5
     assert out["repeats"] == 1
     assert isinstance(out["repeats"], int)
@@ -27,6 +29,20 @@ def test_all_defaults_filled():
     # freq_hz/bandwidth_hz 无缺省语义：缺省不虚构填充。
     assert "freq_hz" not in out
     assert "bandwidth_hz" not in out
+
+
+def test_duration_s_in_then_coerced_absent_then_omitted():
+    """域三十一 R138 新语义改写（原"缺省注入 1.0"断言随注入行为删除作废）：
+    duration_s 在则数值化宽容（'2.5'→2.5），不在则不写键——发射时长缺省=
+    编排层 dwell_s 满档（resolve_tx_n_samples 三档第二档不再被恒注入的
+    1.0 顶住，dwell 档生产路径可达）。"""
+    out = normalize_scenario({"style": "tone", "fs": 1e6, "duration_s": "2.5"})
+    assert out["duration_s"] == 2.5
+    assert isinstance(out["duration_s"], float)
+    out2 = normalize_scenario({"style": "tone", "fs": 1e6})
+    assert "duration_s" not in out2
+    with pytest.raises(ScenarioError, match="duration_s"):
+        normalize_scenario({"style": "tone", "fs": 1e6, "duration_s": "abc"})
 
 
 def test_style_uppercase_normalized_to_lowercase():
