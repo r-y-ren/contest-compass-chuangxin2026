@@ -31,7 +31,7 @@
 | configure_b210_channels | B5 | wired 10-11 | 23 passed；域校验+回读容差+NaN 拒 | c782435 |
 | write_b210_tx_stream | B5 | wired 10-11 | 11 passed；欠载熔断+元素规整 | f36dddc |
 | write_b210_tx_stream | B75 | wired 11-02（改造承载 R135/R136：异常统计挂载 partial_tx_stats+逐块 WARN 记录+收尾汇总+四用同源计数；log 缺省 None 零扰动） | pytest tests/open_b210_backend/test_write_b210_tx_stream.py → 26 passed（21 既有零回归+R135 挂载三族：欠载超限/send 失败带 cause/start 失败全 0；R136 记录两族：逐块三元组+汇总==返回值同源+回调异常吞掉）；调用点 B210Backend.start_tx 既有不变 | 1f5fcdd |
-| B210Backend.start_tx | B75 | wired 11-02（改造承载 R135/R136：log 回调透传流写层（缺省 None 行为不变）+异常兜底——流写抛错携 partial_tx_stats 时先落 last_tx_stats 再原样重抛，不带属性保持 None 如实） | pytest tests/open_b210_backend/ → 126 passed（既有零回归+R135 兜底：恒欠载 4 块熔断→last_tx_stats=partial{0,4,4,0} 且 BackendError 原样；R136 透传：log 到达流写层逐块+汇总 WARN 级、汇总==返回值）；调用点 execute_scenario/_assemble_distance_tx_window+execute_gb42590_protocol+run_leakage_calibration（不传 log 行为不变） | — |
+| B210Backend.start_tx | B75 | wired 11-02（改造承载 R135/R136：log 回调透传流写层（缺省 None 行为不变）+异常兜底——流写抛错携 partial_tx_stats 时先落 last_tx_stats 再原样重抛，不带属性保持 None 如实） | pytest tests/open_b210_backend/ → 126 passed（既有零回归+R135 兜底：恒欠载 4 块熔断→last_tx_stats=partial{0,4,4,0} 且 BackendError 原样；R136 透传：log 到达流写层逐块+汇总 WARN 级、汇总==返回值）；调用点 execute_scenario/_assemble_distance_tx_window+execute_gb42590_protocol+run_leakage_calibration（不传 log 行为不变） | 3cd7315
 | read_b210_rx_stream | B5 | wired 10-11 | 12 passed；溢出熔断+惰性 | 5ec4459 |
 | open_b210_backend | B5 | wired 10-11 | 26 passed 含真机 open/close；注入传输适配 | 14aef7a |
 | exchange_scpi | B5 | wired 10-11 | 20 passed；四类解析+Timeout 重试 | 14ceea2 |
