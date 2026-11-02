@@ -163,3 +163,62 @@ def test_dtype_complex64_and_length_rounding():
     assert iq.dtype == np.complex64
     assert iq.ndim == 1
     assert iq.shape == (20,)  # round(0.0104*1000)=10，×2
+
+
+# ---------------------------------------------------------------------------
+# R138（域三十一）：n_samples 定长旋钮——六类生成器统一口径
+# ---------------------------------------------------------------------------
+def test_n_samples_fixes_length_exactly():
+    """显式 n_samples=64 定长（duration_s=0.5×fs=1000 旧口径应为 500——不再用）。"""
+    iq = gen_sweep(100.0, 200.0, 0.5, n_samples=64, fs=1000.0)
+    assert iq.dtype == np.complex64
+    assert iq.shape == (64,)
+
+
+def test_n_samples_with_repeats_multiplies():
+    """n_samples 定长 × repeats：64×3=192；每段首样本相位仍重置 0。"""
+    amplitude = 0.9
+    iq = gen_sweep(
+        50.0, 150.0, 0.4, repeats=3, n_samples=64, fs=500.0, amplitude=amplitude
+    )
+    assert iq.shape == (192,)
+    np.testing.assert_allclose(iq[::64].real, amplitude, rtol=1e-5, atol=1e-6)
+    np.testing.assert_allclose(iq[::64].imag, 0.0, atol=1e-6)
+
+
+def test_duration_s_only_legacy_behavior_unchanged():
+    """仅 duration_s（n_samples 未给）：旧口径 round(duration_s*fs)*repeats 不变。"""
+    iq = gen_sweep(100.0, 200.0, 0.0104, repeats=2, fs=1000.0)
+    assert iq.shape == (20,)  # round(0.0104*1000)=10，×2
+
+
+def test_both_given_n_samples_wins_for_length():
+    """双给：长度取 n_samples（64），非 round(0.5*1000)=500。"""
+    iq = gen_sweep(100.0, 200.0, 0.5, n_samples=64, fs=1000.0)
+    assert iq.shape == (64,)
+
+
+def test_n_samples_equal_to_duration_rounding_identical_output():
+    """n_samples=round(duration_s×fs) 时与仅 duration_s 输出逐点一致（接线等价性）。"""
+    a = gen_sweep(100.0, 300.0, 0.01, n_samples=10, fs=1000.0)
+    b = gen_sweep(100.0, 300.0, 0.01, fs=1000.0)
+    np.testing.assert_array_equal(a, b)
+
+
+def test_n_samples_accepts_numpy_integral():
+    """n_samples 接受任意 Integral（np.int64 过——与 repeats 同口径）。"""
+    iq = gen_sweep(100.0, 200.0, 0.1, n_samples=np.int64(64), fs=1000.0)
+    assert iq.shape == (64,)
+
+
+@pytest.mark.parametrize("n_samples", [0, -3, True, 2.5])
+def test_invalid_n_samples_rejected(n_samples):
+    """n_samples 非正/bool/非整型拒，报错含参数名。"""
+    with pytest.raises(ValueError, match="n_samples"):
+        gen_sweep(100.0, 200.0, 0.1, n_samples=n_samples, fs=1000.0)
+
+
+def test_n_samples_given_duration_still_validated():
+    """n_samples 定长时 duration_s 仍参与扫频率 k——非正 duration 仍拒（域校验不豁免）。"""
+    with pytest.raises(ValueError, match="duration_s"):
+        gen_sweep(100.0, 200.0, 0.0, n_samples=64, fs=1000.0)

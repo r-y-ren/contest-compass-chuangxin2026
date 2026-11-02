@@ -2678,12 +2678,12 @@ print("SWEEP_RUN_OK n_samples=", n)
 - [x] resolve_tx_n_samples · tested — 证据: fn_work/.venv/bin/python -m pytest fn_work/tests/execute_gb42590_protocol/test_resolve_tx_n_samples.py -q → 36 passed in 0.02s (11-02)
 - [x] resolve_tx_n_samples · wired — 证据: grep -c resolve_tx_n_samples( fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py → 1 (11-02)
 - [x] resolve_tx_n_samples · 清单进位 — 证据: grep -c resolve_tx_n_samples | B76 | wired fn_docs/implementation/functions.md → 1 (11-02)
-- [ ] resolve_tx_n_samples · commit — 预告: fn(resolve_tx_n_samples): wired 含四文档
+- [x] resolve_tx_n_samples · commit — 证据: git log --oneline -1 --grep=fn(resolve_tx_n_samples) → 508043f fn(resolve_tx_n_samples): wired — 域三十一 B76①（R138）：时长 (11-02)
 ### gen_sweep（改造：n_samples 统一）
-- [ ] gen_sweep · implemented — 预告: 加 n_samples 形参（优先于 duration_s；兼容保留），预期既有用例零回归
-- [ ] gen_sweep · tested — 预告: n_samples 定长/兼容/双给优先级用例，预期定向绿
-- [ ] gen_sweep · wired — 预告: 调用点 synthesize_style 配方分派既有，预期 grep 命中
-- [ ] gen_sweep · 清单进位 — 预告: functions 行更新读回
+- [x] gen_sweep · implemented — 证据: grep -c n_samples fn_work/src/synthesize_style/gen_sweep.py → 13 (11-02)
+- [x] gen_sweep · tested — 证据: fn_work/.venv/bin/python -m pytest fn_work/tests/synthesize_style/test_gen_sweep.py -q → 40 passed in 0.09s (11-02)
+- [x] gen_sweep · wired — 证据: grep -c gen_sweep fn_work/src/switch_style/lookup_style_recipe.py → 2 (11-02)
+- [x] gen_sweep · 清单进位 — 证据: grep -c gen_sweep | B76 fn_docs/implementation/functions.md → 1 (11-02)
 - [ ] gen_sweep · commit — 预告: fn(gen_sweep): wired 含四文档
 ### _build_style_params（改造：注入解析）
 - [ ] _build_style_params · implemented — 预告: 合成参数无显式 n_samples 时调 resolve 注入（含 duration_s 换算注入），预期既有构参用例零回归
