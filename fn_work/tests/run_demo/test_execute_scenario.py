@@ -811,9 +811,14 @@ def test_r109_distance_baseline_overlay_pushes_step_unreachable(tmp_path):
 
 
 def test_r136_distance_assemble_log_passthrough_duck_typed(monkeypatch):
-    """R136（B75）：distance 装配把 ctx["log"] 透传给有 last_tx_stats 的后端
-    （b210 鸭子判据，R96 get_tx_gain 同构）；sim 形态不出现 log 关键字——
-    SimBackend.start_tx 无该参数，log=None 关键字同样 TypeError。"""
+    """R136（B75）→ 域三十一 R137 新语义改写（签名变三元组，调用处适配）：
+    装配期零发射（start_tx 不再于 _assemble 触达），鸭子判据发射 kwargs 经
+    tx_payload 携带——有 last_tx_stats 的后端（b210 鸭子判据，R96 get_tx_gain
+    同构）payload['tx_kwargs']={'log': ctx['log']}；sim 形态 payload
+    ['tx_kwargs']=={}（零关键字——SimBackend.start_tx 无该参数，log=None 关键字
+    同样 TypeError；kwargs 形态断言不变，消费时点移档循环）。附档循环发射点
+    源契约（gb 同构先例）：变异删除展开式即红。"""
+    import inspect
     from types import SimpleNamespace
 
     from src.run_demo import execute_scenario as es
@@ -849,14 +854,20 @@ def test_r136_distance_assemble_log_passthrough_duck_typed(monkeypatch):
         "power_dbm": -10.0,
         "duration_s": 0.005,
     }
-    es._assemble_distance_tx_window(
+    tap_kit, backend, payload = es._assemble_distance_tx_window(
         {"backend": make_backend(with_stats=True), "log": rec}, dict(scenario)
     )
-    assert seen[-1] == {"log": rec}  # b210：ctx log 原样到达 start_tx
-    es._assemble_distance_tx_window(
+    assert tap_kit is not None  # 装配成功（三元组第一元沿旧）
+    assert payload is not None and payload["tx_kwargs"] == {"log": rec}  # b210：ctx log 入发射 kwargs
+    assert len(payload["iq"]) == 5000  # R138 注入 round(duration_s×fs)——iq 随 payload 携带
+    assert seen == []  # R137 装配期零发射（start_tx 未触达——发射移档循环）
+    tap_kit, backend, payload = es._assemble_distance_tx_window(
         {"backend": make_backend(with_stats=False), "log": rec}, dict(scenario)
     )
-    assert seen[-1] == {}  # sim：零关键字（缺省路径字节不变）
+    assert payload is not None and payload["tx_kwargs"] == {}  # sim：零关键字（缺省路径字节不变）
+    # 档循环发射点源契约：kwargs 形态逐档原样展开（变异删除该行 → 本断言红）
+    source = inspect.getsource(es._run_distance)
+    assert 'start_tx([tx_payload["iq"]], **tx_payload["tx_kwargs"])' in source
 
 
 def test_r136_gb_call_site_log_passthrough_source_contract():

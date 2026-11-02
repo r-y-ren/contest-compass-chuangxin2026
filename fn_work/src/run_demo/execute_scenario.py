@@ -11,7 +11,11 @@ deps 注入本函数）。产出统一运行结果对象 {'status','result','str
   set_channel_attenuation 下发衰减 + KPI 采集窗口（每档拉 judge_min_samples 个
   样本经 normalize_kpi 归一；R109：ctx['fixed_atten_db'] 在场时请求值=档位值+
   基线）→ 结果 {'status','distance_plan','kpi_rows','insufficient_count'}；
-  样本供给两型（R108①）：sim 无显式事件源→每档重开按需合成档事件（JSR 按
+  R137（域三十一）每档重发：分派层先经 _assemble_distance_tx_window 装配
+  （合成一次+tap 接线，装配期零发射——白名单 sim/b210，三元组含 iq/发射
+  kwargs 返回），_run_distance 每可达档衰减下发之后、tick 拉块之前
+  start_tx 重发一次（先衰减后发射，gb 路 rung_tx_cb 同构；白名单外 payload=
+  None 零发射沿旧）；样本供给两型（R108①）：sim 无显式事件源→每档重开按需合成档事件（JSR 按
   该档 loss_db 链路预算推导——PER 随距离演变，R108③）；显式 sim_events/真链路
   →共享迭代器单开（不强行重开，耗尽即 insufficient 事件，R108④）。不足/跳档
   三态（R108②）：计划级不可达（含负损耗）按 map 口径容忍跳过不抛
@@ -121,7 +125,9 @@ class ScenarioError(ValueError):
     """场景分派域错误（ValueError 子类）：scenario_type 未知 / 场景与上下文形状错（发射前）。"""
 
 
-#: 在册场景类型（dispatch 白名单，strip().lower() 归一后精确匹配）。
+#: 在册场景类型（dispatch 白名单，strip().lower() 归一后精确匹配；distance 在册
+#: 但分派在 execute_scenario 特设——域三十一 R137 装配三元组接线，不入
+#: _DISPATCHERS 表）。
 #: scenario_type 缺失时的缺省类型——用户只写「样式+频段+声明」五项即按国标测法执行。
 _DEFAULT_SCENARIO_TYPE = "gb42590"
 _SCENARIO_TYPES = ("gb42590", "distance", "custom", "emc")
@@ -245,37 +251,45 @@ _AUTO_TOKEN_PREFIX = "_auto:"
 
 
 def _assemble_distance_tx_window(ctx: dict, scenario: dict):
-    """distance 发射窗装配（R127——R88 交窗口径延伸）：起发射+tap 接线。
+    """distance 发射窗装配（R127——R88 交窗口径延伸；R137 域三十一每档重发改造）：
+    合成一次+tap 接线，**装配期不起发射**。
 
     distance 此前从不起发射（B55 留档「后置录制全零」根因：sim 静默、录制窗
-    只有底噪）。本函数对 sim/b210（_TX_WINDOW_KINDS，与 tap 装配白名单同集——
-    replay start_tx 即拒故不触碰）执行 gb 协议同款序列：_build_style_params
-    构参（场景须携 style/fs——装载 schema 必填；直接 API 调用经其域校验，
-    ProtocolError 发射前透传）→ synthesize_style 合成 IQ → backend.start_tx
-    （抛→先停发射再透传，B44 同口径）→ tap_tx_window_blocks 装配（块缓冲挂
+    只有底噪）。R127 起经本函数接入 gb 协议同款「合成→tap 接线」序列；R137
+    （域三十一）起装配期单次 start_tx 移除——iq 仍只合成一次（波形与档无关，
+    功率由每档衰减档承担），经返回值三元组供 _run_distance 档循环**每可达档
+    重发**（set_channel_attenuation 之后、dwell_cb tick 之前——发射=档内动作
+    先于 tick 拉块，交窗块与档对齐；gb 路 rung_tx_cb 先增益后发射同构）。
+    本函数对 sim/b210（_TX_WINDOW_KINDS，与 tap 装配白名单同集——replay
+    start_tx 即拒故不触碰）执行：_build_style_params 构参（场景须携 style/fs
+    ——装载 schema 必填；直接 API 调用经其域校验，ProtocolError 发射前透传）
+    → synthesize_style 合成 IQ → tap_tx_window_blocks 装配（块缓冲挂
     ctx['tx_window_blocks']——record_run_streams 前置消费，录音窗覆盖发射窗；
-    抛→先停发射再透传）。read_samples 契约与 start_tx 同验在前（tap 内部同款
-    判据），保证装配成功即 tap_kit 非 None——调用方 finally 的「先停发射后
-    close」不落空。
+    抛→先停发射再透传——每档重发下装配期尚无发射，停发射为防御性幂等调用，
+    不留发射登记态残留，B44 同口径）。read_samples 契约与 start_tx 同验在前
+    （tap 内部同款判据），保证装配成功即 tap_kit 非 None——调用方 finally 的
+    「先停发射后 close」不落空。
 
-    返回 (tap_kit, backend)：tap_kit 非 None 时调用方每可达档调
-    tap_kit['dwell_cb'](0.0)（保底一 tick：停检+sim 同步拉块；b210 采集线程
-    已在装配期启动，tick 仅停检），收尾必须先 stop_transmit_safely 再
-    tap_kit['close']()（R98 顺序：b210 close join 采集线程在停发射之后）。
-    白名单外/无 backend/无能力方法 → (None, backend)（不发射不接线，纯计算
-    直调与既有测试面语义零改动）。
+    返回 (tap_kit, backend, tx_payload)：tx_payload={'iq': iq, 'tx_kwargs':
+    鸭子判据发射 kwargs}（R136 log 透传形态随 payload 携带，档循环逐档原样
+    展开）——tap_kit 非 None 时调用方每可达档调 tap_kit['dwell_cb'](0.0)
+    （保底一 tick：停检+sim 同步拉块；b210 采集线程已在装配期启动，tick 仅
+    停检），收尾必须先 stop_transmit_safely 再 tap_kit['close']()（R98 顺序：
+    b210 close join 采集线程在停发射之后）。白名单外/无 backend/无能力方法 →
+    (None, backend, None)（不合成不发射不接线，纯计算直调与既有测试面语义
+    零改动——装配期保底 tick 亦不发生）。
     """
     backend = ctx.get("backend")
     start_tx = getattr(backend, "start_tx", None) if backend is not None else None
     caps_getter = getattr(backend, "capabilities", None)
     if not callable(start_tx) or not callable(caps_getter):
-        return None, backend
+        return None, backend, None
     caps = caps_getter()
     kind = caps.get("kind") if isinstance(caps, dict) else None
     if kind not in _TX_WINDOW_KINDS:
-        return None, backend
+        return None, backend, None
     if not callable(getattr(backend, "read_samples", None)):
-        return None, backend
+        return None, backend, None
     # B67 修订轮 I-2（对齐 run_power_ladder B9 口径）：ctx 未提供 run_token（生产
     # manage_run 恒缺）时自生成 '_auto:' 前缀 token 写回 ctx——停发射按
     # (backend, token) 运行级幂等，缺省 None 退化进程级幂等、同 backend 跨轮复用
@@ -291,24 +305,14 @@ def _assemble_distance_tx_window(ctx: dict, scenario: dict):
     iq, _meta = synthesize_style(params)  # StyleError 域·发射前（原样透传）
     # R136（域三十）：log 观察回调透传——仅对有 last_tx_stats 的后端（b210 鸭子
     # 判据，R96 get_tx_gain 同构机制）；sim/replay 无流写层恒不传=零扰动。
+    # R137（域三十一）：kwargs 不再装配期消费——随 tx_payload 供档循环每可达档
+    # 重发时逐档原样展开（形态零改）。
     log_cb = ctx.get("log") if hasattr(backend, "last_tx_stats") else None
     tx_kwargs = {"log": log_cb} if log_cb is not None else {}
-    try:
-        start_tx([iq], **tx_kwargs)
-    except BaseException as exc:  # noqa: BLE001 - 先停发射再透传（含信号族）
-        stop_transmit_safely(
-            backend,
-            context={
-                "origin": "_run_distance",
-                "reason": "start_tx_error",
-                "error": f"{type(exc).__name__}: {exc}",
-            },
-            run_token=run_token,
-        )
-        raise
+    tx_payload = {"iq": iq, "tx_kwargs": tx_kwargs}
     try:
         tap_kit = tap_tx_window_blocks(ctx)
-    except BaseException as exc:  # noqa: BLE001 - 发射已起，先停发射再透传
+    except BaseException as exc:  # noqa: BLE001 - 先停发射再透传（含信号族；防御性幂等——装配期无发射）
         stop_transmit_safely(
             backend,
             context={
@@ -322,13 +326,29 @@ def _assemble_distance_tx_window(ctx: dict, scenario: dict):
     # B67 修订轮 I-1：装配成功即补一次 tick（dwell=0 保底一拉）——「发射在场必有
     # 交窗内容」不变式闭合：全不可达/全下发不可达计划下档循环零 tick，TX 起停
     # 全程无一块交窗内容（对抗实证：monitor/录音纯底噪——B55 缺口边角复现）。
-    # b210 采集线程已在装配期启动，此 tick 仅停检（同档内 tick 语义）。
+    # R137 每档重发下装配期无发射，此 tick 拉到的是静默态底噪块（sim）——不变式
+    # 语义不变：窗口内容非空（交窗数据面不空转）。b210 采集线程已在装配期启动，
+    # 此 tick 仅停检（同档内 tick 语义）。
     tap_kit["dwell_cb"](0.0)
-    return tap_kit, backend
+    return tap_kit, backend, tx_payload
 
 
-def _run_distance(ctx: dict, scenario: dict) -> dict:
-    """距离演变编排：map_distance_to_loss 产计划→逐可达档下发衰减+KPI 窗口归一。
+def _run_distance(
+    ctx: dict,
+    scenario: dict,
+    tap_kit=None,
+    tx_backend=None,
+    tx_payload=None,
+) -> dict:
+    """距离演变编排：map_distance_to_loss 产计划→逐可达档下发衰减+发射+KPI 窗口归一。
+
+    R137（域三十一）每档重发：发射窗装配（合成+tap 接线，装配期零发射）由
+    execute_scenario 分派层完成——本函数经 (tap_kit, tx_backend, tx_payload)
+    三元组入参接收（payload=None=白名单外/无可发射后端，零发射沿旧——纯计算
+    直调语义不变）；每可达档在 set_channel_attenuation 之后、dwell_cb tick
+    之前 `start_tx([iq], **tx_kwargs)` 恰一次（先衰减后发射——gb 路 rung_tx_cb
+    先增益后发射同构；iq 装配期合成一次，功率由每档衰减档承担）。发射异常沿
+    本函数既有 try/finally「先停发射再 close」链透传（R98 次序不变）。
 
     档位下发归 set_channel_attenuation（domain/cal_table 取自 model_params——
     与 map 计划同源，保证计划/下发一致；两者缺省 None 时下发回落
@@ -349,11 +369,12 @@ def _run_distance(ctx: dict, scenario: dict) -> dict:
 
     不足/跳档三态（KPI/result/events 三处一致——R108②）：
     - 计划级不可达（map 标记，含负损耗/超域）：type='distance_step_skipped'
-      事件（reason 携 map hint 与可达域），不下发不采样，整计划继续（既有
-      口径不变——100 米 skip 验收锚）；
+      事件（reason 携 map hint 与可达域），不下发不采样不发射，整计划继续
+      （既有口径不变——100 米 skip 验收锚）；
     - 下发级衰减不可达（AttenuationError：标定口径分歧缩域，或 R109 基线
       叠加后请求超域）：type='distance_step_insufficient' 事件
-      reason='attenuation_unreachable'（附可达域），该档不采样，整计划继续；
+      reason='attenuation_unreachable'（附可达域），该档不采样不发射，整计划
+      继续；
     - 源耗尽（判据窗拉样 StopIteration，n_samples<judge_min_samples）：
       type='distance_step_insufficient' 事件 reason='source_exhausted'（附
       n_samples 如实），KPI 行照落（n_samples 不足如实计），结果对象
@@ -365,50 +386,56 @@ def _run_distance(ctx: dict, scenario: dict) -> dict:
     run_dir/kpi.csv（列映射见 _distance_kpi_cells）；结果对象由 run_demo 附入
     result.json（就近补写口径）。
     """
-    distances = scenario.get("distances")
-    model_params = scenario.get("model_params")
-    plan = map_distance_to_loss(distances, model_params)  # ValueError 族透传
-    domain = model_params.get("domain")
-    cal_table = model_params.get("cal_table")
-    min_samples = _positive_int(
-        _two_level(scenario, ctx, "judge_min_samples", _DEFAULT_JUDGE_MIN_SAMPLES),
-        "scenario/ctx['judge_min_samples']",
+    # R137（域三十一）：每档发射句柄——tx_payload 在场=装配白名单已验 start_tx
+    # 可调用，按现有代码就近重取（getattr 防御式，恒可调用）；payload=None=
+    # 白名单外/无可发射后端 → 零发射沿旧（纯计算直调语义不变）。
+    start_tx = (
+        getattr(tx_backend, "start_tx", None) if tx_payload is not None else None
     )
-    run_dir = ctx.get("run_dir")
-
-    # ---- R108①：样本供给分型（sim 无显式事件源 → 每档重开；否则共享单开） ----
-    dut = ctx.get("dut")
-    sim_reopen = (
-        isinstance(dut, dict)
-        and dut.get("source") == "sim"
-        and ctx.get("sim_events") is None
-    )
-    if sim_reopen:
-        spe = dut.get("samples_per_event", 3)
-        if isinstance(spe, bool) or not isinstance(spe, int) or spe <= 0:
-            raise ScenarioError(
-                f"ctx['dut']['samples_per_event'] 须为正 int（每档重开容量折算），"
-                f"收到 {spe!r}"
-            )
-        events_per_step = max(1, -(-min_samples // spe))  # ceil：恰供判据窗
-        sim_model_params = dut.get("model_params")
-        # 链路预算参考损耗：model_params['l0_db']（map 已过形状校验的有限数值；
-        # 缺省 0=JSR 直接取 loss_db 数值的退化锚）
-        l0_raw = model_params.get("l0_db")
-        l0_ref = (
-            float(l0_raw)
-            if isinstance(l0_raw, (int, float)) and not isinstance(l0_raw, bool)
-            else 0.0
-        )
-        source = "sim"
-        dut_iter = None  # 每档重开，不持全局迭代器
-    else:
-        dut_iter, source = _open_dut_source(ctx, scenario)
-
-    # ---- R127 发射窗装配（R88 交窗口径延伸：sim/b210 起发射+tap 接线，
-    # 录音窗覆盖发射窗；白名单外/纯计算直调不接线——既有语义零改动） ----
-    tap_kit, tx_backend = _assemble_distance_tx_window(ctx, scenario)
     try:
+        distances = scenario.get("distances")
+        model_params = scenario.get("model_params")
+        plan = map_distance_to_loss(distances, model_params)  # ValueError 族透传
+        domain = model_params.get("domain")
+        cal_table = model_params.get("cal_table")
+        min_samples = _positive_int(
+            _two_level(scenario, ctx, "judge_min_samples", _DEFAULT_JUDGE_MIN_SAMPLES),
+            "scenario/ctx['judge_min_samples']",
+        )
+        run_dir = ctx.get("run_dir")
+
+        # ---- R108①：样本供给分型（sim 无显式事件源 → 每档重开；否则共享单开） ----
+        dut = ctx.get("dut")
+        sim_reopen = (
+            isinstance(dut, dict)
+            and dut.get("source") == "sim"
+            and ctx.get("sim_events") is None
+        )
+        if sim_reopen:
+            spe = dut.get("samples_per_event", 3)
+            if isinstance(spe, bool) or not isinstance(spe, int) or spe <= 0:
+                raise ScenarioError(
+                    f"ctx['dut']['samples_per_event'] 须为正 int（每档重开容量折算），"
+                    f"收到 {spe!r}"
+                )
+            events_per_step = max(1, -(-min_samples // spe))  # ceil：恰供判据窗
+            sim_model_params = dut.get("model_params")
+            # 链路预算参考损耗：model_params['l0_db']（map 已过形状校验的有限数值；
+            # 缺省 0=JSR 直接取 loss_db 数值的退化锚）
+            l0_raw = model_params.get("l0_db")
+            l0_ref = (
+                float(l0_raw)
+                if isinstance(l0_raw, (int, float)) and not isinstance(l0_raw, bool)
+                else 0.0
+            )
+            source = "sim"
+            dut_iter = None  # 每档重开，不持全局迭代器
+        else:
+            dut_iter, source = _open_dut_source(ctx, scenario)
+
+        # ---- 档循环（R127 tap 接线 + R137 每可达档重发均在位；装配归分派层，
+        # try 全程覆盖：装配在档循环前完成，任何前置校验/供源异常也走
+        # 「先停发射再 close」收尾——R98 门禁同 gb 口径不漏 reader） ----
         kpi_rows: list[dict] = []
         insufficient_count = 0
         for point_index, point in enumerate(plan["points"]):
@@ -460,9 +487,17 @@ def _run_distance(ctx: dict, scenario: dict) -> dict:
                 if run_dir is not None:
                     append_event(run_dir, shorted)
                 continue
+            if start_tx is not None:
+                # R137（域三十一）每档重发：衰减下发之后、tick 拉块之前每可达档
+                # 恰一次（先衰减后发射——gb 路 rung_tx_cb 先增益后发射同构；
+                # iq 装配期合成一次经 tx_payload 携带，发射 kwargs 形态零改）。
+                # 返回值不并入 KPI/事件（结果结构不变）；异常沿本 try 既有
+                # finally「先停发射再 close」链透传（R98 次序不变）。
+                start_tx([tx_payload["iq"]], **tx_payload["tx_kwargs"])
             if tap_kit is not None:
                 # R127 每可达档一 tick：停检+sim 同步拉块入窗缓冲（b210 采集
                 # 线程已在装配期启动，tick 仅停检）——dwell=0 保底一次拉取。
+                # R137 起本档发射已先行登记 → tick 拉到的是该档环回块（块与档对齐）。
                 tap_kit["dwell_cb"](0.0)
             # ---- 判据窗拉样（两型供给：每档重开 / 共享迭代器） ----
             if sim_reopen:
@@ -624,7 +659,10 @@ def _run_emc(ctx: dict, scenario: dict) -> dict:
 
 _DISPATCHERS = {
     "gb42590": _run_gb42590,
-    "distance": _run_distance,
+    # distance 不在表内：在册性（execute_scenario 白名单检查走 _SCENARIO_TYPES），
+    # 分派在 execute_scenario 特设——域三十一 R137 装配三元组接线：先
+    # _assemble_distance_tx_window（装配期零发射）取 (tap_kit, backend,
+    # tx_payload) 再调 _run_distance 每可达档重发。
     "custom": _run_custom,
     "emc": _run_emc,
 }
@@ -693,6 +731,11 @@ def _streams_note(scenario_type: str, result: dict) -> str:
 def execute_scenario(ctx: dict, scenario: dict | None = None) -> dict:
     """单场景执行阶段编排（按场景类型分派各功能块）——统一结果供报告与台账消费。
 
+    distance 分派特设（域三十一 R137）：先 _assemble_distance_tx_window 装配
+    （合成一次+tap 接线，装配期零发射）接收三元组，再调 _run_distance（每可达
+    档衰减下发后、tick 前重发——tx_payload 透传）；其余类型经 _DISPATCHERS
+    表分派零改。
+
     输入:
         ctx: 运行上下文（manage_run 组装）——'run_dir'（事件/KPI 落盘目录）、
             'backend'（发射/衰减后端）、'scenario'（scenario 参数缺省回落）、
@@ -737,11 +780,26 @@ def execute_scenario(ctx: dict, scenario: dict | None = None) -> dict:
             f"scenario 须提供 'scenario_type'（{list(_SCENARIO_TYPES)}），收到 {raw_type!r}"
         )
     scenario_type = raw_type.strip().lower()
-    if scenario_type not in _DISPATCHERS:
+    if scenario_type not in _SCENARIO_TYPES:
         raise ScenarioError(
             f"未知 scenario_type {raw_type!r}（在册: {list(_SCENARIO_TYPES)}）"
         )
-    result = _DISPATCHERS[scenario_type](ctx, scenario)
+    if scenario_type == "distance":
+        # 域三十一 R137（函数 8 分派接线）：distance 分派接收装配三元组——
+        # _assemble_distance_tx_window 装配期零发射（iq/发射 kwargs 经返回值供档
+        # 循环），tx_payload 连同 tap_kit/tx_backend 传 _run_distance（每可达档
+        # set_channel_attenuation 之后、dwell_cb tick 之前重发一次）；其余类型
+        # 分派零改。
+        tap_kit, tx_backend, tx_payload = _assemble_distance_tx_window(ctx, scenario)
+        result = _run_distance(
+            ctx,
+            scenario,
+            tap_kit=tap_kit,
+            tx_backend=tx_backend,
+            tx_payload=tx_payload,
+        )
+    else:
+        result = _DISPATCHERS[scenario_type](ctx, scenario)
     return {
         "status": _outer_status(scenario_type, result),
         "result": result,

@@ -2702,12 +2702,12 @@ print("SWEEP_RUN_OK n_samples=", n)
 - [x] execute_gb42590_protocol · tested — 证据: fn_work/.venv/bin/python -m pytest fn_work/tests/run_demo/test_sim_delivery_record_true.py -q → 14 passed in 16.68s (11-02)
 - [x] execute_gb42590_protocol · wired — 证据: grep -c gb42590 fn_work/src/run_demo/execute_scenario.py → 20 (11-02)
 - [x] execute_gb42590_protocol · 清单进位 — 证据: grep -c execute_gb42590_protocol | B76 fn_docs/implementation/functions.md → 1 (11-02)
-- [ ] execute_gb42590_protocol · commit — 预告: fn(execute_gb42590_protocol): wired 含四文档
+- [x] execute_gb42590_protocol · commit — 证据: git log --oneline -1 --grep=fn(execute_gb42590_protocol) → 2227cfd fn(execute_gb42590_protocol): wired — 域三十一 B76⑤（R137 (11-02)
 ### _assemble_distance_tx_window（改造：装配期单发移除）
-- [ ] _assemble_distance_tx_window · implemented — 预告: :297 单发移除+返回值扩三元组（tx_payload=iq+kwargs/白名单外 None），预期既有 distance 用例改造点明确
-- [ ] _assemble_distance_tx_window · tested — 预告: 上游覆盖（distance E2E 改写承载），预期定向绿
-- [ ] _assemble_distance_tx_window · wired — 预告: 调用点 execute_scenario 既有，预期 grep 命中
-- [ ] _assemble_distance_tx_window · 清单进位 — 预告: functions 行更新读回
+- [x] _assemble_distance_tx_window · implemented — 证据: grep -c tx_payload fn_work/src/run_demo/execute_scenario.py → 15 (11-02)
+- [x] _assemble_distance_tx_window · tested — 证据: fn_work/.venv/bin/python -m pytest fn_work/tests/run_demo/test_distance_record_window_e2e.py -q → 4 passed in 1.54s (11-02)
+- [x] _assemble_distance_tx_window · wired — 证据: grep -c _assemble_distance_tx_window fn_work/src/run_demo/execute_scenario.py → 6 (11-02)
+- [x] _assemble_distance_tx_window · 清单进位 — 证据: grep -c _assemble_distance_tx_window | B76 fn_docs/implementation/functions.md → 1 (11-02)
 - [ ] _assemble_distance_tx_window · commit — 预告: fn(_assemble_distance_tx_window): wired 含四文档
 ### _run_distance（改造：每可达档发射）
 - [ ] _run_distance · implemented — 预告: 每可达档 set 后 tick 前插 start_tx（tx_payload 来自装配），预期 R98 收尾次序不变

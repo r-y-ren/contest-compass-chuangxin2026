@@ -605,7 +605,12 @@ def test_r135_failed_run_tx_stats_persisted_on_stream_failure(tmp_path, monkeypa
     """R135（B75 对抗 C1 修复）：TX 流写熔断轮（execute 异常上抛）result.json 仍
     落 tx_stats=partial 四键——异常路径"已发部分统计"端到端可达（此前 attach 仅
     在收尾段、异常轮整段被跳过，键连 null 都没有）。假流恒欠载 4 块熔断：
-    n_samples=16384/4096=4 块，partial={samples_sent:0, blocks:4, underruns:4}。"""
+    n_samples=20000=4.9 块×4096，第 4 块欠载 4>3 熔断，
+    partial={samples_sent:0, blocks:4, underruns:4}。
+
+    域三十一 R137 注记（实测确认，断言零改）：distance 发射移每可达档（本场景
+    单档）——第一档内第 4 块熔断，异常轮链路与 partial 统计不变（装配先行仅
+    tap 线程，b210 假 rx 异常由 close 收口，failed 轮语义不变）。"""
     from types import SimpleNamespace
 
     from src.open_b210_backend.open_b210_backend import B210Backend
