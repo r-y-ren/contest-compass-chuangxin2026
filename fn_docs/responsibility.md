@@ -350,7 +350,7 @@
 | R135 | attach_tx_stats（改造承载链：write_b210_tx_stream 异常统计挂载+B210Backend.start_tx 异常兜底；user-guide 判读两句=文档面随验收） |
 | R136 | write_b210_tx_stream（改造承载：逐块发送记录+汇总；B210Backend.start_tx log 透传+编排调用点 execute_scenario/execute_gb42590_protocol 传 ctx["log"]） |
 | R137 | run_power_ladder（改造承载：rung_tx_cb 每档发射钩子）+ execute_gb42590_protocol / _assemble_distance_tx_window / _run_distance / execute_scenario（改造接线：先增益后发射+装配期单发移除）；含 sim_delivery ⑤b/N3 判据族口径改写（测试面随批如实改写非放松） |
-| R138 | _build_style_params（改造承载：注入解析后 n_samples，叶 resolve_tx_n_samples=显式 n_samples>duration_s×fs>dwell_s×fs 三档+2²⁶ 上限护栏）+ gen_sweep（改造：n_samples 统一，duration_s 兼容保留）；含 14 内置场景 duration_s 行清理+手册两句（数据/文档面随验收） |
+| R138 | _build_style_params（改造承载：注入解析后 n_samples，叶 resolve_tx_n_samples=显式 n_samples>duration_s×fs>dwell_s×fs 三档+2²⁶ 上限护栏）+ gen_sweep（改造：n_samples 统一，duration_s 兼容保留）；含 11 内置场景 duration_s 行清理（B76 勘正：立项估 14 系误计）+手册两句（数据/文档面随验收） |
 
 ## 共享函数（shared/：多顶层共用；矩阵挂全部受益需求）
 

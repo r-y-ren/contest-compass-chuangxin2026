@@ -2726,6 +2726,6 @@ print("SWEEP_RUN_OK n_samples=", n)
 - Ruling: B76 批间对抗 F1 修复——normalize_scenario 删 duration_s 缺省注入 1.0（原"缺省回落 dwell_s"档生产路径死码：装载链恒显式 1.0，实测每档 1e6 样本≠5e5、dwell>1.0 场景覆盖缺口；单测绕 normalize 全绿=假绿结构）→键不在不写，缺省语义归还编排层 dwell 档；生产路径 E2E（yaml→load 三件套→run_scenario 断言 protocol_start n_samples=round(dwell×fs)，参数化 0.5/500000+2.0/2000000）堵假绿 — 原因: 对抗 F1 Critical 成立（手册"默认发满驻留期"承诺名不副实） — 代价: normalize 既有 duration_s 注入断言随新语义改写 1 例（注入行为删除）+下游缺键容忍已核（browse/sweep 配方/check/schema） — 落点: normalize_scenario.py+test_b76_dwell_duration_gates.py+本行（2026-11-02，F2 显式档护栏/F3 节奏用例同批）
 
 ## B76 批间门
-- [ ] B76 · 评审三轴 — 预告: 规格/标准/档案同步（含 tracker 本批行核对）
-- [ ] B76 · 对抗审查 — 预告: 对抗发现表（假设 | 证据 | 判定），Critical 清零
+- [x] B76 · 评审三轴 — 证据: grep -c Ruling: dwell_s 双角色 fn_docs/implementation/tracker.md → 1 (11-02)
+- [x] B76 · 对抗审查 — 证据: git log --oneline -1 --grep=fix(B76 批间门) → 06b14fa fix(B76 批间门): 对抗 F1 Critical+F2/F3 Important 及台账勘正全修 (11-02)
 - [ ] B76 · 用户裁决 — 预告: 收口进 fn-close / 修订 / 裁决 blocked（B76=本周期唯一批）
