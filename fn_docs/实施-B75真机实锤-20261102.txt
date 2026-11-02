@@ -1,0 +1,26 @@
+# 实施-B75 真机实锤（R135/R136 降级判据执行，2026-11-02 18:05）
+# 用户敲命令（带练纪律：发射逐次授权+在场守急停）；发射授权=本轮一次（demo_smoke 屏蔽盒口径）。
+
+## ① 发射前只读探测
+$ cd fn_work && .venv/bin/python -c "from src.autodetect_backend.probe_uhd_devices import probe_uhd_devices; r = probe_uhd_devices(); print('available:', r['available']); [print(d) for d in r['devices']]"
+available: True
+{'index': 0, 'serial': '31B92DD', 'product': 'B210', 'type': 'b200'}
+
+## ② 主命令（手册第 1 章②原样）
+$ .venv/bin/python -c "import sys; from src.run_demo.run_demo import run_demo; sys.exit(run_demo(['scenarios/demo_smoke.yaml', '--backend', 'auto']))"
+（UHD 初始化日志：B210 detected / USB3 / register loopback passed ×2 / clock 16→32MHz）
+run_demo: run_dir=.../fn_work/runs/20261102-180503 status=completed failure_levels=0 report=.../report.md traceability=passed ledger=skipped(no_entry)
+退出码 0。用户物理观察：TX1 灯"依旧只在开头闪一下"。
+
+## ③ 读数（分叉判据，读到什么记什么）
+result.json 顶层 tx_stats = {"samples_sent": 4096, "blocks": 1, "underruns": 0, "invalid_zeroed": 0}
+run.log（WARN 级，module=src.manage_run.manage_run）:
+  块行 {"msg": "TX send 块 1: 请求 4096 / sent 4096", "ctx": {"block": 1, "requested": 4096, "sent": 4096}}
+  汇总 {"msg": "TX send 汇总: samples_sent=4096 blocks=1 underruns=0 invalid_zeroed=0", ...}
+场景对照：scenarios/demo_smoke.yaml style: tone / fs: 1000000 / duration_s: 0.005（duration_s 未被 tone 配方消费——n_samples 固定 4096，B75 对抗 m1 勘正口径）
+
+## 判读（分叉三分支判定）
+- sent=0 / underruns>0（发送环节中断）：否——4096 全数交付、零欠载（候选①send 超时否证）
+- sent 足额但谱无（频率/幅度/耦合）：不适用本轮判据（B53 直调已证链路+增益好）
+- **成立：sent=4096 足额单块——编排层整轮只安排一段 4096 样本≈4.1ms 波形，六档阶梯≈3.7s 期间 DAC 无样本流**；与 TX1 灯"开头闪一下"观察、B75 立项代码事实（start_tx([iq]) 单块一次性流写+duration_s 不映射 n_samples）三方对齐。
+结论：发送链与电台完好；缺口=编排层阶梯期间持续供块缺失（修复本体，范围外在册）+发射时长旋钮（duration_s）未接线。是否立修复轮由用户裁决。
