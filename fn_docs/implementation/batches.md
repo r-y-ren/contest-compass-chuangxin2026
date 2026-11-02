@@ -3,7 +3,6 @@
 
 | 批次 | 函数/任务清单 | 验收点 | 注 |
 |---|---|---|
-| ▶ B75 | write_b210_tx_stream（改造：异常统计挂载+逐块记录）、B210Backend.start_tx（改造：异常兜底+log 透传）、attach_tx_stats（新：R135 落盘）、execute_scenario（改造：start_tx 调用点传 ctx["log"]）、execute_gb42590_protocol（改造：同款） | attach_tx_stats wired（run_demo 收尾段接线）+e2e sim 轮 result.json tx_stats=null 断言+全量回归绿（新用例递增、skip 占位归零） | 域三十 R135–R136 instrumentation 先手棋；观察面零行为扰动（TX 执行路径逻辑零改/sim·replay 不变）；自底向上序=流写层→start_tx→attach_tx_stats→编排调用点→wired；distance 落点=_assemble_distance_tx_window 内 start_tx 调用；单批 5 函数＜8 不切 |
 
 
 ## 变更记录（计划层事件：签名微调、需求变更往返、放弃等）

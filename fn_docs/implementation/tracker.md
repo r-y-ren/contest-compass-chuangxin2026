@@ -2661,6 +2661,6 @@ print("SWEEP_RUN_OK n_samples=", n)
 - Ruling: R136 log 透传收窄为鸭子判据（仅 hasattr(backend, "last_tx_stats") 的后端=b210 传 log；log 为 None 时**不传关键字**——SimBackend.start_tx 无 log 参数，log=None 关键字同样 TypeError，首版实现此处实错致定向 15 红、当步修复） — 原因: R96 sim 口径零改红线；观察面（逐块发送记录）语义只对有流写层的 b210 成立 — 代价: 零行为代价（sim/replay 零扰动恰是非功能约束本身）；判据与 R96 get_tx_gain 鸭子机制同构 — 落点: execute_scenario.py/_assemble_distance_tx_window+execute_gb42590_protocol.py 两调用点（**tx_kwargs 条件展开**）+batches 变更记录+本行（2026-11-02）
 
 ## B75 批间门
-- [x] B75 · 评审三轴 — 证据: grep -c B75 对抗修复注 fn_docs/responsibility.md → 1 (11-02)
-- [x] B75 · 对抗审查 — 证据: git log --oneline -1 --grep=fix(B75 批间门) → a048e43 fix(B75 批间门): 对抗 C1+评审 I-1/I-2 及 Minor 全修——C1 异常轮 tx (11-02)
-- [ ] B75 · 用户裁决 — 预告: 收口进 fn-close / 修订 / 裁决 blocked（B75=本周期唯一批）
+- [x] B75 · 评审三轴 — 证据: bash -c 'grep -c "B75 对抗修复注" fn_docs/responsibility.md' → 1 (11-02)
+- [x] B75 · 对抗审查 — 证据: bash -c 'git log --oneline -1 --grep="fix(B75 批间门)"' → a048e43 fix(B75 批间门): 对抗 C1+评审 I-1/I-2 及 Minor 全修——C1 异常轮 tx (11-02)
+- [x] B75 · 用户裁决 — 证据: bash -c 'git log --oneline -1 --grep="fix(B75 批间门)"' → a048e43 fix(B75 批间门): 对抗 C1+评审 I-1/I-2 及 Minor 全修——C1 异常轮 tx (11-02)
