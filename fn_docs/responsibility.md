@@ -2504,7 +2504,7 @@
 
 ## 功能块 attach_tx_stats + write_b210_tx_stream（改造承载）← R135, R136（域三十，2026-11-02 fn-divide）
 
-（域三十：真机发射"账上发了、空中没有"第二轮复核后缺口收窄——`start_tx([iq])` 单块一次性流写（demo_smoke≈5000 样本≈5ms）vs 六档阶梯≈3.7s，期间 DAC 无流；sim 环回登记回放语义掩盖=sim 谱形正常真机静默；`last_tx_stats` 现状生产代码零读取、三处编排调用点全部丢弃 start_tx 返回值。R135=TX 发送统计持久化进 result.json（先手棋定分叉：sent=0/短供块→编排供块问题 vs sent>0 仍收不到→频率/幅度/耦合）；R136=流写逐块发送记录进 run.log（WARN 级、最多 25 行/轮）。观察面零行为扰动约束（requirements 非功能节）：TX 执行路径逻辑零改、sim/replay 行为不变、result.json 新增键不破坏校验器/溯源验证器/重放工具。user-guide 判读两句=文档面随 R135 验收（无代码单元，同 R112 先例）；真机轮降级判据（发射逐次授权+用户在场）见 requirements 两条目验收节——实锤汇报后是否进修复轮由用户裁决。）
+（域三十：真机发射"账上发了、空中没有"第二轮复核后缺口收窄——`start_tx([iq])` 单块一次性流写（demo_smoke 实际 4096 样本≈4.1ms——tone 配方 n_samples 缺省固定、duration_s 不映射；立项时按 duration_s×fs 估 5000/5ms 有误，B75 对抗 m1 勘正）vs 六档阶梯≈3.7s，期间 DAC 无流；sim 环回登记回放语义掩盖=sim 谱形正常真机静默；`last_tx_stats` 现状生产代码零读取、三处编排调用点全部丢弃 start_tx 返回值。R135=TX 发送统计持久化进 result.json（先手棋定分叉：sent=0/短供块→编排供块问题 vs sent>0 仍收不到→频率/幅度/耦合）；R136=流写逐块发送记录进 run.log（WARN 级、最多 25 行/轮）。观察面零行为扰动约束（requirements 非功能节）：TX 执行路径逻辑零改、sim/replay 行为不变、result.json 新增键不破坏校验器/溯源验证器/重放工具。user-guide 判读两句=文档面随 R135 验收（无代码单元，同 R112 先例）；真机轮降级判据（发射逐次授权+用户在场）见 requirements 两条目验收节——实锤汇报后是否进修复轮由用户裁决。）
 
 > 〔**B75 对抗修复注（2026-11-02，批间门）**：①execute_scenario/execute_gb42590_protocol 透传按鸭子判据收窄（仅 hasattr(backend, "last_tx_stats")=b210 传 log、log 为 None 不传关键字——SimBackend.start_tx 无该参数；Ruling 在 tracker B75 节）②attach_tx_stats 落盘判据=「恰好四键」（多键/缺键→null 如实，不把半截数据当好数据）③attach_tx_stats 增异常轮兜底调用点（run_demo._execute_pipeline except 分支经 state["run_dir"]——对抗 C1：manage_run 对 execute 异常重抛致收尾段不可达，失败轮恰是最需诊断的轮）④R136 汇总行仅正常收尾轮（异常轮=逐块行+partial 落盘承载）〕
 
