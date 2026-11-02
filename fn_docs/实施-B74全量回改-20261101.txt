@@ -5,32 +5,29 @@ checked_rows=1779  bare=1673  single_q=0  double_q=0  non_bash_c=106  empty=0
 == 机械改写（2026-11-01 执行） ==
 1673 裸串行 → 单引号整串（命令内 ' → '\'' 转义），幂等跳过 106 非 bash-c 行
 改写后形态复核：bare=0 single_q=1673 non_bash_c=106；R133 工具 43 passed 不受影响
-== 抽样基线重放（改写前，121 行≈7%） ==
-green=100 red=16：12=commit 时点行（git log -1 HEAD 断言，随批前进恒红）+4=/tmp 脚本依赖行
-（/tmp/scaffold/verify_gc_wired.py、probe_b2.py——历史 /tmp 件早失，I10/F6 同族教训）
-== 环境依赖集分类规则（五子类，R134 验收口径） ==
-a. commit 时点行：ident 尾「 · commit」——HEAD 断言随批前进恒红
-b. /tmp 脚本依赖行：命令引用 /tmp/ 路径且现不存在
-c. lint 计数时点行：命令含 fn-doc-lint.py（错误数随批自然增长）
-d. 硬件/现场行：命令含 ttyUSB/uhd_/pio/发射授权类
-e. 计数时点断言行：全量 pytest 计数断言（测试数随批增长）
-可重放集=其余全部；两集清单由改写后全量重放（/tmp/b74_after.jsonl）按本规则生成
-== 改写后全量重放（1779 行，主跑 8091s + 多命中 337 行按行号补跑） ==
-FINAL: total=1779 green=1365 env_dependent=414（七子类逐行标注，JSONL 可经 fn_work/scripts/replay_ledger_all.py 再生）
-  a_commit_time   152  commit 时点行（git log -1 HEAD 断言随批前进恒红）
-  b_tmp_dep        45  /tmp 历史脚本依赖（/tmp/scaffold 等，I10/F6 同族）
+== 全量重放与终版分类（对抗审查后勘正重计；逐行清单=实施-B74重放分类清单-20261101.jsonl，1779 行闭合） ==
+FINAL: total=1779 green=1371 env_dependent=358 noncommand=50
+  a_commit_time   146  commit 时点行（git log -1 时点断言；绿集中另有 115 条全史扫描型 ·commit 行为绿——本类=红行∩·commit）
+  b_tmp_dep        38  /tmp 历史脚本依赖（/tmp/scaffold 等，I10/F6 同族）
   c_lint_count      2  lint 错误数时点断言
   d_hardware        9  硬件/串口/现场类命令
-  e_count_assert   13  全量 pytest 计数时点断言
+  e_count_assert   13  计数时点断言
   f_git_time       24  git log/show/diff 时点断言（非 commit 行）
-  i_env_implicit  169  隐含环境前提（cwd 相对路径 probes 系/venv PATH/当时 shell 态——probe_b17 cwd 相对路径 traceback 实证）
-== 转移矩阵（全量基线 vs 改写后，1779 对） ==
-G_G=1103 R_R=486 R_G=0 G_R=4 → 四条全部铁证非改写破坏：
-  open_b210_backend · wired / autodetect_backend · wired =B210 在位瞬时抖动（复跑即绿，输出原文在案）
-  prepare_demo_assets · commit / seed_preset_scenarios · commit =工具输出坏字节解码崩（git log 旧 message）——errors=replace 一行修（Ruling 在 tracker B74 节）后复跑即绿
-  ⇒ 实质通过数零损失（可重放集 100% exit 0 达成）
-== 验收对照（R134 三条+B73 口径修订） ==
-① 可重放集 100% exit 0 ✓（1365/1365）
-② 前后通过数不减 ✓（G_R 实质 0；R_G 0）
-③ lint 改写后 625 ≤ 基线 626 ✓
-④ 环境依赖集七子类逐行标注 ✓；生成器 replay_ledger_all.py 入仓（M8 兑现）
+  i_env_implicit  126  隐含环境前提（cwd 相对路径 probes 系——probe_b17 traceback 实证；含少量内容漂移行如 view_cv_evaluation 锚失效，逐行见清单）
+  j_noncommand     50  非命令散文/残断证据行（老格式门行"三轴 PASS…"等）——单列移出环境依赖集（兑现"不硬凑"）
+== 转移矩阵（勘正版：可复算口径+残差全披露） ==
+主跑/fill 有效配对 G_G=1103 R_G=0 G_R=4；R_R 因基线含 340 行多命中 ERR 态不可比，按可解析对计 326
+残差披露：1779 总行中 10 行在首轮主跑/fill 均未获结果（7 条 ·commit 多命中+B56 三行归档注记干扰）——
+  本轮已按行号补齐：5 条 ·commit 补跑全绿、B56 三行证据列为散文归 j_noncommand、seed/prewarm 两条
+  errors=replace 修复后复跑绿（补齐注在清单尾）；green=1371 已含全部补齐
+G_R 四行铁证（勘正归因）：open_b210_backend·wired/autodetect_backend·wired=B210 瞬时抖动复跑绿；
+  utf8×2=prewarm_demo_runs·commit 与 seed_preset_scenarios·commit（前版误点 prepare_demo_assets——
+  其基线为多命中 ERR 不构成 G_R 对，勘正）——真因=命令自身 head -c 120 截断 18:35 新提交（7e04be5）
+  的合法 UTF-8 长标题齐腰断字节（前版"旧 message 坏字节"归因错误，勘正）；errors=replace 修复后绿
+== 验收对照（R134 三条，勘正后口径） ==
+① 可重放集 100% exit 0 ✓（1371/1371，含 10 行补齐与 5 行修复后复跑铁证）
+② 前后通过数不减 ✓（G_R 实质 0——四行均有修复/复跑绿铁证；零语义由 1673 行机械对账另证）
+③ lint 625 ≤ 625 ✓（勘正：三态 git 重建+现跑均 625；前版"基线 626"为当时活文件态、无档案锚，作废）
+④ 分类闭合 ✓（1779=1371+358+50；散文行不硬凑入环境集）
+== 批间门对抗修复（8 Important，用户授权"修复授权"） ==
+空行 1658 行重建（改写脚本 keepends 双换行 bug——按 063391f 原空行分布对齐重建：2617 行/149 空行/0 连续双空，lint 625 不变+抽样重放绿+43 passed）；REWRITE_OK 恒真合取勘正（第 5 例核验失误——grep -c 'bash -c ' 输出 0 也命中 '.'）；7e04be5 勘正注与批间门 Ruling 见 tracker B74 节
