@@ -4,7 +4,6 @@ style: sweep
 fs: 1000000
 freq_hz: 2450000000
 power_dbm: -15
-duration_s: 0.01
 record: true
 dwell_s: 0.5
 baseline_samples: 10

@@ -6,7 +6,6 @@ fs: 2000000
 bandwidth_hz: 500000
 freq_hz: 2450000000
 power_dbm: -15
-duration_s: 0.005
 judge_per_threshold: 0.10
 dwell_s: 0.5
 baseline_samples: 10

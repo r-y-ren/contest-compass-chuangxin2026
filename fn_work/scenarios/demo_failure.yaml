@@ -6,7 +6,6 @@ style: tone
 fs: 1000000
 freq_hz: 2450000000
 power_dbm: -15
-duration_s: 0.005
 judge_per_threshold: 0.10
 scenario_type: gb42590
 judge_min_samples: 2

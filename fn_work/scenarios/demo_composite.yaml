@@ -4,7 +4,6 @@ style: composite
 fs: 1000000
 freq_hz: 2450000000
 power_dbm: -15
-duration_s: 0.005
 components:
   - {style: tone, fs: 1000000, freq_offset_hz: -200000}
   - {style: tone, fs: 1000000, freq_offset_hz: 0}
