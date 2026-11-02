@@ -30,10 +30,14 @@
   {'status':'baseline_rejected', …}（不抛——退出码语义归调用方）；sim 源基线
   事件缺省自动生成中性无干扰事件（jsr 取 scenario['baseline_jsr_db'] 缺省
   −100dB），也可经 ctx['baseline_sim_events']/ctx['dut']['baseline_events'] 直给。
-③ 阶梯：backend.start_tx([iq]) 起发射→run_power_ladder（GB 缺省 −5dB 起 5dB 步、
-  0dBm 红线截断；failure_cb=KPI 判据；dwell 透传；ladder 收尾自停发射）。R88
-  交错缝口径：start_tx 成功后调 tap_tx_window_blocks(ctx) 装配发射窗监测采集
-  （能力探测只读；装配若抛错→先停发射再透传，同 start_tx 口径；启用白名单
+③ 阶梯：R137（域三十一）每档重发——开场单次 start_tx 已移除，iq 仍只合成一次
+  （波形与档无关，功率由每档衰减档承担）；构造 rung_tx_cb=start_tx([iq],
+  **tx_kwargs) 闭包传入 run_power_ladder，每档在 set_channel_attenuation 之后、
+  power_step 事件之前发射一次（GB 缺省 −5dB 起 5dB 步、0dBm 红线截断；
+  failure_cb=KPI 判据；dwell 透传；ladder 收尾自停发射；每档发射异常经
+  rung_tx_cb 透传→ladder「先停发射再透传」链兜底）。R88 交错缝口径：ladder
+  调用前调 tap_tx_window_blocks(ctx) 装配发射窗监测采集（首档发射发生在装配
+  后=窗覆盖每档；能力探测只读；装配若抛错→先停发射再透传；启用白名单
   capabilities kind ∈ {sim,b210}，replay/无
   backend 返回 None）——装配非 None 则 ladder 调用传 dwell_cb=tap_kit['dwell_cb']
   （dwell 分片停检+逐 tick 拉 read_samples 块归一盖戳入 ctx['tx_window_blocks']，
@@ -599,7 +603,9 @@ def execute_gb42590_protocol(ctx: dict, scenario: dict | None = None) -> dict:
 
     输入:
         ctx: 运行上下文——'run_dir'（事件/基线落盘目录）、'backend'（发射/衰减后端，
-            start_tx 起干扰发射、set_attenuation/set_tx_gain 由 ladder 下发）、
+            start_tx 每档起干扰发射（R137 每档重发：iq 合成一次、逐档经
+            rung_tx_cb 重发，功率由每档衰减档承担）、set_attenuation/set_tx_gain
+            由 ladder 下发）、
             'scenario'（scenario 参数缺省回落）、'dut'（判据路 DUT 源配置：
             source='sim' 用 ctx['sim_events']/dut['events']；'esp32'/'nrf24' 用
             dut['serial_config']——lines 源须可重复迭代，基线与判据路各起一份）、
@@ -738,7 +744,7 @@ def execute_gb42590_protocol(ctx: dict, scenario: dict | None = None) -> dict:
             ),
         }
 
-    # ---------- ③ 阶梯：判据路自管 DUT 采集，start_tx 起发射→run_power_ladder ----------
+    # ---------- ③ 阶梯：判据路自管 DUT 采集，每档重发（R137）→run_power_ladder ----------
     threshold = scenario.get(
         "per_threshold", scenario.get("failure_threshold", _DEFAULT_PER_THRESHOLD)
     )
@@ -756,30 +762,29 @@ def execute_gb42590_protocol(ctx: dict, scenario: dict | None = None) -> dict:
 
     start_tx = getattr(backend, "start_tx", None) if backend is not None else None
     tap_kit = None  # R88 交错缝装配结果：None=不接线（ladder 调用不传 dwell_cb）
+    rung_tx_cb = None  # R137（域三十一）每档发射钩子：None=无可发射后端（零发射现状）
     if callable(start_tx):
         # R136（域三十）：log 观察回调透传——仅对有 last_tx_stats 的后端（b210
         # 鸭子判据，R96 get_tx_gain 同构机制）；sim/replay 恒不传=零扰动。
         log_cb = ctx.get("log") if hasattr(backend, "last_tx_stats") else None
         tx_kwargs = {"log": log_cb} if log_cb is not None else {}
-        try:
-            start_tx([iq], **tx_kwargs)  # 干扰波形装载发射（功率由 ladder 衰减档调制）
-        except BaseException as exc:  # noqa: BLE001 - 先停发射再透传（含信号族）
-            stop_transmit_safely(
-                backend,
-                context={
-                    "origin": "execute_gb42590_protocol",
-                    "reason": "start_tx_error",
-                    "error": f"{type(exc).__name__}: {exc}",
-                },
-                run_token=ctx.get("run_token"),
-            )
-            raise
-        # R88 交错缝装配（发射窗监测采集）：start_tx 成功后调 tap，返回值仅决定
-        # ladder 的 dwell_cb 传参；None（replay/无 backend/白名单外）→ 不传
-        # （现状调用不变）。块缓冲挂 ctx['tx_window_blocks']（run_demo 采集阶段
-        # record_run_streams 前置消费——录音窗覆盖发射窗）。B44 对抗 I-2：装配缝
-        # 与 start_tx 同口径保护——发射已起，装配若抛（如 capabilities 涉 IO 抛错）
-        # 先停发射再透传，不留发射登记态残留。
+        # R137（域三十一）每档重发：开场单次 start_tx 移除——iq 仍只合成一次
+        # （波形与档无关，功率由每档衰减档承担），发射动作改经 rung_tx_cb 闭包
+        # 由 ladder 每档「set_channel_attenuation 之后、power_step 事件之前」执行
+        # 一次；每档发射异常经钩子透传→ladder「先停发射再透传」链兜底（本函数
+        # 开场 try/except 兜底随单次发射一并移除，收尾次序零改）。
+        def _per_rung_start_tx():
+            return start_tx([iq], **tx_kwargs)
+
+        rung_tx_cb = _per_rung_start_tx
+
+        # R88 交错缝装配（发射窗监测采集）：ladder 调用前装配——首档发射发生在
+        # 装配后（发射窗覆盖每档）；返回值仅决定 ladder 的 dwell_cb 传参；None
+        # （replay/无 backend/白名单外）→ 不传（现状调用不变）。块缓冲挂
+        # ctx['tx_window_blocks']（run_demo 采集阶段 record_run_streams 前置消费
+        # ——录音窗覆盖发射窗）。B44 对抗 I-2 同口径保护保留：装配若抛（如
+        # capabilities 涉 IO 抛错）先停发射再透传——每档重发下装配期尚无发射，
+        # 停发射为防御性幂等调用，不留发射登记态残留。
         try:
             tap_kit = tap_tx_window_blocks(ctx)
         except BaseException as exc:  # noqa: BLE001 - 先停发射再透传（含信号族）
@@ -819,9 +824,12 @@ def execute_gb42590_protocol(ctx: dict, scenario: dict | None = None) -> dict:
             dwell_s = _DEFAULT_DWELL_S
         # R88 交错缝：装配非 None → ladder 传 dwell_cb（dwell 分片停检+逐 tick 拉
         # read_samples 入 ctx['tx_window_blocks']）；None → 不传（现状调用不变）。
+        # R137（域三十一）：每档发射钩子接线——有可发射后端即传（None=零发射现状）。
         ladder_kwargs: dict = {}
         if tap_kit is not None:
             ladder_kwargs["dwell_cb"] = tap_kit["dwell_cb"]
+        if rung_tx_cb is not None:
+            ladder_kwargs["rung_tx_cb"] = rung_tx_cb
     except BaseException:
         stop_transmit_safely(
             backend,

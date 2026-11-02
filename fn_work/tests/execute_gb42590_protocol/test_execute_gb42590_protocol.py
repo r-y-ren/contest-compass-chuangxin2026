@@ -216,7 +216,9 @@ def test_gb42590_executor_step2_per_failure_records_level(tmp_path):
     assert snapshot["target_db"] == pytest.approx(-20.0)
     assert snapshot["achieved_attenuation_db"] == pytest.approx(20.0)
     assert entry["per_at_failure"] == pytest.approx(0.5)
-    assert backend.start_tx_calls == 1
+    # 域三十一 R137 新语义改写：每档重发——失效前 2 档执行即 2 次每档发射
+    # （旧口径=开场单次 start_tx_calls==1，随 R137 语义作废）。
+    assert backend.start_tx_calls == 2
 
 
 # ---------------------------------------------------------------------------
@@ -303,7 +305,10 @@ def test_gb42590_executor_exception_stops_tx_first_then_propagates(tmp_path):
     assert att_calls == ["set_attenuation:30.0"]  # 第 1 档（target 25 → 实达组合 30）即炸
     assert "stop_tx" in log
     assert log.index("stop_tx") > log.index("set_attenuation:30.0")  # 先停发射
-    assert log.index("start_tx") < log.index("set_attenuation:30.0")
+    # 域三十一 R137 新语义改写：每档「先增益后发射」——首档下发即炸，该档发射
+    # 从未发生（旧口径开场 start_tx 在 ladder 之前、log 有 start_tx 行，随 R137
+    # 语义作废；stop_tx 先于透传的停发射序仍成立=防御性实停）。
+    assert "start_tx" not in log
     # B13 复审低#3：阶梯异常透传前补 protocol_stop aborted（error 摘要）
     events = read_events(tmp_path)
     assert events[-1]["type"] == "protocol_stop"
@@ -438,11 +443,18 @@ def test_gb42590_executor_nested_params_n_samples_and_freq_effective(tmp_path):
     )
 
     assert result["status"] == "completed"
-    assert len(backend.captured) == 1
+    # 域三十一 R137 新语义改写：每档重发——3 档计划=3 次装载，iq 只合成一次
+    # （旧口径=开场单次装载 captured 长度 1，随 R137 语义作废；强度升：每档
+    # 块同长同频=同一合成波形逐档重发）。
+    assert len(backend.captured) == 3
     iq = backend.captured[0]
     assert len(iq) == 64  # 嵌套 n_samples 生效（tone 配方缺省 4096）
+    assert all(len(block) == 64 for block in backend.captured)
     # 嵌套 freq_offset_hz 生效（配方缺省 1e5）：125k → 每样本相位增量 π/4
     assert _tone_freq_hz(iq) == pytest.approx(125000.0)
+    assert all(
+        _tone_freq_hz(block) == pytest.approx(125000.0) for block in backend.captured
+    )
     # protocol_start 的 n_samples 反映实际合成（64 非 4096）
     events = read_events(tmp_path)
     assert events[0]["type"] == "protocol_start"
@@ -524,8 +536,8 @@ class ExplodingCapsSimBackend(FakeJamBackend):
 
     本应为 kind='sim'（tap 启用白名单成员，read_samples 可调用——继承
     FakeJamBackend 真实契约），但 capabilities 涉 IO 抛错：tap 装配缝位于
-    start_tx 的停发射保护之后、run_power_ladder 之前——若无独立保护，
-    发射已起却无人停发射（发射登记态残留）。
+    run_power_ladder 之前（域三十一 R137：每档重发下装配先于首档发射——
+    装配期尚无发射）——若无独立保护，装配缝异常即裸透传无人停发射。
     """
 
     def capabilities(self):
@@ -539,11 +551,12 @@ def test_gb42590_executor_tap_assembly_error_stops_tx_first_then_propagates(tmp_
         execute_gb42590_protocol(sim_ctx(tmp_path, backend=backend, n_events=3))
 
     log = backend.log
-    # 发射已起（装配缝在 start_tx 成功之后），且异常透传前先停发射
-    assert backend.start_tx_calls == 1
-    assert "start_tx" in log
+    # 域三十一 R137 新语义改写：装配先于首档发射（首档发射发生在装配后）——
+    # 装配期发射从未起（start_tx_calls==0，旧口径开场 start_tx==1 随语义作废）；
+    # 异常透传前仍先停发射（防御性幂等 stop_transmit_safely 全流程含增益归零）。
+    assert backend.start_tx_calls == 0
+    assert "start_tx" not in log
     assert "stop_tx" in log
-    assert log.index("stop_tx") > log.index("start_tx")  # 先停发射
     assert "set_tx_gain:0" in log  # stop_transmit_safely 全流程（含增益归零）
     # 未进阶梯：tap 装配缝异常在 run_power_ladder 之前
     assert [e for e in log if e.startswith("set_attenuation:")] == []

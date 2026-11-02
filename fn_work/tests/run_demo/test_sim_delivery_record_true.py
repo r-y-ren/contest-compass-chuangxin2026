@@ -14,8 +14,9 @@ runner 同一执行管线），断言四条硬判据：
 R88 交窗测试族（2026-10-15 追加，tap_tx_window_blocks 装配接线验收）：
 ⑤ 交窗判据——events.jsonl 首 power_step ts→ladder_stop ts（ts_ms 域）窗内
    monitor.csv 有行，且窗内行承载发射环回内容（功率显著高于底噪口径，非
-   synthetic:noise_floor 量级）+ SigMF 首个数据块为发射环回块（块均功率
-   dB > -80，底噪 -110dBm 级）；
+   synthetic:noise_floor 量级）+ 各档环回块 vs 窗内底噪块 +20dB 分离（域三十一
+   R137 每档重发新语义：每档一次环回块——六档→窗内六个信号块、间隔=窗内底噪
+   块；块均功率 dB > -80，底噪 -110dBm 级）；
 ⑥ 样式可分性——同场景仅改 style（tone vs bandlimited_noise）两轮实跑，各自
    SigMF data 全量 FFT 峰值集中度（峰均比）tone 显著高于 bandlimited_noise
    （相差 >6dB）——录音承载样式调制而非均质底噪；
@@ -140,9 +141,10 @@ def test_sim_delivery_kpi_rows_host_monotonic_clock(delivered_run):
 #: load_scenario 带限类样式校验；20kHz=配方缺省带，铺带与单音集中两极对照）。
 _SCENARIO_NOISE = {**_SCENARIO, "style": "bandlimited_noise", "bandwidth_hz": 20e3}
 
-#: tone 配方缺省合成点数（switch_style 配方表 tone defaults n_samples=4096）——
-#: start_tx([iq]) 单块发射，录音首个环回块长度即此。
-_TONE_N_SAMPLES = 4096
+#: tone 每档发射块样本数（域三十一：R138 接线注入 round(duration_s=0.005×
+#: fs=1e6)=5000，覆盖配方缺省 4096；R137 每档重发——该块每档经 rung_tx_cb
+#: 重发一次，录音内每档一个环回块）。
+_TONE_N_SAMPLES = 5000
 
 #: 底噪判据阈（dB）：SimBackend 静默态底噪 -110dBm（样本均功率 ≈ -140dB 采样
 #: 域），块均功率 > -80 即非纯底噪（R88 交窗判据口径）。
@@ -213,6 +215,34 @@ def _spectral_peak_to_mean_db(samples):
     return 10.0 * math.log10(float(spectrum.max()) / float(spectrum.mean()))
 
 
+def _signal_block_segments(samples, grid: int = 256):
+    """按功率分割定位各档发射环回块（域三十一 R137 新语义：每档一块）。
+
+    底噪块 -110dBm（样本均功率 ≈ -140dB）与发射环回块（0dB 量级）相差百
+    dB——按 256 样本格点均值取阈 _NOT_NOISE_FLOOR_DB（-80dB）划界稳健（边界
+    格点混入 ≥2 个信号样本即过阈，分割边界容差 ±2 格）。返回 [(start, end),
+    ...]（样本域左闭右开，升序）。
+    """
+    n_cells = samples.size // grid
+    profile = (
+        (np.abs(samples[: n_cells * grid]) ** 2)
+        .reshape(n_cells, grid)
+        .mean(axis=1)
+    )
+    high = profile > 10.0 ** (_NOT_NOISE_FLOOR_DB / 10.0)
+    segments: list = []
+    start = None
+    for index, is_high in enumerate(high):
+        if is_high and start is None:
+            start = index
+        elif not is_high and start is not None:
+            segments.append((start * grid, index * grid))
+            start = None
+    if start is not None:
+        segments.append((start * grid, n_cells * grid))
+    return segments
+
+
 def test_sim_delivery_tx_window_rows_within_power_step_to_ladder_stop(delivered_run):
     """⑤a 交窗判据：monitor.csv 存在 ts 落 [首 power_step ts, ladder_stop ts]
     窗内的行——tap 装配后 dwell 分片拉取的监测块以**拉取时刻**盖戳（发射窗
@@ -231,13 +261,14 @@ def test_sim_delivery_tx_window_rows_within_power_step_to_ladder_stop(delivered_
 
 
 def test_sim_delivery_tx_window_rows_carry_tx_loopback_not_noise_floor(delivered_run):
-    """⑤b 交窗判据：窗内行/录音首块承载**发射环回内容**（非 synthetic:noise_floor
-    量级）——① monitor.csv 窗内行 power_db 最大值 > -80（底噪 -110dBm 口径下
-    非纯底噪）；② SigMF 录音首个数据块（前置消费序=发射窗块先行）块均功率
-    dB > -80；③ 环回块 vs 底噪 20dB 分离：首块均功率 > 其后全部样本（窗内
-    dwell 期底噪块集，-110dBm 级）均功率 + 20dB——若窗内全为底噪块则不可能
-    拉开 20dB（归谬旁证）。注：本场景 dwell 期耗尽底噪块预算、采集期窗外无
-    行，spec「窗外行对比」形式以录音内「环回块 vs 底噪块集」等效承载。"""
+    """⑤b 交窗判据（域三十一 R137 新语义改写：每档一次环回块——六档→窗内六
+    个信号块、间隔=窗内底噪块）：① monitor.csv 窗内行 power_db 最大值 > -80
+    （底噪 -110dBm 口径下非纯底噪，沿用）；② 录音内发射环回块数=6（每档恰
+    一块，块长=n_samples=5000——R138 注入 round(duration_s×fs)）；③ 每档信号
+    块均功率 dB > -80；④ 每档环回块 vs 窗内底噪块集（档间间隙样本，-110dBm
+    级）分离 >20dB——逐档断言（旧口径「首块 vs 其后全部样本」随每档重发作废
+    ：其后各档同为信号块，"其余"不再纯底噪；若窗内全为底噪块则不可能拉开
+    20dB，归谬旁证沿承）。"""
     _, run_dir = delivered_run
     lo, hi = _tx_window_bounds_ts_ms(run_dir)
     rows = _monitor_rows_of(run_dir)
@@ -248,13 +279,31 @@ def test_sim_delivery_tx_window_rows_carry_tx_loopback_not_noise_floor(delivered
     )
     assert in_max > _NOT_NOISE_FLOOR_DB  # 窗内有非底噪量级内容（发射环回在窗）
     samples = _recording_samples(run_dir)
-    first_block = samples[:_TONE_N_SAMPLES]  # 首块=发射窗环回块（tone 4096 点）
-    assert first_block.size == _TONE_N_SAMPLES  # 录音不短于一个发射块
-    rest = samples[_TONE_N_SAMPLES:]
-    first_power_db = 10.0 * math.log10(float(np.mean(np.abs(first_block) ** 2)))
-    rest_power_db = 10.0 * math.log10(float(np.mean(np.abs(rest) ** 2)))
-    assert first_power_db > _NOT_NOISE_FLOOR_DB  # 首块非纯底噪=环回内容在录
-    assert first_power_db > rest_power_db + _WINDOW_POWER_GAP_DB  # 环回 vs 底噪分离
+    segments = _signal_block_segments(samples)
+    # 六档全执行（GB 缺省 link−20 → −25…0 六档，判据不触发）→ 每档恰一块
+    assert len(segments) == 6, f"窗内信号块 {len(segments)} 个 ≠ 6（每档一块失守）"
+    for start, end in segments:
+        # 块长=n_samples（格点分割容差 ±2 格=512：防相邻档块粘连/块缺截）
+        assert _TONE_N_SAMPLES - 512 <= end - start <= _TONE_N_SAMPLES + 512, (
+            f"信号块 [{start},{end}) 长 {end - start} ≠ {_TONE_N_SAMPLES}±512"
+        )
+    # 窗内底噪块集=各档信号段之间的间隙样本（首档块前无底噪：tap 首拉即信号）
+    window_end = segments[-1][1]
+    mask = np.ones(samples.size, dtype=bool)
+    for start, end in segments:
+        mask[start:end] = False
+    noise_window = samples[:window_end][mask[:window_end]]
+    assert noise_window.size > 0, "档间无底噪块（窗内底噪对照段缺失）"
+    noise_power_db = 10.0 * math.log10(float(np.mean(np.abs(noise_window) ** 2)))
+    for index, (start, end) in enumerate(segments):
+        block_power_db = 10.0 * math.log10(
+            float(np.mean(np.abs(samples[start:end]) ** 2))
+        )
+        assert block_power_db > _NOT_NOISE_FLOOR_DB  # 每档块非纯底噪=环回内容在录
+        assert block_power_db > noise_power_db + _WINDOW_POWER_GAP_DB, (
+            f"第 {index} 档环回块 {block_power_db:.1f}dB 未高出窗内底噪 "
+            f"{noise_power_db:.1f}dB 超过 {_WINDOW_POWER_GAP_DB}dB"
+        )
 
 
 def test_sim_delivery_style_separability_tone_vs_bandlimited_noise(
@@ -330,16 +379,17 @@ _R91_SCENARIOS = {
     },
 }
 
-#: 各样式发射环回块样本数（switch_style 配方 n_samples；sweep 由 duration_s
-#: ×fs=0.005×1e6 推得）——SigMF 录音首块切片口径（先例同 _TONE_N_SAMPLES：
-#: start_tx([iq]) 单块发射，录音首个环回块长度即合成点数，其后为静默态底噪块，
-#: 切片将底噪隔离在识别输入外）。
+#: 各样式发射环回块样本数（域三十一新口径：chirp/bandlimited_noise/pulse 场景
+#: 显式 n_samples 用显式值；tone/sweep/partial_band 无显式→R138 注入
+#: round(duration_s=0.005×fs=1e6)=5000）——SigMF 录音档块切片口径（先例同
+#: _TONE_N_SAMPLES：R137 每档重发，录音内首档块在文件头 [0, n_tx)、其后为窗内
+#: 底噪块再后续档块，切片将底噪/后续档块隔离在识别输入外）。
 _R91_TX_N = {
-    "tone": 4096,
+    "tone": 5000,
     "sweep": 5000,
     "chirp": 4096,
     "bandlimited_noise": 8192,
-    "partial_band": 8192,
+    "partial_band": 5000,
     "pulse": 8192,
 }
 
@@ -366,7 +416,8 @@ _R91_COMPOSITE_SCENARIO = {
     ],
 }
 
-#: composite 发射环回块样本数（分量等长 4096，叠加后同长）。
+#: composite 发射环回块样本数（分量显式等长 4096，叠加后同长——顶层 n_samples
+#: 注入不覆盖显式分量长度，实测 meta n_samples=4096）。
 _R91_COMPOSITE_TX_N = 4096
 
 
@@ -396,8 +447,9 @@ def r91_composite_run(tmp_path_factory):
 
 
 def _tx_loopback_samples(run_dir, n_tx):
-    """SigMF 录音首块（发射环回块）样本：全量读回后切前 n_tx 个（切片口径见
-    _R91_TX_N 注记——首块=发射样式 IQ，其后为 -110dBm 级静默态底噪块）。"""
+    """SigMF 录音首档块（发射环回块）样本：全量读回后切前 n_tx 个（切片口径见
+    _R91_TX_N 注记——首档块=发射样式 IQ，其后为 -110dBm 级窗内底噪块再后续
+    档块（R137 每档重发），切片将两者隔离在识别输入外）。"""
     samples = _recording_samples(run_dir)
     assert samples.size >= n_tx, (run_dir, samples.size, n_tx)
     return samples[:n_tx]
@@ -469,8 +521,11 @@ def _median_power_db(samples):
 
 def test_sim_delivery_annotation_windows_align_with_tx_signal(delivered_run):
     """N3 验收②（行为级，真数据不 mock）：.sigmf-meta 标注窗与 .sigmf-data 实际
-    功率对齐——R88 布局（发射窗块在文件头+窗后噪声块在尾）下至少一个标注窗内
-    中位功率显著高于窗尾噪声段（>20dB）。
+    功率对齐——域三十一 R137 新语义改写：每档一次环回块（六档→六个信号块，
+    档间窗内底噪块），六个档窗逐一对应各档信号块——**每个**正计数标注窗中位
+    功率显著高于窗尾噪声段（>20dB；旧口径取最强窗 max，随每档块新形态升级为
+    全窗逐断言，强度不降反升——档窗内信号块 5000 样本 > 档窗底噪尾 ≤2048，
+    中位恒为信号量级）。
 
     修复前缺陷：标注按窗口首末 ts 线性映射到全文件，被推到窗后噪声区（实测
     标注窗内中位 -141dB=纯噪声、真信号在样本 [0,10000) 无标注覆盖）。
@@ -486,44 +541,53 @@ def test_sim_delivery_annotation_windows_align_with_tx_signal(delivered_run):
     annotated = [a for a in meta["annotations"] if a.get("core:sample_count", 0) > 0]
     assert annotated, "无正计数标注窗（N3 修复后窗内档应有 span）"
 
-    best_db = max(
-        _median_power_db(
-            samples[a["core:sample_start"] : a["core:sample_start"] + a["core:sample_count"]]
+    for annotation in annotated:
+        start = annotation["core:sample_start"]
+        span = annotation["core:sample_count"]
+        window_db = _median_power_db(samples[start : start + span])
+        assert window_db > tail_db + _WINDOW_POWER_GAP_DB, (
+            f"标注窗 [{start},{start + span}) 中位功率 {window_db:.1f}dB 未高出"
+            f"窗尾噪声 {tail_db:.1f}dB 超过 {_WINDOW_POWER_GAP_DB}dB"
+            f"（标注窗仍与发射信号错位——N3 修复未生效）"
         )
-        for a in annotated
-    )
-    assert best_db > tail_db + _WINDOW_POWER_GAP_DB, (
-        f"最强标注窗中位功率 {best_db:.1f}dB 未高出窗尾噪声 {tail_db:.1f}dB "
-        f"超过 {_WINDOW_POWER_GAP_DB}dB（标注窗仍与发射信号错位——N3 修复未生效）"
-    )
 
 
 def test_sim_delivery_annotation_spans_confined_to_tx_region(delivered_run):
-    """N3 验收补充：文件头发射信号区（tone 环回首块 [0,4096)）被正计数标注窗
-    大面积覆盖——修复前该区域无标注覆盖（首档 no_overlap count=0，标注被线性
-    推到中后段噪声区，实测覆盖率 ≈12%）。
+    """N3 验收补充（域三十一 R137 新语义改写：每档一块——六个信号区各被正计数
+    标注窗大面积覆盖，非仅文件头首块）：各档信号区（功率分割定位）逐一断言
+    覆盖率 >90%——修复前首档区域无标注覆盖（首档 no_overlap count=0，标注被
+    线性推到中后段噪声区，实测覆盖率 ≈12%；旧口径仅断言文件头首块区域）。
 
-    sim 真值约束：tone 源单块 4096 点在首个 dwell 被消费，其后窗内块为底噪
-    ——故只断言「信号区被覆盖」（修复后 100%），不断言每个正计数窗皆为信号
-    （窗内底噪块上的档窗中位=底噪量级是 sim 环回真值，非缺陷）。
+    sim 真值约束更新：每档块在各自 dwell 被消费（5000 样本/档），档间为窗内
+    底噪块——故断言每个信号区被覆盖，不断言每个正计数窗内皆为信号（窗内
+    底噪块上的档窗尾部=底噪量级是 sim 环回真值，非缺陷）。
     """
     _, run_dir = delivered_run
     meta = _recording_meta(run_dir)
     samples = _recording_samples(run_dir)
-    tone_end = min(_TONE_N_SAMPLES, meta["global"]["core:num_samples"])
-    covered = np.zeros(tone_end, dtype=bool)
-    for annotation in meta["annotations"]:
-        if annotation.get("core:sample_count", 0) <= 0:
-            continue
-        start = annotation["core:sample_start"]
-        end = start + annotation["core:sample_count"]
-        assert 0 <= start <= end <= meta["global"]["core:num_samples"]  # 域内基本盘
-        covered[max(0, start) : min(end, tone_end)] = True
-    coverage = float(np.count_nonzero(covered)) / tone_end
-    assert coverage > 0.9, (
-        f"发射信号区 [0,{tone_end}) 标注覆盖率仅 {coverage:.0%}（>90% 为达标线）"
-        f"——信号区无标注覆盖即 N3 缺陷未修复（修复前实测 ≈12%）"
-    )
+    num_samples = meta["global"]["core:num_samples"]
+    segments = _signal_block_segments(samples)
+    assert len(segments) == 6, f"信号块 {len(segments)} 个 ≠ 6（每档一块前提失守）"
+    spans = [
+        (a["core:sample_start"], a["core:sample_start"] + a["core:sample_count"])
+        for a in meta["annotations"]
+        if a.get("core:sample_count", 0) > 0
+    ]
+    assert spans, "无正计数标注窗（N3 修复后窗内档应有 span）"
+    for index, (start, end) in enumerate(segments):
+        covered = np.zeros(end - start, dtype=bool)
+        for span_start, span_end in spans:
+            assert 0 <= span_start <= span_end <= num_samples  # 域内基本盘
+            lo = max(span_start, start)
+            hi = min(span_end, end)
+            if lo < hi:
+                covered[lo - start : hi - start] = True
+        coverage = float(np.count_nonzero(covered)) / (end - start)
+        assert coverage > 0.9, (
+            f"第 {index} 档信号区 [{start},{end}) 标注覆盖率仅 {coverage:.0%}"
+            f"（>90% 为达标线）——信号区无标注覆盖即 N3 缺陷未修复"
+            f"（修复前实测 ≈12%）"
+        )
 
 
 def test_sim_delivery_result_json_tx_stats_null_key_present(delivered_run):

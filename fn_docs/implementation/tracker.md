@@ -2696,12 +2696,12 @@ print("SWEEP_RUN_OK n_samples=", n)
 - [x] run_power_ladder · tested — 证据: fn_work/.venv/bin/python -m pytest fn_work/tests/run_power_ladder/ -q → 85 passed in 0.09s (11-02)
 - [x] run_power_ladder · wired — 证据: grep -c rung_tx_cb fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py → 8 (11-02)
 - [x] run_power_ladder · 清单进位 — 证据: grep -c run_power_ladder | B76 fn_docs/implementation/functions.md → 1 (11-02)
-- [ ] run_power_ladder · commit — 预告: fn(run_power_ladder): wired 含四文档
+- [x] run_power_ladder · commit — 证据: git log --oneline -1 --grep=fn(run_power_ladder) → 0306259 fn(run_power_ladder): wired — 域三十一 B76④（R137）：rung_t (11-02)
 ### execute_gb42590_protocol（改造：每档重发接线）
-- [ ] execute_gb42590_protocol · implemented — 预告: 开场单发移除→iq 合成一次+rung_tx_cb 闭包传 ladder（鸭子判据透传沿用），预期既有定向零回归
-- [ ] execute_gb42590_protocol · tested — 预告: sim 轮每档环回块新判据族（⑤b/N3 随新语义如实改写）绿，预期 sim_delivery 族定向绿
-- [ ] execute_gb42590_protocol · wired — 预告: 调用点 execute_scenario 分派既有，预期 grep 命中
-- [ ] execute_gb42590_protocol · 清单进位 — 预告: functions 行更新读回
+- [x] execute_gb42590_protocol · implemented — 证据: grep -c _per_rung_start_tx|rung_tx_cb fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py → 9 (11-02)
+- [x] execute_gb42590_protocol · tested — 证据: fn_work/.venv/bin/python -m pytest fn_work/tests/run_demo/test_sim_delivery_record_true.py -q → 14 passed in 16.68s (11-02)
+- [x] execute_gb42590_protocol · wired — 证据: grep -c gb42590 fn_work/src/run_demo/execute_scenario.py → 20 (11-02)
+- [x] execute_gb42590_protocol · 清单进位 — 证据: grep -c execute_gb42590_protocol | B76 fn_docs/implementation/functions.md → 1 (11-02)
 - [ ] execute_gb42590_protocol · commit — 预告: fn(execute_gb42590_protocol): wired 含四文档
 ### _assemble_distance_tx_window（改造：装配期单发移除）
 - [ ] _assemble_distance_tx_window · implemented — 预告: :297 单发移除+返回值扩三元组（tx_payload=iq+kwargs/白名单外 None），预期既有 distance 用例改造点明确
