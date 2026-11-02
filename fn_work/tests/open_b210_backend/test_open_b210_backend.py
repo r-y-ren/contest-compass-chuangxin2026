@@ -658,3 +658,41 @@ def test_b21_tx_short_burst_no_end_of_burst_warning_on_real_b210(caplog):
     assert stats["samples_sent"] == 1024  # 短流真发送
     eob_warnings = [r for r in caplog.records if "end_of_burst" in r.getMessage()]
     assert not eob_warnings  # 真机无该告警（B21 超范围观察修复见证）
+
+
+def test_backend_b210_start_tx_partial_stats_survive_stream_failure():
+    """R135（B75）：流写熔断→start_tx 把异常携带的 partial_tx_stats 落 last_tx_stats
+    后原样重抛——异常路径已发统计不再丢失（收尾 attach_tx_stats 据此落盘）。"""
+
+    class UnderrunTxStream(FakeTxStream):
+        def send(self, chunk):
+            self.events.append("send")
+            self.chunks.append(list(chunk))
+            return {"sent": 0}  # 恒欠载 → 4 块即超 underrun_limit=3 熔断
+
+    backend = _open_with(FakeTransport())
+    backend._tx_stream = UnderrunTxStream()
+    with pytest.raises(BackendError):
+        backend.start_tx([[0j] * 3] * 4)  # 4 小块各欠载 → 累计 4>3 熔断
+    assert backend.last_tx_stats == {
+        "samples_sent": 0,
+        "blocks": 4,
+        "underruns": 4,
+        "invalid_zeroed": 0,
+    }
+
+
+def test_backend_b210_start_tx_log_callback_reaches_stream_layer():
+    """R136（B75）：start_tx(log=...) 透传流写层——逐块+汇总以 WARN 级到达回调，
+    汇总与返回值同源。"""
+    records: list[tuple[str, str, dict | None]] = []
+
+    def log(level, message, context=None):
+        records.append((level, message, context))
+
+    backend = _open_with(FakeTransport())
+    stats = backend.start_tx([[1 + 2j, 3 + 4j]], log=log)
+    assert stats["blocks"] == 1
+    assert [level for level, _msg, _ctx in records] == ["WARN", "WARN"]  # 逐块 1+汇总 1
+    assert records[0][2] == {"block": 1, "requested": 2, "sent": 2}
+    assert records[1][2] == stats  # 汇总同源

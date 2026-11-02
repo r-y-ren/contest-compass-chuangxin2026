@@ -298,11 +298,18 @@ class B210Backend:
     def __exit__(self, *exc_info) -> None:
         self.close()
 
-    def start_tx(self, iq_blocks, effects: dict | None = None) -> dict:
+    def start_tx(self, iq_blocks, effects: dict | None = None, log=None) -> dict:
         """CH1 发射 IQ 块（经 write_b210_tx_stream，返回发送统计 dict）。
 
         effects 忽略——真硬件无环回，信道效应不作用于物理链路：记录 warning 并
         存 last_effects_ignored（不抛：同参调用 SimBackend 的代码无需分支）。
+
+        log（R136，缺省 None=行为不变）观察回调透传流写层：形态同 append_run_log
+        的 (level, message, context)，流写层逐块+汇总以 "WARN" 级记录。
+
+        异常兜底（R135）：流写抛错且异常携带 partial_tx_stats 时，先把它落
+        self.last_tx_stats 再原样重抛——异常路径的已发统计不再丢失（收尾的
+        attach_tx_stats 据此落盘 result.json）；异常不带该属性则保持 None 如实。
         """
         if effects is not None:
             self.last_effects_ignored = effects
@@ -310,7 +317,13 @@ class B210Backend:
                 "B210 真硬件无环回信道：start_tx 的 effects 被忽略、未作用于物理链路（%r）",
                 effects,
             )
-        stats = write_b210_tx_stream(self._tx_stream, iq_blocks)
+        try:
+            stats = write_b210_tx_stream(self._tx_stream, iq_blocks, log=log)
+        except BaseException as exc:
+            partial = getattr(exc, "partial_tx_stats", None)
+            if isinstance(partial, dict):
+                self.last_tx_stats = partial
+            raise
         self.last_tx_stats = stats
         return stats
 

@@ -2632,12 +2632,12 @@ print("SWEEP_RUN_OK n_samples=", n)
 - [x] write_b210_tx_stream · tested — 证据: fn_work/.venv/bin/python -m pytest fn_work/tests/open_b210_backend/test_write_b210_tx_stream.py -q → 26 passed in 0.07s (11-02)
 - [x] write_b210_tx_stream · wired — 证据: grep -c write_b210_tx_stream fn_work/src/open_b210_backend/open_b210_backend.py → 6 (11-02)
 - [ ] write_b210_tx_stream · 清单进位 — 预告: functions.md 行更新（域三十改造注记）读回
-- [ ] write_b210_tx_stream · commit — 预告: fn(write_b210_tx_stream): wired 含四文档
+- [x] write_b210_tx_stream · commit — 证据: git log --oneline -1 --grep=fn(write_b210_tx_stream) → 1f5fcdd fn(write_b210_tx_stream): wired — 域三十 B75①（R135/R136 (11-02)
 ### B210Backend.start_tx（改造：异常兜底+log 透传）
-- [ ] B210Backend.start_tx · implemented — 预告: 签名加可选 log（缺省 None）+流写异常携 partial 时 last_tx_stats=partial 后原样重抛，预期既有用例零回归
-- [ ] B210Backend.start_tx · tested — 预告: 假流中途抛→断言 last_tx_stats=partial+异常类型不变+log 透传到达流写层，预期定向绿
-- [ ] B210Backend.start_tx · wired — 预告: 调用点三编排既有（run_leakage_calibration 不传 log=行为不变），预期 grep 命中
-- [ ] B210Backend.start_tx · 清单进位 — 预告: functions.md 行更新读回
+- [x] B210Backend.start_tx · implemented — 证据: fn_work/.venv/bin/python -m pytest fn_work/tests/open_b210_backend/test_open_b210_backend.py -q --co → 39 tests collected in 0.52s (11-02)
+- [x] B210Backend.start_tx · tested — 证据: fn_work/.venv/bin/python -m pytest fn_work/tests/open_b210_backend/ -q → 126 passed in 6.99s (11-02)
+- [x] B210Backend.start_tx · wired — 证据: grep -c start_tx( fn_work/src/run_demo/execute_scenario.py → 1 (11-02)
+- [x] B210Backend.start_tx · 清单进位 — 证据: grep -c B210Backend.start_tx | B75 fn_docs/implementation/functions.md → 1 (11-02)
 - [ ] B210Backend.start_tx · commit — 预告: fn(start_tx): wired 含四文档
 ### attach_tx_stats（新：R135 落盘）
 - [ ] attach_tx_stats · implemented — 预告: 桩替换为真实现（读回 result.json/四字段 dict 原样/None·缺属性·非 dict→null 键恒在/失败 WARN 留痕后放弃绝不抛/排版 indent=2 ensure_ascii=False），预期 src 桩标记归零
