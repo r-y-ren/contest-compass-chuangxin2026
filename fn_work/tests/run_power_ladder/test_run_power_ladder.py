@@ -929,3 +929,102 @@ def test_power_ladder_r121_keyset_mutation_selfproof(tmp_path, monkeypatch):
             mutated = {k: v for k, v in event.items() if k != key}
             assert set(mutated) != expected, f"{form} 删键 {key} 未被键集断言拦下"
         assert set(event) | {"extra_key"} != expected, f"{form} 杂键未被键集断言拦下"
+
+
+# ---------- R137（域三十一）每档发射钩子：每档一次且次序=set 后事件前 ----------
+
+
+def _two_rung_kwargs():
+    """两档计划公共参（start −20/step 10/stop −10 → steps [-20, -10]）。"""
+    return {
+        "ladder_params": {"start_db": -20.0, "step_db": 10.0, "stop_db": -10.0},
+        "failure_cb": lambda info: {"failed": False},
+        "dwell_s": 0.0,
+        "link_power_db": -30.0,
+    }
+
+
+def test_power_ladder_rung_tx_cb_once_per_rung_set_then_before_event(tmp_path):
+    """R137① 钩子次序（记录型 fake）：每档恰一次，次序=set_channel_attenuation 之后
+    →power_step 事件之前——钩子时刻 events.jsonl 已落 power_step 事件数=已完成
+    档数（本档事件尚未盖戳；set_channel_attenuation 自身的 attenuation 事件在
+    钩子前属正常先行），且 journal 严格 set→tx 交替；钩子返回值不并入事件/记录。"""
+    journal: list = []
+    events_path = tmp_path / "events.jsonl"
+
+    backend = Mock(spec=["set_attenuation", "stop_tx"])
+    backend.set_attenuation.side_effect = lambda atten: journal.append(("set", atten))
+
+    def _rung_tx_cb():
+        events = _read_events(tmp_path) if events_path.exists() else []
+        n_steps = sum(1 for event in events if event.get("type") == "power_step")
+        journal.append(("tx", n_steps))
+        return {"samples_sent": 5000, "blocks": 1}
+
+    result = run_power_ladder(
+        _ctx(tmp_path, backend), rung_tx_cb=_rung_tx_cb, **_two_rung_kwargs()
+    )
+    assert result["reason"] == "complete" and result["stopped_at"] is None
+    # 每档恰一次（2 档计划 → 2 次）且次序=set 后（set_attenuation 副作用先入账）；
+    # tx 时刻 power_step 事件数=已完成档数（0/1）=本档 power_step 尚未落盘——事件前铁证。
+    assert journal == [("set", 20.0), ("tx", 0), ("set", 10.0), ("tx", 1)]
+    # 阶梯语义零变：step/target_db 序、power_step 事件数与键集不含钩子产物
+    steps = _power_steps(_read_events(tmp_path))
+    assert [event["step"] for event in steps] == [0, 1]
+    assert [event["target_db"] for event in steps] == [-20.0, -10.0]
+    assert all("samples_sent" not in event and "blocks" not in event for event in steps)
+    assert [rec["step"] for rec in result["executed"]] == [0, 1]
+    assert all(
+        "samples_sent" not in rec and "blocks" not in rec for rec in result["executed"]
+    )
+
+
+def test_power_ladder_rung_tx_cb_default_none_no_hook_call(tmp_path):
+    """R137② 缺省 None 零变（显式直证）：不传/显式 None 均不调发射钩子——阶梯
+    全档走完、事件/记录形态与既有口径一致（既有全量用例即缺省路径回归面）。"""
+    backend = Mock(spec=["set_attenuation", "stop_tx"])
+    result = run_power_ladder(
+        _ctx(tmp_path, backend), rung_tx_cb=None, **_two_rung_kwargs()
+    )
+    assert result["reason"] == "complete"
+    assert backend.set_attenuation.call_args_list == [call(20.0), call(10.0)]
+    assert len(_power_steps(_read_events(tmp_path))) == 2
+    # 缺省路径 backend 仅见衰减下发与收尾停发射（stop_transmit_safely 链），
+    # 无任何额外发射侧调用面（spec 之外属性访问即 AttributeError 自证）。
+    assert set(c[0] for c in backend.method_calls) == {"set_attenuation", "stop_tx"}
+
+
+def test_power_ladder_rung_tx_cb_exception_stops_tx_then_propagates(tmp_path):
+    """R137③ 钩子异常透传链：rung_tx_cb 抛 RuntimeError → 先 stop_transmit_safely
+    （stop_tx 实调）再原样上抛；异常路径不补 ladder_stop 终止事件（本档
+    power_step 亦未及落盘——钩子在事件前抛；set_channel_attenuation 的
+    attenuation 事件先于钩子属正常先行留痕）。"""
+    backend = Mock(spec=["set_attenuation", "stop_tx"])
+
+    def _boom():
+        raise RuntimeError("start_tx device lost")
+
+    with pytest.raises(RuntimeError, match="start_tx device lost"):
+        run_power_ladder(
+            _ctx(tmp_path, backend), rung_tx_cb=_boom, **_two_rung_kwargs()
+        )
+    backend.stop_tx.assert_called_once()  # 先停发射（ladder 既有链兜底）
+    events_path = tmp_path / "events.jsonl"
+    if events_path.exists():  # 首档 power_step 前抛：至多 attenuation 先行事件
+        types = [event["type"] for event in _read_events(tmp_path)]
+        assert "power_step" not in types and "ladder_stop" not in types
+
+
+def test_power_ladder_rung_tx_cb_non_callable_rejected_before_any_side_effect(tmp_path):
+    """R137④ 形态预检（发射前拒绝）：非 callable 且非 None → TypeError，与
+    failure_cb/dwell_cb 同口径——无下发、无事件、无停发射。"""
+    for bad in (object(), "start_tx"):
+        backend = Mock(spec=["set_attenuation", "stop_tx"])
+        with pytest.raises(TypeError, match="rung_tx_cb"):
+            run_power_ladder(
+                _ctx(tmp_path / repr(type(bad)), backend),
+                rung_tx_cb=bad,
+                **_two_rung_kwargs(),
+            )
+        backend.set_attenuation.assert_not_called()
+        backend.stop_tx.assert_not_called()

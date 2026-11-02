@@ -6,11 +6,12 @@ append_event、停发射归 stop_transmit_safely，本函数只做编排）：
   作为衰减请求交 set_channel_attenuation（−5dB 档→衰减 5dB、0dB 档→衰减 0dB），即
   干扰功率=后端满增益功率−衰减；组合择档/可达域/attenuation 事件语义全由
   set_channel_attenuation 承载（本函数不另发衰减指令、不另算组合）。
-- 逐档次序：下发→power_step 事件（step/target_db/dwell_s+组合字段）→dwell
+- 逐档次序：下发→rung_tx_cb（可选每档发射钩子，缺省 None=既有调用方零变，
+  R137 域三十一）→power_step 事件（step/target_db/dwell_s+组合字段）→dwell
   （time.sleep(dwell_s)，0 合法可测）→failure_cb(该档记录的副本)。返回
   {'failed': True} 即先 stop_transmit_safely 再终止；返回形状错（非 dict 或缺
   'failed' 键）视为未失效并在该档执行记录记 warning；failure_cb 自身异常与
-  下发/落盘异常同走「先停发射再透传」。
+  下发/落盘/每档发射钩子异常同走「先停发射再透传」。
 - 终止留痕：失效终止与走完全档收尾均在停发射之后追加 ladder_stop 事件（事件流
   末行见证 stop_tx 先于终止记录——安全动作先于终止语义落盘）；判据形状错 warning
   留痕于该档执行记录与 ladder_stop 事件（'judge_warning' 字段，B9低#4）；异常路径
@@ -99,6 +100,7 @@ def run_power_ladder(
     dwell_s: float = 1.0,
     dwell_cb: Callable[[float], None] | None = None,
     link_power_db: float = 0.0,
+    rung_tx_cb: Callable[[], dict] | None = None,
 ) -> dict:
     """执行功率阶梯：计划展开→逐档（下发+事件+dwell+判据）→失效即停/走完收尾停发射。
 
@@ -117,10 +119,16 @@ def run_power_ladder(
         None=纯睡眠 time.sleep(dwell)）；逐档以规整后 dwell 秒入参调用，其异常与下发/
         落盘异常同走「先停发射再透传」；非 callable 且非 None → TypeError（发射前拒绝）
     :param link_power_db: 被测链路发射功率（dBm），GB 缺省口径的阶梯基准
+    :param rung_tx_cb: 可选每档发射钩子（R137 域三十一：每档重发），None=既有
+        调用方行为零变（不调发射）；在位时每档恰调用一次，次序=该档
+        set_channel_attenuation 之后、power_step 事件之前（发射=档内动作先于
+        事件盖戳，事件时序即「该档发射中」）；返回值不并入档记录/事件（阶梯
+        返回结构不变）；其异常与下发/落盘异常同走「先停发射再透传」；
+        非 callable 且非 None → TypeError（发射前拒绝）
     :return: ``{'executed': [各档记录], 'stopped_at': 触发档索引|None,
         'reason': 'complete'|'failure'|'truncated'|'max_steps', 'plan': 计划,
         'stop_result': 停发射结果}``
-    :raises PlanError/ValueError/TypeError: 发射前拒绝（计划域/停留时长/判据形态），透传不停发射
+    :raises PlanError/ValueError/TypeError: 发射前拒绝（计划域/停留时长/判据与停留及发射钩子形态），透传不停发射
     :raises AttenuationError/EventWriteError/Exception: 档间任何异常（含后端方法与判据自身
         异常）——先 stop_transmit_safely 再原样透传
     """
@@ -129,6 +137,9 @@ def run_power_ladder(
         raise TypeError(f"failure_cb 必须为可调用或 None，实际: {type(failure_cb).__name__}")
     if dwell_cb is not None and not callable(dwell_cb):
         raise TypeError(f"dwell_cb 必须为可调用或 None，实际: {type(dwell_cb).__name__}")
+    # R137（域三十一）：每档发射钩子形态预检同 failure_cb/dwell_cb 口径（发射前拒绝）。
+    if rung_tx_cb is not None and not callable(rung_tx_cb):
+        raise TypeError(f"rung_tx_cb 必须为可调用或 None，实际: {type(rung_tx_cb).__name__}")
 
     # ① 计划：PlanError/ValueError 透传（尚未发射，无需停发射路径）
     plan = plan_ladder_steps(link_power_db, ladder_params)
@@ -155,10 +166,16 @@ def run_power_ladder(
     failure_detail = None
     judge_warning: str | None = None
 
-    # ② 逐档：下发→power_step 事件→dwell→判据；任何异常先停发射再透传
+    # ② 逐档：下发→每档发射钩子→power_step 事件→dwell→判据；任何异常先停发射再透传
     try:
         for rung in plan["steps"]:
             combo = set_channel_attenuation(ctx, abs(rung["target_db"]))
+            # R137（域三十一）每档重发：发射钩子在档增益下发之后、power_step 事件
+            # 之前每档恰一次（先增益后发射；事件盖戳即「该档发射中」）。返回值
+            # 不并入记录/事件（阶梯返回结构不变）；异常沿本 try 既有
+            # 「先停发射再透传」链透传（停发射兜底归编排层既有链）。
+            if rung_tx_cb is not None:
+                rung_tx_cb()
             record: dict = {
                 "step": rung["step"],
                 "dwell_s": dwell,

@@ -2690,12 +2690,12 @@ print("SWEEP_RUN_OK n_samples=", n)
 - [x] _build_style_params · tested — 证据: fn_work/.venv/bin/python -m pytest fn_work/tests/execute_gb42590_protocol/test_execute_gb42590_protocol.py -q → 29 passed in 0.74s (11-02)
 - [x] _build_style_params · wired — 证据: grep -c _build_style_params fn_work/src/run_demo/execute_scenario.py → 3 (11-02)
 - [x] _build_style_params · 清单进位 — 证据: grep -c _build_style_params | B76 fn_docs/implementation/functions.md → 1 (11-02)
-- [ ] _build_style_params · commit — 预告: fn(_build_style_params): wired 含四文档
+- [x] _build_style_params · commit — 证据: git log --oneline -1 --grep=fn(_build_style_params) → 459a43a fn(_build_style_params): wired — 域三十一 B76③（R138）：时长解 (11-02)
 ### run_power_ladder（改造：rung_tx_cb 钩子）
-- [ ] run_power_ladder · implemented — 预告: 可选 rung_tx_cb（set 后事件前每档调用/缺省 None 零扰动/异常透传），预期既有 77 用例零回归
-- [ ] run_power_ladder · tested — 预告: 钩子时序（每档一次且 set 后事件前）+缺省零扰动+节奏 ≤1.2×dwell 用例，预期定向绿
-- [ ] run_power_ladder · wired — 预告: 调用点 execute_gb42590_protocol 既有，预期 grep 命中
-- [ ] run_power_ladder · 清单进位 — 预告: functions 行更新读回
+- [x] run_power_ladder · implemented — 证据: grep -c rung_tx_cb fn_work/src/run_power_ladder/run_power_ladder.py → 7 (11-02)
+- [x] run_power_ladder · tested — 证据: fn_work/.venv/bin/python -m pytest fn_work/tests/run_power_ladder/ -q → 85 passed in 0.09s (11-02)
+- [x] run_power_ladder · wired — 证据: grep -c rung_tx_cb fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py → 8 (11-02)
+- [x] run_power_ladder · 清单进位 — 证据: grep -c run_power_ladder | B76 fn_docs/implementation/functions.md → 1 (11-02)
 - [ ] run_power_ladder · commit — 预告: fn(run_power_ladder): wired 含四文档
 ### execute_gb42590_protocol（改造：每档重发接线）
 - [ ] execute_gb42590_protocol · implemented — 预告: 开场单发移除→iq 合成一次+rung_tx_cb 闭包传 ladder（鸭子判据透传沿用），预期既有定向零回归
