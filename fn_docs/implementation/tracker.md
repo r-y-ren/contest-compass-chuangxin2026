@@ -2664,3 +2664,65 @@ print("SWEEP_RUN_OK n_samples=", n)
 - [x] B75 · 评审三轴 — 证据: bash -c 'grep -c "B75 对抗修复注" fn_docs/responsibility.md' → 1 (11-02)
 - [x] B75 · 对抗审查 — 证据: bash -c 'git log --oneline -1 --grep="fix(B75 批间门)"' → a048e43 fix(B75 批间门): 对抗 C1+评审 I-1/I-2 及 Minor 全修——C1 异常轮 tx (11-02)
 - [x] B75 · 用户裁决 — 证据: bash -c 'git log --oneline -1 --grep="fix(B75 批间门)"' → a048e43 fix(B75 批间门): 对抗 C1+评审 I-1/I-2 及 Minor 全修——C1 异常轮 tx (11-02)
+
+## 进入五步（域三十一 R137–R138，2026-11-02）
+- [x] 1 前置检查 — 证据: grep -c unimplemented:fn:resolve_tx_n_samples fn_work/src/execute_gb42590_protocol/resolve_tx_n_samples.py → 1 (11-02)
+- [x] 2 轻量对账 — 证据: grep -c 4380 passed /tmp/fncheck_recon_190159.log → 1 (11-02)
+- [x] 3 批次计划 — 证据: grep -c ▶ B76 fn_docs/implementation/batches.md → 1 (11-02)
+- [x] 4 中断恢复检查 — 证据: grep -c ^| ▶ B76 fn_docs/implementation/batches.md → 1 (11-02)
+- [x] 5 功能演进判定 — 证据: ls fn_docs/acceptance.md → fn_docs/acceptance.md (11-02)
+
+## B76 — resolve_tx_n_samples, gen_sweep, _build_style_params, run_power_ladder, execute_gb42590_protocol, _assemble_distance_tx_window, _run_distance, execute_scenario（域三十一 R137–R138）
+### resolve_tx_n_samples（新：R138 时长解析）
+- [x] resolve_tx_n_samples · implemented — 证据: grep -c def resolve_tx_n_samples fn_work/src/execute_gb42590_protocol/resolve_tx_n_samples.py → 1 (11-02)
+- [x] resolve_tx_n_samples · tested — 证据: fn_work/.venv/bin/python -m pytest fn_work/tests/execute_gb42590_protocol/test_resolve_tx_n_samples.py -q → 36 passed in 0.02s (11-02)
+- [x] resolve_tx_n_samples · wired — 证据: grep -c resolve_tx_n_samples( fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py → 1 (11-02)
+- [x] resolve_tx_n_samples · 清单进位 — 证据: grep -c resolve_tx_n_samples | B76 | wired fn_docs/implementation/functions.md → 1 (11-02)
+- [ ] resolve_tx_n_samples · commit — 预告: fn(resolve_tx_n_samples): wired 含四文档
+### gen_sweep（改造：n_samples 统一）
+- [ ] gen_sweep · implemented — 预告: 加 n_samples 形参（优先于 duration_s；兼容保留），预期既有用例零回归
+- [ ] gen_sweep · tested — 预告: n_samples 定长/兼容/双给优先级用例，预期定向绿
+- [ ] gen_sweep · wired — 预告: 调用点 synthesize_style 配方分派既有，预期 grep 命中
+- [ ] gen_sweep · 清单进位 — 预告: functions 行更新读回
+- [ ] gen_sweep · commit — 预告: fn(gen_sweep): wired 含四文档
+### _build_style_params（改造：注入解析）
+- [ ] _build_style_params · implemented — 预告: 合成参数无显式 n_samples 时调 resolve 注入（含 duration_s 换算注入），预期既有构参用例零回归
+- [ ] _build_style_params · tested — 预告: 优先级三档+六类定长+上限拒用例，预期定向绿
+- [ ] _build_style_params · wired — 预告: 调用点 gb+distance 既有，预期 grep 命中
+- [ ] _build_style_params · 清单进位 — 预告: functions 行更新读回
+- [ ] _build_style_params · commit — 预告: fn(_build_style_params): wired 含四文档
+### run_power_ladder（改造：rung_tx_cb 钩子）
+- [ ] run_power_ladder · implemented — 预告: 可选 rung_tx_cb（set 后事件前每档调用/缺省 None 零扰动/异常透传），预期既有 77 用例零回归
+- [ ] run_power_ladder · tested — 预告: 钩子时序（每档一次且 set 后事件前）+缺省零扰动+节奏 ≤1.2×dwell 用例，预期定向绿
+- [ ] run_power_ladder · wired — 预告: 调用点 execute_gb42590_protocol 既有，预期 grep 命中
+- [ ] run_power_ladder · 清单进位 — 预告: functions 行更新读回
+- [ ] run_power_ladder · commit — 预告: fn(run_power_ladder): wired 含四文档
+### execute_gb42590_protocol（改造：每档重发接线）
+- [ ] execute_gb42590_protocol · implemented — 预告: 开场单发移除→iq 合成一次+rung_tx_cb 闭包传 ladder（鸭子判据透传沿用），预期既有定向零回归
+- [ ] execute_gb42590_protocol · tested — 预告: sim 轮每档环回块新判据族（⑤b/N3 随新语义如实改写）绿，预期 sim_delivery 族定向绿
+- [ ] execute_gb42590_protocol · wired — 预告: 调用点 execute_scenario 分派既有，预期 grep 命中
+- [ ] execute_gb42590_protocol · 清单进位 — 预告: functions 行更新读回
+- [ ] execute_gb42590_protocol · commit — 预告: fn(execute_gb42590_protocol): wired 含四文档
+### _assemble_distance_tx_window（改造：装配期单发移除）
+- [ ] _assemble_distance_tx_window · implemented — 预告: :297 单发移除+返回值扩三元组（tx_payload=iq+kwargs/白名单外 None），预期既有 distance 用例改造点明确
+- [ ] _assemble_distance_tx_window · tested — 预告: 上游覆盖（distance E2E 改写承载），预期定向绿
+- [ ] _assemble_distance_tx_window · wired — 预告: 调用点 execute_scenario 既有，预期 grep 命中
+- [ ] _assemble_distance_tx_window · 清单进位 — 预告: functions 行更新读回
+- [ ] _assemble_distance_tx_window · commit — 预告: fn(_assemble_distance_tx_window): wired 含四文档
+### _run_distance（改造：每可达档发射）
+- [ ] _run_distance · implemented — 预告: 每可达档 set 后 tick 前插 start_tx（tx_payload 来自装配），预期 R98 收尾次序不变
+- [ ] _run_distance · tested — 预告: 上游覆盖（distance 每档发射判据），预期定向绿
+- [ ] _run_distance · wired — 预告: 调用点 execute_scenario 既有，预期 grep 命中
+- [ ] _run_distance · 清单进位 — 预告: functions 行更新读回
+- [ ] _run_distance · commit — 预告: fn(_run_distance): wired 含四文档
+### execute_scenario（改造：distance 通道）
+- [ ] execute_scenario · implemented — 预告: distance 分派接线三元组（tx_payload 传 _run_distance），预期其余类型分派零改
+- [ ] execute_scenario · tested — 预告: 全量回归绿（含 tx_stats e2e/C1 管线用例/透传双形态零回归）
+- [ ] execute_scenario · wired — 预告: 调用点 run_demo._execute_stage 既有+e2e 实跑（每档发射判据），预期绿
+- [ ] execute_scenario · 清单进位 — 预告: functions 行更新读回
+- [ ] execute_scenario · commit — 预告: fn(execute_scenario): wired 含四文档
+
+## B76 批间门
+- [ ] B76 · 评审三轴 — 预告: 规格/标准/档案同步（含 tracker 本批行核对）
+- [ ] B76 · 对抗审查 — 预告: 对抗发现表（假设 | 证据 | 判定），Critical 清零
+- [ ] B76 · 用户裁决 — 预告: 收口进 fn-close / 修订 / 裁决 blocked（B76=本周期唯一批）
