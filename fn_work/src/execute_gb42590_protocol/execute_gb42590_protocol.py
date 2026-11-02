@@ -17,7 +17,11 @@
 阶段编排：
 ① 样式合成与带宽校验：噪声/单音/多音（多音=composite 两单音，分量频偏
   ±tone_separation_hz/2），其余配方样式（sweep/chirp/pulse/partial_band）经
-  别名/直名透传 synthesize_style；带宽类样式（bandlimited_noise/partial_band/
+  别名/直名透传 synthesize_style；R138（域三十一）发射时长旋钮接线：合成参数
+  未显式携带 n_samples 时经 resolve_tx_n_samples 三档解析（显式 n_samples >
+  round(显式 duration_s×fs) > round(dwell_s×fs)，>2^26 或源非正→发射前
+  ProtocolError；三源全无→回落配方缺省）注入 params['n_samples']；带宽类样式
+  （bandlimited_noise/partial_band/
   chirp/sweep/composite）对 scenario['victim_bw_hz'] 校验干扰带宽≥链路带宽，
   不足→ProtocolError（附 jam_bw_hz/victim_bw_hz 两值）；单音（tone）/脉冲
   （pulse）窄带/时域样式不适用该校验（口径豁免）；victim_bw_hz 缺失→校验跳过
@@ -59,6 +63,7 @@ from numbers import Real
 
 from .check_failure import check_failure
 from .record_failure_level import record_failure_level
+from .resolve_tx_n_samples import resolve_tx_n_samples
 from src.drive_esp32_link.drive_esp32_link import drive_esp32_link
 from src.drive_nrf24_link.drive_nrf24_link import drive_nrf24_link
 from src.lookup_jsr.lookup_jsr import lookup_jsr
@@ -179,6 +184,17 @@ def _build_style_params(scenario: dict) -> tuple[str, dict]:
     ±tone_separation_hz/2（缺省回落 jam_bw_hz → victim_bw_hz，须为正数）；
     噪声缺省带宽回落 victim_bw_hz（干扰带宽≥链路带宽的缺省满足构造）；
     scenario['params'] 嵌套 dict 合并进合成参数（平铺波形键优先，B13 复审中#1）。
+
+    R138（域三十一）发射时长旋钮接线：嵌套合并后、返回前，合成参数未显式
+    携带 n_samples 时调 resolve_tx_n_samples 三档解析（显式 n_samples >
+    round(显式 duration_s×fs) > round(dwell_s×fs)——n_samples 恒传 None：
+    显式携带即上方白名单/嵌套合并已入 params 本就不注入；duration_s 取合并
+    后 params 显式值或 None；dwell_s 取 scenario 顶层 'dwell_s' 或 None——
+    ctx 级 dwell 仅为阶梯节奏回落，不作波形时长源）。结果非 None 注入
+    params['n_samples']（覆盖配方缺省——synthesize_style 合并 {**defaults,
+    **params} 显式优先）；None 不注入（回落配方缺省）。解析 ValueError 就近
+    按本函数既有域口径包装 ProtocolError（发射前——与带宽/形状错同域，
+    StyleError 包装同口径）。
     """
     raw_style = scenario.get("style")
     if raw_style is None:
@@ -232,6 +248,23 @@ def _build_style_params(scenario: dict) -> tuple[str, dict]:
     nested = scenario.get("params")
     if isinstance(nested, dict):
         params = {**nested, **params}
+
+    # R138（域三十一）：发射时长旋钮接线——未显式携带 n_samples 时三档解析注入
+    # （显式 n_samples > round(duration_s×fs) > round(dwell_s×fs)；三源全无→
+    # None 不注入，回落配方缺省）。resolve ValueError 包装 ProtocolError
+    # （发射前，本函数既有形状错同口径——与 StyleError/带宽校验同一域）。
+    if "n_samples" not in params:
+        try:
+            resolved_n = resolve_tx_n_samples(
+                None, params.get("duration_s"), scenario.get("dwell_s"), fs
+            )
+        except ValueError as exc:
+            raise ProtocolError(
+                f"发射时长旋钮解析失败（n_samples/duration_s/dwell_s→样本数，"
+                f"发射前）: {exc}"
+            ) from exc
+        if resolved_n is not None:
+            params["n_samples"] = resolved_n  # 覆盖配方缺省（显式优先合并）
     return canonical, params
 
 
@@ -584,7 +617,9 @@ def execute_gb42590_protocol(ctx: dict, scenario: dict | None = None) -> dict:
             'per_threshold'（失效判据阈，缺省 0.10）、'judge_min_samples'（判据路
             每档窗口，缺省 10；scenario 缺键回落 ctx 同名键，两级
             scenario>ctx>缺省——B13 复审低#2）、'dwell_s'（档间停留，缺省 1.0；
-            同两级回落 ctx['dwell_s']）、'ladder'
+            同两级回落 ctx['dwell_s']；R138 起兼任发射时长满档缺省源——合成参数
+            未显式携带 n_samples/duration_s 时波形长度取 round(dwell_s×fs)，
+            非正 dwell 该情形下发射前拒）、'ladder'
             （ladder_params 覆盖：start_db/step_db/stop_db/max_steps）。
 
     输出:

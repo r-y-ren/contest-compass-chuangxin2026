@@ -2684,12 +2684,12 @@ print("SWEEP_RUN_OK n_samples=", n)
 - [x] gen_sweep · tested — 证据: fn_work/.venv/bin/python -m pytest fn_work/tests/synthesize_style/test_gen_sweep.py -q → 40 passed in 0.09s (11-02)
 - [x] gen_sweep · wired — 证据: grep -c gen_sweep fn_work/src/switch_style/lookup_style_recipe.py → 2 (11-02)
 - [x] gen_sweep · 清单进位 — 证据: grep -c gen_sweep | B76 fn_docs/implementation/functions.md → 1 (11-02)
-- [ ] gen_sweep · commit — 预告: fn(gen_sweep): wired 含四文档
+- [x] gen_sweep · commit — 证据: git log --oneline -1 --grep=fn(gen_sweep) → f8b7229 fn(gen_sweep): wired — 域三十一 B76②（R138）：n_samples 形参统 (11-02)
 ### _build_style_params（改造：注入解析）
-- [ ] _build_style_params · implemented — 预告: 合成参数无显式 n_samples 时调 resolve 注入（含 duration_s 换算注入），预期既有构参用例零回归
-- [ ] _build_style_params · tested — 预告: 优先级三档+六类定长+上限拒用例，预期定向绿
-- [ ] _build_style_params · wired — 预告: 调用点 gb+distance 既有，预期 grep 命中
-- [ ] _build_style_params · 清单进位 — 预告: functions 行更新读回
+- [x] _build_style_params · implemented — 证据: grep -c resolve_tx_n_samples( fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py → 1 (11-02)
+- [x] _build_style_params · tested — 证据: fn_work/.venv/bin/python -m pytest fn_work/tests/execute_gb42590_protocol/test_execute_gb42590_protocol.py -q → 29 passed in 0.74s (11-02)
+- [x] _build_style_params · wired — 证据: grep -c _build_style_params fn_work/src/run_demo/execute_scenario.py → 3 (11-02)
+- [x] _build_style_params · 清单进位 — 证据: grep -c _build_style_params | B76 fn_docs/implementation/functions.md → 1 (11-02)
 - [ ] _build_style_params · commit — 预告: fn(_build_style_params): wired 含四文档
 ### run_power_ladder（改造：rung_tx_cb 钩子）
 - [ ] run_power_ladder · implemented — 预告: 可选 rung_tx_cb（set 后事件前每档调用/缺省 None 零扰动/异常透传），预期既有 77 用例零回归

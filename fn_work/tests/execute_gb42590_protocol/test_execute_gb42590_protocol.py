@@ -1,6 +1,6 @@
 """execute_gb42590_protocol 对抗用例：B13 顶层（GB 42590 §5.11 编排，slug=gb42590_executor）。
 
-全 mock（DUT lines/sim 注入 + FakeJamBackend 假后端 + tmp run_dir + dwell 0）：
+全 mock（DUT lines/sim 注入 + FakeJamBackend 假后端 + tmp run_dir + dwell 2ms）：
 - 基线窗口经 record_run_streams 采无干扰段（backend 不发射——start_tx 计数见证）；
 - 阶梯判据路本函数自管 DUT 采集：sim 事件流/esp32 lines 行流注入（lines 须可重复
   迭代——基线与判据路各起一份驱动）；
@@ -18,6 +18,7 @@ import pytest
 
 from src.execute_gb42590_protocol.execute_gb42590_protocol import (
     ProtocolError,
+    _build_style_params,
     execute_gb42590_protocol,
 )
 
@@ -91,14 +92,20 @@ def sim_events(n, jsr=-40.0):
 
 
 def sim_scenario(**over):
-    """噪声样式三档低电平场景（dwell 0，判据永不触发）。"""
+    """噪声样式三档低电平场景（dwell 2ms，判据永不触发）。
+
+    R138 接线后 scenario['dwell_s'] 兼任发射时长满档缺省源（无显式
+    n_samples/duration_s 时波形长度=round(dwell_s×fs)，非正 dwell 发射前拒）——
+    测试提速用小正 dwell（0.002s → n_samples=2000）而非 0（demo_failure.yaml
+    同值先例）。显式定长/None 回落路径由 ⑱ R138 用例族与 ⑭⑮ 各自见证。
+    """
     scenario = {
         "style": "noise",
         "fs": 1e6,
         "victim_bw_hz": 1e3,
         "freq_mhz": 2420.0,
         "signal_power_db": -20.0,
-        "dwell_s": 0.0,
+        "dwell_s": 0.002,
         "ladder": {"start_db": -25.0, "step_db": 5.0, "max_steps": 3},
     }
     scenario.update(over)
@@ -540,3 +547,85 @@ def test_gb42590_executor_tap_assembly_error_stops_tx_first_then_propagates(tmp_
     assert "set_tx_gain:0" in log  # stop_transmit_safely 全流程（含增益归零）
     # 未进阶梯：tap 装配缝异常在 run_power_ladder 之前
     assert [e for e in log if e.startswith("set_attenuation:")] == []
+
+
+# ---------------------------------------------------------------------------
+# ⑱ R138 发射时长旋钮接线（域三十一）：_build_style_params 三档优先级注入
+#    params["n_samples"]（显式 n_samples > round(duration_s×fs) > round(dwell_s×fs)）
+# ---------------------------------------------------------------------------
+def test_build_style_params_duration_s_only_converted():
+    """场景只 duration_s → params n_samples=round(duration_s×fs)（五类静默丢弃修复）。"""
+    canonical, params = _build_style_params(
+        {"style": "tone", "fs": 1e6, "duration_s": 0.5}
+    )
+    assert canonical == "tone"
+    assert params["n_samples"] == 500000  # round(0.5×1e6)
+
+
+def test_build_style_params_dwell_s_only_full_window():
+    """只 dwell_s（无显式长度）→ 满档缺省 round(dwell_s×fs)。"""
+    canonical, params = _build_style_params(
+        {"style": "sweep", "fs": 1e6, "dwell_s": 0.25}
+    )
+    assert params["n_samples"] == 250000  # round(0.25×1e6)
+
+
+def test_build_style_params_explicit_n_samples_scenario_key_not_overwritten():
+    """显式 n_samples 场景键 → 原样保留不被覆盖（duration/dwell 双在场亦然）。"""
+    _, params = _build_style_params(
+        {
+            "style": "tone",
+            "fs": 1e6,
+            "n_samples": 64,
+            "duration_s": 0.5,
+            "dwell_s": 0.25,
+        }
+    )
+    assert params["n_samples"] == 64
+
+
+def test_build_style_params_n_samples_wins_over_duration_s():
+    """duration_s+n_samples 双给 → n_samples 胜（接线不换算覆盖显式值）。"""
+    _, params = _build_style_params(
+        {"style": "sweep", "fs": 1e6, "n_samples": 64, "duration_s": 0.5}
+    )
+    assert params["n_samples"] == 64
+
+
+def test_build_style_params_nested_n_samples_counts_as_explicit():
+    """嵌套 params 的 n_samples 同为显式携带 → 不注入（dwell 在场不覆盖 64）。"""
+    _, params = _build_style_params(
+        {"style": "tone", "fs": 1e6, "dwell_s": 0.25, "params": {"n_samples": 64}}
+    )
+    assert params["n_samples"] == 64
+
+
+def test_build_style_params_all_sources_absent_no_injection():
+    """三源全无 → 不注入 n_samples 键（回落配方缺省由 synthesize_style 合并）。"""
+    _, params = _build_style_params({"style": "tone", "fs": 1e6})
+    assert "n_samples" not in params
+
+
+def test_build_style_params_ctx_level_dwell_not_a_waveform_source():
+    """ctx 级 dwell 仅阶梯节奏回落——_build_style_params 只读 scenario 顶层键：
+    scenario 无 dwell_s/duration_s/n_samples 时即便 ctx 有 dwell 也不注入。"""
+    _, params = _build_style_params({"style": "tone", "fs": 1e6})
+    assert "n_samples" not in params  # ctx 读取不归本函数（签名只收 scenario）
+
+
+def test_build_style_params_pathological_duration_rejected_pre_tx():
+    """病态 duration_s 巨值（×fs 超 2^26）→ 发射前 ProtocolError（包装口径见证）。"""
+    with pytest.raises(ProtocolError, match="duration_s"):
+        _build_style_params({"style": "sweep", "fs": 1e6, "duration_s": 1e9})
+
+
+def test_build_style_params_nonpositive_dwell_rejected_pre_tx():
+    """dwell_s=0（阶梯节奏合法值）在无显式长度情形下作时长源非正 → 发射前拒。"""
+    with pytest.raises(ProtocolError, match="dwell_s"):
+        _build_style_params({"style": "tone", "fs": 1e6, "dwell_s": 0.0})
+
+
+def test_build_style_params_junk_duration_rejected_pre_tx():
+    """duration_s 非数值（字符串）→ 发射前 ProtocolError（域校验前置）。"""
+    with pytest.raises(ProtocolError, match="duration_s"):
+        _build_style_params({"style": "tone", "fs": 1e6, "duration_s": "0.5s"})
