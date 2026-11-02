@@ -524,3 +524,14 @@ def test_sim_delivery_annotation_spans_confined_to_tx_region(delivered_run):
         f"发射信号区 [0,{tone_end}) 标注覆盖率仅 {coverage:.0%}（>90% 为达标线）"
         f"——信号区无标注覆盖即 N3 缺陷未修复（修复前实测 ≈12%）"
     )
+
+
+def test_sim_delivery_result_json_tx_stats_null_key_present(delivered_run):
+    """R135（B75）：sim 轮 result.json 顶层 tx_stats=null 且键恒在——
+    attach_tx_stats 收尾接线的行为级证据（sim 无 last_tx_stats→null；
+    真机轮=b210 四键 dict 原样，由 tests/attach_tx_stats 单元族+真机降级判据承载）。"""
+    _report_root, run_dir = delivered_run
+    with open(os.path.join(run_dir, "result.json"), encoding="utf-8") as handle:
+        payload = json.load(handle)
+    assert "tx_stats" in payload
+    assert payload["tx_stats"] is None

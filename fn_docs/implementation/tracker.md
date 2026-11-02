@@ -2638,12 +2638,12 @@ print("SWEEP_RUN_OK n_samples=", n)
 - [x] B210Backend.start_tx · tested — 证据: fn_work/.venv/bin/python -m pytest fn_work/tests/open_b210_backend/ -q → 126 passed in 6.99s (11-02)
 - [x] B210Backend.start_tx · wired — 证据: grep -c start_tx( fn_work/src/run_demo/execute_scenario.py → 1 (11-02)
 - [x] B210Backend.start_tx · 清单进位 — 证据: grep -c B210Backend.start_tx | B75 fn_docs/implementation/functions.md → 1 (11-02)
-- [ ] B210Backend.start_tx · commit — 预告: fn(start_tx): wired 含四文档
+- [x] B210Backend.start_tx · commit — 证据: git log --oneline -1 --grep=fn(start_tx) → b7b5ce4 fn(start_tx): wired — 域三十 B75②（R135/R136）：log 回调透传流写 (11-02)
 ### attach_tx_stats（新：R135 落盘）
-- [ ] attach_tx_stats · implemented — 预告: 桩替换为真实现（读回 result.json/四字段 dict 原样/None·缺属性·非 dict→null 键恒在/失败 WARN 留痕后放弃绝不抛/排版 indent=2 ensure_ascii=False），预期 src 桩标记归零
-- [ ] attach_tx_stats · tested — 预告: 占位 skip 替换为三族用例（sim null/假后端 dict 四字段逐项/坏 result.json 容错不抛），预期定向绿+skip 归零
-- [ ] attach_tx_stats · wired — 预告: run_demo 收尾段接线（_attach_scenario_result 同段）+e2e sim 轮 result.json tx_stats=null 断言，预期实跑绿
-- [ ] attach_tx_stats · 清单进位 — 预告: functions.md stub→wired 读回
+- [x] attach_tx_stats · implemented — 证据: grep -c def attach_tx_stats fn_work/src/attach_tx_stats/attach_tx_stats.py → 1 (11-02)
+- [x] attach_tx_stats · tested — 证据: fn_work/.venv/bin/python -m pytest fn_work/tests/attach_tx_stats/ -q → 5 passed in 0.11s (11-02)
+- [x] attach_tx_stats · wired — 证据: fn_work/.venv/bin/python -m pytest fn_work/tests/run_demo/test_sim_delivery_record_true.py -k tx_stats -q → 1 passed, 12 deselected in 1.98s (11-02)
+- [x] attach_tx_stats · 清单进位 — 证据: grep -c attach_tx_stats | B75 | wired fn_docs/implementation/functions.md → 1 (11-02)
 - [ ] attach_tx_stats · commit — 预告: fn(attach_tx_stats): wired 含四文档
 ### execute_scenario（改造：start_tx 调用点传 ctx["log"]）
 - [ ] execute_scenario · implemented — 预告: distance 路径 start_tx 调用（_assemble_distance_tx_window 内）传 ctx.get("log")（缺省 None 兼容直调/测试），预期一行透传+零回归

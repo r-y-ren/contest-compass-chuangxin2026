@@ -58,6 +58,7 @@ from datetime import datetime
 from numbers import Real
 from pathlib import Path
 
+from src.attach_tx_stats.attach_tx_stats import attach_tx_stats
 from src.autodetect_backend.autodetect_backend import autodetect_backend
 from src.build_report.build_report import build_report
 from src.guard_compliance.guard_compliance import guard_compliance
@@ -968,6 +969,9 @@ def _execute_pipeline(
     _attach_scenario_result(run_record, state)
     _verify_traceability(run_record, state)
     _attach_traceability(run_record, state)
+    # R135（域三十）：TX 发送统计落盘（b210=四键 dict 原样/sim·未发射=null，键恒在；
+    # 失败 WARN 留痕不抛）——instrumentation 先手棋，观察面不扰收尾顺序。
+    attach_tx_stats(run_record, backend_obj)
     return run_record, completed
 
 

@@ -6,7 +6,7 @@
 | 函数 | 批次 | 状态(日期) | 核验命令+摘要 | commit |
 |---|---|---|---|---|
 | check_power_cap | B1 | wired 10-11 | pytest tests/guard_compliance/test_check_power_cap.py → 17 passed；调用点 guard_compliance.py:52 | 88caee7 |
-| attach_tx_stats | B75 | stub 11-02 | 待实现：R135 tx_stats 落盘（三族用例=sim null/假后端 dict 逐项/坏 result.json 容错——继承 requirements 域三十验收） | — |
+| attach_tx_stats | B75 | wired 11-02（R135：result.json 顶层 tx_stats——四键 dict 原样/sim·未发射·非四键→null 键恒在；失败 run.log WARN 留痕后放弃不抛；排版对齐 finalize） | pytest tests/attach_tx_stats → 5 passed（三族：null 键恒中/dict 逐项+既有键不动/非四键 null/缺失文件 WARN 留痕/顶层非 dict 不破坏原文件）+e2e tests/run_demo/test_sim_delivery_record_true.py::…tx_stats… sim 轮断言（13 passed 含新用例）；调用点 run_demo._execute_pipeline 收尾段（_attach_traceability 后） | — |
 | check_band_whitelist | B1 | wired 10-11 | pytest → 9 passed；调用点 guard_compliance.py | 7fa737c |
 | check_env_declarations | B1 | wired 10-11 | pytest → 7 passed；调用点 guard_compliance.py | cee4b01 |
 | guard_compliance | B1 | wired 10-11 | pytest -k compliance_guard → 7 passed；目录 40 passed；实跑三条款拒 | 15e55eb |
