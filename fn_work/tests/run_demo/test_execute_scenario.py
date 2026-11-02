@@ -857,3 +857,18 @@ def test_r136_distance_assemble_log_passthrough_duck_typed(monkeypatch):
         {"backend": make_backend(with_stats=False), "log": rec}, dict(scenario)
     )
     assert seen[-1] == {}  # sim：零关键字（缺省路径字节不变）
+
+
+def test_r136_gb_call_site_log_passthrough_source_contract():
+    """R136（B75 对抗 I1 守护）：gb 调用点透传形态源契约——变异删除
+    execute_gb42590_protocol 的 log_cb/tx_kwargs（现有 219 用例零红的盲区）后本
+    用例转红。静态契约（gb 全链直调用例不在既有测试面——functions.md B75 行
+    如实登记）；行为级由 distance 同构用例+sim e2e（不崩）承载。"""
+    import inspect
+
+    from src.execute_gb42590_protocol import execute_gb42590_protocol as gb_module
+
+    source = inspect.getsource(gb_module.execute_gb42590_protocol)
+    assert 'log_cb = ctx.get("log") if hasattr(backend, "last_tx_stats") else None' in source
+    assert 'tx_kwargs = {"log": log_cb} if log_cb is not None else {}' in source
+    assert "start_tx([iq], **tx_kwargs)" in source

@@ -2506,6 +2506,8 @@
 
 （域三十：真机发射"账上发了、空中没有"第二轮复核后缺口收窄——`start_tx([iq])` 单块一次性流写（demo_smoke≈5000 样本≈5ms）vs 六档阶梯≈3.7s，期间 DAC 无流；sim 环回登记回放语义掩盖=sim 谱形正常真机静默；`last_tx_stats` 现状生产代码零读取、三处编排调用点全部丢弃 start_tx 返回值。R135=TX 发送统计持久化进 result.json（先手棋定分叉：sent=0/短供块→编排供块问题 vs sent>0 仍收不到→频率/幅度/耦合）；R136=流写逐块发送记录进 run.log（WARN 级、最多 25 行/轮）。观察面零行为扰动约束（requirements 非功能节）：TX 执行路径逻辑零改、sim/replay 行为不变、result.json 新增键不破坏校验器/溯源验证器/重放工具。user-guide 判读两句=文档面随 R135 验收（无代码单元，同 R112 先例）；真机轮降级判据（发射逐次授权+用户在场）见 requirements 两条目验收节——实锤汇报后是否进修复轮由用户裁决。）
 
+> 〔**B75 对抗修复注（2026-11-02，批间门）**：①execute_scenario/execute_gb42590_protocol 透传按鸭子判据收窄（仅 hasattr(backend, "last_tx_stats")=b210 传 log、log 为 None 不传关键字——SimBackend.start_tx 无该参数；Ruling 在 tracker B75 节）②attach_tx_stats 落盘判据=「恰好四键」（多键/缺键→null 如实，不把半截数据当好数据）③attach_tx_stats 增异常轮兜底调用点（run_demo._execute_pipeline except 分支经 state["run_dir"]——对抗 C1：manage_run 对 execute 异常重抛致收尾段不可达，失败轮恰是最需诊断的轮）④R136 汇总行仅正常收尾轮（异常轮=逐块行+partial 落盘承载）〕
+
 - **attach_tx_stats** [L0|新增]
   - 职责：run_demo 收尾把发射统计落进 result.json：读回 run_dir/result.json（payload 非 dict→放弃）；取 backend 的 `last_tx_stats`——dict 且四键齐（samples_sent/blocks/underruns/invalid_zeroed）→原样写顶层 `tx_stats` 键；None/缺属性/非 dict（sim、未发射、replay）→写 null（**键恒在**，replay/测试可统一断言）；重 dump 排版对齐 finalize（indent=2、ensure_ascii=False，_attach_traceability 同手法）。读回或补写任一失败→run.log 留一条 WARN（append_run_log 合法字面量）后放弃、**绝不抛**（观察面不得反杀已完成的运行；失败留痕使"键缺失≠sim-null"可区分）。
   - 签名意图：输入: run_record（run_dir/result.json 路径来源）+backend 实例（或经 state 携带——真值在代码，意图=拿得到 last_tx_stats 与 result 路径）/ 输出: result.json 顶层 `tx_stats`（b210=dict 四字段原样；sim/未发射=null）/ 错误: 不抛——IO/解析失败→WARN+放弃。

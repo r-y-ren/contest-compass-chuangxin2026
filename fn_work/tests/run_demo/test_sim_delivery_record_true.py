@@ -535,3 +535,73 @@ def test_sim_delivery_result_json_tx_stats_null_key_present(delivered_run):
         payload = json.load(handle)
     assert "tx_stats" in payload
     assert payload["tx_stats"] is None
+
+
+def test_r135_failed_run_tx_stats_persisted_on_stream_failure(tmp_path, monkeypatch):
+    """R135（B75 对抗 C1 修复）：TX 流写熔断轮（execute 异常上抛）result.json 仍
+    落 tx_stats=partial 四键——异常路径"已发部分统计"端到端可达（此前 attach 仅
+    在收尾段、异常轮整段被跳过，键连 null 都没有）。假流恒欠载 4 块熔断：
+    n_samples=16384/4096=4 块，partial={samples_sent:0, blocks:4, underruns:4}。"""
+    from types import SimpleNamespace
+
+    from src.open_b210_backend.open_b210_backend import B210Backend
+    from src.run_demo import run_demo as rd
+
+    class ZeroSendStream:
+        def start(self):
+            return None
+
+        def end(self):
+            return None
+
+        def stop(self):
+            return None
+
+        def send(self, chunk):
+            return {"sent": 0}  # 恒欠载 → 第 4 块 4>3 熔断
+
+    backend = B210Backend(
+        device=SimpleNamespace(set_tx_gain=lambda db: db),
+        tx_stream=ZeroSendStream(),
+        rx_stream=None,
+        freq_hz=2.45e9,
+        sample_rate=1e6,
+        tx_gain_db=50.0,
+        clock_ref="software",
+        transport_name="fake-transport",
+        configure_report={"fake": True},
+    )
+
+    def fake_autodetect(explicit=None, params=None):
+        return backend, {"backend": "b210", "decision": "explicit", "explicit": explicit}
+
+    monkeypatch.setattr(rd, "autodetect_backend", fake_autodetect)
+    # distance 场景（b210 tap 分支不拉 rx——gb 采集线程会踩假 rx_stream=None 的坑）
+    scenario = {
+        "style": "tone",
+        "fs": 1.0e6,
+        "freq_hz": 2.45e9,
+        "power_dbm": -15.0,
+        "n_samples": 20000,  # 5 块×4096——第 4 块欠载 4>3 熔断（tone 配方 n_samples 可覆盖）
+        "scenario_type": "distance",
+        "distances": [1],
+        "model_params": {"d0_m": 1, "l0_db": 30, "n": 2},
+        "dwell_s": 0.01,
+        "baseline_samples": 2,
+        "bands": [[2400.0, 2483.5]],
+        "shielded_box": True,
+        "dut_scope": "self_built",
+    }
+    out = tmp_path / "c1_probe"
+    out.mkdir()
+    result = rd.run_scenario(scenario, out_root=str(out))  # 无头入口吞异常转 failed
+    assert result["status"] == "failed"  # BackendError 经 _execute_stage 透传后成 failed 轮
+    with open(os.path.join(result["run_dir"], "result.json"), encoding="utf-8") as handle:
+        payload = json.load(handle)
+    assert payload["status"] == "failed"
+    assert payload["tx_stats"] == {
+        "samples_sent": 0,
+        "blocks": 4,
+        "underruns": 4,
+        "invalid_zeroed": 0,
+    }

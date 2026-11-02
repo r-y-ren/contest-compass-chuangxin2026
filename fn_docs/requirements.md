@@ -914,12 +914,12 @@
 
 **R135 TX 发送统计持久化进 result.json [P0]**
 - 内容：run_demo 收尾把 `B210Backend.last_tx_stats`（write_b210_tx_stream 返回 {samples_sent, blocks, underruns, invalid_zeroed}；定义 open_b210_backend.py:278、赋值 :313——现状生产代码零读取、三处编排调用点全部丢弃 start_tx 返回值）持久化进 result.json **顶层键 `tx_stats`**（snake_case 与 stop_result 等同风格；走收尾补写通道，_attach_scenario_result 同手法 run_demo.py:764-791，backend 实例 _execute_pipeline 作用域可达 :934-971）：真机轮=dict 四字段原样；sim 轮或未发射=**null（键恒在不缺键）**。**异常路径兜底**：现状流写抛错（如欠载超限 BackendError）时 last_tx_stats 不赋值、恰在最需诊断的场景丢数据——本条验收面含"异常路径也留已发部分统计"（try/finally 或挂异常对象，落法 divide 定桩）。只覆盖 run_demo 入口（leakage_calibration 独立入口范围外）。输入=backend 实例；输出=result.json 新顶层键；错误=backend 无该属性→null 如实不抛。
-- 验收方式（两级制）：命令+期望输出——①pytest：sim 轮断言 `tx_stats is None`；b210 假流断言四字段逐项（samples_sent=供块样本总数）；异常路径（假流中途抛）断言部分统计仍落盘；②全量回归绿（result.json 新增键不破坏既有校验器/R105 溯源验证器/R133 重放工具）。降级判据（真机轮，发射逐次授权+用户在场，B 组纪律沿用）：手册第 1 章②原样跑一轮，`python -c "import json;print(json.load(open('runs/<时间戳>/result.json'))['tx_stats'])"` 读出四字段，与场景 duration_s×fs 对照（demo_smoke 预期 samples_sent=5000/blocks=2）——**读到什么如实记什么，即分叉证据**（sent=0 或远小于预期→编排供块问题；sent>0 仍收不到→频率/幅度/耦合）。user-guide 补判读两句（两分支指向）。
+- 验收方式（两级制）：命令+期望输出——①pytest：sim 轮断言 `tx_stats is None`；b210 假流断言四字段逐项（samples_sent=供块样本总数）；异常路径（假流中途抛）断言部分统计仍落盘；②全量回归绿（result.json 新增键不破坏既有校验器/R105 溯源验证器/R133 重放工具）。降级判据（真机轮，发射逐次授权+用户在场，B 组纪律沿用）：手册第 1 章②原样跑一轮，`python -c "import json;print(json.load(open('runs/<时间戳>/result.json'))['tx_stats'])"` 读出四字段，与场景 duration_s×fs 对照（demo_smoke 预期 samples_sent=4096/blocks=1〔**B75 对抗 m1 勘正（2026-11-02）**：立项时按 duration_s×fs 估 5000/2 有误——tone 配方 n_samples 缺省固定 4096、duration_s 不映射样本数（lookup_style_recipe defaults）；结论不受影响：单块短促发射（≈4.1ms）vs 阶梯 3.7s，缺口定性不变；n_samples 可被场景键覆盖〕）——**读到什么如实记什么，即分叉证据**（sent=0 或远小于预期→编排供块问题；sent>0 仍收不到→频率/幅度/耦合）。user-guide 补判读两句（两分支指向）。
 - 参考映射：docs/诊断-TX发射无效-20261017.md §7；fn-grill 代码事实（单块流写/5000 样本/sim 掩盖——对话在案）。
 
 **R136 TX 流写逐块发送记录进 run.log [P0]**
 - 内容：write_b210_tx_stream 发送循环（write_b210_tx_stream.py:111-145，现状逐块 sent 只计数不落日志）逐块发送记录进 run.log：每块一行（块序/请求样本数/sent 数；sent<请求标 underrun）+收尾汇总一行（四字段同 last_tx_stats）。级别用 append_run_log 合法字面量 **`WARN`**（写 "WARNING" 会被归一 WARN+附 level_rejected——run_demo.py:665 既有形态不重蹈）；日志量上限实测 25 行/轮（全部场景 duration_s≤0.01，块数=duration_s×fs/4096）。落法（log 回调如何从 ctx["log"] 穿到流写层——backend 构造注入或 start_tx 透传）divide 定桩，本条只钉需求形态：**逐块+汇总、WARN 级、进 run.log**（非模块 stderr logging——那不进 run.log）。TX 执行路径逻辑零改（只加观察）。
-- 验收方式（两级制）：命令+期望输出——①pytest：假流逐块记录断言（块序/请求/sent 三元组逐块核对）+sent<请求块 WARN 必现+汇总行四字段；②全量回归绿。降级判据（真机轮，随 R135 同轮）：run.log grep 逐块发送记录与汇总行在案（level=WARN、无 level_rejected 标记）。
+- 验收方式（两级制）：命令+期望输出——①pytest：假流逐块记录断言（块序/请求/sent 三元组逐块核对）+sent<请求块 WARN 必现+汇总行四字段；②全量回归绿。降级判据（真机轮，随 R135 同轮）：run.log grep 逐块发送记录与汇总行在案（level=WARN、无 level_rejected 标记）〔**B75 注（2026-11-02）**：汇总行仅正常收尾轮；异常轮=逐块行+result.json partial 统计承载（设计口径，对抗 m4）〕。
 - 参考映射：R135（同轮真机轮承载）；诊断 §7"另建议 run.log 记录 TX send 每块 sent 数（WARN 级即可）"。
 
 ## 非功能约束

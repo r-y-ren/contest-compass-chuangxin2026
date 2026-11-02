@@ -956,7 +956,18 @@ def _execute_pipeline(
     def _execute(ctx: dict) -> None:
         _execute_stage(ctx, scenario, selection, clock_ref, state, stop)
 
-    run_record = manage_run(scenario, _execute, runs_root=runs_root, backend=backend_obj)
+    try:
+        run_record = manage_run(scenario, _execute, runs_root=runs_root, backend=backend_obj)
+    except BaseException:
+        # R135（B75 对抗 C1 修复）：execute 异常轮 manage_run 先 wind_down（result.json
+        # 已落 failed 态）再重抛——下方收尾段不可达，而 tx_stats 恰在最需诊断的失败轮
+        # 缺席。以 _execute_stage 写回 state 的 run_dir 兜底补写（键恒在原则对失败轮
+        # 同样成立）；极早期异常 run_dir 未写回→跳过（attach 内部失败自有 WARN 留痕，
+        # 不抛、不影响异常原样上抛）。
+        failed_run_dir = state.get("run_dir")
+        if isinstance(failed_run_dir, str) and failed_run_dir:
+            attach_tx_stats({"run_dir": failed_run_dir}, backend_obj)
+        raise
     execute_result = (
         state.get("execute_result") if isinstance(state.get("execute_result"), dict) else {}
     )

@@ -2631,7 +2631,7 @@ print("SWEEP_RUN_OK n_samples=", n)
 - [x] write_b210_tx_stream · implemented — 证据: fn_work/.venv/bin/python -m pytest fn_work/tests/open_b210_backend/ -q --co -q → tests/open_b210_backend/test_write_b210_tx_stream.py: 21 (11-02)
 - [x] write_b210_tx_stream · tested — 证据: fn_work/.venv/bin/python -m pytest fn_work/tests/open_b210_backend/test_write_b210_tx_stream.py -q → 26 passed in 0.07s (11-02)
 - [x] write_b210_tx_stream · wired — 证据: grep -c write_b210_tx_stream fn_work/src/open_b210_backend/open_b210_backend.py → 6 (11-02)
-- [ ] write_b210_tx_stream · 清单进位 — 预告: functions.md 行更新（域三十改造注记）读回
+- [x] write_b210_tx_stream · 清单进位 — 证据: grep -c write_b210_tx_stream | B75 fn_docs/implementation/functions.md → 1 (11-02)
 - [x] write_b210_tx_stream · commit — 证据: git log --oneline -1 --grep=fn(write_b210_tx_stream) → 1f5fcdd fn(write_b210_tx_stream): wired — 域三十 B75①（R135/R136 (11-02)
 ### B210Backend.start_tx（改造：异常兜底+log 透传）
 - [x] B210Backend.start_tx · implemented — 证据: fn_work/.venv/bin/python -m pytest fn_work/tests/open_b210_backend/test_open_b210_backend.py -q --co → 39 tests collected in 0.52s (11-02)
@@ -2656,7 +2656,7 @@ print("SWEEP_RUN_OK n_samples=", n)
 - [x] execute_gb42590_protocol · tested — 证据: fn_work/.venv/bin/python -m pytest fn_work/tests/execute_gb42590_protocol/ -q → 48 passed in 0.64s (11-02)
 - [x] execute_gb42590_protocol · wired — 证据: grep -c gb42590 fn_work/src/run_demo/execute_scenario.py → 20 (11-02)
 - [x] execute_gb42590_protocol · 清单进位 — 证据: grep -c execute_gb42590_protocol | B75 fn_docs/implementation/functions.md → 1 (11-02)
-- [ ] execute_gb42590_protocol · commit — 预告: fn(execute_gb42590_protocol): wired 含四文档
+- [x] execute_gb42590_protocol · commit — 证据: git log --oneline -1 --grep=fn(execute_gb42590_protocol) → 9c2ea92 fn(execute_gb42590_protocol): wired — 域三十 B75⑤（R136） (11-02)
 
 - Ruling: R136 log 透传收窄为鸭子判据（仅 hasattr(backend, "last_tx_stats") 的后端=b210 传 log；log 为 None 时**不传关键字**——SimBackend.start_tx 无 log 参数，log=None 关键字同样 TypeError，首版实现此处实错致定向 15 红、当步修复） — 原因: R96 sim 口径零改红线；观察面（逐块发送记录）语义只对有流写层的 b210 成立 — 代价: 零行为代价（sim/replay 零扰动恰是非功能约束本身）；判据与 R96 get_tx_gain 鸭子机制同构 — 落点: execute_scenario.py/_assemble_distance_tx_window+execute_gb42590_protocol.py 两调用点（**tx_kwargs 条件展开**）+batches 变更记录+本行（2026-11-02）
 
