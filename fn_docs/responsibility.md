@@ -197,6 +197,10 @@
   - _classify_link_lines
 - replay_ledger_evidence ← R133
   - _extract_evidence_command
+- attach_tx_stats ← R135（域三十：TX 发送统计落盘；收尾补写 _attach_* 同款）
+- write_b210_tx_stream（改造承载） ← R135, R136（域三十：异常统计挂载+逐块发送记录）
+  - B210Backend.start_tx（改造：异常兜底+log 回调透传）
+- execute_scenario / execute_gb42590_protocol（改造：start_tx 调用点传 ctx["log"]） ← R136
 
 ## 需求覆盖矩阵（P1 在 R 号后标注；非功能约束不进矩阵，fn-close 终检对照 requirements 非功能节）
 
@@ -336,6 +340,8 @@
 | R132 | （文档交付物：台账两族格式对账——无代码单元，同 R124 先例；验收=fn-doc-lint 错误数 675→618〔勘正：678→621，Ruling 在 tracker B72 节〕+batches 行与双段行 grep 归零） |
 | R133 | replay_ledger_evidence（叶 _extract_evidence_command） |
 | R134 | （数据交付物：tracker 历史证据行全量回改单引号整串——无代码单元，同 R126 先例；验收经 R133 replay_ledger_evidence 既有面承载，环境依赖行豁免标注） |
+| R135 | attach_tx_stats（改造承载链：write_b210_tx_stream 异常统计挂载+B210Backend.start_tx 异常兜底；user-guide 判读两句=文档面随验收） |
+| R136 | write_b210_tx_stream（改造承载：逐块发送记录+汇总；B210Backend.start_tx log 透传+编排调用点 execute_scenario/execute_gb42590_protocol 传 ctx["log"]） |
 
 ## 共享函数（shared/：多顶层共用；矩阵挂全部受益需求）
 
@@ -2495,3 +2501,38 @@
 ## 文档/数据/过程交付物（无代码单元）·台账加固轮 ← R134（2026-11-01 fn-divide）
 
 - **R134**：tracker 历史证据行全量回改——全部已勾步骤行证据命令改写为单引号整串形态（`bash -c '...'`，命令内单引号 `'\''` 转义），逐行机械改写零语义变化（仅引号包裹）；改写后 R133 工具全量重放：可重放集 100% exit 0、环境依赖集（真机/现场/时间戳/hardware 引用）逐行 environmental_skip+原因分类；回改前后可重放集通过数不减（零语义变化证明）。范围=tracker.md 已勾行全量（数量实施时统计入库）；B72 勘正注行复核不改写内容。验收经 R133 replay_ledger_evidence 既有面承载，无代码单元（同 R126 数据交付物先例）。
+
+## 功能块 attach_tx_stats + write_b210_tx_stream（改造承载）← R135, R136（域三十，2026-11-02 fn-divide）
+
+（域三十：真机发射"账上发了、空中没有"第二轮复核后缺口收窄——`start_tx([iq])` 单块一次性流写（demo_smoke≈5000 样本≈5ms）vs 六档阶梯≈3.7s，期间 DAC 无流；sim 环回登记回放语义掩盖=sim 谱形正常真机静默；`last_tx_stats` 现状生产代码零读取、三处编排调用点全部丢弃 start_tx 返回值。R135=TX 发送统计持久化进 result.json（先手棋定分叉：sent=0/短供块→编排供块问题 vs sent>0 仍收不到→频率/幅度/耦合）；R136=流写逐块发送记录进 run.log（WARN 级、最多 25 行/轮）。观察面零行为扰动约束（requirements 非功能节）：TX 执行路径逻辑零改、sim/replay 行为不变、result.json 新增键不破坏校验器/溯源验证器/重放工具。user-guide 判读两句=文档面随 R135 验收（无代码单元，同 R112 先例）；真机轮降级判据（发射逐次授权+用户在场）见 requirements 两条目验收节——实锤汇报后是否进修复轮由用户裁决。）
+
+- **attach_tx_stats** [L0|新增]
+  - 职责：run_demo 收尾把发射统计落进 result.json：读回 run_dir/result.json（payload 非 dict→放弃）；取 backend 的 `last_tx_stats`——dict 且四键齐（samples_sent/blocks/underruns/invalid_zeroed）→原样写顶层 `tx_stats` 键；None/缺属性/非 dict（sim、未发射、replay）→写 null（**键恒在**，replay/测试可统一断言）；重 dump 排版对齐 finalize（indent=2、ensure_ascii=False，_attach_traceability 同手法）。读回或补写任一失败→run.log 留一条 WARN（append_run_log 合法字面量）后放弃、**绝不抛**（观察面不得反杀已完成的运行；失败留痕使"键缺失≠sim-null"可区分）。
+  - 签名意图：输入: run_record（run_dir/result.json 路径来源）+backend 实例（或经 state 携带——真值在代码，意图=拿得到 last_tx_stats 与 result 路径）/ 输出: result.json 顶层 `tx_stats`（b210=dict 四字段原样；sim/未发射=null）/ 错误: 不抛——IO/解析失败→WARN+放弃。
+  - 调用方：run_demo（收尾段，与 _attach_traceability/_attach_scenario_result 同段）
+  - tested 策略：自有单测
+  - 核验命令：测试: tests/run_demo tx_stats 族（继承 R135 验收：sim 轮 null/假后端 dict 四字段逐项/坏 result.json 容错不抛）
+- **write_b210_tx_stream** [L0|改造]
+  - 职责（改造后目标态）：既有流写语义全部不变（for block 按 chunk 切片 send、sent<len 计欠载、累计超限抛 BackendError、返回四字段 stats）。三面新增：①**逐块记录**（R136）——可选 log 回调在场时每 send 后记一条（块序/请求样本数/sent 数；sent<请求标 underrun）+收尾汇总一条（四字段），level 恒 "WARN"（append_run_log 合法字面量，写 "WARNING" 会被归一+level_rejected 不重蹈）；log 缺省 None=零记录零扰动（既有调用方行为不变）；log 回调自身异常吞掉不扰主流程（记录失败=丢一条日志，不得影响发射）。②**异常统计挂载**（R135）——流写中抛出（欠载超限 BackendError 等）前把已累计 {samples_sent, blocks, underruns, invalid_zeroed} 挂异常对象（partial_tx_stats 属性或等价通道），供上层留痕。③逐块记录与返回 stats 同源一份计数（观察与返回不两算）。
+  - 签名意图：输入: stream+iq_blocks（既有）+可选 log 回调（None）/ 输出: stats dict（既有四字段）/ 错误: 欠载超限→BackendError 携 partial_tx_stats；log 回调异常不外溢。
+  - 调用方：B210Backend.start_tx
+  - tested 策略：自有单测
+  - 核验命令：测试: tests/open_b210_backend write_b210_tx_stream 族（继承 R136 验收：假流逐块三元组+汇总+sent<请求 WARN 必现+log 缺省行为不变；继承 R135 异常挂载用例）
+- **B210Backend.start_tx** [L0|改造]
+  - 职责（改造后目标态）：既有语义不变（调 write_b210_tx_stream→self.last_tx_stats=stats→返回 stats；effects 忽略 WARN 沿旧）。两新增：①**log 透传**（R136）——签名加可选 log 回调（缺省 None），原样传流写层；②**异常兜底**（R135）——流写抛错时若异常携带 partial_tx_stats→self.last_tx_stats=partial 后**原样重抛**（异常路径也留已发部分统计——现状恰在最需诊断的场景丢数据）；异常不带属性则 last_tx_stats 保持 None 如实。
+  - 签名意图：输入: iq_blocks（既有）+可选 log 回调（None）/ 输出: stats dict（既有）/ 错误: 流写异常原样重抛（last_tx_stats 已尽力留痕）。
+  - 调用方：execute_scenario, execute_gb42590_protocol, run_leakage_calibration（后者不传 log=行为不变，演进轮⑥范围外入口）
+  - tested 策略：自有单测
+  - 核验命令：测试: tests/open_b210_backend start_tx 族（继承 R135 验收：假流中途抛→断言 last_tx_stats=partial 且异常类型不变）
+- **execute_scenario** [L0|改造]
+  - 职责：distance 路径 start_tx 调用点把 ctx["log"]（缺省 None，兼容直调/测试无 ctx）传给 start_tx——一行透传，其余编排零改动。
+  - 签名意图：沿既有 / 错误: 沿既有
+  - 调用方：run_demo
+  - tested 策略：上游覆盖: run_demo
+  - 核验命令：上游覆盖: run_demo（继承 R135 验收：e2e sim 轮 result.json tx_stats=null 断言+全量回归绿）
+- **execute_gb42590_protocol** [L0|改造]
+  - 职责：gb 路径 start_tx 调用点同款传 ctx["log"]（缺省 None）；其余零改动。
+  - 签名意图：沿既有 / 错误: 沿既有
+  - 调用方：execute_scenario（缺省分派）
+  - tested 策略：上游覆盖: run_demo
+  - 核验命令：上游覆盖: run_demo

@@ -72,6 +72,7 @@ def write_b210_tx_stream(
     *,
     underrun_limit: int = 3,
     on_progress: Callable[[int], Any] | None = None,
+    log: Callable[[str, str, dict | None], Any] | None = None,
 ) -> dict:
     """CH1 发射 IQ 流：把基带 IQ 块迭代器分块送入鸭子发射流句柄。
 
@@ -83,12 +84,21 @@ def write_b210_tx_stream(
           裸实数与其他垃圾元素置 0j 并计数）；chunk_size 分块大小（默认 4096，须为正 int）；underrun_limit 欠载
           累计阈值（默认 3，某块 sent < len(chunk) 记一次欠载，累计超过阈值即
           BackendError）；on_progress 热更新回调，每块下发后以累计已发样本数调用
-          （回调异常吞掉记录，不影响发送）。
+          （回调异常吞掉记录，不影响发送）；log 观察回调（R136，缺省 None=零记录
+          零扰动——既有调用方行为不变），形态同 append_run_log 的
+          (level, message, context)：每块下发后记一条（块序/请求样本数/sent 数，
+          sent<请求在消息标 underrun）、正常收尾汇总一条（四字段），级别恒
+          "WARN"（run.log 合法字面量，"WARNING" 会被归一并打 level_rejected）；
+          回调异常吞掉记录（观察面不得反杀发送）。
     输出: {'samples_sent': 累计已发样本数, 'blocks': 已下发分块数（send 调用次数）,
-          'underruns': 欠载次数, 'invalid_zeroed': 规整为 0j 的元素数}。
+          'underruns': 欠载次数, 'invalid_zeroed': 规整为 0j 的元素数}——逐块记录、
+          收尾汇总与返回值同源一份计数，观察与返回不两算。
     错误: chunk_size 非正 int（bool/float/str 等拒收）→ValueError（先于 start()，
           不触碰句柄）；start()/send 抛异常→send 包装 BackendError 透传（原异常挂
           __cause__，start 原样上抛）；欠载累计超过 underrun_limit →BackendError。
+          任何异常上抛前把已累计四字段统计挂异常对象 partial_tx_stats（R135 异常
+          路径留痕——已挂不覆盖，调用方可据此落 last_tx_stats，统计不再只活在
+          正常返回值里）。
           start() 抛异常时 finally 仍兜底尽力 end()（句柄无 end 记 skipped_end 日志）；
           返回/异常路径 end() 均尽力调用、异常吞掉记录。
     """
@@ -100,6 +110,15 @@ def write_b210_tx_stream(
     blocks = 0
     underruns = 0
     invalid_zeroed = 0
+
+    def _stats_snapshot() -> dict:
+        # R135/R136 同源计数：逐块记录、收尾汇总、返回值、异常挂载四用一份。
+        return {
+            "samples_sent": samples_sent,
+            "blocks": blocks,
+            "underruns": underruns,
+            "invalid_zeroed": invalid_zeroed,
+        }
 
     start = getattr(stream_handle, "start", None)
     end = getattr(stream_handle, "end", None)
@@ -127,6 +146,22 @@ def write_b210_tx_stream(
                 sent = result.get("sent", 0) if isinstance(result, dict) else 0
                 samples_sent += sent
                 blocks += 1
+                if log is not None:
+                    # R136 逐块记录（超限熔断 raise 前发出，最关键的块不缺席）；
+                    # 回调异常吞掉——观察面不得反杀发送。
+                    try:
+                        log(
+                            "WARN",
+                            f"TX send 块 {blocks}: 请求 {len(chunk)} / sent {sent}"
+                            + ("（underrun）" if sent < len(chunk) else ""),
+                            {"block": blocks, "requested": len(chunk), "sent": sent},
+                        )
+                    except Exception as exc:  # noqa: BLE001 - 记录失败=丢一条日志
+                        _LOGGER.warning(
+                            "TX send 记录回调异常（吞掉，发送继续）: %s: %s",
+                            type(exc).__name__,
+                            exc,
+                        )
                 if sent < len(chunk):
                     underruns += 1
                     if underruns > underrun_limit:
@@ -143,6 +178,12 @@ def write_b210_tx_stream(
                             type(exc).__name__,
                             exc,
                         )
+    except BaseException as exc:
+        # R135 异常路径留痕：任何异常上抛前把已累计统计挂异常对象（已挂不覆盖）——
+        # 欠载超限/send 失败/start 失败/迭代器异常一视同仁，最需诊断的场景不丢数。
+        if not hasattr(exc, "partial_tx_stats"):
+            exc.partial_tx_stats = _stats_snapshot()
+        raise
     finally:
         # 返回/异常路径（含 start() 抛异常）end() 均尽力兜底；句柄无 end 可调且 start
         # 已失败时显式记 skipped_end——不静默丢掉突发终止。
@@ -158,9 +199,18 @@ def write_b210_tx_stream(
                 "skipped_end: start() 抛异常且流句柄无可调用的 end()，突发终止未发出"
             )
 
-    return {
-        "samples_sent": samples_sent,
-        "blocks": blocks,
-        "underruns": underruns,
-        "invalid_zeroed": invalid_zeroed,
-    }
+    if log is not None:
+        # R136 收尾汇总（正常路径；异常路径经 partial_tx_stats 挂异常对象，不走此条）。
+        try:
+            log(
+                "WARN",
+                "TX send 汇总: "
+                f"samples_sent={samples_sent} blocks={blocks} "
+                f"underruns={underruns} invalid_zeroed={invalid_zeroed}",
+                _stats_snapshot(),
+            )
+        except Exception as exc:  # noqa: BLE001 - 同逐块：观察面不反杀
+            _LOGGER.warning(
+                "TX send 汇总记录回调异常（吞掉）: %s: %s", type(exc).__name__, exc
+            )
+    return _stats_snapshot()

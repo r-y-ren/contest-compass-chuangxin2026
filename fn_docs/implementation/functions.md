@@ -6,6 +6,7 @@
 | 函数 | 批次 | 状态(日期) | 核验命令+摘要 | commit |
 |---|---|---|---|---|
 | check_power_cap | B1 | wired 10-11 | pytest tests/guard_compliance/test_check_power_cap.py → 17 passed；调用点 guard_compliance.py:52 | 88caee7 |
+| attach_tx_stats | B75 | stub 11-02 | 待实现：R135 tx_stats 落盘（三族用例=sim null/假后端 dict 逐项/坏 result.json 容错——继承 requirements 域三十验收） | — |
 | check_band_whitelist | B1 | wired 10-11 | pytest → 9 passed；调用点 guard_compliance.py | 7fa737c |
 | check_env_declarations | B1 | wired 10-11 | pytest → 7 passed；调用点 guard_compliance.py | cee4b01 |
 | guard_compliance | B1 | wired 10-11 | pytest -k compliance_guard → 7 passed；目录 40 passed；实跑三条款拒 | 15e55eb |
@@ -29,6 +30,7 @@
 | open_replay_backend | B4 | wired 10-11 | 13 passed；急切校验+no_tx 语义 | e2853ca |
 | configure_b210_channels | B5 | wired 10-11 | 23 passed；域校验+回读容差+NaN 拒 | c782435 |
 | write_b210_tx_stream | B5 | wired 10-11 | 11 passed；欠载熔断+元素规整 | f36dddc |
+| write_b210_tx_stream | B75 | wired 11-02（改造承载 R135/R136：异常统计挂载 partial_tx_stats+逐块 WARN 记录+收尾汇总+四用同源计数；log 缺省 None 零扰动） | pytest tests/open_b210_backend/test_write_b210_tx_stream.py → 26 passed（21 既有零回归+R135 挂载三族：欠载超限/send 失败带 cause/start 失败全 0；R136 记录两族：逐块三元组+汇总==返回值同源+回调异常吞掉）；调用点 B210Backend.start_tx 既有不变 | — |
 | read_b210_rx_stream | B5 | wired 10-11 | 12 passed；溢出熔断+惰性 | 5ec4459 |
 | open_b210_backend | B5 | wired 10-11 | 26 passed 含真机 open/close；注入传输适配 | 14aef7a |
 | exchange_scpi | B5 | wired 10-11 | 20 passed；四类解析+Timeout 重试 | 14ceea2 |

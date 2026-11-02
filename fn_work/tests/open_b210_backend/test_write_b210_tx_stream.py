@@ -398,3 +398,92 @@ def test_defect_b22_6_numpy_absent_pure_python_path_unaffected(monkeypatch):
         "invalid_zeroed": 0,
     }
     assert stream.chunks == [[1 + 2j, 3 + 4j], [5 + 6j]]
+
+
+# —— 域三十 R135/R136（B75）：逐块发送记录+收尾汇总+异常统计挂载 ——
+
+
+def test_r136_per_block_logging_and_summary_same_source():
+    """R136：log 在场→逐块一条（块序/请求/sent，欠载块标 underrun）+收尾汇总一条；
+    汇总 ctx 与返回值同源一份计数；level 恒 "WARN"（run.log 合法字面量）。"""
+    records: list[tuple[str, str, dict | None]] = []
+
+    def log(level, message, context=None):
+        records.append((level, message, context))
+
+    stream = FakeStream(send_results=[2])  # 第 1 块 sent=2 < 请求 3 → 欠载（未超限）
+    result = write_b210_tx_stream(
+        stream, [[1 + 2j, 3 + 4j, 5 + 6j], [7 + 8j]], chunk_size=3, log=log
+    )
+    assert len(records) == 3  # 逐块 2 条 + 汇总 1 条
+    assert all(level == "WARN" for level, _msg, _ctx in records)
+    first_level, first_msg, first_ctx = records[0]
+    assert first_ctx == {"block": 1, "requested": 3, "sent": 2}
+    assert "underrun" in first_msg
+    _second_level, second_msg, second_ctx = records[1]
+    assert second_ctx == {"block": 2, "requested": 1, "sent": 1}
+    assert "underrun" not in second_msg
+    _summary_level, summary_msg, summary_ctx = records[2]
+    assert summary_ctx == result  # 同源：汇总 = 返回值
+    assert "samples_sent=3" in summary_msg and "blocks=2" in summary_msg
+
+
+def test_r136_log_callback_exception_swallowed():
+    """R136：log 回调全程抛错→吞掉不扰发送，返回统计与生命周期完好（观察面不反杀）。"""
+
+    def bad_log(level, message, context=None):
+        raise RuntimeError("log sink down")
+
+    stream = FakeStream()
+    result = write_b210_tx_stream(stream, [[1 + 2j, 3 + 4j]], chunk_size=2, log=bad_log)
+    assert result == {
+        "samples_sent": 2,
+        "blocks": 1,
+        "underruns": 0,
+        "invalid_zeroed": 0,
+    }
+    assert stream.events == ["start", "send", "end"]
+
+
+def test_r135_partial_tx_stats_on_underrun_overrun():
+    """R135：欠载超限熔断→BackendError 挂 partial_tx_stats=已累计四字段。"""
+    stream = FakeStream(send_results=[0, 0, 0, 0])  # 4 块全欠载 → 第 4 块 4>3 熔断
+    with pytest.raises(BackendError) as excinfo:
+        write_b210_tx_stream(stream, [[0j] * 12], chunk_size=3, underrun_limit=3)
+    assert excinfo.value.partial_tx_stats == {
+        "samples_sent": 0,
+        "blocks": 4,
+        "underruns": 4,
+        "invalid_zeroed": 0,
+    }
+
+
+def test_r135_partial_tx_stats_on_send_failure():
+    """R135：send 中途失败→BackendError（原异常挂 __cause__）携带失败前累计。"""
+    stream = FakeStream(send_results=[3, RuntimeError("boom")])
+    with pytest.raises(BackendError) as excinfo:
+        write_b210_tx_stream(stream, [[1 + 2j, 2 + 3j, 4 + 5j, 6 + 7j]], chunk_size=3)
+    assert isinstance(excinfo.value.__cause__, RuntimeError)
+    assert excinfo.value.partial_tx_stats == {
+        "samples_sent": 3,
+        "blocks": 1,
+        "underruns": 0,
+        "invalid_zeroed": 0,
+    }
+
+
+def test_r135_partial_tx_stats_on_start_failure_zero():
+    """R135：start() 失败→异常原样上抛且挂全 0 partial（最需诊断的场景不丢数）。"""
+
+    class StartBoomStream(FakeStream):
+        def start(self):
+            raise RuntimeError("start boom")
+
+    with pytest.raises(RuntimeError) as excinfo:
+        write_b210_tx_stream(StartBoomStream(), [[1 + 2j]])
+    assert excinfo.value.partial_tx_stats == {
+        "samples_sent": 0,
+        "blocks": 0,
+        "underruns": 0,
+        "invalid_zeroed": 0,
+    }

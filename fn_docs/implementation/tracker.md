@@ -2618,3 +2618,47 @@ print("SWEEP_RUN_OK n_samples=", n)
 - Ruling: 7e04be5 提交勘正——2026-11-01 18:35:21 本机会话外 commit（非本对话产物：本对话五提交均在 reflog 各自对应、重放后台进程零 git 操作）打包了 B74 改写主体（tracker 5060 行），message 与 10-14 历史 cace4ac 逐字相同（fn(manual): B32 总章…） — 原因: 来源待用户澄清（已呈两选项未答；不臆断、不回滚——用户已另授修复授权） — 代价: 按信息检索该提交错位；本 Ruling+实施-B74 文档登记勘正锚 — 落点: 本行+实施-B74全量回改 txt 头部注记（2026-11-02）
 - Ruling: B74 批间门对抗 8I 用户裁决"修复授权"（按推荐全修）——空行 1658 行按 063391f 原分布重建（期间一次写坏文件即从 770d0cf 恢复重做的实况如实：漏行尾 \n 产 150 行残件、checkout 恢复+修正脚本重建 2617/149/0）；逐行分类清单落档 1779 闭合（绿 1371+环境 358+散文 50 八类）；三勘正（G_R 点名 prewarm/seed、真因 head -c 120 截断当日长标题、lint 625≤625）；10 行残差补齐；B74 自批 4 行转形态+commit 行 F7 时序坑补勾（checkout 冲掉工作区勾行实况） — 原因: 对抗 8I 成立（数字链不可复算+散文洗白+归因错误+空行未披露） — 代价: 修复期一次文件事故（已恢复）如实入档 — 落点: 实施-B74 文档 v2+分类清单 jsonl+本行（2026-11-02，scoped 复审后关批）
 - Ruling 补记（2026-11-02 用户确认）: 7e04be5=用户本人于 18:35:21 手动提交（打包 B74 改写主体、message 误用历史 B32 文案）——前 Ruling"来源待澄清"收口，不回滚、以勘正注+实施-B74 文档锚定归属；用户手动提交经本 Ruling 记账（接管 commit 性质，先例 X1 类型）
+
+## 进入五步（域三十 R135–R136，2026-11-02）
+- [x] 1 前置检查 — 证据: grep -c unimplemented:fn:attach_tx_stats fn_work/src/attach_tx_stats/attach_tx_stats.py → 1 (11-02)
+- [x] 2 轻量对账 — 证据: grep -c 4364 passed /tmp/fncheck_full_1793604213.log → 1 (11-02)
+- [x] 3 批次计划 — 证据: grep -c B75 fn_docs/implementation/batches.md → 1 (11-02)
+- [x] 4 中断恢复检查 — 证据: grep -c ^| ▶ B75 fn_docs/implementation/batches.md → 1 (11-02)
+- [x] 5 功能演进判定 — 证据: ls fn_docs/acceptance.md → fn_docs/acceptance.md (11-02)
+
+## B75 — write_b210_tx_stream, B210Backend.start_tx, attach_tx_stats, execute_scenario, execute_gb42590_protocol（域三十 R135–R136）
+### write_b210_tx_stream（改造：异常统计挂载+逐块记录+同源计数）
+- [x] write_b210_tx_stream · implemented — 证据: fn_work/.venv/bin/python -m pytest fn_work/tests/open_b210_backend/ -q --co -q → tests/open_b210_backend/test_write_b210_tx_stream.py: 21 (11-02)
+- [x] write_b210_tx_stream · tested — 证据: fn_work/.venv/bin/python -m pytest fn_work/tests/open_b210_backend/test_write_b210_tx_stream.py -q → 26 passed in 0.07s (11-02)
+- [x] write_b210_tx_stream · wired — 证据: grep -c write_b210_tx_stream fn_work/src/open_b210_backend/open_b210_backend.py → 6 (11-02)
+- [ ] write_b210_tx_stream · 清单进位 — 预告: functions.md 行更新（域三十改造注记）读回
+- [ ] write_b210_tx_stream · commit — 预告: fn(write_b210_tx_stream): wired 含四文档
+### B210Backend.start_tx（改造：异常兜底+log 透传）
+- [ ] B210Backend.start_tx · implemented — 预告: 签名加可选 log（缺省 None）+流写异常携 partial 时 last_tx_stats=partial 后原样重抛，预期既有用例零回归
+- [ ] B210Backend.start_tx · tested — 预告: 假流中途抛→断言 last_tx_stats=partial+异常类型不变+log 透传到达流写层，预期定向绿
+- [ ] B210Backend.start_tx · wired — 预告: 调用点三编排既有（run_leakage_calibration 不传 log=行为不变），预期 grep 命中
+- [ ] B210Backend.start_tx · 清单进位 — 预告: functions.md 行更新读回
+- [ ] B210Backend.start_tx · commit — 预告: fn(start_tx): wired 含四文档
+### attach_tx_stats（新：R135 落盘）
+- [ ] attach_tx_stats · implemented — 预告: 桩替换为真实现（读回 result.json/四字段 dict 原样/None·缺属性·非 dict→null 键恒在/失败 WARN 留痕后放弃绝不抛/排版 indent=2 ensure_ascii=False），预期 src 桩标记归零
+- [ ] attach_tx_stats · tested — 预告: 占位 skip 替换为三族用例（sim null/假后端 dict 四字段逐项/坏 result.json 容错不抛），预期定向绿+skip 归零
+- [ ] attach_tx_stats · wired — 预告: run_demo 收尾段接线（_attach_scenario_result 同段）+e2e sim 轮 result.json tx_stats=null 断言，预期实跑绿
+- [ ] attach_tx_stats · 清单进位 — 预告: functions.md stub→wired 读回
+- [ ] attach_tx_stats · commit — 预告: fn(attach_tx_stats): wired 含四文档
+### execute_scenario（改造：start_tx 调用点传 ctx["log"]）
+- [ ] execute_scenario · implemented — 预告: distance 路径 start_tx 调用（_assemble_distance_tx_window 内）传 ctx.get("log")（缺省 None 兼容直调/测试），预期一行透传+零回归
+- [ ] execute_scenario · tested — 预告: 既有 tests/run_demo/test_execute_scenario.py 31 用例零回归+透传断言，预期绿
+- [ ] execute_scenario · wired — 预告: 调用点 run_demo._execute_stage 既有，预期 grep 命中
+- [ ] execute_scenario · 清单进位 — 预告: functions.md 行更新读回
+- [ ] execute_scenario · commit — 预告: fn(execute_scenario): wired 含四文档
+### execute_gb42590_protocol（改造：start_tx 调用点传 ctx["log"]）
+- [ ] execute_gb42590_protocol · implemented — 预告: gb 路径 start_tx 调用同款传 ctx.get("log")，预期零回归
+- [ ] execute_gb42590_protocol · tested — 预告: 既有 tests/execute_gb42590_protocol 13 用例零回归+新透传断言，预期绿
+- [ ] execute_gb42590_protocol · wired — 预告: 调用点 execute_scenario 分派既有，预期 grep 命中
+- [ ] execute_gb42590_protocol · 清单进位 — 预告: functions.md 行更新读回
+- [ ] execute_gb42590_protocol · commit — 预告: fn(execute_gb42590_protocol): wired 含四文档
+
+## B75 批间门
+- [ ] B75 · 评审三轴 — 预告: 规格/标准/档案同步（含 tracker 本批行核对）
+- [ ] B75 · 对抗审查 — 预告: 对抗发现表（假设 | 证据 | 判定），Critical 清零
+- [ ] B75 · 用户裁决 — 预告: 收口进 fn-close / 修订 / 裁决 blocked（B75=本周期唯一批）
