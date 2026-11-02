@@ -2551,7 +2551,7 @@
 
 ## 功能块 run_power_ladder（改造承载：每档发射钩子）+ execute_gb42590_protocol + execute_scenario（改造承载：每档重发与时长接线）← R137, R138（域三十一，2026-11-02 fn-divide）
 
-（域三十一：真机实锤（实施-B75真机实锤-20261102.txt）——tx_stats={4096,1,0,0} 零欠载，发送链完好、缺口=编排层整轮仅一段 4ms 波形、六档阶梯 3.7s DAC 无流；duration_s 旋钮断线（仅 sweep 消费、五类静默丢弃）。用户裁决方案 A=每档重发：gb 与 distance 两路径档循环内每可达档**先增益后发射**（与现有次序同构零新并发；B210 流重复突发=start→send→end 设计内已测语义）；每档波形经 R138 接线覆盖驻留时长；SimBackend 零代码改动（重复 start_tx 隐式重开在案）——环回块布局随新语义（每档一块），sim_delivery ⑤b（首块 vs 其余 +20dB）/N3 两条断言随新语义如实改写（强度不降前提更新：形态=各档环回块 vs 窗内底噪）。非功能：每档 power_step 间隔仍 ≤1.2×dwell_s（R98 沿用）；每档主线程 start_tx 与 b210 采集线程并发=TX/RX 独立流、join/急停次序不变。R135/R136 观察面（tx_stats/逐块/汇总/异常兜底）全部沿用零改——blocks=档数即新判读。数据/文档面随验收：14 内置场景 duration_s 行清理（历史误用，缺省=dwell_s 满档接管）+手册 duration_s 语义两句（首次承诺）。真机轮降级判据五件见 requirements R137 验收节。）
+（域三十一：真机实锤（实施-B75真机实锤-20261102.txt）——tx_stats={4096,1,0,0} 零欠载，发送链完好、缺口=编排层整轮仅一段 4ms 波形、六档阶梯 3.7s DAC 无流；duration_s 旋钮断线（仅 sweep 消费、五类静默丢弃）。用户裁决方案 A=每档重发：gb 与 distance 两路径档循环内每可达档**先增益后发射**（与现有次序同构零新并发；B210 流重复突发=start→send→end 设计内已测语义）；每档波形经 R138 接线覆盖驻留时长；SimBackend 零代码改动（重复 start_tx 隐式重开在案）——环回块布局随新语义（每档一块），sim_delivery ⑤b（首块 vs 其余 +20dB）/N3 两条断言随新语义如实改写（强度不降前提更新：形态=各档环回块 vs 窗内底噪）。非功能：每档 power_step 间隔仍 ≤1.2×dwell_s（R98 沿用）；每档主线程 start_tx 与 b210 采集线程并发=TX/RX 独立流、join/急停次序不变。R135/R136 观察面（tx_stats/逐块/汇总/异常兜底）全部沿用零改——blocks=档数即新判读。数据/文档面随验收：11 内置场景（B76 勘正：立项估 14 系误计） duration_s 行清理（历史误用，缺省=dwell_s 满档接管）+手册 duration_s 语义两句（首次承诺）。真机轮降级判据五件见 requirements R137 验收节。）
 
 - **run_power_ladder** [L0|改造]
   - 职责（改造后目标态）：既有阶梯语义全部不变（逐档 set_channel_attenuation→power_step 事件→dwell_cb/dwell→failure_cb 早停）。唯一新增：可选 `rung_tx_cb` 回调（缺省 None=既有调用方行为零变），每档在 set_channel_attenuation 之后、power_step 事件之前调用一次（发射=档内动作先于事件盖戳，事件时序即"该档发射中"）；回调异常原样透传（停发射兜底归编排层既有 finally/stop_transmit_safely 链）。
