@@ -2755,9 +2755,9 @@ print("SWEEP_RUN_OK n_samples=", n)
 - [x] record_run_streams · tested — 证据: fn_work/.venv/bin/python -m pytest fn_work/tests/run_demo/test_r139_monitor_axis_truthful_e2e.py fn_work/tests/record_run_streams/ -q → 59 passed in 2.22s (11-05)
 - [x] record_run_streams · wired — 证据: grep -c record_run_streams fn_work/src/run_demo/run_demo.py → 8 (11-05)
 - [x] record_run_streams · 清单进位 — 证据: grep -c record_run_streams | B77 fn_docs/implementation/functions.md → 1 (11-05)
-- [ ] record_run_streams · commit — 预告: fn(record_run_streams): wired 含四文档
+- [x] record_run_streams · commit — 证据: git log --oneline -1 --grep=fn(record_run_streams) → 7ff075a fn(record_run_streams): wired — 域三十二 B77③（R139）：注入 b (11-05)
 
 ## B77 批间门
-- [ ] B77 · 评审三轴 — 预告: 规格/标准/档案同步（含 tracker 本批行核对）
-- [ ] B77 · 对抗审查 — 预告: 对抗发现表（假设 | 证据 | 判定），Critical 清零
+- [x] B77 · 评审三轴 — 证据: grep -c B77 批间勘正（M-2） fn_docs/responsibility.md → 1 (11-05)
+- [x] B77 · 对抗审查 — 证据: git log --oneline -1 --grep=fix(B77 批间门) → 23c7424 fix(B77 批间门): 对抗 I-1+M-1+台账勘正——I-1 带宽足够路径补窗套带校验（窄带不含 (11-05)
 - [ ] B77 · 用户裁决 — 预告: 收口进 fn-close / 修订 / 裁决 blocked（B77=本周期唯一批）
