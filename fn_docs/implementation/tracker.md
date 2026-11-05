@@ -2745,16 +2745,16 @@ print("SWEEP_RUN_OK n_samples=", n)
 - [x] enforce_bandwidth_limit · 清单进位 — 证据: grep -c enforce_bandwidth_limit | B77 fn_docs/implementation/functions.md → 1 (11-05)
 - [x] enforce_bandwidth_limit · commit — 证据: git log --oneline -1 --grep=fn(enforce_bandwidth_limit) → 6b88469 fn(enforce_bandwidth_limit): wired — 域三十二 B77①（R139） (11-05)
 ### capture_monitor_spectrum（改造：轴绑定真实 fs）
-- [ ] capture_monitor_spectrum · implemented — 预告: 轴=中心+fftshift(fftfreq(nfft,1/真实 fs))+收窄段等比缩放沿既有+plan 附 bandwidth_narrowed 声明+缺省不落 56 假值，预期既有块产出语义零变
+- [x] capture_monitor_spectrum · implemented — 证据: grep -c center_mhz fn_work/src/capture_monitor_spectrum/capture_monitor_spectrum.py → 9 (11-05)
 - [x] capture_monitor_spectrum · tested — 证据: fn_work/.venv/bin/python -m pytest fn_work/tests/capture_monitor_spectrum/test_capture_monitor_spectrum.py -q → 24 passed in 0.09s (11-05)
 - [x] capture_monitor_spectrum · wired — 证据: grep -c capture_monitor_spectrum fn_work/src/record_run_streams/record_run_streams.py → 7 (11-05)
 - [x] capture_monitor_spectrum · 清单进位 — 证据: grep -c capture_monitor_spectrum | B77 fn_docs/implementation/functions.md → 1 (11-05)
-- [ ] capture_monitor_spectrum · commit — 预告: fn(capture_monitor_spectrum): wired 含四文档
+- [x] capture_monitor_spectrum · commit — 证据: git log --oneline -1 --grep=fn(capture_monitor_spectrum) → eb53e38 fn(capture_monitor_spectrum): wired — 域三十二 B77②（R139 (11-05)
 ### record_run_streams（改造：注入真实采集参数）
-- [ ] record_run_streams · implemented — 预告: monitor_params 组装处注入 backend.sample_rate/freq_hz 真值（无属性不注入=缺省单段现状；场景显式 monitor.device_bw_mhz 键覆盖胜），预期既有录制语义零变
-- [ ] record_run_streams · tested — 预告: 上游覆盖（sim 轮 e2e monitor.csv 轴=场景中心±fs/2 单段 1024 点步长 fs/1024 实测断言），预期绿
-- [ ] record_run_streams · wired — 预告: 调用点 run_demo 既有+e2e 实跑，预期绿
-- [ ] record_run_streams · 清单进位 — 预告: functions 行更新读回
+- [x] record_run_streams · implemented — 证据: grep -c _inject_backend_monitor_truth fn_work/src/record_run_streams/record_run_streams.py → 2 (11-05)
+- [x] record_run_streams · tested — 证据: fn_work/.venv/bin/python -m pytest fn_work/tests/run_demo/test_r139_monitor_axis_truthful_e2e.py fn_work/tests/record_run_streams/ -q → 59 passed in 2.22s (11-05)
+- [x] record_run_streams · wired — 证据: grep -c record_run_streams fn_work/src/run_demo/run_demo.py → 8 (11-05)
+- [x] record_run_streams · 清单进位 — 证据: grep -c record_run_streams | B77 fn_docs/implementation/functions.md → 1 (11-05)
 - [ ] record_run_streams · commit — 预告: fn(record_run_streams): wired 含四文档
 
 ## B77 批间门

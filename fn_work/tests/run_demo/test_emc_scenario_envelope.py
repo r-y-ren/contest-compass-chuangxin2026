@@ -121,6 +121,11 @@ def test_emc_end_to_end_conduction_report_section_and_flow_label(tmp_path, monke
         **_BASE_EMC,
         "emc_flow": "conduction",
         "freq_hz": 100.0e6,
+        # 域三十二 R139 监测谱轴如实：监测目标带须与场景频率（监测 LO）相干——
+        # 缺省带取自 'bands'（2.4G 白名单），与 freq 100MHz 设备窗无交集，新
+        # 语义按裁决「交集空=错误拒收」不再静默错标；本用例观察面在 100MHz，
+        # 显式给相干 monitor 观察窗（bands 白名单声明不变，两键各管各的）。
+        "monitor": {"target_band": [99.0, 101.0]},
         "limit_line_dbmv": 60.0,  # 裕量判定面（margin_db/passed 出值）
     }
     result = run_scenario(scenario, out_root=str(tmp_path))

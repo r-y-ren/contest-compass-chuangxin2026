@@ -1033,3 +1033,47 @@ def test_recording_ctx_real_sim_meta_sample_rate_and_annotations(tmp_path):
     # 窗口 60..160ms → 16 样本；ts=90→5，ts=130→11，跨度 6/5
     assert [a["core:sample_start"] for a in annotations] == [5, 11]
     assert [a["core:sample_count"] for a in annotations] == [6, 5]
+
+
+# ---------------------------------------------------------------------------
+# ⑰ 域三十二 R139 监测谱轴如实（B77，2026-11-05）：backend 真值注入
+#     _inject_backend_monitor_truth——setdefault 语义/鸭子不注入/浅拷贝不写回；
+#     sim 轮 monitor.csv 轴级 e2e 验收见 tests/run_demo/test_r139_monitor_axis_truthful_e2e.py
+# ---------------------------------------------------------------------------
+
+class _TruthyBackend:
+    """带数值 sample_rate/freq_hz 属性的鸭子后端（SimBackend/B210Backend 同形）。"""
+
+    sample_rate = 1e6
+    freq_hz = 2.45e9
+
+
+def test_r139_inject_backend_truth_setdefault_semantics():
+    from src.record_run_streams.record_run_streams import _inject_backend_monitor_truth
+
+    params = {"target_band": (2400.0, 2483.5)}
+    injected = _inject_backend_monitor_truth(params, _TruthyBackend())
+    assert injected["device_bw_mhz"] == pytest.approx(1.0)  # sample_rate/1e6
+    assert injected["center_mhz"] == pytest.approx(2450.0)  # freq_hz/1e6
+    assert "device_bw_mhz" not in params and "center_mhz" not in params  # 浅拷贝：不写回 ctx 场景 dict
+
+
+def test_r139_inject_backend_truth_explicit_keys_not_overridden():
+    from src.record_run_streams.record_run_streams import _inject_backend_monitor_truth
+
+    params = {
+        "target_band": (2400.0, 2483.5),
+        "device_bw_mhz": 2.0,
+        "center_mhz": 2410.0,
+    }
+    injected = _inject_backend_monitor_truth(params, _TruthyBackend())
+    assert injected["device_bw_mhz"] == 2.0  # 场景显式键优先
+    assert injected["center_mhz"] == 2410.0
+
+
+def test_r139_inject_backend_truth_duck_backend_no_inject():
+    from src.record_run_streams.record_run_streams import _inject_backend_monitor_truth
+
+    params = {"target_band": (2400.0, 2483.5)}
+    # FakeMonitorBackend 无 sample_rate/freq_hz 属性（replay/鸭子口径）→ 原样返回沿缺省
+    assert _inject_backend_monitor_truth(params, FakeMonitorBackend()) is params

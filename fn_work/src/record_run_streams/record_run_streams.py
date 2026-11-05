@@ -15,7 +15,10 @@
   监测路 backend.read_samples（真实契约 list[块]——逐块拆包归一：B210 块 dict
   直通、sim (samples, meta) 元组转块 dict；连续空读超阈判耗尽）→
   capture_monitor_spectrum（ctx['monitor']
-  平铺或 {'params': …} 外包裹均收，透传采集参数）→ 逐块 monitor.csv 写 bin
+  平铺或 {'params': …} 外包裹均收，透传采集参数——域三十二 R139（2026-11-05）
+  调 capture 前注入 backend 真实采集参数 sample_rate→device_bw_mhz、
+  freq_hz→center_mhz（setdefault：场景显式键优先；鸭子后端无属性不注入），
+  监测谱频率轴绑定真实 fs）→ 逐块 monitor.csv 写 bin
   行（timestamp_ms,freq_mhz,power_db,confidence 四列——confidence 缺省 'ok'，
   块 overflow → 'overflow'）+ 每块 compute_spectrum_stats(reference) 统计行
   另存 monitor_stats.jsonl（不混 bin 行）；sim 元组块归一时 ts 由主机单调钟
@@ -173,6 +176,38 @@ def _as_monitor_block(block: object) -> object:
     块形状校验拒，走停发射路径）。
     """
     return normalize_monitor_block(block)
+
+
+def _inject_backend_monitor_truth(monitor_params: dict, backend: object) -> dict:
+    """〔域三十二 R139 监测谱轴如实（2026-11-05）〕monitor_params 注入 backend
+    真实采集参数（浅拷贝注入，防写回调用方 ctx 场景 dict）。
+
+    backend 经 state['backend'] 可达（与 _tee_backend_stream 的
+    state['read_samples'] 同源）；暴露**数值** sample_rate/freq_hz 属性
+    （SimBackend/B210Backend 均有）时按 setdefault 语义注入：
+
+    - device_bw_mhz = sample_rate/1e6（真实采集带宽——capture 轴绑真值，缺省
+      不再落 56 假值）；
+    - center_mhz = freq_hz/1e6（LO 中心——带宽不足收窄时观测窗中心）。
+
+    场景显式 monitor.device_bw_mhz/center_mhz 键优先不被覆盖（setdefault）；
+    属性缺或非数值（replay/鸭子后端）→ 不注入，沿 capture 缺省（按 target_band
+    宽单段轴）。录制其余语义零变。
+    """
+    sample_rate_hz = getattr(backend, "sample_rate", None)
+    freq_hz = getattr(backend, "freq_hz", None)
+    has_bw = (
+        _finite_number(sample_rate_hz) and float(sample_rate_hz) > 0.0
+    )
+    has_center = _finite_number(freq_hz)
+    if not (has_bw or has_center):
+        return monitor_params
+    injected = dict(monitor_params)
+    if has_bw:
+        injected.setdefault("device_bw_mhz", float(sample_rate_hz) / 1e6)
+    if has_center:
+        injected.setdefault("center_mhz", float(freq_hz) / 1e6)
+    return injected
 
 
 def _tee_backend_stream(state: dict) -> Iterator[dict]:
@@ -660,6 +695,10 @@ def record_run_streams(
     }
 
     # 监测路（capture 构造即校验计划/参数：坏 target_band 等此刻 ValueError）。
+    # 域三十二 R139 监测谱轴如实：调 capture 前注入 backend 真实采集参数
+    # （sample_rate→device_bw_mhz、freq_hz→center_mhz，setdefault——场景显式键
+    # 优先；replay/鸭子后端无属性不注入沿缺省），谱轴绑定真实 fs。
+    monitor_params = _inject_backend_monitor_truth(monitor_params, backend)
     state["capture_gen"] = capture_monitor_spectrum(
         None, _tee_backend_stream(state), monitor_params
     )
