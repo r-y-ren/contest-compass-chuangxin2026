@@ -2728,4 +2728,4 @@ print("SWEEP_RUN_OK n_samples=", n)
 ## B76 批间门
 - [x] B76 · 评审三轴 — 证据: grep -c Ruling: dwell_s 双角色 fn_docs/implementation/tracker.md → 1 (11-02)
 - [x] B76 · 对抗审查 — 证据: git log --oneline -1 --grep=fix(B76 批间门) → 06b14fa fix(B76 批间门): 对抗 F1 Critical+F2/F3 Important 及台账勘正全修 (11-02)
-- [ ] B76 · 用户裁决 — 预告: 收口进 fn-close / 修订 / 裁决 blocked（B76=本周期唯一批）
+- [x] B76 · 用户裁决 — 证据: git log --oneline -1 --grep=docs(B76 真机验证②) → c4e30b6 docs(B76 真机验证②): C 相位直调+62.1dB 链路通（新天线够用/衰减器不去）+修正窗双 (11-05)

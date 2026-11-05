@@ -3,7 +3,6 @@
 
 | 批次 | 函数/任务清单 | 验收点 | 注 |
 |---|---|---|
-| ▶ B76 | resolve_tx_n_samples（新：R138 时长解析）、gen_sweep（改造：n_samples 统一）、_build_style_params（改造：注入解析）、run_power_ladder（改造：rung_tx_cb 钩子）、execute_gb42590_protocol（改造：每档重发接线）、_assemble_distance_tx_window/_run_distance/execute_scenario（改造：distance 同构）、sim_delivery ⑤b/N3 判据族口径改写 | execute_scenario wired（两路径每档发射）+sim 轮每档环回块新判据族绿+全量回归绿（占位 skip 归零） | 域三十一 R137–R138 修复本体（方案 A 每档重发）；自底向上序=解析叶→生成器→构参→ladder 钩子→gb 接线→distance 三件；真机轮五件降级判据延后用户授权 |
 
 
 ## 变更记录（计划层事件：签名微调、需求变更往返、放弃等）
