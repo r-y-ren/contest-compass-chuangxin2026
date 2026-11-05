@@ -69,13 +69,20 @@ _COMMON_DEFAULTS = {
 
 #: 各流程测量缺省（三 sim 实际消费键的最小集——params 仅做覆盖）：
 #: - conduction：freq_hz（测点频——100MHz 在 sim 后端域与 CISPR 传导段交叠内）
-#:   + limit_line_dbmv（全点同限标量）；
+#:   + limit_line_dbmv（全点同限标量）+ monitor.target_band（域三十二 R139
+#:   2026-11-05：监测谱轴绑定真实 fs/LO 后，缺省带 2400–2483.5（白名单声明）
+#:   与 100MHz 设备窗无交集——按裁决「交集空=错误拒收」，缺省载荷补相干
+#:   观察窗 [99,101] MHz（测点频 ±1MHz，白名单 bands 声明不变、两键各管各）；
 #: - radiation：center_hz/span_hz（两必需键，SpanRsa513a 分析窗）；
 #: - sweep：band（CISPR 频段便捷参数，无需 start/stop）+ step_hz。
 _FLOW_DEFAULTS = {
-    "conduction": {"freq_hz": 100.0e6, "limit_line_dbmv": 60.0},
+    "conduction": {
+        "freq_hz": 100.0e6,
+        "limit_line_dbmv": 60.0,
+        "monitor": {"target_band": [99.0, 101.0]},
+    },
     "radiation": {"center_hz": 100.0e6, "span_hz": 1.0e6},
-    "sweep": {"band": "cispr_b", "step_hz": 5.0e6},
+    "sweep": {"band": "cispr_b", "step_hz": 5e6},
 }
 
 #: 演示视图的诚实基注（超模型域/模拟口径总口径——与 R39–R43 家族口径一致）。
