@@ -2729,3 +2729,35 @@ print("SWEEP_RUN_OK n_samples=", n)
 - [x] B76 · 评审三轴 — 证据: grep -c Ruling: dwell_s 双角色 fn_docs/implementation/tracker.md → 1 (11-02)
 - [x] B76 · 对抗审查 — 证据: git log --oneline -1 --grep=fix(B76 批间门) → 06b14fa fix(B76 批间门): 对抗 F1 Critical+F2/F3 Important 及台账勘正全修 (11-02)
 - [x] B76 · 用户裁决 — 证据: git log --oneline -1 --grep=docs(B76 真机验证②) → c4e30b6 docs(B76 真机验证②): C 相位直调+62.1dB 链路通（新天线够用/衰减器不去）+修正窗双 (11-05)
+
+## 进入五步（域三十二 R139，2026-11-05）
+- [x] 1 前置检查 — 证据: grep -c 域三十二 fn_docs/responsibility.md → 3 (11-05)
+- [x] 2 轻量对账 — 证据: grep -c 4451 passed /tmp/fncheck_c14_reconcile.log → 1 (11-05)
+- [x] 3 批次计划 — 证据: grep -c ▶ B77 fn_docs/implementation/batches.md → 1 (11-05)
+- [x] 4 中断恢复检查 — 证据: grep -c ^| ▶ B77 fn_docs/implementation/batches.md → 1 (11-05)
+- [x] 5 功能演进判定 — 证据: ls fn_docs/acceptance.md → fn_docs/acceptance.md (11-05)
+
+## B77 — enforce_bandwidth_limit, capture_monitor_spectrum, record_run_streams（域三十二 R139）
+### enforce_bandwidth_limit（改造：收窄单窗）
+- [x] enforce_bandwidth_limit · implemented — 证据: grep -c center_mhz fn_work/src/capture_monitor_spectrum/enforce_bandwidth_limit.py → 11 (11-05)
+- [x] enforce_bandwidth_limit · tested — 证据: fn_work/.venv/bin/python -m pytest fn_work/tests/capture_monitor_spectrum/test_enforce_bandwidth_limit.py -q → 42 passed in 0.02s (11-05)
+- [x] enforce_bandwidth_limit · wired — 证据: grep -c enforce_bandwidth_limit fn_work/src/capture_monitor_spectrum/capture_monitor_spectrum.py → 5 (11-05)
+- [x] enforce_bandwidth_limit · 清单进位 — 证据: grep -c enforce_bandwidth_limit | B77 fn_docs/implementation/functions.md → 1 (11-05)
+- [ ] enforce_bandwidth_limit · commit — 预告: fn(enforce_bandwidth_limit): wired 含四文档
+### capture_monitor_spectrum（改造：轴绑定真实 fs）
+- [ ] capture_monitor_spectrum · implemented — 预告: 轴=中心+fftshift(fftfreq(nfft,1/真实 fs))+收窄段等比缩放沿既有+plan 附 bandwidth_narrowed 声明+缺省不落 56 假值，预期既有块产出语义零变
+- [ ] capture_monitor_spectrum · tested — 预告: 轴断言族随新语义改写（单窗值域/步长 fs/nfft/收窄声明/fs≥带宽单段零回归），预期定向绿
+- [ ] capture_monitor_spectrum · wired — 预告: 调用点 record_run_streams 既有，预期 grep 命中
+- [ ] capture_monitor_spectrum · 清单进位 — 预告: functions 行更新读回
+- [ ] capture_monitor_spectrum · commit — 预告: fn(capture_monitor_spectrum): wired 含四文档
+### record_run_streams（改造：注入真实采集参数）
+- [ ] record_run_streams · implemented — 预告: monitor_params 组装处注入 backend.sample_rate/freq_hz 真值（无属性不注入=缺省单段现状；场景显式 monitor.device_bw_mhz 键覆盖胜），预期既有录制语义零变
+- [ ] record_run_streams · tested — 预告: 上游覆盖（sim 轮 e2e monitor.csv 轴=场景中心±fs/2 单段 1024 点步长 fs/1024 实测断言），预期绿
+- [ ] record_run_streams · wired — 预告: 调用点 run_demo 既有+e2e 实跑，预期绿
+- [ ] record_run_streams · 清单进位 — 预告: functions 行更新读回
+- [ ] record_run_streams · commit — 预告: fn(record_run_streams): wired 含四文档
+
+## B77 批间门
+- [ ] B77 · 评审三轴 — 预告: 规格/标准/档案同步（含 tracker 本批行核对）
+- [ ] B77 · 对抗审查 — 预告: 对抗发现表（假设 | 证据 | 判定），Critical 清零
+- [ ] B77 · 用户裁决 — 预告: 收口进 fn-close / 修订 / 裁决 blocked（B77=本周期唯一批）
