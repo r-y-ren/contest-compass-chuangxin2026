@@ -11,6 +11,10 @@ start_tx（每轮 4×4096 样本）/ 每 4096 点 FFT→dB→fftshift / 期望 b
 """
 from __future__ import annotations
 
+import sys
+
+sys.path.insert(0, "/mnt/data/Code/autoC/workspace/chuangxin2026/fn_work")
+
 import threading
 import time
 
