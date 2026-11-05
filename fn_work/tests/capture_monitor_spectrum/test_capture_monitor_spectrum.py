@@ -4,6 +4,10 @@
 fs，调用方注入）；旧 56MHz 两段轮转计划（换段只轮转标签不调谐、sim 与真机全
 错标）作废——带宽不足改收窄单窗+plan meta 声明；缺省不再落 56 假值（未注入时
 按 target_band 宽作单段全覆盖轴）。轴断言族随新语义改写，其余行为用例零回归。〕
+
+〔B77 I-1 追加（2026-11-05）：带宽足够=宽度足够且窗套带——窄带不含 LO
+（宽度足但真实窗与带交集空）→ 调用时 ValueError 拒收不产块（旧口径全轴
+窗外错标）。〕
 """
 import math
 
@@ -145,6 +149,32 @@ def test_monitor_capture_narrowed_empty_intersection_raises_value_error():
                 "center_mhz": 2450.0,
             },
         )
+
+
+def test_monitor_capture_width_sufficient_band_outside_window_raises_no_blocks():
+    """B77 I-1：窄带 (2400,2401) @ fs=2MHz、LO center=2450——带宽足（1MHz ≤
+    2MHz）但真实采集窗 [2449,2451] 不含带 → 调用时 ValueError 拒收、不产块
+    （旧口径单段带中点计划 covers=(2400,2401) limited=False，monitor.csv 全部
+    bin 行标在真实窗外且 run completed 静默错标；生产经 scenario.monitor.
+    target_band+backend 真值注入触达）。"""
+    consumed = []
+
+    def stream():
+        consumed.append("pulled")  # pragma: no cover — 拒收在流消费前
+
+        yield _block(_tone_samples())
+
+    with pytest.raises(ValueError):
+        capture_monitor_spectrum(
+            None,
+            stream(),
+            {
+                "target_band": (2400.0, 2401.0),
+                "device_bw_mhz": 2.0,
+                "center_mhz": 2450.0,
+            },
+        )
+    assert consumed == []  # 计划在调用时即拒收：流从未被拉取，零块产出
 
 
 def test_monitor_capture_scenario_explicit_keys_reach_plan():

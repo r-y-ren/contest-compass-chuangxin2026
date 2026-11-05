@@ -208,6 +208,9 @@
   - _assemble_distance_tx_window（改造：装配期单发移除，iq 供档循环）
   - _run_distance（改造：每可达档先增益后发射）
 - gen_sweep（改造：n_samples 统一） ← R138
+- capture_monitor_spectrum（改造承载） ← R139（域三十二：轴绑定真实采样率——窄带如实）
+  - enforce_bandwidth_limit（改造：带宽不足收窄单窗+center 入参）
+  - record_run_streams（改造：注入真实 fs/LO 采集参数）
 
 ## 需求覆盖矩阵（P1 在 R 号后标注；非功能约束不进矩阵，fn-close 终检对照 requirements 非功能节）
 
@@ -351,6 +354,7 @@
 | R136 | write_b210_tx_stream（改造承载：逐块发送记录+汇总；B210Backend.start_tx log 透传+编排调用点 execute_scenario/execute_gb42590_protocol 传 ctx["log"]） |
 | R137 | run_power_ladder（改造承载：rung_tx_cb 每档发射钩子）+ execute_gb42590_protocol / _assemble_distance_tx_window / _run_distance / execute_scenario（改造接线：先增益后发射+装配期单发移除）；含 sim_delivery ⑤b/N3 判据族口径改写（测试面随批如实改写非放松） |
 | R138 | _build_style_params（改造承载：注入解析后 n_samples，叶 resolve_tx_n_samples=显式 n_samples>duration_s×fs>dwell_s×fs 三档+2²⁶ 上限护栏）+ gen_sweep（改造：n_samples 统一，duration_s 兼容保留）；含 11 内置场景 duration_s 行清理（B76 勘正：立项估 14 系误计）+手册两句（数据/文档面随验收） |
+| R139 | capture_monitor_spectrum（改造承载：轴频点=LO+fftshift(fftfreq(nfft,1/真实 fs))+收窄声明透传）+ enforce_bandwidth_limit（改造：带宽不足收窄单窗——结构性 center 入参经本块申报）+ record_run_streams（改造：monitor_params 注入 backend 真实 fs/LO）；含手册两句+限制 17 收口（文档面随批）+capture/enforce 两测试文件轴断言族随新语义改写（测试面） |
 
 ## 共享函数（shared/：多顶层共用；矩阵挂全部受益需求）
 
@@ -2601,3 +2605,27 @@
   - 调用方：synthesize_style（配方分派）
   - tested 策略：自有单测
   - 核验命令：测试: tests/synthesize_style 或 tests/switch_style（继承 R138：n_samples 定长/duration_s 兼容/双给优先级）
+
+
+## 功能块 capture_monitor_spectrum（改造承载：轴绑定真实采样率）← R139（域三十二，2026-11-05 fn-divide）
+
+（域三十二：监测 RX 恒 LO=场景频率/fs 落后端缺省 1MHz，仅真实覆盖中心 ±0.5MHz；监测谱轴却按 56MHz 两段计划标注且换段只轮转标签不调谐——sim 与全部 48 真机轮同款错标（2450.1 音调被标到 2433.58/2472.49 双影）。用户裁决方案 B 窄带如实：轴绑定后端真实采样率、带宽不足收窄为实际窗并声明；旧多段轮转标签分支**删除**（其错标根源；未来真宽带分段（方案 C）需配套段间真调谐另立轮，范围外在册）；历史错误轴数据不重标不迁移（可重采）。影响面在案：sim_delivery 交窗族/R58/R105/lookup_jsr/curves 零耦合；适配面=capture/enforce 测试族+report 频点墙（随数据自动变）+手册两句+限制 17 收口；replay 轴沿现状（backend 无 sample_rate 属性时如实不推断）。真机降级判据=音调标签落 2450.1±1 bin、双影消失（直调 +62.1dB 互证在案）。）
+
+- **capture_monitor_spectrum** [L0|改造]
+  - 职责（改造后目标态）：块级 FFT 谱产出行语义不变（bins [{'freq_mhz','power_db'}] 升频序+功率口径），**轴生成改造**：bin 频点=LO+fftshift(fftfreq(nfft, 1/真实 fs))（device_bw 参数语义变为"真实采集带宽"——由调用方注入 backend 真值，缺省不再落 56 假值：无注入时缺省行为=沿单段+按注入带宽，宁可显式也不谎标）；收窄段（span<fs 时）等比缩放沿既有收窄末段手法；plan/首块 meta 附 bandwidth_narrowed limited 声明（含实际窗 [lo',hi'] 与 target_band 原值）。
+  - 签名意图：输入: 既有 chunk 流+monitor 参数（device_bw_mhz 语义=真实 fs/1e6；新增 center 来源沿 band 计划） / 输出: bins 行（freq_mhz 全部落于真实窗内）+plan meta 含收窄声明 / 错误: 沿既有参数校验。
+  - 调用方：record_run_streams
+  - tested 策略：自有单测
+  - 核验命令：测试: tests/capture_monitor_spectrum（继承 R139 验收：单窗轴值域=中心±fs/2 步长 fs/nfft/收窄声明/fs≥带宽单段零回归/两文件轴断言族随新语义改写）
+- **enforce_bandwidth_limit** [L1|改造]
+  - 职责（改造后目标态）：计划器语义扩展——**新增 center_mhz 入参（结构性签名变化经本块申报）**；带宽足够（band 宽≤device_bw）→单段计划沿既有；**带宽不足（band 宽>device_bw）→旧多段轮转分支删除，改为收窄单窗** [max(lo, center−bw/2), min(hi, center+bw/2)]+limited=True+note=bandwidth_narrowed（附 target 原带/实际窗/中心）；参数校验沿既有（center 缺省=band 中心，兼容既有单段调用）。
+  - 签名意图：输入: band+device_bw_mhz+freq_range（既有）+center_mhz|None / 输出: 计划（单段或收窄单段；不再产出多段） / 错误: 沿既有。
+  - 调用方：capture_monitor_spectrum
+  - tested 策略：自有单测
+  - 核验命令：测试: tests/capture_monitor_spectrum（test_enforce_bandwidth_limit 轴断言族随新语义改写：83.5@fs1MHz→收窄 [2449.5,2450.5]、fs≥带宽→单段零回归）
+- **record_run_streams** [L1|改造]
+  - 职责（改造后目标态）：既有录制/采集语义零变；monitor_params 组装处（:663-665 调 capture 前）注入 backend 真实采集参数：device_bw_mhz=backend.sample_rate/1e6、center_mhz=backend.freq_hz/1e6（backend 无该属性（replay/鸭子缺）→不注入，capture 沿缺省单段=现状如实〔B77 批间勘正（M-2）：缺省轴形态实为'整带单段'（device_bw 未注入按 target_band 宽），与旧 56 两段不同——'沿现状'措辞以'不注入不推断'语义为准，形态变化如实（user-guide 限制 17 已载新缺省）〕）；注入值经 monitor_params 显式键优先级**低于**场景显式 monitor.device_bw_mhz（用户显式覆盖胜——但显式值>真实 fs 时按 capture 语义如实标注该窗并在 plan 声明，不谎标）。
+  - 签名意图：输入: 既有+state 携 backend / 输出: monitor_params 含真实采集参数（可被场景显式键覆盖） / 错误: 沿既有。
+  - 调用方：run_demo（经 ctx 监测参数流）
+  - tested 策略：上游覆盖: run_demo（sim 轮 e2e monitor.csv 轴实测承载）
+  - 核验命令：上游覆盖: run_demo（继承 R139 验收①：sim 轮轴=场景中心±fs/2 单段 1024 点步长 fs/1024）

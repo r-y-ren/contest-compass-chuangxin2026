@@ -5,6 +5,10 @@
 [center±bw/2] 的交集（center_mhz 缺省=带中点），交集空 ValueError 拒收。旧
 多段/ceil 计数/无缝衔接用例随语义作废，改收窄用例；单段（带宽足）零回归用例
 原样保留。〕
+
+〔B77 I-1+M-1 追加（2026-11-05）：「带宽足够」=宽度足够且窗套带——宽度足
+路径补窗套带校验（窄带不含 LO 交集空→拒收、部分相交→交集收窄、center=带
+中点零回归）；收窄 note 补步长口径 axis_step_mhz=span/nfft（≠fs/nfft）。〕
 """
 import pytest
 
@@ -289,3 +293,80 @@ def test_note_reports_full_precision_values_without_truncation():
     note = plan["note"]
     assert "bandwidth_narrowed" in note
     assert "100.0000001" in note
+
+
+# --------------------- B77 对抗回归（I-1：带宽足够路径的窗套带校验 + M-1 步长口径）
+
+
+def test_width_sufficient_band_outside_device_window_empty_intersection_raises():
+    """B77 I-1：窄带 (2400,2401) @ bw=2、center=2450——宽度足但真实采集窗
+    [2449,2451] 与带交集空 → ValueError 拒收（旧口径恒取带中点单段
+    limited=False covers=(2400,2401)，monitor.csv 全部 bin 行标在真实窗外且
+    run completed 静默错标）。"""
+    with pytest.raises(ValueError) as excinfo:
+        enforce_bandwidth_limit(
+            (2400.0, 2401.0), device_bw_mhz=2.0, center_mhz=2450.0
+        )
+    assert "bandwidth_narrowed" in str(excinfo.value)
+
+
+def test_width_sufficient_window_partially_overlapping_narrows_to_intersection():
+    """B77 I-1：带宽足、真实窗与带部分相交 → 按交集收窄单窗+声明（语义同
+    带宽不足分支复用）：带 (2400,2401) @ bw=2、center=2401.5 → 窗
+    [2400.5,2402.5] 与带交集 (2400.5,2401.0)。"""
+    plan = enforce_bandwidth_limit(
+        (2400.0, 2401.0), device_bw_mhz=2.0, center_mhz=2401.5
+    )
+    assert plan["limited"] is True
+    assert len(plan["segments"]) == 1
+    seg = plan["segments"][0]
+    assert seg["covers"] == (2400.5, 2401.0)
+    assert seg["span_mhz"] == pytest.approx(0.5)
+    assert seg["center_mhz"] == pytest.approx(2400.75)
+    note = plan["note"]
+    assert "bandwidth_narrowed" in note
+    assert "2400.5" in note and "2401.0" in note  # 实际窗入声明
+    assert "2401.5" in note  # center
+
+
+def test_width_sufficient_center_at_band_midpoint_zero_regression():
+    """B77 I-1 零回归：center 显式=带中点（窗恒套带）→ 单段全宽 limited=False
+    （兼容口径不动——与 center 缺省输出完全一致）。"""
+    explicit = enforce_bandwidth_limit(
+        (5725.0, 5730.0), device_bw_mhz=56.0, center_mhz=5727.5
+    )
+    default = enforce_bandwidth_limit((5725.0, 5730.0), device_bw_mhz=56.0)
+    assert explicit == default
+    assert explicit["limited"] is False
+    assert explicit["note"] is None
+    assert explicit["segments"][0]["covers"] == (5725.0, 5730.0)
+    assert explicit["segments"][0]["center_mhz"] == pytest.approx(5727.5)
+
+
+def test_width_sufficient_window_fully_covering_offcenter_band_stays_full():
+    """B77 I-1：带宽足且真实窗套带（center 偏移但带全落窗内）→ 不收窄
+    （窗套带即满足，不要求 center=带中点）。"""
+    plan = enforce_bandwidth_limit(
+        (2400.0, 2408.0), device_bw_mhz=20.0, center_mhz=2406.0
+    )
+    assert plan["limited"] is False
+    assert plan["note"] is None
+    seg = plan["segments"][0]
+    assert seg["covers"] == (2400.0, 2408.0)
+    assert seg["center_mhz"] == pytest.approx(2404.0)  # 段中心=带中点（原口径不动）
+
+
+@pytest.mark.parametrize(
+    "band, bw, center",
+    [
+        ((2400.0, 2483.5), 1.0, 2450.0),   # 带宽不足成因（宽度超）
+        ((2400.0, 2401.0), 2.0, 2401.5),   # 窗不套带成因（宽度足、部分相交）
+    ],
+)
+def test_narrowed_note_states_axis_step_convention(band, bw, center):
+    """B77 M-1：bandwidth_narrowed note 附步长口径 axis_step_mhz=span/nfft
+    （收窄段步长=span/nfft≠fs/nfft，防读数者按全带宽轴误换算）——两种收窄
+    成因（带宽不足/窗不套带）同口径。"""
+    plan = enforce_bandwidth_limit(band, device_bw_mhz=bw, center_mhz=center)
+    assert "axis_step_mhz=span/nfft" in plan["note"]
+    assert "fs/nfft" in plan["note"]
