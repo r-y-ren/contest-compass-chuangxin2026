@@ -1,0 +1,23 @@
+# 实施-B76 真机验证（R137/R138 修复效果真机轮，2026-11-05 15:51）
+# 用户敲命令（带练纪律：发射授权一次/轮+在场守急停）；run=runs/20261105-155134
+
+## ① 探测：31B92DD 在位（available: True）
+## ② 主命令（手册第 1 章②原样）→ status=completed failure_levels=0 退出码 0；UHD 打印 7 个 "U"（设备侧 TX 欠载提示）
+## 用户物理观察：TX1 灯"一开始亮灭 6 次，之后不再亮"——每档亮一次×6（对照修复前"只闪一下"）
+
+## ③ 发送层读数（修复层全绿）
+result.json tx_stats = {"samples_sent": 500000, "blocks": 123, "underruns": 0, "invalid_zeroed": 0}（最后一档，逐档覆盖）
+run.log 六条 TX send 汇总（每档一条）：各 samples_sent=500000 blocks=123 underruns=0；逐块行 738 条
+全程对账：samples_sent=3,000,000 / blocks=738 / write 层零欠载（对照修复前实锤 4096/1——732 倍）
+protocol_start n_samples=500000（=round(dwell 0.5×fs 1e6)——F1 修复生产路径实证：dwell 满档接管）
+power_step 六档 tx_gain_db=30/40/45/50/55/60 全 applied_via=tx_gain（R95 数列）
+7 个 U 解读：六档边界+收尾≈7 次 stop/start 边界的设备侧 flush 提示（write 层 underruns=0 无档内断流证据）
+
+## ④ 监测层读数（可见性仍缺——分叉第三支）
+每档窗内 vs 窗外差分（monitor.csv 102.4 万行，档窗 [ts_k-20ms, ts_k+550ms]，窗外基准 924,672 行）：
+最强 bin 全为环境族（2433.6/2472.5/2481.2MHz，+6.8~13.8dB 漂移无档结构）；
+预期音调区 2450.0–2450.3MHz 六档差分 +1.2~+4.3dB=噪声级（无干净本方峰）。
+判读：发送链（样本交付/增益/时序/灯）修复完全实证；缺口转入"sent>0 但收不到"支——
+候选=频率（offset 100kHz 在 2450.1，bin 2450.148 覆盖）/幅度/耦合（3 天间隔物理摆放变化可能）。
+分辨先手=复测 B53 C 相位同款直调（平台路径 start_tx 500k 样本 g60+read_samples 看 bin）：
+直调出峰→管线监测时序问题；直调无峰→物理链路/摆放变化。待用户授权执行。
