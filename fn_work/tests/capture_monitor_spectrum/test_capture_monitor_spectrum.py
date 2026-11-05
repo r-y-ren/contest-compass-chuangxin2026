@@ -1,4 +1,10 @@
-"""capture_monitor_spectrum 行为用例：验收 slug=monitor_capture（FFT 谱 bin+分段限带+自漏扣除+流异常透传）。"""
+"""capture_monitor_spectrum 行为用例：验收 slug=monitor_capture（FFT 谱 bin+限带收窄+自漏扣除+流异常透传）。
+
+〔域三十二 R139 新语义改写（2026-11-05）：device_bw 语义=真实采集带宽（backend
+fs，调用方注入）；旧 56MHz 两段轮转计划（换段只轮转标签不调谐、sim 与真机全
+错标）作废——带宽不足改收窄单窗+plan meta 声明；缺省不再落 56 假值（未注入时
+按 target_band 宽作单段全覆盖轴）。轴断言族随新语义改写，其余行为用例零回归。〕
+"""
 import math
 
 import numpy as np
@@ -11,8 +17,8 @@ from src.capture_monitor_spectrum.capture_monitor_spectrum import (
 )
 from src.manage_backend_registry.register_backend import BackendError
 
-DEV_BW = 56.0  # 与 enforce_bandwidth_limit 缺省设备实时带宽一致
-BAND_SINGLE = (2400.0, 2408.0)  # 8 MHz <= 56 → 单段，中心 2404.0
+DEV_BW = 56.0  # 真实采集带宽注入用（模拟 backend fs=56MHz 的真值注入口径）
+BAND_SINGLE = (2400.0, 2408.0)  # 8 MHz 单段带
 
 
 def _tone_samples(offset_mhz=7.0, n=64, fs_mhz=DEV_BW):
@@ -25,32 +31,132 @@ def _block(samples, ts=0, overflow=False):
     return {"samples": samples, "ts": ts, "overflow": overflow}
 
 
-def test_monitor_capture_tone_bin_peak_freq():
-    """单音块→峰 bin 频点=段中心+音调频偏（nfft=64，频偏 7.0 MHz 恰为 bin 中心）。"""
-    params = {"target_band": BAND_SINGLE, "nfft": 64}
+def test_monitor_capture_tone_bin_peak_freq_follows_injected_real_bw():
+    """域三十二 R139：注入 device_bw=56（真实 fs 口径）→ 频轴=段中心±28MHz、
+    峰 bin=2404+7.0（单音块 fs=56 合成，nfft=64 频偏 7.0 恰为 bin 中心）——
+    轴随注入真值而非旧 56 常量/带宽带宽。"""
+    params = {"target_band": BAND_SINGLE, "nfft": 64, "device_bw_mhz": DEV_BW}
     blocks = list(capture_monitor_spectrum(None, [_block(_tone_samples(7.0))], params))
     assert len(blocks) == 1
     bins = blocks[0]["bins"]
     assert len(bins) == 64
+    assert bins[0]["freq_mhz"] == pytest.approx(2404.0 - DEV_BW / 2.0)  # 轴=中心±fs/2
     peak = max(bins, key=lambda row: row["power_db"])
     assert peak["freq_mhz"] == pytest.approx(2404.0 + 7.0, abs=1e-6)
     others = [row["power_db"] for row in bins if row is not peak]
     assert peak["power_db"] > max(others) + 10.0  # 单音能量集中，显著高于旁瓣
 
 
-def test_monitor_capture_segment_plan_two_segments_limited():
-    """2.4G 整段 83.5MHz>56MHz→两段计划透传首块（limited=True），产出块按段轮转。"""
-    params = {"target_band": (2400.0, 2483.5)}
+def test_monitor_capture_default_no_device_bw_axis_is_band_width():
+    """域三十二 R139：缺省不落 56 假值——device_bw 未注入时按 target_band 宽作
+    单段全覆盖轴（轴宽=带宽=全覆盖标签，至少不谎标窗外）。"""
+    params = {"target_band": BAND_SINGLE, "nfft": 64}
+    blocks = list(capture_monitor_spectrum(None, [_block(_tone_samples(1.0, 64, 8.0))], params))
+    plan = blocks[0]["plan"]
+    assert plan["limited"] is False  # 轴宽=带宽：带全覆盖，无收窄声明
+    assert plan["note"] is None
+    freqs = [row["freq_mhz"] for row in blocks[0]["bins"]]
+    assert freqs[0] == pytest.approx(2400.0)  # 轴=带下界
+    assert freqs[-1] == pytest.approx(2408.0 - 8.0 / 64.0)  # 步长=带宽/nfft，不越带顶
+    assert max(freqs) <= 2408.0 + 1e-9
+    assert min(freqs) >= 2400.0 - 1e-9
+
+
+def test_monitor_capture_narrowed_plan_single_window_declared_in_meta():
+    """域三十二 R139：83.5MHz 带 @ 真实 fs=1MHz、LO center=2450 → 收窄单窗计划
+    [2449.5,2450.5]（旧两段轮转 [2400,2456]/[2456,2483.5] 作废——换段不调谐全
+    错标）；plan 首块声明 limited=True + note='bandwidth_narrowed'+实际窗，
+    产出块恒段 0、中心=窗中心。"""
+    params = {
+        "target_band": (2400.0, 2483.5),
+        "device_bw_mhz": 1.0,
+        "center_mhz": 2450.0,
+    }
     stream = [_block(_tone_samples()) for _ in range(3)]
     blocks = list(capture_monitor_spectrum(None, stream, params))
     plan = blocks[0]["plan"]
     assert plan["limited"] is True
-    assert "span_exceeds_device_bw" in plan["note"]
-    assert len(plan["segments"]) == 2
-    assert [b["segment"] for b in blocks] == [0, 1, 0]
-    assert blocks[0]["center_mhz"] == pytest.approx(2428.0)
-    assert blocks[1]["center_mhz"] == pytest.approx(2469.75)
+    assert "bandwidth_narrowed" in plan["note"]
+    assert len(plan["segments"]) == 1
+    assert plan["segments"][0]["covers"] == (2449.5, 2450.5)  # 实际窗入声明
+    assert [b["segment"] for b in blocks] == [0, 0, 0]  # 单窗：无段轮转
+    assert all(b["center_mhz"] == pytest.approx(2450.0) for b in blocks)
     assert "plan" not in blocks[1]  # 计划只附首块
+
+
+def test_monitor_capture_real_fs_1mhz_axis_center_half_mhz_step_976hz():
+    """域三十二 R139 验收①口径：fs=1MHz/nfft=1024 → 轴=中心±0.5MHz、步长=
+    fs/1024=0.9765625kHz、块 bins 值域全落真实窗 [2449.5,2450.5] 且唯一频点
+    数=1024（旧口径轴=56MHz 两段错标，作废）。"""
+    params = {
+        "target_band": (2400.0, 2483.5),
+        "nfft": 1024,
+        "device_bw_mhz": 1.0,
+        "center_mhz": 2450.0,
+    }
+    rng = np.random.default_rng(13)
+    samples = (rng.standard_normal(1024) + 1j * rng.standard_normal(1024)).tolist()
+    blocks = list(capture_monitor_spectrum(None, [_block(samples)], params))
+    bins = blocks[0]["bins"]
+    freqs = [row["freq_mhz"] for row in bins]
+    assert len(bins) == 1024
+    assert len(set(freqs)) == 1024  # 唯一频点数=nfft
+    assert freqs[0] == pytest.approx(2449.5)  # 中心−fs/2
+    assert freqs[-1] == pytest.approx(2450.5 - 1.0 / 1024.0)
+    steps = [b - a for a, b in zip(freqs, freqs[1:])]
+    assert all(s == pytest.approx(1.0 / 1024.0, rel=1e-9) for s in steps)  # 步长=fs/1024≈0.9765625kHz
+    assert all(2449.5 - 1e-9 <= f <= 2450.5 + 1e-9 for f in freqs)  # 值域全落真实窗
+
+
+def test_monitor_capture_narrowed_span_below_bw_offsets_scaled_in_window():
+    """域三十二 R139：收窄段 span<device_bw 时 offsets 等比缩放（沿既有收窄
+    末段手法）——带 (5900,6000)、fs=44、center=5910 → 设备窗 [5888,5932] 与带
+    交集 [5900,5932]（span=32<44）→ 频轴=窗中心±16，全落实际窗、不越带缘。"""
+    params = {
+        "target_band": (5900.0, 6000.0),
+        "nfft": 64,
+        "device_bw_mhz": 44.0,
+        "center_mhz": 5910.0,
+    }
+    stream = [_block(_tone_samples()) for _ in range(2)]
+    blocks = list(capture_monitor_spectrum(None, stream, params))
+    plan = blocks[0]["plan"]
+    assert plan["limited"] is True
+    assert plan["segments"][0]["covers"] == (5900.0, 5932.0)
+    assert blocks[0]["center_mhz"] == pytest.approx(5916.0)  # 窗中心
+    freqs = [row["freq_mhz"] for row in blocks[0]["bins"]]
+    assert freqs[0] == pytest.approx(5900.0)  # 频轴=窗中心±span/2
+    assert freqs[-1] == pytest.approx(5932.0 - 32.0 / 64.0)
+    assert max(freqs) <= 5932.0 + 1e-9  # 不越实际窗顶
+    assert min(freqs) >= 5900.0 - 1e-9  # 不越带缘（不谎标窗外）
+    assert freqs == sorted(freqs)
+
+
+def test_monitor_capture_narrowed_empty_intersection_raises_value_error():
+    """域三十二 R139：设备窗与带交集空（center 距带过远）→ 调用时 ValueError
+    拒收（不产出任何错标块）。"""
+    with pytest.raises(ValueError):
+        capture_monitor_spectrum(
+            None,
+            [],
+            {
+                "target_band": (2400.0, 2410.0),
+                "device_bw_mhz": 1.0,
+                "center_mhz": 2450.0,
+            },
+        )
+
+
+def test_monitor_capture_scenario_explicit_keys_reach_plan():
+    """域三十二 R139：params 三级优先透传——场景显式 device_bw_mhz/center_mhz
+    直达计划（上游 record 注入 setdefault 不覆盖显式键的配套口径）。"""
+    params = {
+        "target_band": (2400.0, 2483.5),
+        "device_bw_mhz": 2.0,
+        "center_mhz": 2410.0,
+    }
+    blocks = list(capture_monitor_spectrum(None, [_block(_tone_samples())], params))
+    assert blocks[0]["plan"]["segments"][0]["covers"] == (2409.0, 2411.0)
 
 
 def test_monitor_capture_ts_passthrough():
@@ -159,14 +265,15 @@ def test_monitor_capture_empty_block_skipped():
 
 
 def test_monitor_capture_max_bins_truncates():
-    """max_bins=8 截断每块 bins 数（保低频端、升序频轴不变）。"""
+    """max_bins=8 截断每块 bins 数（保低频端、升序频轴不变）——缺省轴=带宽带宽
+    口径下截断保留带内最低端（域三十二 R139）。"""
     params = {"target_band": BAND_SINGLE, "nfft": 32, "max_bins": 8}
     blocks = list(capture_monitor_spectrum(None, [_block(_tone_samples(n=32))], params))
     bins = blocks[0]["bins"]
     assert len(bins) == 8
     freqs = [row["freq_mhz"] for row in bins]
     assert freqs == sorted(freqs)
-    assert freqs[0] == pytest.approx(2404.0 - DEV_BW / 2.0)  # 截断保留频轴最低端
+    assert freqs[0] == pytest.approx(2404.0 - 8.0 / 2.0)  # 截断保留频轴最低端（轴宽=带宽）
 
 
 def test_monitor_capture_monitor_error_passthrough():
@@ -179,6 +286,15 @@ def test_monitor_capture_value_error_bad_band():
     """target_band 形状非法（lo>=hi）→调用时 ValueError 透传。"""
     with pytest.raises(ValueError):
         capture_monitor_spectrum(None, [], {"target_band": (2400.0, 2400.0)})
+
+
+def test_monitor_capture_value_error_bad_device_bw():
+    """device_bw 非法（0/负/NaN）→调用时 ValueError 透传（真实带宽注入域守门）。"""
+    for bad in (0.0, -1.0, float("nan")):
+        with pytest.raises(ValueError):
+            capture_monitor_spectrum(
+                None, [], {"target_band": BAND_SINGLE, "device_bw_mhz": bad}
+            )
 
 
 def test_monitor_capture_backend_error_passthrough():
@@ -219,7 +335,8 @@ def test_monitor_capture_meta_key_set():
 
 
 def test_monitor_capture_noise_power_finite():
-    """纯噪声块→每 bin power_db 为有限 float，频轴覆盖段中心±设备带宽/2。"""
+    """纯噪声块→每 bin power_db 为有限 float，缺省频轴覆盖带宽全宽（轴宽=带宽，
+    域三十二 R139：不落 56 假值）。"""
     rng = np.random.default_rng(11)
     samples = (rng.standard_normal(128) + 1j * rng.standard_normal(128)).tolist()
     params = {"target_band": BAND_SINGLE, "nfft": 128}
@@ -227,32 +344,11 @@ def test_monitor_capture_noise_power_finite():
     bins = blocks[0]["bins"]
     assert len(bins) == 128
     assert all(isinstance(r["power_db"], float) and math.isfinite(r["power_db"]) for r in bins)
-    assert bins[0]["freq_mhz"] == pytest.approx(2404.0 - DEV_BW / 2.0)
-    assert bins[-1]["freq_mhz"] == pytest.approx(2404.0 + DEV_BW / 2.0 - DEV_BW / 128.0)
+    assert bins[0]["freq_mhz"] == pytest.approx(2400.0)
+    assert bins[-1]["freq_mhz"] == pytest.approx(2408.0 - 8.0 / 128.0)
 
 
-# ----------------------------- B10 对抗审查回归（末段频轴/泄漏表单次读入）
-
-
-def test_monitor_capture_narrow_last_segment_freq_axis_stays_in_band():
-    """低#4 回归：(5900,6000)=100MHz>56MHz → 两段；收窄末段（span=44）bin 频轴
-    按段实际 span 等比缩放：∈[5956,6000] 不越目标带顶（旧口径恒 56MHz 频轴，
-    末段频轴越顶到 6005.125）；满宽段频轴保持设备带宽口径。"""
-    params = {"target_band": (5900.0, 6000.0), "nfft": 64}
-    stream = [_block(_tone_samples()), _block(_tone_samples())]
-    blocks = list(capture_monitor_spectrum(None, stream, params))
-    assert [b["segment"] for b in blocks] == [0, 1]
-    full_bins, narrow_bins = blocks[0]["bins"], blocks[1]["bins"]
-    # 满宽段：频轴=段中心±设备带宽/2（5900 起、步进 56/64），口径不变
-    assert full_bins[0]["freq_mhz"] == pytest.approx(5900.0)
-    assert full_bins[-1]["freq_mhz"] == pytest.approx(5956.0 - DEV_BW / 64.0)
-    # 收窄末段：频轴=段中心±span/2（步进 span/nfft），max ≤ 目标带顶 6000
-    assert narrow_bins[0]["freq_mhz"] == pytest.approx(5956.0)
-    assert narrow_bins[-1]["freq_mhz"] == pytest.approx(6000.0 - 44.0 / 64.0)
-    assert max(r["freq_mhz"] for r in narrow_bins) <= 6000.0 + 1e-9
-    assert min(r["freq_mhz"] for r in narrow_bins) >= 5956.0 - 1e-9
-    narrow_freqs = [r["freq_mhz"] for r in narrow_bins]
-    assert narrow_freqs == sorted(narrow_freqs)
+# ----------------------------- B10 对抗审查回归（泄漏表单次读入；末段频轴项随 R139 改写）
 
 
 def test_monitor_capture_leakage_table_read_once_per_call(monkeypatch, tmp_path):

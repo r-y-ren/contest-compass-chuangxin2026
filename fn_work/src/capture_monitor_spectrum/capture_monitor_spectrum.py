@@ -2,9 +2,16 @@
 
 消费监测 IQ 块流（read_b210_rx_stream 产出协议：samples/ts/overflow），逐块做
 numpy FFT 功率谱（dB），以块级 dict 流式产出 bin 行列表；enforce_bandwidth_limit
-在采集参数处实施 56MHz 边界（分段计划+受限口径附首块 meta）；ctx/params 提供
-泄漏标定表时按频点扣除自漏（calibrate_leakage 的读表/插值语义，生成器生命
-周期内表只读一次；表缺/无效/空表不扣并标注 False，空表另附 leak_note）。
+在采集参数处实施带宽边界（域三十二 R139：device_bw 语义=真实采集带宽，带宽
+不足收窄单窗+声明附首块 meta）；ctx/params 提供泄漏标定表时按频点扣除自漏
+（calibrate_leakage 的读表/插值语义，生成器生命周期内表只读一次；表缺/无效/
+空表不扣并标注 False，空表另附 leak_note）。
+
+〔域三十二 R139 监测谱轴如实（2026-11-05）：device_bw 语义=真实采集带宽
+（backend fs，由调用方注入真值——record_run_streams 注入 sample_rate/1e6、
+center_mhz=freq_hz/1e6）；bin 频点=中心+fftshift(fftfreq(nfft, 1/真实带宽))。
+缺省不再落 56 假值：device_bw 未注入时按 target_band 宽作单段轴（轴宽=带宽=
+全覆盖标签，至少不谎标窗外）。〕
 """
 from __future__ import annotations
 
@@ -15,7 +22,7 @@ from typing import Any, Iterator
 import numpy as np
 
 from .enforce_bandwidth_limit import (
-    DEFAULT_DEVICE_BW_MHZ,
+    _as_finite_pair,
     DEFAULT_FREQ_RANGE_MHZ,
     MonitorError,
     enforce_bandwidth_limit,
@@ -61,6 +68,7 @@ def capture_monitor_spectrum(
     target_band: Any = _UNSET,
     nfft: Any = _UNSET,
     device_bw_mhz: Any = _UNSET,
+    center_mhz: Any = _UNSET,
     freq_range_mhz: Any = _UNSET,
     max_bins: Any = _UNSET,
     leakage_table_path: Any = _UNSET,
@@ -70,28 +78,37 @@ def capture_monitor_spectrum(
     输入: ctx=运行上下文 dict|None（可含 'leakage_table_path'）；stream=监测 IQ 块
           迭代器（块 dict：'samples' 复数 IQ 序列、'ts' 块时间戳（缺则块序号兜底）、
           'overflow' 溢出标志（缺则 False））；params=采集参数 dict 或 None，
-          键：target_band=(lo, hi) MHz 必填、nfft=1024、device_bw_mhz=56、
-          freq_range_mhz=(70, 6000)、max_bins=每块最多产出 bin 数（默认 nfft 全出，
-          超出按 nfft 截断）、leakage_table_path=泄漏标定表路径（可选）——同名关键字
-          参数 > params > ctx（仅 leakage_table_path）> 缺省。
+          键：target_band=(lo, hi) MHz 必填、nfft=1024、device_bw_mhz=None（域三十二
+          R139：语义=真实采集带宽，由调用方注入 backend 真值——record_run_streams
+          注入 sample_rate/1e6；**缺省不再落 56 假值**：未注入时按 target_band 宽作
+          单段轴，轴宽=带宽=全覆盖标签）、center_mhz=观测窗中心 MHz（缺省 None=计划
+          中心口径，带宽不足收窄时=enforce 的带中点缺省；注入 backend freq_hz/1e6
+          即真机 LO 口径）、freq_range_mhz=(70, 6000)、max_bins=每块最多产出 bin 数
+          （默认 nfft 全出，超出按 nfft 截断）、leakage_table_path=泄漏标定表路径
+          （可选）——同名关键字参数 > params > ctx（仅 leakage_table_path）> 缺省。
     输出: 生成器逐块 dict（跳过块不产出）：{'timestamp_ms': 流块 ts 或产出块序号,
           'segment': 段索引（按产出块序在计划段间轮转扫描）, 'center_mhz': 段中心,
           'bins': [{'freq_mhz': float, 'power_db': float}] 升频序列表（FFT bin 频点=
-          段中心+fftshift(fftfreq(nfft, 1/设备带宽))，受限计划的收窄末段按段实际
-          span 等比缩放，功率=10*log10(|FFT|²/nfft)；max_bins 截断保低频端）,
+          段中心+fftshift(fftfreq(nfft, 1/真实采集带宽))（域三十二 R139 轴如实），
+          收窄段 span<device_bw 时 offsets 等比缩放（沿既有收窄末段手法，频轴不越
+          实际窗），功率=10*log10(|FFT|²/nfft)；max_bins 截断保低频端）,
           'overflow': 流块溢出标志透传, 'leak_corrected':
           本块任一 bin 完成自漏扣除（表缺/无效/空表→False 不抛；空表另附
           'leak_note': 'empty_table'，对齐 calibrate_leakage 空表 corrected=None+
           note 语义）, 'invalid_blocks_so_far':
           迄今含 NaN/不可解析 IQ 而跳过的块计数}；首块另附 'plan'=enforce_bandwidth_limit
-          全量计划（segments/limited/note，受限口径入 meta）。
+          全量计划（segments/limited/note——带宽收窄声明（bandwidth_narrowed+实际窗）
+          随 plan 入首块 meta 透传）。
     错误: 参数/计划错（target_band 缺失或形状非法、nfft/max_bins 非正整数、
           device_bw 非法 → ValueError；目标频段超设备能力域 → MonitorError）在调用时
           即刻抛出（不推迟到首块 next）；流迭代抛出的异常（BackendError 族）原样
           透传不包装；流块非 dict → MonitorError（流中断，走停发射路径）。
-    口径: FFT 频窗为设备实时带宽（复基带满带宽采样）；受限分段计划中收窄的末段
-          bin 频轴按段实际 span 等比缩放（段中心±span/2，不越目标带顶），其余段
-          频轴为设备带宽口径。
+    口径: 域三十二：device_bw 语义=真实采集带宽（复基带满带宽采样 fs，调用方注入
+          backend 真值）；bin 频点=段中心+fftshift(fftfreq(nfft, 1/真实带宽))；带宽
+          不足时计划为收窄单窗（target_band 与 [center±bw/2] 交集，交集空
+          ValueError），实际窗随 plan 透传首块 meta；收窄段 span<device_bw 时
+          offsets 按段实际 span 等比缩放（段中心±span/2，不越实际窗）；缺省不落
+          56 假值——device_bw 未注入时按 target_band 宽作单段轴（轴宽=带宽）。
     """
     if ctx is not None and not isinstance(ctx, dict):
         raise ValueError(f"ctx 必须为 dict 或 None，实际类型: {type(ctx).__name__}")
@@ -122,7 +139,8 @@ def capture_monitor_spectrum(
     else:
         bins_cap = min(_as_positive_int(bins_cap_raw, "max_bins"), nfft_eff)
 
-    device_bw_eff = pick("device_bw_mhz", device_bw_mhz, DEFAULT_DEVICE_BW_MHZ)
+    device_bw_eff = pick("device_bw_mhz", device_bw_mhz, None)  # R139：缺省不落 56 假值
+    center_eff = pick("center_mhz", center_mhz, None)
     freq_range_eff = pick("freq_range_mhz", freq_range_mhz, DEFAULT_FREQ_RANGE_MHZ)
 
     table_eff = pick("leakage_table_path", leakage_table_path, None)
@@ -142,9 +160,23 @@ def capture_monitor_spectrum(
     except TypeError as exc:
         raise ValueError(f"stream 须为可迭代的监测 IQ 块流: {stream!r}") from exc
 
-    # 采集计划在调用时即刻生成（受限口径随首块入 meta）；计划错透传（MonitorError/ValueError）。
-    plan = enforce_bandwidth_limit(band, device_bw_mhz=device_bw_eff, freq_range_mhz=freq_range_eff)
-    return _iter_monitor_blocks(chunk_iter, plan, nfft_eff, float(device_bw_eff), bins_cap, table_path)
+    # 采集计划在调用时即刻生成（带宽收窄声明随首块入 meta）；计划错透传
+    # （MonitorError/ValueError）。
+    # 域三十二 R139：device_bw 未注入（None）→ 缺省不落 56 假值——按 target_band
+    # 宽作单段全覆盖计划（轴宽=带宽；band 形状先经 _as_finite_pair 校验，与
+    # enforce 同源口径），频轴即绑带宽、至少不谎标窗外。
+    if device_bw_eff is None:
+        band_lo, band_hi = _as_finite_pair(band, "target_band")
+        axis_bw = band_hi - band_lo
+    else:
+        axis_bw = float(device_bw_eff)
+    plan = enforce_bandwidth_limit(
+        band,
+        device_bw_mhz=axis_bw,
+        freq_range_mhz=freq_range_eff,
+        center_mhz=center_eff,
+    )
+    return _iter_monitor_blocks(chunk_iter, plan, nfft_eff, axis_bw, bins_cap, table_path)
 
 
 def _iter_monitor_blocks(
@@ -158,8 +190,10 @@ def _iter_monitor_blocks(
     """实际采集循环：入口校验与计划已就绪，此处纯流式产出逻辑。"""
     segments = plan["segments"]
     n_segments = len(segments)
-    # bin 基准频轴只依赖 nfft 与设备带宽（复基带满带宽采样），逐块复用；
-    # 受限计划的收窄末段按段实际 span 等比缩放（频轴不越目标带顶）。
+    # bin 基准频轴只依赖 nfft 与真实采集带宽（域三十二 R139：sample_rate_mhz=
+    # backend 真实 fs——device_bw 未注入时为 target_band 宽，轴宽=带宽），逐块
+    # 复用；收窄计划的段 span<device_bw 时 offsets 按段实际 span 等比缩放
+    # （沿既有收窄末段手法，频轴不越实际窗）。
     bin_offsets = np.fft.fftshift(np.fft.fftfreq(nfft, d=1.0 / sample_rate_mhz))
     narrowed_plan = bool(plan.get("limited"))
     axis_by_segment: dict[int, np.ndarray] = {}
