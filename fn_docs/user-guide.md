@@ -79,7 +79,7 @@ cd fn_work
 
 1. **串口归属探测**（两块链路板经 CP210x 接入后，判谁是谁）：
    `cd fn_work && .venv/bin/python -c "from src.probe_serial_ports.probe_serial_ports import probe_serial_ports; [print(r['port'], r['link'], r['reason']) for r in probe_serial_ports(source='serial', read_timeout_s=4.0)]"`
-   输出每口判属（esp32/nrf24/unknown+原因）。注意：打开串口会使板卡复位一次（内核串口驱动层行为、软件不可免），复位后偶见短暂重启环暂态——需要观察板卡稳态时用"单开长听窗"（≥45 秒不关重开）；归属结论与依据见 docs/设备清单.txt 串口归属表。 若后续自检/听窗**选错串口会静默无输出直到超时**（不报错）——先按上面 probe 认口、再在归属口上跑（本机 USB 归属曾随插拔变化）。（B69 现场对启动横幅较长的板卡用过 `read_timeout_s=12, max_lines=60`——缺省 4 秒是演示档，按板况可加大。）
+   输出每口判属（esp32/nrf24/unknown+原因）。注意：打开串口会使板卡复位一次（内核串口驱动层行为、软件不可免），复位后偶见短暂重启环暂态——需要观察板卡稳态时用"单开长听窗"（≥45 秒不关重开）；归属结论与依据见 docs/设备清单.txt 串口归属表。 若后续自检/听窗**选错串口会静默无输出直到超时**（不报错）——先按上面 probe 认口、再在归属口上跑（本机 USB 归属曾随插拔变化）。（B69 现场对启动横幅较长的板卡用过 `read_timeout_s=12, max_lines=60`——上面命令里的 4 秒是演示取值，代码缺省 3.0 秒，按板况可加大。）
 2. **链路自检**（归属口上跑驱动收 KPI 帧）：
    `cd fn_work && .venv/bin/python -c "import itertools; from src.drive_nrf24_link.drive_nrf24_link import drive_nrf24_link; g=drive_nrf24_link({'source':'serial','port':'/dev/ttyUSB0','baud':115200,'bad_frame_limit':60}); print(list(itertools.islice(g,6)))"`
    `bad_frame_limit=60` 用来跨过开串口复位后的启动横幅（横幅十余行、缺省阈 5 会误判流损坏）。ESP32 链路同款换 drive_esp32_link。
@@ -137,4 +137,4 @@ cd fn_work
 17. **监测谱频率轴失配（既有缺陷，2026-11-05 定位；下述为历史背景描述）**：真机监测接收链实际以 1MHz 窄带（LO 锁场景频率、采样率落后端缺省 1MHz）看世界，监测数据的频率轴却按 56MHz 两段计划标注、且换段只换标签不调谐——真机上 83.5MHz 目标带只有中心 1MHz 被真实覆盖，其余频点是同一窄窗的错误标注（偏移量已验算闭环：2450.1 音调被标到 2433.58/2472.49 两处）。sim 轮不受影响（环回轴自洽）*（此句为定位时旧判，R139 复核：sim 轮换段同样只轮转标签、同属错标）*。修复候选=监测采样率/轴绑定+段间真调谐，或窄带口径如实标轴；在此之前**真机监测谱的绝对频率位置不可信**（差分功率随档变化仍可判读）。**2026-11-05 R139 修复（窄带如实方案 B）**：轴已绑定真实采样率——采集层注入后端真值（sample_rate→device_bw_mhz、freq_hz→center_mhz），带宽不足改收窄单窗（目标带与 [LO±fs/2] 交集）+plan 首块声明 `bandwidth_narrowed`+实际窗，缺省不再落 56 假值（未注入时按目标带宽单段全覆盖轴）；验收口径=sim 轮 monitor.csv 频点全落场景频率 ±fs/2 窗、唯一频点数=nfft、步长=fs/nfft（见 acceptance 验收）。历史错误轴数据不迁移，可重采。TX 发射本体（R135–R138）真机验证已达成——见「TX 发射观察」节。
 
 ---
-以上为使用说明；平台验收事实见同目录 acceptance.md（**当前 c14**；历史分卷 acceptance-c1…c13.md）。
+以上为使用说明；平台验收事实见同目录 acceptance.md（**当前 c15**；历史分卷 acceptance-c1…c14.md）。

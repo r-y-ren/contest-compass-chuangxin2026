@@ -21,7 +21,9 @@
   监测谱频率轴绑定真实 fs）→ 逐块 monitor.csv 写 bin
   行（timestamp_ms,freq_mhz,power_db,confidence 四列——confidence 缺省 'ok'，
   块 overflow → 'overflow'）+ 每块 compute_spectrum_stats(reference) 统计行
-  另存 monitor_stats.jsonl（不混 bin 行）；sim 元组块归一时 ts 由主机单调钟
+  另存 monitor_stats.jsonl（不混 bin 行；首块计划真收窄（plan note 非 None）
+  时首行附 plan_limited/plan_note/plan_actual_band_mhz 声明键——走查环 F2，
+  bandwidth_narrowed+实际窗对用户可观测）；sim 元组块归一时 ts 由主机单调钟
   盖戳（毫秒域，与 kpi/事件同域——rx_ts 块号降级 'block_index' 附注）；
   事件路注入事件由 ladder 经
   append_event 落 events.jsonl（本函数不重复写），对齐读内存共享
@@ -349,7 +351,18 @@ def _advance(state: dict) -> None:
 
 
 def _process_monitor_block(state: dict, block: dict) -> None:
-    """一个谱块 → monitor.csv bin 行 + compute_spectrum_stats 统计行（jsonl）。"""
+    """一个谱块 → monitor.csv bin 行 + compute_spectrum_stats 统计行（jsonl）。
+
+    走查环 F2（2026-11-06）首块收窄声明落盘：capture 首块附 'plan' 键
+    （enforce_bandwidth_limit 全量计划 segments/limited/note），此前本函数只取
+    timestamp_ms/overflow/bins 三键丢弃 plan——收窄声明（bandwidth_narrowed+
+    实际窗）只活在内存层、全管线无消费者不落任何产物（user-guide 已知限制
+    17 / 演示手册承诺「plan 首块声明+实际窗」对用户不可观测）。现首块携 plan
+    且 note 非 None（真收窄）时把声明就近附到该块统计行（即
+    monitor_stats.jsonl 首行）：plan_note=收窄口径全文（含 bandwidth_narrowed
+    与实际窗）、plan_limited、plan_actual_band_mhz=各段实际窗 covers；
+    note 为 None（未收窄）不附任何键——既有行形态零噪声零回归。
+    """
     ts = block.get("timestamp_ms")
     confidence = "overflow" if block.get("overflow") else "ok"
     bins = block.get("bins") or []
@@ -369,6 +382,20 @@ def _process_monitor_block(state: dict, block: dict) -> None:
     if state["reference"] is not None:
         window["reference"] = state["reference"]
     stats_row = compute_spectrum_stats(window, state["reference"])
+    # 走查环 F2：plan 只附 capture 首块（block_index==0）——声明至多附一行；
+    # note None（未收窄）不附键，保持既有行形态。
+    plan = block.get("plan")
+    if isinstance(plan, dict) and plan.get("note") is not None:
+        stats_row["plan_limited"] = bool(plan.get("limited"))
+        stats_row["plan_note"] = str(plan["note"])
+        segments = plan.get("segments")
+        if isinstance(segments, list):
+            stats_row["plan_actual_band_mhz"] = [
+                list(seg["covers"])
+                if isinstance(seg, dict) and "covers" in seg
+                else None
+                for seg in segments
+            ]
     state["stats_file"].write(
         json.dumps(_jsonable(stats_row), ensure_ascii=False) + "\n"
     )

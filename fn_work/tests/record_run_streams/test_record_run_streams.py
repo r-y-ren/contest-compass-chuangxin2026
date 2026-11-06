@@ -1077,3 +1077,68 @@ def test_r139_inject_backend_truth_duck_backend_no_inject():
     params = {"target_band": (2400.0, 2483.5)}
     # FakeMonitorBackend 无 sample_rate/freq_hz 属性（replay/鸭子口径）→ 原样返回沿缺省
     assert _inject_backend_monitor_truth(params, FakeMonitorBackend()) is params
+
+
+# ---------------------------------------------------------------------------
+# ⑱ 走查环 F2（2026-11-06）首块收窄声明落盘：capture 首块 'plan' 此前被
+#     _process_monitor_block 丢弃——bandwidth_narrowed+实际窗只活在内存不落任何
+#     产物（user-guide 已知限制 17 / 演示手册承诺不可观测）。现首块真收窄
+#     （plan note 非 None）→ monitor_stats.jsonl 首行附声明键；note None（未
+#     收窄）→ 既有行形态不变零噪声零回归
+# ---------------------------------------------------------------------------
+def test_f2_narrowed_plan_declared_on_first_stats_row(tmp_path):
+    backend = FakeMonitorBackend([iq_block(60), iq_block(160, seed=1)])
+    ctx = make_ctx(
+        tmp_path,
+        backend,
+        sim_events_src=sim_events(2),
+        dut={"source": "sim", "samples_per_event": 2},
+        # 目标带 83.5MHz > device_bw 1.0MHz、LO=2450 → 收窄单窗 [2449.5, 2450.5]
+        monitor_params={
+            "target_band": (2400.0, 2483.5),
+            "nfft": 64,
+            "max_bins": 4,
+            "device_bw_mhz": 1.0,
+            "center_mhz": 2450.0,
+        },
+    )
+    result = record_run_streams(ctx)
+    assert result["monitor_blocks"] == 2
+    assert result["stats_rows"] == 2
+
+    rows = [
+        json.loads(line)
+        for line in read_lines(os.path.join(str(tmp_path), "monitor_stats.jsonl"))
+    ]
+    first, second = rows
+    # 首行：收窄声明附键（bandwidth_narrowed 原因 + 实际窗双口径在位）
+    assert first["plan_limited"] is True
+    assert "bandwidth_narrowed" in first["plan_note"]
+    assert "(2449.5, 2450.5)" in first["plan_note"]  # 实际窗文本入声明
+    assert first["plan_actual_band_mhz"] == [[2449.5, 2450.5]]  # 结构化实际窗
+    # 首行既有统计口径不因附键劣化（mode/timestamp_ms 照旧）
+    assert first["timestamp_ms"] == 60.0
+    assert first["mode"] == "power_only"
+    # 声明只附首行：次行（后续块）无任何 plan_* 键
+    assert not any(key.startswith("plan_") for key in second)
+    assert second["timestamp_ms"] == 160.0
+
+
+def test_f2_unnarrowed_plan_stats_row_shape_unchanged(tmp_path):
+    backend = FakeMonitorBackend([iq_block(60), iq_block(160, seed=1)])
+    ctx = make_ctx(
+        tmp_path,
+        backend,
+        sim_events_src=sim_events(2),
+        dut={"source": "sim", "samples_per_event": 2},
+    )  # 缺省 MONITOR_PARAMS：无 device_bw 注入（鸭子后端）→ 轴宽=带宽全覆盖，note None
+    result = record_run_streams(ctx)
+    assert result["stats_rows"] == 2
+
+    rows = [
+        json.loads(line)
+        for line in read_lines(os.path.join(str(tmp_path), "monitor_stats.jsonl"))
+    ]
+    # plan 存在但 note None（未收窄）→ 不附任何声明键，行形态与既往逐字一致
+    assert rows[0].keys() == rows[1].keys()  # 两行同形（首行无附加键）
+    assert not any(key.startswith("plan_") for row in rows for key in row)
