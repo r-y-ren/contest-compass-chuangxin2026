@@ -2806,12 +2806,12 @@ print("SWEEP_RUN_OK n_samples=", n)
 - [x] build_track_scalars · tested — 预告: 自有单测绿（单向扫/折返扫构造对+形状拒），预期 pytest tests/shared/test_build_track_scalars.py passed — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/shared/test_build_track_scalars.py -q 2>&1 | tail -1 | grep -q "4 passed" && echo T1 → T1 (11-06)
 - [x] build_track_scalars · wired — 预告: _signal_features+build_joint_feature 双调用点，预期 grep 命中 — 证据: bash -c grep -q "from src.shared.build_track_scalars import" fn_work/src/predict_style/predict_style.py && grep -q "from src.shared.build_track_scalars import" fn_work/src/shared/build_joint_feature.py && echo W1 → W1 (11-06)
 - [x] build_track_scalars · 清单进位 — 预告: functions.md 行改后读回 — 证据: bash -c grep -q "| build_track_scalars | B79 | wired 11-06" fn_docs/implementation/functions.md && echo L1 → L1 (11-06)
-- [ ] build_track_scalars · commit — 预告: fn(build_track_scalars): wired 含四文档
+- [x] build_track_scalars · commit — 预告: fn(build_track_scalars): wired 含四文档 — 证据: bash -c git log --oneline -1 --grep="fn(build_track_scalars)" | grep -q B79 && echo C1 → C1 (11-06)
 ### build_joint_feature
-- [ ] build_joint_feature · implemented — 预告: 桩替换为真值（谱+轨迹×10 拼接），预期 fn-check 桩 grep 归零
-- [ ] build_joint_feature · tested — 预告: 自有单测绿（拼接次序+归一化域+NaN 拒），预期 pytest tests/shared/test_build_joint_feature.py passed
-- [ ] build_joint_feature · wired — 预告: _scoped_profile/_predict_one 双调用点，预期 grep 命中
-- [ ] build_joint_feature · 清单进位 — 预告: functions.md 行改后读回
+- [x] build_joint_feature · implemented — 预告: 桩替换为真值（谱+轨迹×10 拼接），预期 fn-check 桩 grep 归零 — 证据: bash -c ! grep -q "unimplemented:fn:build_joint_feature" fn_work/src/shared/build_joint_feature.py && echo I2 → I2 (11-06)
+- [x] build_joint_feature · tested — 预告: 自有单测绿（拼接次序+归一化域+NaN 拒），预期 pytest tests/shared/test_build_joint_feature.py passed — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/shared/test_build_joint_feature.py -q 2>&1 | tail -1 | grep -q "5 passed" && echo T2 → T2 (11-06)
+- [x] build_joint_feature · wired — 预告: _scoped_profile/_predict_one 双调用点，预期 grep 命中 — 证据: bash -c grep -q "build_joint_feature(spec.mean(axis=1), spec)" fn_work/src/train_classifier/train_classifier.py && grep -q "build_joint_feature(spec_scope.mean(axis=1), spec_scope)" fn_work/src/predict_style/predict_style.py && echo W2 → W2 (11-06)
+- [x] build_joint_feature · 清单进位 — 预告: functions.md 行改后读回 — 证据: bash -c grep -q "| build_joint_feature | B79 | wired 11-06" fn_docs/implementation/functions.md && echo L2 → L2 (11-06)
 - [ ] build_joint_feature · commit — 预告: fn(build_joint_feature): wired 含四文档
 ### _signal_features（改造：上提）
 - [ ] _signal_features · implemented — 预告: 轨迹三行改调 shared、13 键产物零变，预期等价锚用例全绿
