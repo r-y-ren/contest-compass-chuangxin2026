@@ -91,7 +91,7 @@ cd fn_work
    入索 `index_dataset('register', record={'run_id':…, 'path': 'runs/<id>/recordings', 'style':…, 'freq_mhz':2450.0, 'date':…, 'backend':'B210Backend'}, index_path='dataset/index.json')`（**path 必须带 /recordings 层**；在 fn_work 目录下运行防相对路径误写）；
    训练 `train_classifier({}, where='local', hyperparams={'out_path':'models/demo.json','index_path':'dataset/index.json','runs_root':'runs'})`（真机样本计入 n_samples）；
    识别 `infer_style_entry({'sigmf_path':'runs/<id>/recordings/<id>.sigmf-meta'})`（返回 label/confidence/truth/hit）。
-   **索引口径注记**：本节 CLI 用 `dataset/index.json`（B71 口径，201 条）；AI 页训练按钮缺省用页面侧索引（重建后为 runs 扫描全量，条目更多）——两处口径不同，页面上重新训练得到的 n_samples 可能大于 CLI 口径（如 68 vs 60），以显式 index_path 参数为准。当前真机识别水平：3 条真机录音 1/3 命中（chirp✔、sweep/tone 判 chirp）——错判归因与改进方向见 AI 页节注。
+   **索引口径注记**：本节 CLI 用 `dataset/index.json`（B80 后口径，168 条——33 条 B210 坏样本已于 2026-11-06 删除，见实施-B80 注记）；AI 页训练按钮缺省用页面侧索引（重建后为 runs 扫描全量，条目更多）——两处口径不同，页面上重新训练得到的 n_samples 可能大于 CLI 口径（如 68 vs 60），以显式 index_path 参数为准。当前真机识别水平：3 条真机录音 1/3 命中（chirp✔、sweep/tone 判 chirp）——错判归因与改进方向见 AI 页节注。
 
 ### 台账证据重放工具（R133，2026-11-01 交付）
 

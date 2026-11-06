@@ -18,3 +18,14 @@
 ② query {} → matched=168（201−33）✔
 ③ 33 条目路径残留 *.sigmf-meta → 0 ✔
 ④ 训练 query 默认域零 B210 条目（①承载）——R144 新采前训练集=sim 既有条族
+
+## 批间门处置补录（评审 2I+对抗 3I/6M，2026-11-06）
+- **孤儿坏样本删除**：10-29 三条未入索 B210 录音（181657 弃用底噪/182522 基线拒收/182852 distance 实验）SigMF 已删——run 目录与 R127 证据链保留；至此 runs 全域存活 sigmf 66 个全 SimBackend，**B210 无任何活录音**。
+- **rebuild 复活通道无害化论证**（对抗 I-1 实锤：真跑 rebuild 一次被删 33 条全复活 246/48）：复活条目均无录音 → 训练按录音取数全部 skipped（B80 对抗 CMD-D 实证 skipped=111 同款机制）——条目复活不可达训练。**约束登记：R143–R145 期间禁 rebuild/页面重建索引按钮、新条目一律 register**（batches B81 行在册）。
+- **页面侧 stray 索引刷新**（对抗 I-2）：runs/dataset-index.json 已 rebuild 至现状（246 条/48 B210 空壳/**带活录音=0**）——R63/R74 页面消费面与 CLI 口径一致。
+- **第四断言**（对抗 M-a 补）：键集均匀=True+无重复 path=True。
+- **对账真跑命令原文补档**（I-3 第三犯勘误——tracker"对账证据"行原证据为自指 grep）：
+  repo 根 cwd：.venv/bin/python -c "from src.index_dataset.index_dataset import index_dataset; ..."（sys.path=fn_work）
+  → A1 B210Backend matched=0 total=168；A2 {} matched=168
+- 勘误三则：①"B77 时点 201 条中 59 条带录音"→ 59 系 B66/198 时点、201 时点实为 62（59+3）；②tracker 预告"33 个 recordings 录音文件清理"→ 实删 10 个文件/5 目录（28 条目本无录音）；③"fn_work cwd 实测"须显式 index_path/runs_root（默认路径在 fn_work cwd 解析为 fn_work/fn_work/... 空跑——对抗 M-f 实证）。
+- 全量证据补记：本批后全量 pytest tests/ → 4496 passed, 2 warnings in 204.95s（2026-11-06 在案）。
