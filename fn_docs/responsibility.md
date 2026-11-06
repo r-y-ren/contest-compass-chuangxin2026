@@ -211,6 +211,13 @@
 - capture_monitor_spectrum（改造承载） ← R139（域三十二：轴绑定真实采样率——窄带如实）
   - enforce_bandwidth_limit（改造：带宽不足收窄单窗+center 入参）
   - record_run_streams（改造：注入真实 fs/LO 采集参数）
+- predict_style（改造承载：全块取数+无信号拒识） ← R140, R141（域三十三：blk0→全块+拒识契约）
+  - _from_sigmf（改造：首块 → 全块依块序拼接）
+  - _emission_absent（新增：发射段存在性判据纯函数）
+- train_classifier + predict_style（改造承载：谱+轨迹联合特征三处同源） ← R142（域三十三：时均谱同构破解）
+  - _scoped_profile（改造：谱向量 → 联合特征向量）
+  - _predict_one（改造：拒识分支插入+模板路联合向量）
+  - _signal_features（改造：轨迹段计算上提 shared）
 
 ## 需求覆盖矩阵（P1 在 R 号后标注；非功能约束不进矩阵，fn-close 终检对照 requirements 非功能节）
 
@@ -355,6 +362,12 @@
 | R137 | run_power_ladder（改造承载：rung_tx_cb 每档发射钩子）+ execute_gb42590_protocol / _assemble_distance_tx_window / _run_distance / execute_scenario（改造接线：先增益后发射+装配期单发移除）；含 sim_delivery ⑤b/N3 判据族口径改写（测试面随批如实改写非放松） |
 | R138 | _build_style_params（改造承载：注入解析后 n_samples，叶 resolve_tx_n_samples=显式 n_samples>duration_s×fs>dwell_s×fs 三档+2²⁶ 上限护栏）+ gen_sweep（改造：n_samples 统一，duration_s 兼容保留）；含 11 内置场景 duration_s 行清理（B76 勘正：立项估 14 系误计）+手册两句（数据/文档面随验收） |
 | R139 | capture_monitor_spectrum（改造承载：轴频点=LO+fftshift(fftfreq(nfft,1/真实 fs))+收窄声明透传）+ enforce_bandwidth_limit（改造：带宽不足收窄单窗——结构性 center 入参经本块申报）+ record_run_streams（改造：monitor_params 注入 backend 真实 fs/LO）；含手册两句+限制 17 收口（文档面随批）+capture/enforce 两测试文件轴断言族随新语义改写（测试面） |
+| R140 | predict_style（改造承载：_from_sigmf 首块→全块依块序拼接+摘要口径如实——_from_dataset_query 经其复用自然继承；sim 单块=首块行为零变化） |
+| R141 | predict_style（改造承载：_predict_one 前置拒识分支——④谱图后⑤分流前，新叶 _emission_absent=发射段存在性判据纯函数；no_signal 状态沿 _fail 族形状 recognized=False，AI 页/infer_style_entry 透传链零改；规则路/模板路统一生效） |
+| R142 | train_classifier（改造承载：_scoped_profile 谱向量→联合向量）+ predict_style（改造承载：_predict_one 模板路 profile→联合向量、_signal_features 轨迹段上提消重复）+ shared 新增 build_track_scalars/build_joint_feature（"训练=评测=部署"联合口径承载，先例 spectral_template_match 同型；评测侧 grouped_cv_evaluate/view_cv_evaluation 经 make_predict_style_callbacks 部署同源回调自动继承零改；spectral_template_match 纯欧氏零改——向量变长自动兼容，旧模型纯谱维度不匹配经既有 ValueError 回退规则路链如实 note） |
+| R143 | （数据交付物：坏样本删除+对账——无代码单元，同 R126 先例；**前置顺序约束=R140/R141 a 级复核完成后执行**；经 index_dataset 既有面承载） |
+| R144 | （数据/过程交付物：TX 修复后采集 30 条+held-out 清单登记——无代码单元，同 R130 先例；数据面补 3 类 record 场景 yaml+经 execute_scenario/record_run_streams/index_dataset 既有面承载） |
+| R145 | （数据/过程交付物：重训+三级终验证据落档——无代码单元，同 R126/R130 先例；经 train_classifier/predict_style/grouped_cv_evaluate 既有面承载） |
 
 ## 共享函数（shared/：多顶层共用；矩阵挂全部受益需求）
 
@@ -411,6 +424,16 @@
   - 签名意图：输入: 无（或 repo_root 覆盖）/ 输出: 绝对路径 Path / 错误: 目录不可创建→OSError 透传。
   - tested 策略：自有单测（仓库根与 fn_work 两 cwd 解析同值）
   - 核验命令：测试: pytest -k "model_dir or models_dir"（R107 验收继承）
+- **build_track_scalars**（调用方：predict_style._signal_features, shared build_joint_feature）〔新增·演进轮⑨ 2026-11-06；受益需求 R142〕
+  - 职责：谱图时频轨迹统计纯计算——自 predict_style._signal_features 现体内逐帧峰轨迹段（peak_bins 逐帧 argmax 峰 bin 序列→sweep_range 扫频范围/reversals 折返计数）上提 shared：规则路特征与联合特征向量同源消费一份轨迹口径（防两套计算漂移）。纯函数：谱矩阵进、标量 dict 出，不改输入；亚 bin 抖动滤除（|diffs|>0.5）与 lag 口径逐行沿现实现原文。
+  - 签名意图：输入: spec（二维谱矩阵 帧×bin）+axis（bin→归一化频轴因子）/ 输出: dict 含 sweep_range/reversals（键名与现 _signal_features 产物键一致）/ 错误: 形状非法→ValueError（沿 _signal_features 既有域）。
+  - tested 策略：自有单测（构造单向扫谱→sweep_range 大 reversals 少；折返扫谱→reversals 多——R142 构造对判别用例的同源地基）+上游覆盖: _signal_features 既有特征测试族零回归
+  - 核验命令：测试: pytest tests/shared（自有单测）+上游覆盖: predict_style
+- **build_joint_feature**（调用方：train_classifier._scoped_profile, predict_style._predict_one）〔新增·演进轮⑨ 2026-11-06；受益需求 R142——"训练=评测=部署"联合特征口径由此承载（先例 spectral_template_match 同型上提）〕
+  - 职责：联合特征向量构造纯函数（单一真值：拼接次序+归一化域）：dB 时间平均谱向量（scope 口径由调用方算好传入）+轨迹标量（内部调 build_track_scalars(spec)）→按固定次序拼接为单一向量——谱段原值 dB、轨迹段标量归一化无量纲（归一化常量为本函数单一真值）；模板与待测同构拼接，下游欧氏距离自动兼顾两域（谱形+轨迹）。向量长度=谱长+轨迹键数（联合模板维度由此定）。
+  - 签名意图：输入: profile（一维 dB 谱向量）+spec（scope 谱矩阵）+axis / 输出: 一维有限 float 向量 / 错误: 非数值/NaN/inf/形状非法→ValueError（沿 shared/_numeric_vector 同域）。
+  - tested 策略：自有单测（拼接次序确定+归一化域+NaN/inf 拒收）+上游覆盖: train_classifier/predict_style（模板维度与部署特征维度同构断言）
+  - 核验命令：测试: pytest tests/shared（自有单测）+上游覆盖: train_classifier
 
 ## 功能块 load_scenario ← R1
 
@@ -2629,3 +2652,44 @@
   - 调用方：run_demo（经 ctx 监测参数流）
   - tested 策略：上游覆盖: run_demo（sim 轮 e2e monitor.csv 轴实测承载）
   - 核验命令：上游覆盖: run_demo（继承 R139 验收①：sim 轮轴=场景中心±fs/2 单段 1024 点步长 fs/1024）
+
+## 功能块 predict_style + train_classifier（改造承载：识别链三修复）← R140, R141, R142（域三十三，2026-11-06 fn-divide）
+
+（域三十三：立项根因=真机识别 1/3 实为 0/3 假命中三层机制全实证（部署 _from_sigmf 只吃 blk0 底噪/时均谱 sweep↔chirp 同构/存量真机 30 条 label 与内容脱节）——详见 requirements 域三十三题源注。改造三件全部集中在既有识别链顶层：**R140 取数断层修复**（_from_sigmf 单点——blk0→全块依块序拼接；_from_dataset_query 经其复用自然继承；sim 单块录音全块=首块行为零变化；训练侧 _read_cf32 本就整文件直读，改造后部署与训练取数口径对齐）；**R141 拒识契约**（_predict_one 在④谱图后⑤分类分流前插前置分支——无发射段录音如实拒识，不冒充七类；no_signal 状态沿 _fail 族形状（与 bad_iq/no_iq/short_iq 同列），recognized=False 既有语义——AI 页/infer_style_entry 透传链零改；规则路/模板路统一生效；判据下探新叶 _emission_absent 纯函数）；**R142 联合特征**（谱+轨迹拼接向量破解时均谱同构——改动面=训练 _scoped_profile+部署 _predict_one 两处代码，评测侧 grouped_cv_evaluate/view_cv_evaluation 经 make_predict_style_callbacks 部署同源回调**自动继承零改**；spectral_template_match 纯欧氏零改（向量变长自动兼容）；旧模型纯谱模板 vs 新特征维度不匹配 → 既有 ValueError 回退规则路链如实 note 承载（重训后即匹配），不新增错误类型。实现辅助在册：复用 _signal_features/_extract_gate_segments/_fail/_scoped_profile 既有机制+前沿技术 §4.1 文献先例（AMTIDIN 检测+分类一体=R141、JSR-GFNet 双流融合=R142 轻量同构）。交付物 R143/R144/R145 见下节。）
+
+- **_from_sigmf** [L1|改造]
+  - 职责（改造后目标态）：SigMF meta 路径 → 全块 IQ：read_sigmf_timeline 解析校验全套沿用（datatype/num_samples/captures 时间轴），**全部块的 samples 依块序拼接**（空 samples 块跳过不计序）为单一 complex128 一维数组；摘要后缀从 `#blk0[n]` 改为如实反映多块口径（含块数与总样本数）；读错误→bad_iq、空录制→no_iq 既有语义不变（不抛）。sim 单块录音：全块=首块，行为与摘要实质零变化。
+  - 签名意图：输入: meta_path / 输出: (全块拼接 IQ complex128 一维, 摘要含块数, None|失败结果) / 错误: 沿既有（bad_iq/no_iq 状态不抛）。
+  - 调用方：_acquire_iq（_from_dataset_query 经其复用自然继承）
+  - tested 策略：上游覆盖: predict_style（多块 SigMF 构造用例：发射段在非首块——识别吃全块）
+  - 核验命令：上游覆盖: predict_style（继承 R140 验收①构造用例+②a 级复核 tone 转对/chirp 机制变对）
+- **_emission_absent** [L1|新增]
+  - 职责：发射段存在性判据纯函数（单一转变）：消费 _signal_features 产物 feats（门控/能量/结构键），判定录音**不存在可识别发射段**——判据构成=门控维度（无有效 on 段：duty_on≈0 或门控全关）或能量维度（pwr_sum/spec_span 落底噪级——阈值常量沿 _DEGENERATE_* 同族量级实现定标；验收锚=a 级复核 B71 sweep 条 0/350 块拒识承载）；True=应拒识（no_signal）。
+  - 签名意图：输入: feats dict（_signal_features 13 键契约）+nfft / 输出: bool / 错误: 缺键 KeyError 自然抛（层内契约输入，先例沿 _rule_decision——防御不承诺）。
+  - 调用方：_predict_one
+  - tested 策略：自有单测（全底噪合成 feats→True；含发射段 feats→False 负向断言）
+  - 核验命令：测试: tests/predict_style（继承 R141 验收①拒识正负用例）
+- **_predict_one** [L1|改造]
+  - 职责（改造后目标态）：既有①②③④分流链与产物行结构不变；**新增前置拒识**（R141）：④谱图成功后、⑤分类分流前调 _signal_features(iq, spec) 全段特征（该次调用产物同时供⑤模板路复用——不重复计算），_emission_absent(feats) 为 True → 返回 `_fail("no_signal", "不可识别（无信号）：录音中未检出可识别发射段", summary)`（沿 _fail 族；recognized=False 既有透传）；**模板路特征构造改造**（R142）：scope 谱 dB 时间平均谱向量（L415 现口径）→ 经 shared build_joint_feature 出联合向量传入 _template_classify（维度与重训后模板同构；旧模型纯谱模板维度不匹配 → 既有 ValueError 回退规则路+note 链承载）；其余分流（规则路 _classify_dummy/回退分支/裸模型 note/gated 三键/零能量退化钳）全部零变。
+  - 签名意图：沿既有（单源推理编排）/ 错误: 沿既有（一切失败转 status 不抛）。
+  - 调用方：predict_style
+  - tested 策略：上游覆盖: predict_style
+  - 核验命令：上游覆盖: predict_style（继承 R141 验收①+②sweep 条拒识/R142 验收①构造对判别+旧模型回退 note）
+- **_scoped_profile** [L1|改造]
+  - 职责（改造后目标态）：门控感知 scope 骨架完全不变（duty_on 判据/_extract_gate_segments 取段/最长单段判据/全段兜底——与部署 _predict_one 同型防错位）；**返回值口径改造**（R142）：scope 谱的 dB 时间平均谱向量 → 经 shared build_joint_feature 输出**联合特征向量**（谱+轨迹拼接）；产物模板维度=谱长+轨迹键数（train_classifier local 类均值模板随新口径同步，nfft//2+1+轨迹键数）。
+  - 签名意图：输入: iq, spec, nfft（沿既有）/ 输出: 联合特征向量（一维 float）/ 错误: 沿既有。
+  - 调用方：train_classifier
+  - tested 策略：上游覆盖: train_classifier（训练产物模板维度断言随新口径改写）
+  - 核验命令：上游覆盖: train_classifier（继承 R142 验收①构造对判别+③sim CV 不倒退）
+- **_signal_features** [L2|改造]
+  - 职责（改造后目标态）：13 键特征产物与键集**完全不变**（既有特征测试族零回归）；内部轨迹计算段（peak_bins/sweep_range/reversals 三行）改调 shared build_track_scalars（消重复——规则路特征与联合特征同源一份轨迹口径）；其余键（centroid/bandwidth_3db/ripple20/env_cv/duty/gate 族）计算不动。
+  - 签名意图：沿既有（产物 13 键零变）/ 错误: 沿既有。
+  - 调用方：_classify_dummy, _predict_one, train_classifier._scoped_profile（import 复用既有）
+  - tested 策略：上游覆盖: predict_style（既有特征测试族零回归承载）
+  - 核验命令：上游覆盖: predict_style
+
+## 文档/数据/过程交付物（无代码单元）·真机识别修复轮 ← R143, R144, R145（域三十三，2026-11-06 fn-divide）
+
+- **R143**：坏样本删除（复核后清场）——**前置顺序约束：R140/R141 a 级复核（B71 三条存量实测：tone 转对/chirp 机制变对/sweep 拒识）完成落档后方可执行**；动作=index.json 移除 31 条 B210Backend 条目（30 条 TX 修复前+B71 sweep runs/20261029-182148；B71 tone/chirp 两条复核后随删——用户口径"坏样本直接删"）+对应 runs 录音目录清理，经 index_dataset 既有面承载；验收=前后对账（B210Backend 条目 33→0、索引总数 201→168 逐条清单落档实施注记）+删除后训练 query 零坏样本断言。同 R126 数据交付物先例。
+- **R144**：TX 修复后真机采集 30 条——数据面补 3 个 record 场景 yaml（bandlimited_noise/partial_band/pulse，参数口径抄 b71_rec_* 族：fs 1MHz/freq 2450MHz/record_max_blocks 350）；现场采集 sweep/tone/chirp 各 6+其余三类各 4（经 execute_scenario/record_run_streams/index_dataset 既有面；发射逐次授权+用户在场守急停+BOOT 物理配合归用户——B 组纪律沿用）；held-out 10 条（每类 2）显式清单登记+与训练 query 零交集断言；验收=采集清单对账（各类 6/6/6/4/4/4）+每条发射可见性抽验（分块能量高于中位+6dB 块数>0——grill 轮实测口径）。同 R130 先例。
+- **R145**：重训+三级终验证据落档——训练集=新采 20 真机+sim 57（既有条族）经 train_classifier 既有面重训（local 模板路，特征随 R142 联合口径）；三级判据：a 级=B71 三条复核（先于 R143 删除执行，证据=R140/R141 验收注记）、b 级=held-out 10 条命中率表（predict_style 批量逐条对照 truth——≥7/10 且 sweep/tone/chirp 各≥1 中，数字只引实测）、c 级=grouped_cv_evaluate sim CV Macro-F1 不低于改前基线+全量回归绿；证据落档 fn_docs/实施-*识别修复*.txt。同 R126/R130 先例。
