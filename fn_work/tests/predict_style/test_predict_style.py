@@ -139,6 +139,34 @@ def test_infer_service_sigmf_path_recognizes_tone(tmp_path):
     assert result["iq_source"].startswith("sigmf:")
 
 
+def test_infer_service_multiblock_sigmf_emission_in_second_block(tmp_path):
+    """R140（域三十三）：多块 SigMF（块 0 底噪+块 1 音调，read_sigmf_timeline 缺省
+    block_size=65536 恰切两块）→ 识别吃**全块**——修复前 blk0 只读首块底噪、发射
+    段永远进不了特征。断言两面：①两块拼接后音调段被门控切出 → tone+摘要
+    #blocks[2/；②同底噪单块对照（=修复前 blk0 实际吃到的内容）→ 非 tone
+    （发射段缺失时不得命中该类）。"""
+    block = 65536
+    rng = np.random.default_rng(11)
+    noise = 1e-4 * (
+        rng.standard_normal(block) + 1j * rng.standard_normal(block)
+    ).astype(np.complex64)
+    tone = np.exp(
+        1j * 2.0 * np.pi * 0.1 * np.arange(block), dtype=np.complex64
+    )
+    # ① 发射段在非首块：blk0=底噪、blk1=音调
+    (tmp_path / "two").mkdir()
+    meta_two = _write_sigmf_pair(tmp_path / "two", np.concatenate([noise, tone]))
+    result_two = predict_style(meta_two, model=_dummy_model())
+    assert result_two["status"] == "ok"
+    assert result_two["label"] == "tone"
+    assert "#blocks[2/" in result_two["iq_source"]
+    # ② 纯底噪单块对照（修复前部署实际消费的等价内容）
+    (tmp_path / "noise_only").mkdir()
+    meta_noise = _write_sigmf_pair(tmp_path / "noise_only", noise)
+    result_noise = predict_style(meta_noise, model=_dummy_model())
+    assert result_noise["label"] != "tone"
+
+
 def test_infer_service_cnn_kind_unsupported():
     """⑦ kind='cnn'（真网络归远期）→ unsupported_model，recognized=False，不抛。"""
     inline = predict_style(_tone_iq(), model={"kind": "cnn", "labels": list(_LABELS)})

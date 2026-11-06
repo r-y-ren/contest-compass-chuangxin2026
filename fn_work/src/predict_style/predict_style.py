@@ -169,19 +169,31 @@ def _to_complex128(iq: Any) -> np.ndarray:
 
 
 def _from_sigmf(meta_path: str) -> tuple[np.ndarray, str, dict | None]:
-    """SigMF meta 路径 → (首块 IQ, 摘要, 失败结果|None)。复用 read_sigmf_timeline
+    """SigMF meta 路径 → (全块 IQ, 摘要, 失败结果|None)。复用 read_sigmf_timeline
     的全套解析校验（datatype/num_samples/captures 时间轴等）；任何读错误 → bad_iq
-    （不抛）；空录制 → no_iq。"""
+    （不抛）；空录制 → no_iq。
+
+    〔R140·域三十三 2026-11-06〕blk0→全块：此前只取首块（真机多块录音 blk0
+    常为发射前底噪——B71 三条 blk0 全 -72~-74dB 底噪、识别实为底噪平谱判
+    chirp 假命中），现改为**全部块的 samples 依块序拼接**为单一 complex128
+    一维数组（空 samples 块跳过不计序）；摘要后缀 #blk0[n] → #blocks[k/n]
+    （多块口径如实可观测）。sim 单块录音：全块=首块，实质零变化。训练侧
+    _read_cf32 本就整文件直读——部署取数口径自此对齐。
+    """
     summary = f"sigmf:{meta_path}"
     try:
-        blocks = read_sigmf_timeline(meta_path)
-        first = next(iter(blocks), None)
+        blocks = list(read_sigmf_timeline(meta_path))
     except Exception as exc:  # BackendError/ValueError/OSError 一律转 bad_iq 不抛
         return _EMPTY_IQ, summary, _fail("bad_iq", f"SigMF 读取失败: {exc}", summary)
-    if first is None or not first.get("samples"):
+    chunks = [
+        np.asarray(block["samples"], dtype=np.complex128)
+        for block in blocks
+        if block.get("samples")  # 空 samples 块跳过不计序（list 真值，read_sigmf_timeline 契约）
+    ]
+    if not chunks:
         return _EMPTY_IQ, summary, _fail("no_iq", f"SigMF 录制无样本: {meta_path}", summary)
-    iq = np.asarray(first["samples"], dtype=np.complex128)
-    return iq, f"{summary}#blk0[{int(iq.size)}]", None
+    iq = chunks[0] if len(chunks) == 1 else np.concatenate(chunks)
+    return iq, f"{summary}#blocks[{len(chunks)}/{int(iq.size)}]", None
 
 
 def _from_dataset_query(query: dict) -> tuple[np.ndarray, str, dict | None]:

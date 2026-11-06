@@ -2,13 +2,19 @@
 > fn-implement 独占更新。▶ = 下一批要完成的任务；未经批间门批准不得增删批次内容。
 
 | 批次 | 函数/任务清单 | 验收点 | 注 |
-|---|---|---|
+|---|---|---|---|
+| ▶ B78 | _from_sigmf（改造：blk0→全块拼接）、_emission_absent（新增桩→真值）、_predict_one（改造：④后⑤前拒识分支） | R140+R141：a 级复核 B71 三条（tone→tone✔、chirp→chirp✔ 机制变对、sweep→no_signal 拒识）+定向测试+全量回归（批前基线 4476+3skip） | 纯代码无发射；识别链取数+拒识批 |
+| B79 | build_track_scalars、build_joint_feature（新增桩→真值）、_signal_features（改造：轨迹段上提）、_scoped_profile（改造：联合向量）、_predict_one（改造：模板路段） | R142：构造对判别（时均谱相近轨迹异样本对各判对）+sim CV 不低于改前基线+全量回归 | 联合特征批；评测侧经部署同源回调自动继承零改 |
+| B80 | R143 坏样本删除（复核后清场，交付物） | index 对账 B210Backend 33→0（201→168 逐条清单）+训练 query 零坏样本断言 | 无代码单元批；**前置=B78 a 级复核证据落档**；用户口径"坏样本直接删" |
+| B81 | R144 现场采集 30 条+held-out 清单登记（交付物） | 采集对账 6/6/6/4/4/4+每条可见性抽验（>中位+6dB 块数>0）+held-out 与训练 query 零交集 | 无代码单元批（3 类 record 场景 yaml 随批）；**用户在场+发射逐次授权+BOOT 归用户** |
+| B82 | R145 重训+三级终验（交付物） | b 级 held-out ≥7/10 且三类各≥1 中+c 级 sim CV 不倒退+全量绿；证据落档实施 txt | 无代码单元批；a 级已由 B78 验收承载、c 级 CV 基线由 B79 承载 |
 
 
 ## 变更记录（计划层事件：签名微调、需求变更往返、放弃等）
 
 | 日期 | 事件 | 说明 |
-|---|---|
+|---|---|---|
+| 11-06 | 域三十三（演进轮⑨）新周期立项：B78–B82 五批（B78 取数+拒识/B79 联合特征/B80 删除/B81 采集/B82 终验）——grill→divide→scaffold 同会话三阶段产物（requirements 域三十三 R140–R145+responsibility 域三十三块+3 桩 3 占位测试） | 检测结论"真机干扰识别 3 中 1"立项；根因=1/3 实为 0/3 假命中（三层机制全实证：blk0 底噪/时均谱同构/30 条 TX 前废样本）；用户裁决三条（坏样本直接删——否决隔离标记/样本现场采集生成/其余按推荐） |
 | 11-02 | Ruling：R136 log 透传按鸭子判据收窄（仅 hasattr(backend, "last_tx_stats")=b210 传，sim/replay 恒不传；None 时不传关键字——SimBackend.start_tx 无 log 参数，关键字即 TypeError） | 责任块字面="调用点把 ctx[\"log\"] 传给 start_tx"；R96 sim 口径零改红线不许给 SimBackend 加参；观察面语义只对有流写层的 b210 成立，判据与 R96 get_tx_gain 鸭子机制同构——详见 tracker B75 Ruling 行 |
 | 11-05 | 新增改动（树外）：demo_emc_flows `_FLOW_DEFAULTS["conduction"]` 补 monitor 观察窗 [99,101]——R139 收窄语义（交集空拒收）暴露产品缺省与白名单带不相干的隐藏错配（旧口径静默错标 2400-2483.5）；emc conduction e2e 用例同步显式观察窗。随批实施，**批间门已追认（2026-11-06 用户裁决"追认树外项+收口进 fn-close"；附越面披露：step_hz 5.0e6→5e6 同值字面量零行为差）** | 漂移三则：计划外 src 改动须经批间门批准——子代理如实呈报，主会话登记 |
 | 10-29 | 走查环 3 实现类处置 F1（fn-close 走查→fn-implement 修复：distance 录音 SigMF 标注窗落底噪区） | **缺陷**：distance+record:true sim 轮标注窗全落窗区末端底噪——R127 装配期 tick（`_assemble_distance_tx_window` 末尾 dwell_cb(0)，B67 修订 I-1 引入）拉到唯一信号块（ts=t0），随后每档 distance_step 事件盖戳均晚于 t0，`_backfill_annotation_spans` 块到达序映射「首个拉取 ts≥档 ts」把全部档推到信号块之后（=底噪区）：实证首档 {start:4096,count:0}（count=0 却无 no_overlap 标记）、其后档落底噪区，信号区 [0,4096) 零覆盖；gb 路径事件先于拉取故首档恒贴 0 不受染。缺陷本为**时序依赖**（事件 ts=int(ms) 截断 vs 块 ts=float ms——装配 tick 与首事件盖戳同整数毫秒时首档自然贴 0 侥幸正确，变异实证十轮 6 红 4 绿）。**修法 A**（块口径映射增首档回贴窗首）：首档（最早档）未越窗时定位起点强制回贴 0——窗首前置块归属首档（无更早档可归属，首档是最近真值）；首档越窗 no_overlap 不回贴（窗内容先于全部档事件无可归属档，保持 W 起点+count=0 如实标注）；修后实证首档 [0,4096) count=4096 覆盖信号区、次档顺延。**E2E 增断言③**（test_distance_record_window_e2e）：信号区（逐 256 样本滑窗 RMS>-80dB 判定）被正计数标注覆盖 >90%、零计数标注落信号区必带 no_overlap（防回归） | 定向 tests/write_sigmf_recording 111 绿（+2 F1 单测；块间 ts/同 ts 两用例语义随 F1 进位）+distance E2E 4 绿；全量 **4285 passed/0 failed**（基线 4282，+3=单测 2+E2E 1）；变异自证=/tmp 隔离副本撤销回贴→确定性单测 3 红+E2E 断言③十轮内 6 红（绿=时序侥幸，修复使覆盖从概率性变确定性）；requirements R127 注记 F1 走查修复节、functions.md 三行（_backfill_annotation_spans/write_sigmf_recording/_assemble_distance_tx_window）、tracker F1 六步（fn-step-done 核验）、user-guide 限界 1 同步 |

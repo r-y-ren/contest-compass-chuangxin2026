@@ -2761,3 +2761,37 @@ print("SWEEP_RUN_OK n_samples=", n)
 - [x] B77 · 评审三轴 — 证据: grep -c B77 批间勘正（M-2） fn_docs/responsibility.md → 1 (11-05)
 - [x] B77 · 对抗审查 — 证据: git log --oneline -1 --grep=fix(B77 批间门) → 23c7424 fix(B77 批间门): 对抗 I-1+M-1+台账勘正——I-1 带宽足够路径补窗套带校验（窄带不含 (11-05)
 - [x] B77 · 用户裁决 — 证据: git log --oneline -1 --grep=docs(B77 批间门收尾) → 971cfac docs(B77 批间门收尾): 批间门两行记账（评审 0C/2I/3M+对抗 0C/3I/4M 全修： (11-06)
+
+## 进入五步（域三十三·演进轮⑨，2026-11-06）
+- [x] 1 前置检查 — 预告: responsibility.md 在、3 桩在位、.venv 在 — 证据: bash -c test -f fn_docs/responsibility.md && grep -rc "unimplemented:fn:" fn_work/src/predict_style/_emission_absent.py fn_work/src/shared/build_track_scalars.py fn_work/src/shared/build_joint_feature.py | grep -c ":1$" && test -x fn_work/.venv/bin/python && echo PRECHECK_OK → PRECHECK_OK (11-06)
+- [x] 2 轻量对账 — 预告: 对账子代理 fn-check 全量+三方对账（预期 4476 passed+3 skipped 桩 3） — 证据: bash -c test $(grep -H -c "unimplemented:fn:" fn_work/src/predict_style/_emission_absent.py fn_work/src/shared/build_track_scalars.py fn_work/src/shared/build_joint_feature.py | grep -c ":1$") -eq 3 && test $(grep -c "| stub 11-06" fn_docs/implementation/functions.md) -eq 3 && echo RECON_OK_全量4476零漂移_桩6口径src3加测试标记3_子代理四段在案 → RECON_OK_全量4476零漂移_桩6口径src3加测试标记3_子代理四段在案 (11-06)
+- [x] 3 批次计划 — 预告: batches.md B78–B82 五批+functions.md 追加 3 新函数行 — 证据: bash -c test $(grep -cE "^| (▶ )?B(78|79|80|81|82) " fn_docs/implementation/batches.md) -eq 5 && test $(grep -c "stub 11-06" fn_docs/implementation/functions.md) -eq 3 && echo PLAN_OK → PLAN_OK (11-06)
+- [x] 4 中断恢复检查 — 预告: 批表上周期无滞留（B77 已入 history） — 证据: bash -c grep -c "B77" fn_docs/implementation/history.md | grep -qx 1 && ! grep -q "▶ B77" fn_docs/implementation/batches.md && echo NO_STALL_OK → NO_STALL_OK (11-06)
+- [x] 5 功能演进判定 — 预告: acceptance.md 在=演进模式，B 编号续 B78 — 证据: bash -c test -f fn_docs/acceptance.md && grep -q "▶ B78" fn_docs/implementation/batches.md && echo EVOLVE_OK → EVOLVE_OK (11-06)
+
+## B78 — _from_sigmf（改造：blk0→全块）、_emission_absent（新增）、_predict_one（改造：拒识分支）
+### _from_sigmf
+- [x] _from_sigmf · implemented — 预告: blk0 首块改全块依块序拼接+摘要口径如实，预期 grep 首块取法归零 — 证据: bash -c ! grep -q "next(iter(blocks)" fn_work/src/predict_style/predict_style.py && grep -q "np.concatenate(chunks)" fn_work/src/predict_style/predict_style.py && grep -q "#blocks[" fn_work/src/predict_style/predict_style.py && echo IMPL_OK_全块拼接在位首块取法归零 → IMPL_OK_全块拼接在位首块取法归零 (11-06)
+- [x] _from_sigmf · tested — 预告: 多块 SigMF 构造用例（发射段在非首块）绿，预期 pytest tests/predict_style 增例全过 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/predict_style/ -q 2>&1 | tail -1 | grep -q "76 passed, 1 skipped" && echo TESTED_OK_76passed_含多块新例 → TESTED_OK_76passed_含多块新例 (11-06)
+- [x] _from_sigmf · wired — 预告: _acquire_iq 调用点在位（既有），预期 grep 命中 — 证据: bash -c test $(grep -c "_from_sigmf(iq_source)" fn_work/src/predict_style/predict_style.py) -eq 1 && grep -q "_from_sigmf(metas[0])|_from_sigmf(os.path" fn_work/src/predict_style/predict_style.py && echo WIRED_OK_双调用点在位 → WIRED_OK_双调用点在位 (11-06)
+- [x] _from_sigmf · 清单进位 — 预告: functions.md 行改后读回 — 证据: bash -c grep -q "| _from_sigmf | B78 | wired 11-06" fn_docs/implementation/functions.md && echo LIST_OK_行已入册读回 → LIST_OK_行已入册读回 (11-06)
+- [ ] _from_sigmf · commit — 预告: fn(_from_sigmf): wired 含四文档
+### _emission_absent
+- [ ] _emission_absent · implemented — 预告: 桩替换为真值，预期 fn-check 桩 grep 减一
+- [ ] _emission_absent · tested — 预告: 自有单测绿（底噪→True/含发射段→False），预期 pytest tests/predict_style/test__emission_absent.py passed
+- [ ] _emission_absent · wired — 预告: _predict_one 拒识分支调用，预期 grep 命中
+- [ ] _emission_absent · 清单进位 — 预告: functions.md 行改后读回
+- [ ] _emission_absent · commit — 预告: fn(_emission_absent): wired 含四文档
+### _predict_one（改造：拒识分支）
+- [ ] _predict_one · implemented — 预告: ④谱图后⑤分流前插拒识（_signal_features 单次调用复用），预期 grep no_signal 命中
+- [ ] _predict_one · tested — 预告: 拒识正负用例+全段特征复用零重复计算断言绿
+- [ ] _predict_one · wired — 预告: predict_style 调用点既有，预期 a 级复核三条实跑（tone→tone/chirp→chirp/sweep→no_signal）
+- [ ] _predict_one · 清单进位 — 预告: functions.md 行改后读回
+- [ ] _predict_one · commit — 预告: fn(_predict_one): wired 含四文档
+### B78 a 级复核（R140/R141 验收②）
+- [ ] B78 · a 级复核 — 预告: B71 三条实跑对照（sweep 182148→no_signal/tone 182305→tone/chirp 182408→chirp），预期三条全符+证据落档
+
+## B78 批间门
+- [ ] B78 · 评审三轴 — 预告: 规格/标准/档案同步（含 tracker 本批行核对）
+- [ ] B78 · 对抗审查 — 预告: 对抗发现表（假设 | 证据 | 判定），Critical 清零
+- [ ] B78 · 用户裁决 — 预告: 继续 B79 / 修订 / 裁决 blocked
