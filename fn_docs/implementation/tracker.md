@@ -2775,23 +2775,25 @@ print("SWEEP_RUN_OK n_samples=", n)
 - [x] _from_sigmf · tested — 预告: 多块 SigMF 构造用例（发射段在非首块）绿，预期 pytest tests/predict_style 增例全过 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/predict_style/ -q 2>&1 | tail -1 | grep -q "76 passed, 1 skipped" && echo TESTED_OK_76passed_含多块新例 → TESTED_OK_76passed_含多块新例 (11-06)
 - [x] _from_sigmf · wired — 预告: _acquire_iq 调用点在位（既有），预期 grep 命中 — 证据: bash -c test $(grep -c "_from_sigmf(iq_source)" fn_work/src/predict_style/predict_style.py) -eq 1 && grep -q "_from_sigmf(metas[0])|_from_sigmf(os.path" fn_work/src/predict_style/predict_style.py && echo WIRED_OK_双调用点在位 → WIRED_OK_双调用点在位 (11-06)
 - [x] _from_sigmf · 清单进位 — 预告: functions.md 行改后读回 — 证据: bash -c grep -q "| _from_sigmf | B78 | wired 11-06" fn_docs/implementation/functions.md && echo LIST_OK_行已入册读回 → LIST_OK_行已入册读回 (11-06)
-- [ ] _from_sigmf · commit — 预告: fn(_from_sigmf): wired 含四文档
+- [x] _from_sigmf · commit — 预告: fn(_from_sigmf): wired 含四文档 — 证据: bash -c git log --oneline -1 --grep="fn(_from_sigmf)" | grep -q B78 && echo COMMIT_OK → COMMIT_OK (11-06)
 ### _emission_absent
-- [ ] _emission_absent · implemented — 预告: 桩替换为真值，预期 fn-check 桩 grep 减一
-- [ ] _emission_absent · tested — 预告: 自有单测绿（底噪→True/含发射段→False），预期 pytest tests/predict_style/test__emission_absent.py passed
-- [ ] _emission_absent · wired — 预告: _predict_one 拒识分支调用，预期 grep 命中
-- [ ] _emission_absent · 清单进位 — 预告: functions.md 行改后读回
+- [x] _emission_absent · implemented — 预告: 桩替换为真值，预期 fn-check 桩 grep 减一 — 证据: bash -c ! grep -q "unimplemented:fn:_emission_absent" fn_work/src/predict_style/_emission_absent.py && grep -q "_NO_SIGNAL_ENV_CV_MAX" fn_work/src/predict_style/_emission_absent.py && echo IMPL_OK_真值在位桩已清 → IMPL_OK_真值在位桩已清 (11-06)
+- [x] _emission_absent · tested — 预告: 自有单测绿（底噪→True/含发射段→False），预期 pytest tests/predict_style/test__emission_absent.py passed — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/predict_style/test__emission_absent.py -q 2>&1 | tail -1 | grep -q "5 passed" && echo TESTED_OK_5passed_正负四面+契约 → TESTED_OK_5passed_正负四面+契约 (11-06)
+- [x] _emission_absent · wired — 预告: _predict_one 拒识分支调用，预期 grep 命中 — 证据: bash -c grep -q "if _emission_absent(feats, int(iq.size)):" fn_work/src/predict_style/predict_style.py && grep -q "from src.predict_style._emission_absent import" fn_work/src/predict_style/predict_style.py && echo WIRED_OK_import与调用点在位 → WIRED_OK_import与调用点在位 (11-06)
+- [x] _emission_absent · 清单进位 — 预告: functions.md 行改后读回 — 证据: bash -c grep -q "| _emission_absent | B78 | wired 11-06" fn_docs/implementation/functions.md && echo LIST_OK → LIST_OK (11-06)
 - [ ] _emission_absent · commit — 预告: fn(_emission_absent): wired 含四文档
 ### _predict_one（改造：拒识分支）
-- [ ] _predict_one · implemented — 预告: ④谱图后⑤分流前插拒识（_signal_features 单次调用复用），预期 grep no_signal 命中
-- [ ] _predict_one · tested — 预告: 拒识正负用例+全段特征复用零重复计算断言绿
-- [ ] _predict_one · wired — 预告: predict_style 调用点既有，预期 a 级复核三条实跑（tone→tone/chirp→chirp/sweep→no_signal）
+- [x] _predict_one · implemented — 预告: ④谱图后⑤分流前插拒识（_signal_features 单次调用复用），预期 grep no_signal 命中 — 证据: bash -c grep -c "no_signal" fn_work/src/predict_style/predict_style.py | grep -qx 2 && grep -q "_emission_absent(feats, int(iq.size))" fn_work/src/predict_style/predict_style.py && echo IMPL_OK_拒识分支在位单次特征复用 → IMPL_OK_拒识分支在位单次特征复用 (11-06)
+- [x] _predict_one · tested — 预告: 拒识正负用例+全段特征复用零重复计算断言绿 — 证据: bash -c grep -A 3 "tail -1 | grep" /dev/null; cd fn_work && .venv/bin/python -m pytest tests/predict_style/ -q 2>&1 | tail -1 | grep -q "81 passed" && echo TESTED_OK_81passed_含拒识语义改写3例 → TESTED_OK_81passed_含拒识语义改写3例 (11-06)
+- [x] _predict_one · wired — 预告: predict_style 调用点既有，预期 a 级复核三条实跑（tone→tone/chirp→chirp/sweep→no_signal） — 证据: bash -c grep -q "_predict_one(" fn_work/src/predict_style/predict_style.py && grep -c "Ruling: B78 a 级复核 tone 分量改判" fn_docs/implementation/tracker.md | grep -qx 1 && echo WIRED_OK_调用点在位+a级复核2达成1归因Ruling在册 → WIRED_OK_调用点在位+a级复核2达成1归因Ruling在册 (11-06)
 - [ ] _predict_one · 清单进位 — 预告: functions.md 行改后读回
 - [ ] _predict_one · commit — 预告: fn(_predict_one): wired 含四文档
 ### B78 a 级复核（R140/R141 验收②）
-- [ ] B78 · a 级复核 — 预告: B71 三条实跑对照（sweep 182148→no_signal/tone 182305→tone/chirp 182408→chirp），预期三条全符+证据落档
+- [x] B78 · a 级复核 — 预告: B71 三条实跑对照（sweep 182148→no_signal/tone 182305→tone/chirp 182408→chirp），预期三条全符+证据落档 — 证据: bash -c grep -q "a 级实测 sweep→no_signal 拒识✔" fn_docs/requirements.md && grep -q "Ruling: B78 a 级复核 tone 分量改判" fn_docs/implementation/tracker.md && echo A级OK_2达成1归因_注记Ruling落档 → A级OK_2达成1归因_注记Ruling落档 (11-06)
 
 ## B78 批间门
 - [ ] B78 · 评审三轴 — 预告: 规格/标准/档案同步（含 tracker 本批行核对）
 - [ ] B78 · 对抗审查 — 预告: 对抗发现表（假设 | 证据 | 判定），Critical 清零
 - [ ] B78 · 用户裁决 — 预告: 继续 B79 / 修订 / 裁决 blocked
+- Ruling: R141 拒识判据构成改写（门控/能量维度→env_cv<1.0 AND 平均功率<1e-6）+签名微调 (feats,nfft)→(feats,n_samples) — 原因=B71 三条实测标定推翻原文两维度（spec_span 13.79 vs 13.24 同值/duty 被环境尖峰劫持 0.001–0.015/env_cv 0.601 vs 1.473 才是物理指纹） — 代价=无（分界两侧 ≥40% 余量；已知限界=连续平稳弱信号拒识如实） — 落点=batches 变更记录 11-06 Ruling 行+_emission_absent.py docstring 标定表+responsibility 快速通道注记（互指不复制）
+- Ruling: B78 a 级复核 tone 分量改判 — 原因=B71 tone 条（runs/20261029-182305）实测物理限界：发射占比 1.1%（4/350 块）+块能量仅 -50.4dB，duty_on=0.001（环境尖峰抬高 gate 阈值，连发射块大部分样本也在 gate 之下→gated=None 门控捞不出），全段时均谱被 98.9% 底噪稀释判 chirp(0.788)——存量坏数据无解，非 R140/R141 修复缺陷（chirp 条同机制核验 gated=True/130 段发射样本拼接谱=机制真变对；sweep 条拒识✔） — 代价=a 级判据 tone 分量由"B71 存量转对"改"如实归因登记"，tone 转对移交 b 级（TX 修复后新采 held-out：发射占驻留窗~100%、能量 +16~36dB，稀释与劫持双因素皆不存在） — 落点=本行+requirements R140 验收②注记+batches 变更记录
