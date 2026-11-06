@@ -11,6 +11,7 @@ import numpy as np
 from src.index_dataset.index_dataset import index_dataset
 from src.make_spectrogram.make_spectrogram import make_spectrogram
 from src.open_replay_backend.read_sigmf_timeline import read_sigmf_timeline
+from src.predict_style._emission_absent import _emission_absent
 from src.shared.spectral_template_match import spectral_template_match
 
 __all__ = ["SEVEN_STYLE_LABELS", "predict_style"]
@@ -394,6 +395,21 @@ def _predict_one(
             summary,
         )
 
+    # ⑤前置拒识（R141·域三十三 2026-11-06）：无发射段录音如实拒识不冒充——
+    # 包络平稳（env_cv<1.0，纯底噪 Rayleigh 指纹）且全段平均功率底噪级（<1e-6）
+    # → no_signal（与 bad_iq/no_iq/short_iq 同列的 status 族，recognized=False
+    # 既有透传——AI 页/infer_style_entry 链零改）。全段特征在此单次计算，
+    # 下方模板路复用同一产物（不重复算）。已知限界：连续平稳**弱**信号
+    # （恒包络+能量低于副闸）与底噪物理不可分——如实拒识（判据标定见
+    # _emission_absent.py docstring：B71 sweep 条 0/350 块实测锚）。
+    feats = _signal_features(iq, spec_res["spec"].astype(np.float64))
+    if _emission_absent(feats, int(iq.size)):
+        return _fail(
+            "no_signal",
+            "不可识别（无信号）：录音中未检出可识别发射段",
+            summary,
+        )
+
     # ⑤⑥ 分类分流（R92）+ 结果行：weights 含非空 dict 'class_mean_spectra' →
     # 模板路（门控感知骨架与 _classify_dummy 规则路同型）；weights 为非空 dict
     # 但 class_mean_spectra 不合规（缺键/非 dict/空 dict——B47 双审 I-2：原静默
@@ -404,7 +420,6 @@ def _predict_one(
     if isinstance(templates, dict) and templates:
         spec = spec_res["spec"].astype(np.float64)
         nfft_seg = int(spec_res["params"]["nfft"])
-        feats = _signal_features(iq, spec)
         iq_scope, spec_scope, gated = iq, spec, False
         segments = []
         if feats["duty_on"] < _GATED_CONTINUOUS_MIN:  # 显著通断 → 门控感知

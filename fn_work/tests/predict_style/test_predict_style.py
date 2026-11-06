@@ -160,11 +160,12 @@ def test_infer_service_multiblock_sigmf_emission_in_second_block(tmp_path):
     assert result_two["status"] == "ok"
     assert result_two["label"] == "tone"
     assert "#blocks[2/" in result_two["iq_source"]
-    # ② 纯底噪单块对照（修复前部署实际消费的等价内容）
+    # ② 纯底噪单块对照（修复前部署实际消费的等价内容）→ R141 拒识不冒充
     (tmp_path / "noise_only").mkdir()
     meta_noise = _write_sigmf_pair(tmp_path / "noise_only", noise)
     result_noise = predict_style(meta_noise, model=_dummy_model())
-    assert result_noise["label"] != "tone"
+    assert result_noise["status"] == "no_signal"
+    assert result_noise["recognized"] is False
 
 
 def test_infer_service_cnn_kind_unsupported():
@@ -359,24 +360,24 @@ def test_infer_service_constant_envelope_tone_not_stolen_by_pulse_gate():
 
 
 def test_infer_service_zero_energy_iq_degenerate_annotation():
-    """全零 IQ（谱全平坦且总能量<1e-12）→ conf 钳 0.1+features 附
-    'degenerate': 'zero_energy'（status 仍 ok、recognized 仍 True 不阻塞）。"""
+    """全零 IQ（谱全平坦且总能量<1e-12）→ **no_signal 拒识**（R141·域三十三
+    2026-11-06 语义升级：全零=无发射段极端形态，此前 ok+conf 钳 0.1+兜底
+    composite 冒充类标签；拒识不冒充——recognized=False 既有透传）。"""
     result = predict_style(np.zeros(4096, dtype=np.complex64), model=_dummy_model())
-    assert result["status"] == "ok"
-    assert result["recognized"] is True
-    assert result["confidence"] <= 0.1
-    assert result["features"]["degenerate"] == "zero_energy"
+    assert result["status"] == "no_signal"
+    assert result["recognized"] is False
 
 
 def test_infer_service_tiny_but_nonzero_signal_not_flagged_degenerate():
-    """微幅 tone（总能量 4096·(1e-8)²≈4e-13 <1e-12 但谱不平坦：峰仍高出底噪约 4dB）
-    → 不附 degenerate 标注（平坦+零能量双条件缺一不可）。"""
+    """微幅 tone（幅度 1e-8、平均功率 ~1e-16——比真机底噪级 4.32e-08 低 8 个
+    量级）→ **no_signal 拒识**（R141·域三十三：恒包络平稳+能量低于副闸 1e-6=
+    连续平稳弱信号与底噪物理不可分，如实拒识——判据已知限界在
+    _emission_absent.py docstring 在册；此前 ok+tone，谱形判据标定推翻）。"""
     result = predict_style(
         1e-8 * _tone_iq(), model=_dummy_model()
     )
-    assert result["status"] == "ok"
-    assert result["label"] == "tone"
-    assert "degenerate" not in result["features"]
+    assert result["status"] == "no_signal"
+    assert result["recognized"] is False
 
 
 # --- B47 _signal_features 特征纯函数（R91）：合成 IQ 直测特征值 + 等价性锚 ---

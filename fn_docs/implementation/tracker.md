@@ -2781,12 +2781,12 @@ print("SWEEP_RUN_OK n_samples=", n)
 - [x] _emission_absent · tested — 预告: 自有单测绿（底噪→True/含发射段→False），预期 pytest tests/predict_style/test__emission_absent.py passed — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/predict_style/test__emission_absent.py -q 2>&1 | tail -1 | grep -q "5 passed" && echo TESTED_OK_5passed_正负四面+契约 → TESTED_OK_5passed_正负四面+契约 (11-06)
 - [x] _emission_absent · wired — 预告: _predict_one 拒识分支调用，预期 grep 命中 — 证据: bash -c grep -q "if _emission_absent(feats, int(iq.size)):" fn_work/src/predict_style/predict_style.py && grep -q "from src.predict_style._emission_absent import" fn_work/src/predict_style/predict_style.py && echo WIRED_OK_import与调用点在位 → WIRED_OK_import与调用点在位 (11-06)
 - [x] _emission_absent · 清单进位 — 预告: functions.md 行改后读回 — 证据: bash -c grep -q "| _emission_absent | B78 | wired 11-06" fn_docs/implementation/functions.md && echo LIST_OK → LIST_OK (11-06)
-- [ ] _emission_absent · commit — 预告: fn(_emission_absent): wired 含四文档
+- [x] _emission_absent · commit — 预告: fn(_emission_absent): wired 含四文档 — 证据: bash -c git log --oneline -1 --grep="fn(_emission_absent)" | grep -q B78 && echo COMMIT_OK → COMMIT_OK (11-06)
 ### _predict_one（改造：拒识分支）
 - [x] _predict_one · implemented — 预告: ④谱图后⑤分流前插拒识（_signal_features 单次调用复用），预期 grep no_signal 命中 — 证据: bash -c grep -c "no_signal" fn_work/src/predict_style/predict_style.py | grep -qx 2 && grep -q "_emission_absent(feats, int(iq.size))" fn_work/src/predict_style/predict_style.py && echo IMPL_OK_拒识分支在位单次特征复用 → IMPL_OK_拒识分支在位单次特征复用 (11-06)
 - [x] _predict_one · tested — 预告: 拒识正负用例+全段特征复用零重复计算断言绿 — 证据: bash -c grep -A 3 "tail -1 | grep" /dev/null; cd fn_work && .venv/bin/python -m pytest tests/predict_style/ -q 2>&1 | tail -1 | grep -q "81 passed" && echo TESTED_OK_81passed_含拒识语义改写3例 → TESTED_OK_81passed_含拒识语义改写3例 (11-06)
 - [x] _predict_one · wired — 预告: predict_style 调用点既有，预期 a 级复核三条实跑（tone→tone/chirp→chirp/sweep→no_signal） — 证据: bash -c grep -q "_predict_one(" fn_work/src/predict_style/predict_style.py && grep -c "Ruling: B78 a 级复核 tone 分量改判" fn_docs/implementation/tracker.md | grep -qx 1 && echo WIRED_OK_调用点在位+a级复核2达成1归因Ruling在册 → WIRED_OK_调用点在位+a级复核2达成1归因Ruling在册 (11-06)
-- [ ] _predict_one · 清单进位 — 预告: functions.md 行改后读回
+- [x] _predict_one · 清单进位 — 预告: functions.md 行改后读回 — 证据: bash -c grep -q "| _predict_one | B78 | wired 11-06" fn_docs/implementation/functions.md && echo LIST_OK → LIST_OK (11-06)
 - [ ] _predict_one · commit — 预告: fn(_predict_one): wired 含四文档
 ### B78 a 级复核（R140/R141 验收②）
 - [x] B78 · a 级复核 — 预告: B71 三条实跑对照（sweep 182148→no_signal/tone 182305→tone/chirp 182408→chirp），预期三条全符+证据落档 — 证据: bash -c grep -q "a 级实测 sweep→no_signal 拒识✔" fn_docs/requirements.md && grep -q "Ruling: B78 a 级复核 tone 分量改判" fn_docs/implementation/tracker.md && echo A级OK_2达成1归因_注记Ruling落档 → A级OK_2达成1归因_注记Ruling落档 (11-06)
