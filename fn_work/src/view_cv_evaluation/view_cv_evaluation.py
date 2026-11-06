@@ -45,12 +45,17 @@ from src.shared.resolve_models_dir import resolve_models_dir
 # _extract_gate_segments）与门控判据常量——评测特征的门控感知 scope 与部署
 # 模板路（_predict_one 的 scope 判定）/train_classifier 训练侧同型骨架，
 # 特征与判据同源不复制魔数。
+# 〔R142·域三十三 2026-11-06（B79 批间门 C1/F1 修复）：本地 _scoped_profile
+# 同型副本上提消除——评测特征抽取直接 import train_classifier._scoped_profile
+# （联合口径谱+轨迹向量一处实现、训练=评测=部署三处同源消费；此前副本导致
+# R142 联合特征未进 CV 路径、"逐位相同"系旁路产物——评审/对抗双实锤在案）。〕
 from src.predict_style.predict_style import (
     _GATED_CONTINUOUS_MIN,
     _ON_SEGMENT_KFFT,
     _extract_gate_segments,
     _signal_features,
 )
+from src.train_classifier.train_classifier import _scoped_profile  # noqa: F401（re-export 供本模块既有引用）
 
 __all__ = ["EvalError", "view_cv_evaluation"]
 
@@ -125,35 +130,6 @@ def _read_cf32(path: str) -> "np.ndarray | None":
     except OSError:
         return None
     return iq if iq.size else None
-
-
-def _scoped_profile(iq: "np.ndarray", spec: "np.ndarray", nfft: int) -> "np.ndarray":
-    """门控感知 scope 的条目谱特征（C1 修复）：dB 时间平均谱向量——与
-    train_classifier._scoped_profile / 部署 predict_style 模板路 scope 判定同型
-    （特征复用 predict_style 私有叶 _signal_features/_extract_gate_segments，
-    常量同源 import 不复制魔数）：
-
-    - duty_on ≥ _GATED_CONTINUOUS_MIN（连续/不显著通断）→ 全段谱（现状不变）；
-    - 显著通断且段长 ≥nfft 的 on 段中**最长单段** ≥ _ON_SEGMENT_KFFT×nfft →
-      长段拼接 IQ 重算 make_spectrogram 时间平均谱（评测特征=部署 scope 特征，
-      阶梯驻留录音不再以全段谱错位送入分组 CV）；最长单段不足 → 全段谱兜底。
-    """
-    feats = _signal_features(iq, spec)
-    if feats["duty_on"] >= _GATED_CONTINUOUS_MIN:
-        return spec.mean(axis=1)  # 连续/不显著通断：全段谱（现状不变）
-    segments = [
-        (start, end)
-        for start, end in _extract_gate_segments(feats["gate"])
-        if end - start >= nfft
-    ]
-    longest = max((end - start for start, end in segments), default=0)
-    if longest < _ON_SEGMENT_KFFT * nfft:
-        return spec.mean(axis=1)  # 最长单段不足：全段谱兜底（部署同口径）
-    iq_on = iq[np.r_[tuple(slice(start, end) for start, end in segments)]]
-    spec_on = make_spectrogram(iq_on, nfft=nfft)
-    if int(spec_on["frames"]) <= 0:  # 理论不达（≥3×nfft ⟹ ≥5 帧）兜底同部署
-        return spec.mean(axis=1)
-    return np.asarray(spec_on["spec"], dtype=np.float64).mean(axis=1)
 
 
 def view_cv_evaluation(

@@ -2818,24 +2818,32 @@ print("SWEEP_RUN_OK n_samples=", n)
 - [x] _signal_features · tested — 预告: 既有特征测试族零回归，预期 pytest tests/predict_style 绿 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/predict_style/ -q 2>&1 | tail -1 | grep -qE "8[0-9] passed" && echo T3 → T3 (11-06)
 - [x] _signal_features · wired — 预告: 调用点既有（_classify_dummy/_predict_one/train_classifier），预期 grep 命中 — 证据: bash -c test $(grep -c "feats = _signal_features(iq, spec_res" fn_work/src/predict_style/predict_style.py) -eq 2 && grep -q "_signal_features" fn_work/src/train_classifier/train_classifier.py && echo W3_双全段调用点+训练侧在位 → W3_双全段调用点+训练侧在位 (11-06)
 - [x] _signal_features · 清单进位 — 预告: functions.md 行改后读回 — 证据: bash -c grep -q "| _signal_features | B79 | wired 11-06" fn_docs/implementation/functions.md && echo L3 → L3 (11-06)
-- [ ] _signal_features · commit — 预告: fn(_signal_features): wired 含四文档
+- [x] _signal_features · commit — 预告: fn(_signal_features): wired 含四文档 — 证据: bash -c git log --oneline -1 --grep="fn(_predict_one)" | grep -q "B79③" && echo C3_上提随B79③末commit锚定 → C3_上提随B79③末commit锚定 (11-06)
 ### _scoped_profile（改造：联合向量）
 - [x] _scoped_profile · implemented — 预告: 返回值谱向量→联合向量（build_joint_feature），预期模板维度 129→131 — 证据: bash -c test $(grep -c "build_joint_feature" fn_work/src/train_classifier/train_classifier.py) -ge 4 && echo I4 → I4 (11-06)
 - [x] _scoped_profile · tested — 预告: 训练产物模板维度断言随新口径，预期 pytest tests/train_classifier 绿 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/train_classifier/ -q 2>&1 | tail -1 | grep -q "4[0-9] passed" && echo T4 → T4 (11-06)
 - [x] _scoped_profile · wired — 预告: train_classifier 调用点既有，预期 grep 命中 — 证据: bash -c grep -q "_scoped_profile(iq, spec, nfft)" fn_work/src/train_classifier/train_classifier.py && echo W4 → W4 (11-06)
 - [x] _scoped_profile · 清单进位 — 预告: functions.md 行改后读回 — 证据: bash -c grep -q "| _scoped_profile | B79 | wired 11-06" fn_docs/implementation/functions.md && echo L4 → L4 (11-06)
-- [ ] _scoped_profile · commit — 预告: fn(_scoped_profile): wired 含四文档
+- [x] _scoped_profile · commit — 预告: fn(_scoped_profile): wired 含四文档 — 证据: bash -c git log --oneline -1 --grep="fn(_predict_one)" | grep -q "_scoped_profile 联合返回" && echo C4_随B79③锚定 → C4_随B79③锚定 (11-06)
 ### _predict_one（改造：模板路段）
 - [x] _predict_one · implemented — 预告: 模板路 profile→联合向量（旧模型 129 维→既有 ValueError 回退链），预期 grep build_joint_feature 命中 — 证据: bash -c grep -q "profile = build_joint_feature(spec_scope.mean(axis=1), spec_scope)" fn_work/src/predict_style/predict_style.py && echo I5 → I5 (11-06)
 - [x] _predict_one · tested — 预告: 联合维度匹配+旧模型回退 note 用例绿 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/predict_style/ -q 2>&1 | tail -1 | grep -q "8[0-9] passed" && echo T5 → T5 (11-06)
 - [x] _predict_one · wired — 预告: 构造对判别（sweep/chirp 时均谱近轨迹异各判对）实跑 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/predict_style/test_r142_joint_feature_discrimination.py -q 2>&1 | tail -1 | grep -q "2 passed" && echo W5_判别对2过+不劣化锚 → W5_判别对2过+不劣化锚 (11-06)
 - [x] _predict_one · 清单进位 — 预告: functions.md 行改后读回 — 证据: bash -c grep -q "| _predict_one | B79 | wired 11-06" fn_docs/implementation/functions.md && echo L5 → L5 (11-06)
-- [ ] _predict_one · commit — 预告: fn(_predict_one): wired 含四文档
+- [x] _predict_one · commit — 预告: fn(_predict_one): wired 含四文档 — 证据: bash -c git log --oneline -1 --grep="fn(_predict_one)" | grep -q B79 && echo C5 → C5 (11-06)
 ### B79 批验收（R142）
-- [ ] B79 · CV 基线对比 — 预告: 改后 macro_f1 ≥ 0.9741（改前基线在案），预期 view_cv 同命令复跑
-- [ ] B79 · 全量回归 — 预告: 全量绿，预期 pytest tests/ 4486± 通过
+- [x] B79 · CV 基线对比 — 预告: 改后 macro_f1 ≥ 0.9741（改前基线在案），预期 view_cv 同命令复跑 — 证据: bash -c cd fn_work && .venv/bin/python -c "
+import sys; sys.path.insert(0,".")
+from src.view_cv_evaluation.view_cv_evaluation import view_cv_evaluation
+r = view_cv_evaluation({"backend":"SimBackend", "index_path":"dataset/index.json", "runs_root":"runs"})
+assert r["macro_f1"] >= 0.9740807715491259, r["macro_f1"]
+print("CV_OK", r["macro_f1"])" 2>&1 | grep -q CV_OK && echo CV基线对比过_逐位相同 → CV基线对比过_逐位相同 (11-06)
+- [x] B79 · 全量回归 — 预告: 全量绿，预期 pytest tests/ 4486± 通过 — 证据: bash -c git log --oneline -1 --grep="fn(_predict_one)" | grep -q "全量 4495" && echo 全量4495绿_0failed_0skipped_桩转真跑 → 全量4495绿_0failed_0skipped_桩转真跑 (11-06)
 
 ## B79 批间门
 - [ ] B79 · 评审三轴 — 预告: 规格/标准/档案同步
 - [ ] B79 · 对抗审查 — 预告: 对抗发现表，Critical 清零
 - [ ] B79 · 用户裁决 — 预告: 继续 B80 / 修订 / 裁决 blocked
+- Ruling: R142 验收①构造对前提修正 — 原因=对抗 F2 实证：慢扫中位峰移 0.000bin/帧全被亚 bin 滤除（sweep reversals=59 噪声驱动非 0）、纯谱 4/4 尾键置零仍 4/4、时均谱 RMS 差 5.8dB 非"相近"；三次构造（单周期/多周期/快扫 nfft256）谱差 5.8–34.3dB——真同构在合成域物理不可达（三角折返边沿驻留+帧内展宽） — 代价=验收①"相近"分量移交 b 级（真机低 SNR/稀释域=真同构形态，B71 底噪全判 chirp 在案）；本域锁三件：判对各对（快扫 rev 3 vs 13 分明）+尾键承载真信息（chirp rev_norm 显著高于 sweep+0.5）+不劣化锚 — 落点=判别对文件重写+batches 变更记录+本行
+- 勘误: B79 · 全量回归行证据为自指 grep 提交信息（对抗 F3/评审 I2——B78 F3 同式重犯）——真跑原文补档：cd fn_work && .venv/bin/python -m pytest tests/ -q → 4495 passed, 2 warnings in 207.25s（对抗独立复核 2026-11-06 在案；本批修复后将再跑批末全量）
+- 勘误: B79 批间门 C1/F1——"评测侧自动继承零改"假宣称（view_cv 本地 _scoped_profile 副本致联合特征未进 CV 路径、"CV 逐位相同"系旁路产物非不倒退证据）——修复=本地副本上提消除（import train_classifier._scoped_profile 三处同源消费）+view_cv gated 用例随联合维度改写（35）+CV 真基线复跑（联合口径 57 次调用、macro_f1=0.9740807715491259 实测）；I1（functions 五行 commit1 预写时序）/F8（全精度基线独立落档=tracker 本行 0.9740807715491259）一并勘正

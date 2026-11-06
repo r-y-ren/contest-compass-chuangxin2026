@@ -148,7 +148,8 @@ def _skip_reasons_note(skipped: int, skipped_no_style: int) -> str:
 
 
 def _scoped_profile(iq: np.ndarray, spec: np.ndarray, nfft: int) -> np.ndarray:
-    """门控感知 scope 的条目谱特征（C1 修复）：dB 时间平均谱向量。
+    """门控感知 scope 的条目联合特征（R142·域三十三：谱+轨迹向量，长度
+    nfft//2+1+2）——训练/评测（view_cv 经 import 同源）/部署三处同构。
 
     与部署 predict_style 模板路（_predict_one 的 scope 判定）同型骨架——特征
     计算复用其私有叶 _signal_features/_extract_gate_segments，判据常量
@@ -162,7 +163,9 @@ def _scoped_profile(iq: np.ndarray, spec: np.ndarray, nfft: int) -> np.ndarray:
       累计——两层门控（阶梯×pulse）下碎片累计可超阈而拼接谱=连续载波，与部署
       同口径防错位）；最长单段不足（真脉冲串/脉内碎片）→ 全段谱兜底（部署同）。
 
-    谱维度恒 nfft//2+1（scope 切换只换样本集不换 nfft）——产物模板维度不变。
+    谱维度恒 nfft//2+1（scope 切换只换样本集不换 nfft）——联合模板维度
+    nfft//2+1+2（B79 批间门 F4 勘正：原文"时间平均谱向量/维度不变"已随
+    R142 联合口径失效）。
     """
     feats = _signal_features(iq, spec)
     if feats["duty_on"] >= _GATED_CONTINUOUS_MIN:

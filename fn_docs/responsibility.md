@@ -426,12 +426,12 @@
   - 核验命令：测试: pytest -k "model_dir or models_dir"（R107 验收继承）
 - **build_track_scalars**（调用方：predict_style._signal_features, shared build_joint_feature）〔新增·演进轮⑨ 2026-11-06；受益需求 R142〕
   - 职责：谱图时频轨迹统计纯计算——自 predict_style._signal_features 现体内逐帧峰轨迹段（peak_bins 逐帧 argmax 峰 bin 序列→sweep_range 扫频范围/reversals 折返计数）上提 shared：规则路特征与联合特征向量同源消费一份轨迹口径（防两套计算漂移）。纯函数：谱矩阵进、标量 dict 出，不改输入；亚 bin 抖动滤除（|diffs|>0.5）与 lag 口径逐行沿现实现原文。
-  - 签名意图：输入: spec（二维谱矩阵 帧×bin）+axis（bin→归一化频轴因子）/ 输出: dict 含 sweep_range/reversals（键名与现 _signal_features 产物键一致）/ 错误: 形状非法→ValueError（沿 _signal_features 既有域）。
+  - 签名意图：输入: spec（二维 dB 谱矩阵，行=频率 bin、列=帧）/ 输出: dict 含 sweep_range/reversals（键名与现 _signal_features 产物键一致）/ 错误: 非二维/空→ValueError（沿 _signal_features 既有域）。〔签名微调·B79 2026-11-06（批间门 F5 勘正）：axis 不作入参——内部派生 max(freq_bins−1,1)（scaffold 时已精化，Ruling 补记）；原文'帧×bin'方位颠倒以实现为准（行=bin）〕
   - tested 策略：自有单测（构造单向扫谱→sweep_range 大 reversals 少；折返扫谱→reversals 多——R142 构造对判别用例的同源地基）+上游覆盖: _signal_features 既有特征测试族零回归
   - 核验命令：测试: pytest tests/shared（自有单测）+上游覆盖: predict_style
 - **build_joint_feature**（调用方：train_classifier._scoped_profile, predict_style._predict_one）〔新增·演进轮⑨ 2026-11-06；受益需求 R142——"训练=评测=部署"联合特征口径由此承载（先例 spectral_template_match 同型上提）〕
   - 职责：联合特征向量构造纯函数（单一真值：拼接次序+归一化域）：dB 时间平均谱向量（scope 口径由调用方算好传入）+轨迹标量（内部调 build_track_scalars(spec)）→按固定次序拼接为单一向量——谱段原值 dB、轨迹段标量归一化无量纲（归一化常量为本函数单一真值）；模板与待测同构拼接，下游欧氏距离自动兼顾两域（谱形+轨迹）。向量长度=谱长+轨迹键数（联合模板维度由此定）。
-  - 签名意图：输入: profile（一维 dB 谱向量）+spec（scope 谱矩阵）+axis / 输出: 一维有限 float 向量 / 错误: 非数值/NaN/inf/形状非法→ValueError（沿 shared/_numeric_vector 同域）。
+  - 签名意图：输入: profile（一维 dB 时均谱向量，B79 批间门 F6 后强校验：ndim=1+与 spec 行数一致）+spec（scope 谱矩阵）/ 输出: 一维有限 float 向量（长度谱长+2）/ 错误: 非一维/空/NaN/inf/谱段与 spec bins 不一致/谱形状非法→ValueError。〔axis 精化同上 Ruling〕
   - tested 策略：自有单测（拼接次序确定+归一化域+NaN/inf 拒收）+上游覆盖: train_classifier/predict_style（模板维度与部署特征维度同构断言）
   - 核验命令：测试: pytest tests/shared（自有单测）+上游覆盖: train_classifier
 
@@ -2655,7 +2655,7 @@
 
 ## 功能块 predict_style + train_classifier（改造承载：识别链三修复）← R140, R141, R142（域三十三，2026-11-06 fn-divide）
 
-（域三十三：立项根因=真机识别 1/3 实为 0/3 假命中三层机制全实证（部署 _from_sigmf 只吃 blk0 底噪/时均谱 sweep↔chirp 同构/存量真机 30 条 label 与内容脱节）——详见 requirements 域三十三题源注。改造三件全部集中在既有识别链顶层：**R140 取数断层修复**（_from_sigmf 单点——blk0→全块依块序拼接；_from_dataset_query 经其复用自然继承；sim 单块录音全块=首块行为零变化；训练侧 _read_cf32 本就整文件直读，改造后部署与训练取数口径对齐）；**R141 拒识契约**（_predict_one 在④谱图后⑤分类分流前插前置分支——无发射段录音如实拒识，不冒充七类；no_signal 状态沿 _fail 族形状（与 bad_iq/no_iq/short_iq 同列），recognized=False 既有语义——AI 页/infer_style_entry 透传链零改；规则路/模板路统一生效；判据下探新叶 _emission_absent 纯函数）；**R142 联合特征**（谱+轨迹拼接向量破解时均谱同构——改动面=训练 _scoped_profile+部署 _predict_one 两处代码，评测侧 grouped_cv_evaluate/view_cv_evaluation 经 make_predict_style_callbacks 部署同源回调**自动继承零改**；spectral_template_match 纯欧氏零改（向量变长自动兼容）；旧模型纯谱模板 vs 新特征维度不匹配 → 既有 ValueError 回退规则路链如实 note 承载（重训后即匹配），不新增错误类型。实现辅助在册：复用 _signal_features/_extract_gate_segments/_fail/_scoped_profile 既有机制+前沿技术 §4.1 文献先例（AMTIDIN 检测+分类一体=R141、JSR-GFNet 双流融合=R142 轻量同构）。交付物 R143/R144/R145 见下节。）
+（域三十三：立项根因=真机识别 1/3 实为 0/3 假命中三层机制全实证（部署 _from_sigmf 只吃 blk0 底噪/时均谱 sweep↔chirp 同构/存量真机 30 条 label 与内容脱节）——详见 requirements 域三十三题源注。改造三件全部集中在既有识别链顶层：**R140 取数断层修复**（_from_sigmf 单点——blk0→全块依块序拼接；_from_dataset_query 经其复用自然继承；sim 单块录音全块=首块行为零变化；训练侧 _read_cf32 本就整文件直读，改造后部署与训练取数口径对齐）；**R141 拒识契约**（_predict_one 在④谱图后⑤分类分流前插前置分支——无发射段录音如实拒识，不冒充七类；no_signal 状态沿 _fail 族形状（与 bad_iq/no_iq/short_iq 同列），recognized=False 既有语义——AI 页/infer_style_entry 透传链零改；规则路/模板路统一生效；判据下探新叶 _emission_absent 纯函数）；**R142 联合特征**（谱+轨迹拼接向量破解时均谱同构——改动面=训练 _scoped_profile+部署 _predict_one 两处代码，评测侧经 make_predict_style_callbacks 回调继承模板匹配、**特征抽取经 view_cv_evaluation 与训练侧同源**〔B79 批间门 C1/F1 勘正 2026-11-06：原文'自动继承零改'不成立——make_predict_style_callbacks 只承载模板匹配从不承载特征抽取，view_cv 本地 _scoped_profile 副本曾致联合特征未进 CV 路径（'逐位相同'系旁路产物）；修复=本地副本上提消除、import train_classifier._scoped_profile 一处实现三处消费（训练/评测/部署），修复后 CV 全程联合特征 57 次调用、macro_f1 真基线 0.9740807715491259（联合口径下实测）〕；spectral_template_match 纯欧氏零改（向量变长自动兼容）；旧模型纯谱模板 vs 新特征维度不匹配 → 既有 ValueError 回退规则路链如实 note 承载（重训后即匹配），不新增错误类型。实现辅助在册：复用 _signal_features/_extract_gate_segments/_fail/_scoped_profile 既有机制+前沿技术 §4.1 文献先例（AMTIDIN 检测+分类一体=R141、JSR-GFNet 双流融合=R142 轻量同构）。交付物 R143/R144/R145 见下节。）
 
 - **_from_sigmf** [L1|改造]
   - 职责（改造后目标态）：SigMF meta 路径 → 全块 IQ：read_sigmf_timeline 解析校验全套沿用（datatype/num_samples/captures 时间轴），**全部块的 samples 依块序拼接**（空 samples 块跳过不计序）为单一 complex128 一维数组；摘要后缀从 `#blk0[n]` 改为如实反映多块口径（含块数与总样本数）；读错误→bad_iq、空录制→no_iq 既有语义不变（不抛）。sim 单块录音：全块=首块，行为与摘要实质零变化。

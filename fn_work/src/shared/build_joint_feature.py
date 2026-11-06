@@ -8,8 +8,6 @@
 """
 from __future__ import annotations
 
-import math
-
 import numpy as np
 
 from src.shared.build_track_scalars import build_track_scalars
@@ -36,19 +34,28 @@ def build_joint_feature(profile: np.ndarray, spec: np.ndarray) -> np.ndarray:
       shared/_numeric_vector 同域——有限值逐元素拒收；谱形状校验经
       build_track_scalars 透传）。
     """
-    prof = np.asarray(profile, dtype=np.float64).reshape(-1)
+    prof_arr = np.asarray(profile)
+    if prof_arr.ndim != 1:  # B79 批间门 F6：二维 profile 静默摊平收紧为拒
+        raise ValueError(
+            f"profile 须为一维谱向量，实际 ndim={prof_arr.ndim}"
+        )
+    prof = prof_arr.astype(np.float64)
     if prof.size == 0:
         raise ValueError("profile 谱向量不能为空")
     if not bool(np.isfinite(prof).all()):
         raise ValueError("profile 含非有限值（NaN/inf 拒收）")
-    track = build_track_scalars(spec)
-    frames = max(int(np.asarray(spec).shape[1]) - 1, 1)
+    track = build_track_scalars(spec)  # spec 形状校验（非二维/空拒）在此透传
+    spec_arr = np.asarray(spec)
+    if prof.size != spec_arr.shape[0]:  # B79 批间门 F6：谱段与 spec bins 一致性
+        raise ValueError(
+            f"profile 谱长 {prof.size} 与 spec 行数（频率 bin）{spec_arr.shape[0]} 不一致"
+        )
+    frames = max(int(spec_arr.shape[1]) - 1, 1)
     reversals_norm = float(track["reversals"]) / frames
+    # 尾段由整数 argmax 索引差与 int 计数构成、构造上恒有限（B79 F6：原防御
+    # 为不可达死码，撤除；有限性防线在 profile 段与 build_track_scalars 域）。
     tail = np.array(
         [float(track["sweep_range"]) * _TRACK_SCALE, reversals_norm * _TRACK_SCALE],
         dtype=np.float64,
     )
-    joint = np.concatenate([prof, tail])
-    if not all(math.isfinite(float(v)) for v in tail):  # 防御：NaN 轨迹不入向量
-        raise ValueError("轨迹标量非有限值")
-    return joint
+    return np.concatenate([prof, tail])
