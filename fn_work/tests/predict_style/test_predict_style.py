@@ -1307,3 +1307,44 @@ def test_predict_one_nan_template_falls_back_not_nan_confidence():
     assert np.isfinite(result["confidence"])  # 核心：不冒出 nan 置信度
     assert "模板路形状异常回退规则路" in result["features"]["note"]
     assert "须为有限实数" in result["features"]["note"]
+
+
+def test_template_path_nongated_reuses_single_fullsegment_features(monkeypatch):
+    """B78 对抗 F1/F2 修复锁：模板路非 gated（连续信号）时全段特征**恰计算一次**
+    ——⑤前置拒识的产物被真复用（gated 时 scope=on 段拼接系不同输入、规则路
+    _classify_dummy 内部计算为 B47 既有结构，均不在本断言辖域）。"""
+    import src.predict_style.predict_style as ps
+
+    calls = {"n": 0}
+    real = ps._signal_features
+
+    def counting(iq, spec):
+        calls["n"] += 1
+        return real(iq, spec)
+
+    monkeypatch.setattr(ps, "_signal_features", counting)
+    template_vec = list(np.abs(np.arange(129, dtype=np.float64) - 64.0))
+    weights = {"class_mean_spectra": {lab: template_vec for lab in _LABELS}}
+    model = {"kind": "cnn_dummy", "labels": list(_LABELS), "weights": weights}
+    result = predict_style(_tone_iq(), model=model)  # 连续音调=非 gated
+    assert result["status"] == "ok"
+    assert calls["n"] == 1
+
+
+def test_multiblock_emission_position_invariant(tmp_path):
+    """B78 对抗 F8 覆盖缺口补：发射段位置不变性自动化（块 0/1/2 三位置同判
+    tone——对抗手工证真值在案，本例入套件锁行为）。"""
+    block = 65536
+    rng = np.random.default_rng(5)
+    noise = 1e-4 * (
+        rng.standard_normal(block) + 1j * rng.standard_normal(block)
+    ).astype(np.complex64)
+    tone = np.exp(1j * 2.0 * np.pi * 0.1 * np.arange(block), dtype=np.complex64)
+    for pos in (0, 1, 2):
+        parts = [noise.copy() for _ in range(3)]
+        parts[pos] = tone
+        (tmp_path / f"pos{pos}").mkdir()
+        meta = _write_sigmf_pair(tmp_path / f"pos{pos}", np.concatenate(parts))
+        result = predict_style(meta, model=_dummy_model())
+        assert result["status"] == "ok", pos
+        assert result["label"] == "tone", pos

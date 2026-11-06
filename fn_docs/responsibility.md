@@ -2670,7 +2670,7 @@
   - tested 策略：自有单测（全底噪合成 feats→True；含发射段 feats→False 负向断言）
   - 核验命令：测试: tests/predict_style（继承 R141 验收①拒识正负用例）
 - **_predict_one** [L1|改造]
-  - 职责（改造后目标态）：既有①②③④分流链与产物行结构不变；**新增前置拒识**（R141）：④谱图成功后、⑤分类分流前调 _signal_features(iq, spec) 全段特征（该次调用产物同时供⑤模板路复用——不重复计算），_emission_absent(feats) 为 True → 返回 `_fail("no_signal", "不可识别（无信号）：录音中未检出可识别发射段", summary)`（沿 _fail 族；recognized=False 既有透传）；**模板路特征构造改造**（R142）：scope 谱 dB 时间平均谱向量（L415 现口径）→ 经 shared build_joint_feature 出联合向量传入 _template_classify（维度与重训后模板同构；旧模型纯谱模板维度不匹配 → 既有 ValueError 回退规则路+note 链承载）；其余分流（规则路 _classify_dummy/回退分支/裸模型 note/gated 三键/零能量退化钳）全部零变。
+  - 职责（改造后目标态）：既有①②③④分流链与产物行结构不变；**新增前置拒识**（R141）：④谱图成功后、⑤分类分流前调 _signal_features(iq, spec) 全段特征（该次调用产物供⑤模板路门控判据与非 gated scope 复用〔B78 对抗 F1 勘正 2026-11-06：非 gated 时 feats_scope=feats 真复用；gated 时 scope=on 段拼接系不同输入按路重算；规则路 _classify_dummy 内部计算为 B47 既有结构〕），_emission_absent(feats) 为 True → 返回 `_fail("no_signal", "不可识别（无信号）：录音中未检出可识别发射段", summary)`（沿 _fail 族；recognized=False 既有透传）；**模板路特征构造改造**（R142）：scope 谱 dB 时间平均谱向量（L415 现口径）→ 经 shared build_joint_feature 出联合向量传入 _template_classify（维度与重训后模板同构；旧模型纯谱模板维度不匹配 → 既有 ValueError 回退规则路+note 链承载）；其余分流（规则路 _classify_dummy/回退分支/裸模型 note/gated 三键/零能量退化钳）全部零变。
   - 签名意图：沿既有（单源推理编排）/ 错误: 沿既有（一切失败转 status 不抛）。
   - 调用方：predict_style
   - tested 策略：上游覆盖: predict_style

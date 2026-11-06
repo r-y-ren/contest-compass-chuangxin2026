@@ -438,7 +438,13 @@ def _predict_one(
                 if int(spec_on["frames"]) > 0:  # 理论不达（≥3×nfft ⟹ ≥5 帧）兜底
                     spec_scope = spec_on["spec"].astype(np.float64)
                     gated = True
-        feats_scope = _signal_features(iq_scope, spec_scope)  # scope 特征
+        # scope 特征：gated 时 scope=on 段拼接（不同输入须重算）；非 gated 时
+        # scope==全段原物——直接复用⑤前置拒识的同一次产物（B78 对抗 F1 修复：
+        # 原样重算被实证为"单次复用"假宣称，此路真复用；规则路 _classify_dummy
+        # 内部的全段计算为 B47 既有结构、按路计算如实，不在本批改造面）。
+        feats_scope = (
+            _signal_features(iq_scope, spec_scope) if gated else feats
+        )
         profile = spec_scope.mean(axis=1)  # dB 时间平均谱（训练口径一致）
         try:
             label, confidence, extras = _template_classify(
@@ -507,7 +513,8 @@ def predict_style(iq_source, model=None, nfft: int = 256) -> dict | list[dict]:
 
     输入:
         iq_source: 单源三形态——SigMF meta 路径 str（复用 read_sigmf_timeline 解析，
-            取首块 samples；文件错→bad_iq 不抛）| IQ ndarray/list（直用，(N,2) 实
+            全块 samples 依块序拼接（R140·域三十三：#blocks[块数/总样本数]；
+            文件错→bad_iq 不抛）| IQ ndarray/list（直用，(N,2) 实
             矩阵按 I/Q 两列）| None（→no_iq）。另支持数据集取数可选路径：检索条件
             dict（index_dataset 'query' 口径，索引落点为其缺省相对路径）→ 首条匹配
             recordings 目录内最早 .sigmf-meta。批量：list[上述单源]（元素须均为

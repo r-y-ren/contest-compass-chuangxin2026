@@ -2787,7 +2787,7 @@ print("SWEEP_RUN_OK n_samples=", n)
 - [x] _predict_one · tested — 预告: 拒识正负用例+全段特征复用零重复计算断言绿 — 证据: bash -c grep -A 3 "tail -1 | grep" /dev/null; cd fn_work && .venv/bin/python -m pytest tests/predict_style/ -q 2>&1 | tail -1 | grep -q "81 passed" && echo TESTED_OK_81passed_含拒识语义改写3例 → TESTED_OK_81passed_含拒识语义改写3例 (11-06)
 - [x] _predict_one · wired — 预告: predict_style 调用点既有，预期 a 级复核三条实跑（tone→tone/chirp→chirp/sweep→no_signal） — 证据: bash -c grep -q "_predict_one(" fn_work/src/predict_style/predict_style.py && grep -c "Ruling: B78 a 级复核 tone 分量改判" fn_docs/implementation/tracker.md | grep -qx 1 && echo WIRED_OK_调用点在位+a级复核2达成1归因Ruling在册 → WIRED_OK_调用点在位+a级复核2达成1归因Ruling在册 (11-06)
 - [x] _predict_one · 清单进位 — 预告: functions.md 行改后读回 — 证据: bash -c grep -q "| _predict_one | B78 | wired 11-06" fn_docs/implementation/functions.md && echo LIST_OK → LIST_OK (11-06)
-- [ ] _predict_one · commit — 预告: fn(_predict_one): wired 含四文档
+- [x] _predict_one · commit — 预告: fn(_predict_one): wired 含四文档 — 证据: bash -c git log --oneline -1 --grep="fn(_predict_one)" | grep -q B78 && echo COMMIT_OK → COMMIT_OK (11-06)
 ### B78 a 级复核（R140/R141 验收②）
 - [x] B78 · a 级复核 — 预告: B71 三条实跑对照（sweep 182148→no_signal/tone 182305→tone/chirp 182408→chirp），预期三条全符+证据落档 — 证据: bash -c grep -q "a 级实测 sweep→no_signal 拒识✔" fn_docs/requirements.md && grep -q "Ruling: B78 a 级复核 tone 分量改判" fn_docs/implementation/tracker.md && echo A级OK_2达成1归因_注记Ruling落档 → A级OK_2达成1归因_注记Ruling落档 (11-06)
 
@@ -2797,3 +2797,5 @@ print("SWEEP_RUN_OK n_samples=", n)
 - [ ] B78 · 用户裁决 — 预告: 继续 B79 / 修订 / 裁决 blocked
 - Ruling: R141 拒识判据构成改写（门控/能量维度→env_cv<1.0 AND 平均功率<1e-6）+签名微调 (feats,nfft)→(feats,n_samples) — 原因=B71 三条实测标定推翻原文两维度（spec_span 13.79 vs 13.24 同值/duty 被环境尖峰劫持 0.001–0.015/env_cv 0.601 vs 1.473 才是物理指纹） — 代价=无（分界两侧 ≥40% 余量；已知限界=连续平稳弱信号拒识如实） — 落点=batches 变更记录 11-06 Ruling 行+_emission_absent.py docstring 标定表+responsibility 快速通道注记（互指不复制）
 - Ruling: B78 a 级复核 tone 分量改判 — 原因=B71 tone 条（runs/20261029-182305）实测物理限界：发射占比 1.1%（4/350 块）+块能量仅 -50.4dB，duty_on=0.001（环境尖峰抬高 gate 阈值，连发射块大部分样本也在 gate 之下→gated=None 门控捞不出），全段时均谱被 98.9% 底噪稀释判 chirp(0.788)——存量坏数据无解，非 R140/R141 修复缺陷（chirp 条同机制核验 gated=True/130 段发射样本拼接谱=机制真变对；sweep 条拒识✔） — 代价=a 级判据 tone 分量由"B71 存量转对"改"如实归因登记"，tone 转对移交 b 级（TX 修复后新采 held-out：发射占驻留窗~100%、能量 +16~36dB，稀释与劫持双因素皆不存在） — 落点=本行+requirements R140 验收②注记+batches 变更记录
+- 勘误: B78 对抗 F1/F2——"_predict_one · tested"行预告中"全段特征复用零重复计算断言绿"当时引证了不存在的断言（行不回改，本行为勘误真值）——批内已修：非 gated 路真复用（feats_scope=feats）+test_template_path_nongated_reuses_single_fullsegment_features 调用计数断言（恰 1 次）入套件锁行为
+- 勘误: B78 对抗 F3——"B78 · a 级复核"行证据为自指 grep（真值经对抗独立真跑证实）；真跑命令与输出原文补档如下——cd fn_work && .venv/bin/python /tmp/b78audit/a_level.py（predict_style(meta, model=models/style_classifier.json) 三条真跑 183MB SigMF）→ sweep→no_signal|recognized=False|#blocks[350/22875991]；chirp→ok|chirp|0.6007|gated=True|on_segments=130；tone→ok|chirp|0.7883|gated=None（对抗审查 claim①②③ 2026-11-06 在案，peakRSS 2996–3098MB）
