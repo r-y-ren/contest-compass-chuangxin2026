@@ -985,7 +985,7 @@
 - 参考映射：用户裁决 2026-11-06"坏样本没什么用，可以直接删去"（否决隔离标记推荐）。
 
 **R144 TX 修复后真机采集 30 条（重灾区加权） [P0]**
-- 内容：TX 修复验证后（B76：每档 3M 样本零欠载、本方峰 +16.7~+36.2dB 随增益走）现场采集生成新真机训练/验收样本：sweep/tone/chirp 各 6 条（错判重灾区）+bandlimited_noise/partial_band/pulse 各 4 条=30 条；复用 b71_rec_* 场景族参数口径（fs 1MHz/freq 2450MHz/record_max_blocks 350——发射带宽完整落在录音 1MHz 窗内，本轮查证在案），bandlimited_noise/partial_band/pulse 三类补 record 场景文件（divide 定桩）；每类 2 条 held-out 不入训练（20 训 10 验），held-out 清单显式登记防泄漏；发射逐次授权+用户在场守急停+BOOT 物理配合归用户（B 组执行纪律沿用）。
+- 内容：TX 修复验证后（B76：每档 3M 样本零欠载、本方峰 +16.7~+36.2dB 随增益走）现场采集生成新真机训练/验收样本：sweep/tone/chirp 各 6 条（错判重灾区）+bandlimited_noise/partial_band/pulse 各 4 条=30 条；复用 b71_rec_* 场景族参数口径（fs 1MHz/freq 2450MHz/record_max_blocks 350——发射带宽完整落在录音 1MHz 窗内，本轮查证在案），bandlimited_noise/partial_band/pulse 三类补 record 场景文件（divide 定桩）；每类 2 条 held-out 不入训练（20 训 10 验），held-out 清单显式登记防泄漏〔**实施注记·B81 2026-11-06**：原文"每类 2"算术含糊（6×2=12≠10），实际取整 sweep 3/tone 2/chirp 2/bln 1/pb 1/pulse 1=10 held-out/20 训（Ruling 在 batches 变更记录——sweep 加重=错判最重灾、b 级"held-out 10 条"字面优先）；清单落档 fn_docs/实施-B81-heldout清单-20261106.json（每类 run_id 升序前 N 确定性抽签）〕；发射逐次授权+用户在场守急停+BOOT 物理配合归用户（B 组执行纪律沿用）。
 - 验收方式（两级制）：命令+期望输出——①采集清单对账：index 新增 30 条、各类条数=6/6/6/4/4/4、held-out 10 条与训练 query 零交集断言；②每条发射可见性抽验（本轮口径沿用：分块能量高于中位+6dB 的块数>0——TX 修复后发射真实可见为新样本质量门）。
 - 参考映射：B76 真机验证 §③–§⑥（TX 修复实证）；b71_rec_* 场景族（在库）。
 

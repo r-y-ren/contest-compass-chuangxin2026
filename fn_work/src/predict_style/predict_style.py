@@ -397,15 +397,15 @@ def _predict_one(
             summary,
         )
 
-    # ⑤前置拒识（R141·域三十三 2026-11-06）：无发射段录音如实拒识不冒充——
-    # 包络平稳（env_cv<1.0，纯底噪 Rayleigh 指纹）且全段平均功率底噪级（<1e-6）
-    # → no_signal（与 bad_iq/no_iq/short_iq 同列的 status 族，recognized=False
-    # 既有透传——AI 页/infer_style_entry 链零改）。全段特征在此单次计算，
-    # 下方模板路复用同一产物（不重复算）。已知限界：连续平稳**弱**信号
-    # （恒包络+能量低于副闸）与底噪物理不可分——如实拒识（判据标定见
-    # _emission_absent.py docstring：B71 sweep 条 0/350 块实测锚）。
+    # ⑤前置拒识（R141·域三十三 2026-11-06；判据 B81 批间门 C-1 改写）：无发射段
+    # 录音如实拒识不冒充——块级能量动态（65536 样本/块 max−median）<5dB 且全段
+    # 平均功率 <1e-6 → no_signal（与 bad_iq/no_iq/short_iq 同列的 status 族，
+    # recognized=False 既有透传——AI 页/infer_style_entry 链零改）。全段特征在此
+    # 单次计算，下方模板路复用同一产物（不重复算）。已知限界：连续平稳**弱**
+    # 信号与底噪物理不可分——如实拒识（判据标定见 _emission_absent.py
+    # docstring：纯底噪 3.0dB vs B81 新采 30 条 7.0–14.6dB 实测）。
     feats = _signal_features(iq, spec_res["spec"].astype(np.float64))
-    if _emission_absent(feats, int(iq.size)):
+    if _emission_absent(iq, feats):
         return _fail(
             "no_signal",
             "不可识别（无信号）：录音中未检出可识别发射段",

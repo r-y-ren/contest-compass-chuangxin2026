@@ -1,12 +1,12 @@
-"""_emission_absent 单测（域三十三 R141）——判据正负四面+层内契约：
+"""_emission_absent 单测（域三十三 R141；判据 B81 批间门 C-1 改写后口径）：
 
-①纯底噪（合成复高斯，env_cv≈Rayleigh 0.523 物理指纹+底噪能量级）→ True；
-②含发射段（同底噪叠加 1% 强音调——B71 tone 条 1.1% 占比同构）→ False；
-③强平稳信号（连续强带限噪声——env_cv 同为 Rayleigh 但能量信号级，副闸放行）
-  → False（防 bandlimited_noise 误拒）；
-④层内契约：缺键 KeyError 自然抛；n_samples<=0 ValueError。
-标定锚=B71 三条实测（sweep 纯底噪 env_cv 0.601/pwr 4.32e-08；tone 1.473；
-chirp 6.887——见 _emission_absent.py docstring 标定表）。"""
+①纯底噪（动态≈0+能量底噪级）→ True（拒识）；
+②含发射段（块级动态过线）→ False——含 **B81 真实链路形态回归锁**（发射块仅
+  比底噪强 8dB、占比 ~5%——C-1 误拒形态的防回归锚：env_cv 版判据对此误拒、
+  块级动态版不拒）；
+③强平稳信号（恒包络能量高）→ False（防 bandlimited_noise 误拒）；
+④连续平稳弱信号（1e-8 tone）→ True（限界沿 R141 原口径）；
+⑤层内契约：缺键 KeyError；空 iq ValueError。"""
 from __future__ import annotations
 
 import numpy as np
@@ -28,34 +28,45 @@ def _synth_noise(n: int, amp: float, seed: int = 3) -> np.ndarray:
 
 
 def test_pure_noise_floor_returns_true():
-    """① 纯底噪（真机量级幅度 1e-4）→ 拒识（B71 sweep 条同构：0 发射块）。"""
-    iq = _synth_noise(65536, 1e-4)
-    assert _emission_absent(_feats(iq), iq.size) is True
+    """① 纯底噪（真机量级 1e-4；B71 sweep 存量同构）→ 拒识。"""
+    iq = _synth_noise(65536 * 2, 1e-4)
+    assert _emission_absent(iq, _feats(iq)) is True
 
 
-def test_emission_present_returns_false():
-    """② 底噪叠加 1% 强音调（发射段存在，占比与 B71 tone 条 1.1% 同构）→ 不拒。"""
-    n = 65536
-    iq = _synth_noise(n, 1e-4)
-    on = slice(int(n * 0.99), n)  # 末 1% = 发射段
-    tone = np.exp(1j * 2.0 * np.pi * 0.1 * np.arange(on.stop - on.start))
-    iq[on] += tone.astype(np.complex128)
-    assert _emission_absent(_feats(iq), iq.size) is False
+def test_emission_present_b81_realistic_margin_returns_false():
+    """② B81 真实链路形态（C-1 回归锁）：发射块仅 +8dB 于底噪、占比 ~5%
+    （B81 实测 7.0–14.6dB/2–8.6% 形态）→ 不拒——env_cv 版对 30/30 此形态
+    误拒（对抗 C-1 实锤），块级动态版分界。"""
+    n = 65536 * 3
+    iq = _synth_noise(n, 1e-4, seed=11)
+    sig = 1e-4 * 10 ** (8 / 20)  # +8dB 于底噪
+    rng = np.random.default_rng(12)
+    on = slice(65536, 65536 * 2)  # 中间块 1/3 占比
+    iq[on] = iq[on] + sig * np.exp(
+        1j * 2.0 * np.pi * 0.1 * np.arange(65536)
+    )
+    assert _emission_absent(iq, _feats(iq)) is False
 
 
-def test_strong_flat_noise_returns_false():
-    """③ 强平稳信号（连续强噪声，能量信号级）→ 不拒（bandlimited_noise 防误拒）。"""
-    iq = _synth_noise(65536, 1.0)
-    assert _emission_absent(_feats(iq), iq.size) is False
+def test_strong_flat_signal_returns_false():
+    """③ 强平稳信号（恒包络能量信号级）→ 不拒（bandlimited_noise 防误拒）。"""
+    t = np.arange(65536)
+    iq = 1.0 * np.exp(1j * 2.0 * np.pi * 0.1 * t)
+    assert _emission_absent(iq.astype(np.complex128), _feats(iq)) is False
+
+
+def test_weak_flat_signal_returns_true():
+    """④ 连续平稳弱信号（1e-8 tone，能量低于副闸）→ 拒（限界沿 R141）。"""
+    t = np.arange(4096)
+    iq = 1e-8 * np.exp(1j * 2.0 * np.pi * 0.1 * t)
+    assert _emission_absent(iq.astype(np.complex128), _feats(iq)) is True
 
 
 def test_missing_key_raises_keyerror():
-    """④a 层内契约：缺键 KeyError 自然抛（先例沿 _rule_decision）。"""
     with pytest.raises(KeyError):
-        _emission_absent({"env_cv": 0.5}, 100)
+        _emission_absent(np.ones(65536), {"env_cv": 0.5})
 
 
-def test_nonpositive_n_samples_raises():
-    """④b n_samples<=0 → ValueError（长度归一除子防御）。"""
+def test_empty_iq_raises_valueerror():
     with pytest.raises(ValueError):
-        _emission_absent({"env_cv": 0.5, "pwr_sum": 1.0}, 0)
+        _emission_absent(np.zeros(0, dtype=np.complex128), {"pwr_sum": 1.0})

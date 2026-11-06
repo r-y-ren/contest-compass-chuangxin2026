@@ -71,3 +71,15 @@ run_demo: 运行失败（exit 1）: run_dir=/mnt/data/Code/autoC/workspace/chuan
 - held-out 清单：fn_docs/实施-B81-heldout清单-20261106.json（10 条：每类 run_id 升序前 N 确定性抽签；held∩train=∅、held∪train=30 全覆盖断言过）
 - 五段异常全参数面（发射链/设备零异常）：①bln 带限类 bandwidth_hz 必填 ②pb 同 ③pb 协议判据 fraction<1 死结→1.0 等号过 ④pulse YAML 科学计数无小数点解析为 str 域错 ⑤pulse 占空 10% 时域功率低 5.6dB 差线→占空 0.5（+7dB 物理）；附证：power_dbm -15→-5 无效——B210 阶梯增益=R95 固定数列接管（M-4 在案实测复证）
 - 发射纪律：B210 探测先行（31B92DD）；30+4 轮发射全部自动档阶梯（30-60dB/天线口≈-50dBm 远低 0dBm 红线）；急停未触发
+
+== B81 批间门处置补录（评审 1I/6M+对抗 1C/3I/3M，2026-11-06 深夜）==
+- **对抗 C-1（Critical）修复：R141 判据二次改写**——30/30 新录音部署链全误拒实证（env_cv 0.625–0.969 全落拒识区：env_cv 主驱动=幅度比非占比，B71 存量标定外推失效、纯底噪 0.601 vs 新数据最低 0.625 差 0.024 不可分）；改块级能量动态双闸（65536 样本/块 max−median<5dB AND 平均功率<1e-6→拒）：底噪 3.0dB vs 新数据 7.0–14.6dB 两侧 ≥2dB 余量；B81 形态回归锁用例入套件（+8dB/5% 占比形态不拒）
+- 评 I-1 修复：30 条 register 补 status='done' 键（键集均匀复 True——B80 第四断言口径恢复）
+- 对 I-1 修复：held-out 配额取整（sweep3/tone2/chirp2/bln1/pb1/pulse1）回写 requirements R144 注记+responsibility 勘正
+- 对 I-2 修复：零交集/全覆盖断言实跑输出补档（held∩train=∅、held∪train==索引 B210 全集——本段上方两行）
+- 对 I-3 修复：新数据正断言测试（B81 形态回归锁）入 tests/predict_style（C-1 同根）
+- 评 M-1 补录：225424=15 块/14.0dB、230959=25 块/14.6dB（评审实测，补齐逐条空档）
+- 评 M-2 勘正：pb 终态 fraction 1.0+bandwidth_hz 200000（变更记录行原中间态 0.5）；"30+4 轮发射"→"30 轮发射到档+4 轮尝试（2 轮未到发射即拒）"精度修言
+- 评 M-4 登记：pb fraction 1.0 使 partial_band 波形退化为整带占用（协议等号过妥协）——与 bln 分类可分性承压点 B82 观察
+- 评 M-6 登记：页面侧 runs/dataset-index.json 落后一拍（B80 刷新态），R145 收口解除禁 rebuild 后一次性对齐+复跑 B80 第四断言三件套
+- 评 M-3/M-5 勘误注记：探测先行证据为间接链（auto→探测机制+backend 真值+B76 序列号记录）；tracker 可见性/试采行证据形态弱（汇总句 grep/ /tmp 指针）——run 目录工件为真证据
