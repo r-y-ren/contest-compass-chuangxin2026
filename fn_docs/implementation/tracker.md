@@ -2760,4 +2760,4 @@ print("SWEEP_RUN_OK n_samples=", n)
 ## B77 批间门
 - [x] B77 · 评审三轴 — 证据: grep -c B77 批间勘正（M-2） fn_docs/responsibility.md → 1 (11-05)
 - [x] B77 · 对抗审查 — 证据: git log --oneline -1 --grep=fix(B77 批间门) → 23c7424 fix(B77 批间门): 对抗 I-1+M-1+台账勘正——I-1 带宽足够路径补窗套带校验（窄带不含 (11-05)
-- [ ] B77 · 用户裁决 — 预告: 收口进 fn-close / 修订 / 裁决 blocked（B77=本周期唯一批）
+- [x] B77 · 用户裁决 — 证据: git log --oneline -1 --grep=docs(B77 批间门收尾) → 971cfac docs(B77 批间门收尾): 批间门两行记账（评审 0C/2I/3M+对抗 0C/3I/4M 全修： (11-06)
