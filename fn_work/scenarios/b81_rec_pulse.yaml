@@ -1,0 +1,19 @@
+# B81 真机录音（域三十三 R144）：pulse 带 record:true——参数口径抄 b71_rec_* 族
+# （fs 1MHz/freq 2450MHz/record_max_blocks 350 采集护栏≈22.9M 样本；dut=sim
+# 沿 B71 口径——录音/KPI 口径正交，B210 真发射真录音不变）。
+style: pulse
+fs: 1000000
+freq_hz: 2450000000
+power_dbm: -5
+record: true
+record_max_blocks: 350
+dwell_s: 0.5
+baseline_samples: 10
+ladder_params: {max_steps: 8}
+backend: sim
+bands: [[2400, 2483.5]]
+shielded_box: true
+dut_scope: self_built
+pulse_width_s: 0.0005
+repeat_hz: 1000
+bandwidth_hz: 200000

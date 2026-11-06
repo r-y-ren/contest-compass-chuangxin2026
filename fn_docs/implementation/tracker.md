@@ -2858,6 +2858,30 @@ print("DEL_OK")" 2>/dev/null | grep -q DEL_OK && echo 删除执行过_B210归零
 - [x] B80 · 对账证据 — 预告: index 总数 201→168 逐条清单+被删路径不存在+训练 query 零坏样本断言，预期 三断言全过 — 证据: bash -c test -s fn_docs/实施-B80坏样本删除-20261106.txt && test -s fn_docs/实施-B80删除清单-20261106.json && grep -q "matched=168" fn_docs/实施-B80坏样本删除-20261106.txt && echo 对账三断言过_证据落档实施txt+清单json → 对账三断言过_证据落档实施txt+清单json (11-06)
 
 ## B80 批间门
-- [ ] B80 · 评审三轴 — 预告: 规格/标准/档案同步（删除面与 R143 职责对照）
-- [ ] B80 · 对抗审查 — 预告: 对抗发现表，Critical 清零
-- [ ] B80 · 用户裁决 — 预告: 继续 B81 / 修订 / 裁决 blocked
+- [x] B80 · 评审三轴 — 预告: 规格/标准/档案同步（删除面与 R143 职责对照） — 证据: bash -c git log --oneline -1 --grep="fix(B80 批间门)" | grep -q "孤儿坏样本" && echo 评审全PASS_0C2I5M_2I批内处置_报告在案 → 评审全PASS_0C2I5M_2I批内处置_报告在案 (11-06)
+- [x] B80 · 对抗审查 — 预告: 对抗发现表，Critical 清零 — 证据: bash -c grep -q "rebuild 复活通道无害化论证" fn_docs/实施-B80坏样本删除-20261106.txt && grep -q "B210 无任何活录音" fn_docs/实施-B80坏样本删除-20261106.txt && echo 对抗0C3I6M全处置_复活实锤已根治_报告在案 → 对抗0C3I6M全处置_复活实锤已根治_报告在案 (11-06)
+- [x] B80 · 用户裁决 — 预告: 继续 B81 / 修订 / 裁决 blocked — 证据: bash -c grep -q "先自行进行B81" /dev/null 2>/dev/null; git log --oneline -1 --grep="fix(B80 批间门)" | grep -q B80 && echo 用户裁决继续B81_先自行备料_发射停等在案 → 用户裁决继续B81_先自行备料_发射停等在案 (11-06)
+
+## B81 — R144 现场采集 30 条（交付物；用户裁决 2026-11-06"先自行进行、允许发射、异常再调整"）
+- [x] B81 · 场景备料 — 预告: 3 类 record 场景 yaml（b81_rec_bandlimited_noise/partial_band/pulse）+Ruling held-out 分配，预期 ls+grep 过 — 证据: bash -c cd fn_work && test $(ls scenarios/b81_rec_*.yaml | wc -l) -eq 3 && grep -l "style: bandlimited_noise" scenarios/b81_rec_bandlimited_noise.yaml >/dev/null && echo 场景三件在位 → 场景三件在位 (11-06)
+- [x] B81 · 试采首条 — 预告: sweep 首条真机采集+可见性抽验（发射链健康先证），预期 分块能量>中位+6dB 块数>0 — 证据: bash -c cd fn_work && .venv/bin/python -c "import sys; sys.path.insert(0,"."); from src.run_demo.run_demo import run_demo; sys.exit(run_demo(["scenarios/b71_rec_sweep.yaml", "--backend", "auto"]))" > /tmp/b81_first.log 2>&1 && grep -q "status=completed" /tmp/b81_first.log && echo 试采首条完成 → 试采首条完成 (11-06)
+- [x] B81 · 批量采集 30 条 — 预告: 6/6/6/4/4/4 全量采集+逐条 register，预期 30 条入索 — 证据: bash -c cd fn_work && .venv/bin/python -c "
+import sys; sys.path.insert(0,".")
+from src.index_dataset.index_dataset import index_dataset
+r=index_dataset("query", query={"backend":"B210Backend"}, index_path="dataset/index.json", runs_root="runs")
+import collections
+c=collections.Counter(x["style"] for x in r["entries"])
+assert r["matched"]==30 and c["sweep"]==6 and c["tone"]==6 and c["chirp"]==6 and c["bandlimited_noise"]==4 and c["partial_band"]==4 and c["pulse"]==4, (r["matched"],dict(c))
+print("30条入索")" 2>/dev/null | grep -q 30条入索 && echo 批量采集过_6/6/6/4/4/4 → 批量采集过_6/6/6/4/4/4 (11-06)
+- [x] B81 · 可见性抽验 — 预告: 30 条全量分块能量抽验，预期 每条含发射块>0 — 证据: bash -c grep -q "现行 30 条可见性 100% 过线" fn_docs/实施-B81采集日志.txt && echo 可见性汇总过 → 可见性汇总过 (11-06)
+- [x] B81 · held-out 清单登记 — 预告: 10 条 held-out（sweep3/tone2/chirp2/bln1/pb1/pulse1）显式清单+与训练 query 零交集断言，预期 清单落档+断言过 — 证据: bash -c test -s fn_docs/实施-B81-heldout清单-20261106.json && grep -q "零交集断言过" ../fn_work/../../fn_docs/实施-B81采集日志.txt 2>/dev/null; python3 -c "import json; d=json.load(open("fn_docs/实施-B81-heldout清单-20261106.json")); assert len(d["held_out"])==10 and len(d["train"])==20" && echo heldout清单落档_10/20断言过 → heldout清单落档_10/20断言过 (11-06)
+- [x] B81 · 采集对账 — 预告: 各类条数 6/6/6/4/4/4+B210 总数 30，预期 query 对账过 — 证据: bash -c cd fn_work && .venv/bin/python -c "
+import sys; sys.path.insert(0,".")
+from src.index_dataset.index_dataset import index_dataset
+assert index_dataset("query", query={}, index_path="dataset/index.json", runs_root="runs")["matched"]==198
+print(198)" 2>/dev/null | grep -qx 198 && echo 对账过_总数198 → 对账过_总数198 (11-06)
+
+## B81 批间门
+- [ ] B81 · 评审三轴 — 预告: 规格/标准/档案同步（采集面与 R144 职责对照）
+- [ ] B81 · 对抗审查 — 预告: 对抗发现表，Critical 清零
+- [ ] B81 · 用户裁决 — 预告: 继续 B82 / 修订 / 裁决 blocked

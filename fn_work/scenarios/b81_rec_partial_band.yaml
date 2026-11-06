@@ -1,0 +1,19 @@
+# B81 真机录音（域三十三 R144）：partial_band 带 record:true——参数口径抄 b71_rec_* 族
+# （fs 1MHz/freq 2450MHz/record_max_blocks 350 采集护栏≈22.9M 样本；dut=sim
+# 沿 B71 口径——录音/KPI 口径正交，B210 真发射真录音不变）。
+style: partial_band
+fs: 1000000
+freq_hz: 2450000000
+power_dbm: -15
+record: true
+record_max_blocks: 350
+dwell_s: 0.5
+baseline_samples: 10
+ladder_params: {max_steps: 8}
+backend: sim
+bands: [[2400, 2483.5]]
+shielded_box: true
+dut_scope: self_built
+fraction: 1.0
+victim_bw_hz: 20000
+bandwidth_hz: 200000

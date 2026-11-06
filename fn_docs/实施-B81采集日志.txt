@@ -1,0 +1,73 @@
+
+== B81 批量采集启动 22:56:51（首条 225424 已采在外）==
+[OK] sweep#1 20261106-225653 含发射块=15 动态=13.9dB 耗时=41s
+[OK] sweep#2 20261106-225735 含发射块=15 动态=13.4dB 耗时=41s
+[OK] sweep#3 20261106-225816 含发射块=15 动态=13.9dB 耗时=41s
+[OK] sweep#4 20261106-225857 含发射块=15 动态=14.0dB 耗时=41s
+[OK] sweep#5 20261106-225938 含发射块=15 动态=13.8dB 耗时=41s
+[OK] tone#1 20261106-230020 含发射块=16 动态=14.3dB 耗时=41s
+[OK] tone#2 20261106-230101 含发射块=17 动态=14.0dB 耗时=37s
+[OK] tone#3 20261106-230138 含发射块=15 动态=13.8dB 耗时=41s
+[OK] tone#4 20261106-230219 含发射块=15 动态=13.6dB 耗时=41s
+[OK] tone#5 20261106-230300 含发射块=16 动态=13.0dB 耗时=41s
+[OK] tone#6 20261106-230341 含发射块=15 动态=13.1dB 耗时=42s
+[OK] chirp#1 20261106-230423 含发射块=16 动态=13.0dB 耗时=41s
+[OK] chirp#2 20261106-230504 含发射块=15 动态=13.0dB 耗时=42s
+[OK] chirp#3 20261106-230546 含发射块=15 动态=13.0dB 耗时=42s
+[OK] chirp#4 20261106-230628 含发射块=15 动态=13.4dB 耗时=42s
+[OK] chirp#5 20261106-230709 含发射块=15 动态=12.9dB 耗时=41s
+[OK] chirp#6 20261106-230751 含发射块=29 动态=14.4dB 耗时=42s
+[ABORT] bandlimited_noise#1 未完成: run_demo: 场景装载失败（校验失败，exit 2）: 场景字段校验未通过（1 处）: scenarios/b81_rec_bandlimited_noise.yaml
+  1. bandwidth_hz 必填（bandlimited_noise 为带限类样式），当前缺失
+
+
+== B81 批量采集启动 23:10:47（首条 225424 已采在外）==
+[OK] bandlimited_noise#1 20261106-231050 含发射块=26 动态=13.5dB 耗时=42s
+[OK] bandlimited_noise#2 20261106-231131 含发射块=17 动态=12.8dB 耗时=41s
+[OK] bandlimited_noise#3 20261106-231213 含发射块=25 动态=12.5dB 耗时=42s
+[ABORT] partial_band#1 未完成: run_demo: 场景装载失败（校验失败，exit 2）: 场景字段校验未通过（1 处）: scenarios/b81_rec_partial_band.yaml
+  1. bandwidth_hz 必填（partial_band 为带限类样式），当前缺失
+
+
+== B81 批量采集启动 23:14:21（首条 225424 已采在外）==
+[ABORT] partial_band#1 未完成: tic'.
+[INFO] [B200] Asking for clock rate 16.000000 MHz... 
+[INFO] [B200] Actually got clock rate 16.000000 MHz.
+[INFO] [B200] Asking for clock rate 32.000000 MHz... 
+[INFO] [B200] Actually got clock rate 32.000000 MHz.
+run_demo: 运行失败（exit 1）: run_dir=/mnt/data/Code/autoC/workspace/chuangxin2026/fn_work/runs/20261106-231424 ProtocolError: 干扰带宽 10000 Hz 低于链路带宽 20000 Hz（GB 42590 §5.11：干扰带宽须不低于链路带宽）
+
+
+== B81 批量采集启动 23:16:08（首条 225424 已采在外）==
+[OK] partial_band#1 20261106-231611 含发射块=8 动态=10.3dB 耗时=42s
+[OK] partial_band#2 20261106-231652 含发射块=7 动态=7.0dB 耗时=42s
+[OK] partial_band#3 20261106-231734 含发射块=15 动态=11.2dB 耗时=41s
+[OK] partial_band#4 20261106-231816 含发射块=15 动态=13.0dB 耗时=42s
+[ABORT] pulse#1 未完成: .000000 MHz... 
+[INFO] [B200] Actually got clock rate 16.000000 MHz.
+[INFO] [B200] Asking for clock rate 32.000000 MHz... 
+[INFO] [B200] Actually got clock rate 32.000000 MHz.
+run_demo: 运行失败（exit 1）: run_dir=/mnt/data/Code/autoC/workspace/chuangxin2026/fn_work/runs/20261106-231857 ProtocolError: 干扰样式合成失败（style='pulse'）: 样式 'pulse' 生成器 gen_pulse 域错: pulse_width_s 必须为有限实数（拒 bool/NaN/inf），got '1e-4'
+
+
+== B81 批量采集启动 23:19:10（首条 225424 已采在外）==
+[OK] pulse#1 20261106-231913 含发射块=0 动态=5.7dB 耗时=41s
+[ABORT] pulse#1 可见性=0（发射未入录音）——停等用户
+
+== B81 批量采集启动 23:20:41（首条 225424 已采在外）==
+[OK] pulse#1 20261106-232044 含发射块=0 动态=5.6dB 耗时=42s
+[ABORT] pulse#1 可见性=0（发射未入录音）——停等用户
+
+== B81 批量采集启动 23:21:44（首条 225424 已采在外）==
+[OK] pulse#1 20261106-232147 含发射块=7 动态=7.5dB 耗时=42s
+[OK] pulse#2 20261106-232229 含发射块=7 动态=7.2dB 耗时=41s
+[OK] pulse#3 20261106-232310 含发射块=7 动态=7.2dB 耗时=42s
+[OK] pulse#4 20261106-232352 含发射块=8 动态=9.0dB 耗时=42s
+== B81 批量采集完成 23:24:30 ==
+
+== B81 收口汇总（2026-11-06 23:2x）==
+- 现行 30 条可见性 100% 过线（>中位+6dB 含发射块：sweep 15±/tone/chirp/bln/pb 各若干/pulse 7-8）；日志中 2 条"含发射块=0"为已清理弱可见 pulse 历史行（231913/232044，索引与录音已清）
+- 采集对账：B210Backend 30 条分布 sweep 6/tone 6/chirp 6/bandlimited_noise 4/partial_band 4/pulse 4=6/6/6/4/4/4；索引总数 198=168+30
+- held-out 清单：fn_docs/实施-B81-heldout清单-20261106.json（10 条：每类 run_id 升序前 N 确定性抽签；held∩train=∅、held∪train=30 全覆盖断言过）
+- 五段异常全参数面（发射链/设备零异常）：①bln 带限类 bandwidth_hz 必填 ②pb 同 ③pb 协议判据 fraction<1 死结→1.0 等号过 ④pulse YAML 科学计数无小数点解析为 str 域错 ⑤pulse 占空 10% 时域功率低 5.6dB 差线→占空 0.5（+7dB 物理）；附证：power_dbm -15→-5 无效——B210 阶梯增益=R95 固定数列接管（M-4 在案实测复证）
+- 发射纪律：B210 探测先行（31B92DD）；30+4 轮发射全部自动档阶梯（30-60dB/天线口≈-50dBm 远低 0dBm 红线）；急停未触发
