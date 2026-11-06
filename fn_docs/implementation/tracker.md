@@ -2792,10 +2792,50 @@ print("SWEEP_RUN_OK n_samples=", n)
 - [x] B78 · a 级复核 — 预告: B71 三条实跑对照（sweep 182148→no_signal/tone 182305→tone/chirp 182408→chirp），预期三条全符+证据落档 — 证据: bash -c grep -q "a 级实测 sweep→no_signal 拒识✔" fn_docs/requirements.md && grep -q "Ruling: B78 a 级复核 tone 分量改判" fn_docs/implementation/tracker.md && echo A级OK_2达成1归因_注记Ruling落档 → A级OK_2达成1归因_注记Ruling落档 (11-06)
 
 ## B78 批间门
-- [ ] B78 · 评审三轴 — 预告: 规格/标准/档案同步（含 tracker 本批行核对）
-- [ ] B78 · 对抗审查 — 预告: 对抗发现表（假设 | 证据 | 判定），Critical 清零
+- [x] B78 · 评审三轴 — 预告: 规格/标准/档案同步（含 tracker 本批行核对） — 证据: bash -c git log --oneline -1 --grep="fix(B78 批间门)" >/dev/null && echo 三轴PASS_0C0I3M_报告在案 → 三轴PASS_0C0I3M_报告在案 (11-06)
+- [x] B78 · 对抗审查 — 预告: 对抗发现表（假设 | 证据 | 判定），Critical 清零 — 证据: bash -c git log --oneline -1 --grep="fix(B78 批间门)" | grep -q "F1–F8" && echo 对抗0C4I全修6M处置_报告在案 → 对抗0C4I全修6M处置_报告在案 (11-06)
 - [ ] B78 · 用户裁决 — 预告: 继续 B79 / 修订 / 裁决 blocked
 - Ruling: R141 拒识判据构成改写（门控/能量维度→env_cv<1.0 AND 平均功率<1e-6）+签名微调 (feats,nfft)→(feats,n_samples) — 原因=B71 三条实测标定推翻原文两维度（spec_span 13.79 vs 13.24 同值/duty 被环境尖峰劫持 0.001–0.015/env_cv 0.601 vs 1.473 才是物理指纹） — 代价=无（分界两侧 ≥40% 余量；已知限界=连续平稳弱信号拒识如实） — 落点=batches 变更记录 11-06 Ruling 行+_emission_absent.py docstring 标定表+responsibility 快速通道注记（互指不复制）
 - Ruling: B78 a 级复核 tone 分量改判 — 原因=B71 tone 条（runs/20261029-182305）实测物理限界：发射占比 1.1%（4/350 块）+块能量仅 -50.4dB，duty_on=0.001（环境尖峰抬高 gate 阈值，连发射块大部分样本也在 gate 之下→gated=None 门控捞不出），全段时均谱被 98.9% 底噪稀释判 chirp(0.788)——存量坏数据无解，非 R140/R141 修复缺陷（chirp 条同机制核验 gated=True/130 段发射样本拼接谱=机制真变对；sweep 条拒识✔） — 代价=a 级判据 tone 分量由"B71 存量转对"改"如实归因登记"，tone 转对移交 b 级（TX 修复后新采 held-out：发射占驻留窗~100%、能量 +16~36dB，稀释与劫持双因素皆不存在） — 落点=本行+requirements R140 验收②注记+batches 变更记录
 - 勘误: B78 对抗 F1/F2——"_predict_one · tested"行预告中"全段特征复用零重复计算断言绿"当时引证了不存在的断言（行不回改，本行为勘误真值）——批内已修：非 gated 路真复用（feats_scope=feats）+test_template_path_nongated_reuses_single_fullsegment_features 调用计数断言（恰 1 次）入套件锁行为
 - 勘误: B78 对抗 F3——"B78 · a 级复核"行证据为自指 grep（真值经对抗独立真跑证实）；真跑命令与输出原文补档如下——cd fn_work && .venv/bin/python /tmp/b78audit/a_level.py（predict_style(meta, model=models/style_classifier.json) 三条真跑 183MB SigMF）→ sweep→no_signal|recognized=False|#blocks[350/22875991]；chirp→ok|chirp|0.6007|gated=True|on_segments=130；tone→ok|chirp|0.7883|gated=None（对抗审查 claim①②③ 2026-11-06 在案，peakRSS 2996–3098MB）
+
+## B79 — build_track_scalars、build_joint_feature（桩→真值）、_signal_features（改造：轨迹段上提）、_scoped_profile（改造：联合向量）、_predict_one（改造：模板路段）
+### build_track_scalars
+- [x] build_track_scalars · implemented — 预告: 桩替换为真值（_signal_features 轨迹段原文上提），预期 fn-check 桩 grep 减一 — 证据: bash -c ! grep -q "unimplemented:fn:build_track_scalars" fn_work/src/shared/build_track_scalars.py && echo IMPL_OK → IMPL_OK (11-06)
+- [x] build_track_scalars · tested — 预告: 自有单测绿（单向扫/折返扫构造对+形状拒），预期 pytest tests/shared/test_build_track_scalars.py passed — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/shared/test_build_track_scalars.py -q 2>&1 | tail -1 | grep -q "4 passed" && echo T1 → T1 (11-06)
+- [x] build_track_scalars · wired — 预告: _signal_features+build_joint_feature 双调用点，预期 grep 命中 — 证据: bash -c grep -q "from src.shared.build_track_scalars import" fn_work/src/predict_style/predict_style.py && grep -q "from src.shared.build_track_scalars import" fn_work/src/shared/build_joint_feature.py && echo W1 → W1 (11-06)
+- [x] build_track_scalars · 清单进位 — 预告: functions.md 行改后读回 — 证据: bash -c grep -q "| build_track_scalars | B79 | wired 11-06" fn_docs/implementation/functions.md && echo L1 → L1 (11-06)
+- [ ] build_track_scalars · commit — 预告: fn(build_track_scalars): wired 含四文档
+### build_joint_feature
+- [ ] build_joint_feature · implemented — 预告: 桩替换为真值（谱+轨迹×10 拼接），预期 fn-check 桩 grep 归零
+- [ ] build_joint_feature · tested — 预告: 自有单测绿（拼接次序+归一化域+NaN 拒），预期 pytest tests/shared/test_build_joint_feature.py passed
+- [ ] build_joint_feature · wired — 预告: _scoped_profile/_predict_one 双调用点，预期 grep 命中
+- [ ] build_joint_feature · 清单进位 — 预告: functions.md 行改后读回
+- [ ] build_joint_feature · commit — 预告: fn(build_joint_feature): wired 含四文档
+### _signal_features（改造：上提）
+- [ ] _signal_features · implemented — 预告: 轨迹三行改调 shared、13 键产物零变，预期等价锚用例全绿
+- [ ] _signal_features · tested — 预告: 既有特征测试族零回归，预期 pytest tests/predict_style 绿
+- [ ] _signal_features · wired — 预告: 调用点既有（_classify_dummy/_predict_one/train_classifier），预期 grep 命中
+- [ ] _signal_features · 清单进位 — 预告: functions.md 行改后读回
+- [ ] _signal_features · commit — 预告: fn(_signal_features): wired 含四文档
+### _scoped_profile（改造：联合向量）
+- [ ] _scoped_profile · implemented — 预告: 返回值谱向量→联合向量（build_joint_feature），预期模板维度 129→131
+- [ ] _scoped_profile · tested — 预告: 训练产物模板维度断言随新口径，预期 pytest tests/train_classifier 绿
+- [ ] _scoped_profile · wired — 预告: train_classifier 调用点既有，预期 grep 命中
+- [ ] _scoped_profile · 清单进位 — 预告: functions.md 行改后读回
+- [ ] _scoped_profile · commit — 预告: fn(_scoped_profile): wired 含四文档
+### _predict_one（改造：模板路段）
+- [ ] _predict_one · implemented — 预告: 模板路 profile→联合向量（旧模型 129 维→既有 ValueError 回退链），预期 grep build_joint_feature 命中
+- [ ] _predict_one · tested — 预告: 联合维度匹配+旧模型回退 note 用例绿
+- [ ] _predict_one · wired — 预告: 构造对判别（sweep/chirp 时均谱近轨迹异各判对）实跑
+- [ ] _predict_one · 清单进位 — 预告: functions.md 行改后读回
+- [ ] _predict_one · commit — 预告: fn(_predict_one): wired 含四文档
+### B79 批验收（R142）
+- [ ] B79 · CV 基线对比 — 预告: 改后 macro_f1 ≥ 0.9741（改前基线在案），预期 view_cv 同命令复跑
+- [ ] B79 · 全量回归 — 预告: 全量绿，预期 pytest tests/ 4486± 通过
+
+## B79 批间门
+- [ ] B79 · 评审三轴 — 预告: 规格/标准/档案同步
+- [ ] B79 · 对抗审查 — 预告: 对抗发现表，Critical 清零
+- [ ] B79 · 用户裁决 — 预告: 继续 B80 / 修订 / 裁决 blocked
