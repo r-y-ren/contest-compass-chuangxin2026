@@ -38,6 +38,7 @@ import numpy as np
 from .dispatch_remote_training import RemoteError, dispatch_remote_training
 from src.index_dataset.index_dataset import QueryError, index_dataset
 from src.make_spectrogram.make_spectrogram import make_spectrogram
+from src.shared.build_joint_feature import build_joint_feature
 # C1 修复：库内跨模块引用 predict_style 私有叶（_signal_features/
 # _extract_gate_segments）与门控判据常量——门控感知 scope 与部署模板路
 # （_predict_one 模板路 scope 判定）同型骨架，特征与判据同源不复制魔数。
@@ -165,7 +166,9 @@ def _scoped_profile(iq: np.ndarray, spec: np.ndarray, nfft: int) -> np.ndarray:
     """
     feats = _signal_features(iq, spec)
     if feats["duty_on"] >= _GATED_CONTINUOUS_MIN:
-        return spec.mean(axis=1)  # 连续/不显著通断：全段谱（现状不变）
+        # R142·域三十三：返回值谱向量→联合向量（谱+轨迹拼接——模板维度
+        # nfft//2+1+2；门控骨架与全段兜底语义零变）。
+        return build_joint_feature(spec.mean(axis=1), spec)  # 连续/不显著通断：全段谱
     segments = [
         (start, end)
         for start, end in _extract_gate_segments(feats["gate"])
@@ -173,12 +176,13 @@ def _scoped_profile(iq: np.ndarray, spec: np.ndarray, nfft: int) -> np.ndarray:
     ]
     longest = max((end - start for start, end in segments), default=0)
     if longest < _ON_SEGMENT_KFFT * nfft:
-        return spec.mean(axis=1)  # 最长单段不足：全段谱兜底（部署同口径）
+        return build_joint_feature(spec.mean(axis=1), spec)  # 最长单段不足：全段谱兜底（部署同口径）
     iq_on = iq[np.r_[tuple(slice(start, end) for start, end in segments)]]
     spec_on = make_spectrogram(iq_on, nfft=nfft)
     if int(spec_on["frames"]) <= 0:  # 理论不达（≥3×nfft ⟹ ≥5 帧）兜底同部署
-        return spec.mean(axis=1)
-    return np.asarray(spec_on["spec"], dtype=np.float64).mean(axis=1)
+        return build_joint_feature(spec.mean(axis=1), spec)
+    spec_on_arr = np.asarray(spec_on["spec"], dtype=np.float64)
+    return build_joint_feature(spec_on_arr.mean(axis=1), spec_on_arr)
 
 
 def train_classifier(

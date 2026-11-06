@@ -113,7 +113,9 @@ def _patch_dispatch(monkeypatch, behavior):
 
 
 def test_train_classifier_local_dummy_model_labels_and_mean_spectra(tmp_path):
-    """① local 训练→模型文件存在+labels 含两类+class_mean_spectra 键与 labels 齐且长度=nfft//2+1。"""
+    """① local 训练→模型文件存在+labels 含两类+class_mean_spectra 键与 labels 齐且长度=nfft//2+1+2
+    （R142·域三十三联合口径：谱段+尾两键 sweep_range×10/reversals_norm×10——
+    语义升级非放松，等价断言随新维度）。"""
     index_path, _ = _dataset(tmp_path, per_class=12)
     result = train_classifier(
         {"style": ["tone", "bandlimited_noise"]},
@@ -126,7 +128,7 @@ def test_train_classifier_local_dummy_model_labels_and_mean_spectra(tmp_path):
     model = json.loads(Path(result["model_path"]).read_text(encoding="utf-8"))
     assert set(model["class_mean_spectra"]) == set(result["labels"])
     for label, spec in model["class_mean_spectra"].items():
-        assert isinstance(spec, list) and len(spec) == 64 // 2 + 1
+        assert isinstance(spec, list) and len(spec) == 64 // 2 + 1 + 2  # R142 联合维度
         assert all(np.isfinite(spec))
 
 
@@ -542,7 +544,7 @@ def test_train_classifier_gated_entry_scope_matches_continuous_template(tmp_path
     模板近似——cos>0.9 且两模型 tone 模板互为对方最近类（谱形同源证明：scope
     统一后训练特征≈部署 scope 特征，训练=全段谱/部署=on 段谱的错位不再）；
     对照锚：门控模板与连续模板的相似度高于与旧全段口径模板（scope 真切换）；
-    维度回归：模板长度恒 nfft//2+1=33（scope 只换样本集不换 nfft）。"""
+    维度回归：模板长度恒 nfft//2+1+2=35（R142 联合口径；scope 只换样本集不换 nfft）。"""
     from src.make_spectrogram.make_spectrogram import make_spectrogram
     from src.shared.spectral_template_match import spectral_template_match
 
@@ -557,7 +559,7 @@ def test_train_classifier_gated_entry_scope_matches_continuous_template(tmp_path
     tmpl_gated = model_gated["class_mean_spectra"]["tone"]
     tmpl_cont = model_cont["class_mean_spectra"]["tone"]
     # 维度回归：模板长度恒 nfft//2+1（既有结构断言口径不变）
-    assert len(tmpl_gated) == len(tmpl_cont) == 64 // 2 + 1
+    assert len(tmpl_gated) == len(tmpl_cont) == 64 // 2 + 1 + 2  # R142 联合维度
     assert all(np.isfinite(tmpl_gated)) and all(np.isfinite(tmpl_cont))
 
     # 谱形同源：门控训练模板 ≈ 连续版训练模板
@@ -574,9 +576,16 @@ def test_train_classifier_gated_entry_scope_matches_continuous_template(tmp_path
 
     # 对照锚：旧全段口径模板（修复前特征=全段谱）与连续模板的相似度更低——
     # 门控条目训练确已切换为 on 段拼接谱口径。
+    from src.shared.build_joint_feature import build_joint_feature
+
     full_profiles = [
-        make_spectrogram(iq, nfft=64)["spec"].astype(np.float64).mean(axis=1)
+        build_joint_feature(
+            (spec := make_spectrogram(iq, nfft=64)["spec"].astype(np.float64)).mean(
+                axis=1
+            ),
+            spec,
+        )
         for iq in gated_iqs
     ]
-    tmpl_full_legacy = np.mean(np.stack(full_profiles), axis=0)
+    tmpl_full_legacy = np.mean(np.stack(full_profiles), axis=0)  # R142：同联合维度对照
     assert similarity > _cos(tmpl_full_legacy, tmpl_cont)

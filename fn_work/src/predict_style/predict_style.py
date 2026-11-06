@@ -12,6 +12,8 @@ from src.index_dataset.index_dataset import index_dataset
 from src.make_spectrogram.make_spectrogram import make_spectrogram
 from src.open_replay_backend.read_sigmf_timeline import read_sigmf_timeline
 from src.predict_style._emission_absent import _emission_absent
+from src.shared.build_joint_feature import build_joint_feature
+from src.shared.build_track_scalars import build_track_scalars
 from src.shared.spectral_template_match import spectral_template_match
 
 __all__ = ["SEVEN_STYLE_LABELS", "predict_style"]
@@ -445,7 +447,10 @@ def _predict_one(
         feats_scope = (
             _signal_features(iq_scope, spec_scope) if gated else feats
         )
-        profile = spec_scope.mean(axis=1)  # dB 时间平均谱（训练口径一致）
+        # R142·域三十三：模板路特征谱向量→联合向量（谱+轨迹拼接——与训练侧
+        # _scoped_profile 同源 build_joint_feature；旧模型纯谱模板维度不匹配
+        # → 下方 ValueError 回退规则路链如实 note 承载，重训后即匹配）。
+        profile = build_joint_feature(spec_scope.mean(axis=1), spec_scope)
         try:
             label, confidence, extras = _template_classify(
                 profile, weights, loaded["labels"]
@@ -639,11 +644,12 @@ def _signal_features(iq: np.ndarray, spec: np.ndarray) -> dict:
     )
     gate_periodic = duty_gated and _gate_autocorr_peak(gate)
 
-    peak_bins = np.argmax(spec, axis=0).astype(np.float64)  # 逐帧谱峰 bin
-    sweep_range = float(peak_bins.max() - peak_bins.min()) / axis
-    diffs = np.diff(peak_bins)
-    moving = diffs[np.abs(diffs) > 0.5]  # 滤除亚 bin 抖动
-    reversals = int((np.diff(np.sign(moving)) != 0).sum()) if moving.size >= 2 else 0
+    # 轨迹两键经 shared build_track_scalars 计算（R142·域三十三 2026-11-06
+    # 上提——原逐帧峰轨迹四行纯计算改同源调用消重复；键名/口径逐值不变，
+    # 等价锚用例 tests/shared/test_build_track_scalars.py 锁定）。
+    _track = build_track_scalars(spec)
+    sweep_range = _track["sweep_range"]
+    reversals = _track["reversals"]
 
     spec_span = float(prof.max() - prof.min())
     pwr_sum = float(pwr.sum())

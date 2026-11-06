@@ -2812,24 +2812,24 @@ print("SWEEP_RUN_OK n_samples=", n)
 - [x] build_joint_feature · tested — 预告: 自有单测绿（拼接次序+归一化域+NaN 拒），预期 pytest tests/shared/test_build_joint_feature.py passed — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/shared/test_build_joint_feature.py -q 2>&1 | tail -1 | grep -q "5 passed" && echo T2 → T2 (11-06)
 - [x] build_joint_feature · wired — 预告: _scoped_profile/_predict_one 双调用点，预期 grep 命中 — 证据: bash -c grep -q "build_joint_feature(spec.mean(axis=1), spec)" fn_work/src/train_classifier/train_classifier.py && grep -q "build_joint_feature(spec_scope.mean(axis=1), spec_scope)" fn_work/src/predict_style/predict_style.py && echo W2 → W2 (11-06)
 - [x] build_joint_feature · 清单进位 — 预告: functions.md 行改后读回 — 证据: bash -c grep -q "| build_joint_feature | B79 | wired 11-06" fn_docs/implementation/functions.md && echo L2 → L2 (11-06)
-- [ ] build_joint_feature · commit — 预告: fn(build_joint_feature): wired 含四文档
+- [x] build_joint_feature · commit — 预告: fn(build_joint_feature): wired 含四文档 — 证据: bash -c git log --oneline -1 --grep="fn(build_joint_feature)" | grep -q B79 && echo C2 → C2 (11-06)
 ### _signal_features（改造：上提）
-- [ ] _signal_features · implemented — 预告: 轨迹三行改调 shared、13 键产物零变，预期等价锚用例全绿
-- [ ] _signal_features · tested — 预告: 既有特征测试族零回归，预期 pytest tests/predict_style 绿
-- [ ] _signal_features · wired — 预告: 调用点既有（_classify_dummy/_predict_one/train_classifier），预期 grep 命中
-- [ ] _signal_features · 清单进位 — 预告: functions.md 行改后读回
+- [x] _signal_features · implemented — 预告: 轨迹三行改调 shared、13 键产物零变，预期等价锚用例全绿 — 证据: bash -c grep -q "_track = build_track_scalars(spec)" fn_work/src/predict_style/predict_style.py && echo I3 → I3 (11-06)
+- [x] _signal_features · tested — 预告: 既有特征测试族零回归，预期 pytest tests/predict_style 绿 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/predict_style/ -q 2>&1 | tail -1 | grep -qE "8[0-9] passed" && echo T3 → T3 (11-06)
+- [x] _signal_features · wired — 预告: 调用点既有（_classify_dummy/_predict_one/train_classifier），预期 grep 命中 — 证据: bash -c test $(grep -c "feats = _signal_features(iq, spec_res" fn_work/src/predict_style/predict_style.py) -eq 2 && grep -q "_signal_features" fn_work/src/train_classifier/train_classifier.py && echo W3_双全段调用点+训练侧在位 → W3_双全段调用点+训练侧在位 (11-06)
+- [x] _signal_features · 清单进位 — 预告: functions.md 行改后读回 — 证据: bash -c grep -q "| _signal_features | B79 | wired 11-06" fn_docs/implementation/functions.md && echo L3 → L3 (11-06)
 - [ ] _signal_features · commit — 预告: fn(_signal_features): wired 含四文档
 ### _scoped_profile（改造：联合向量）
-- [ ] _scoped_profile · implemented — 预告: 返回值谱向量→联合向量（build_joint_feature），预期模板维度 129→131
-- [ ] _scoped_profile · tested — 预告: 训练产物模板维度断言随新口径，预期 pytest tests/train_classifier 绿
-- [ ] _scoped_profile · wired — 预告: train_classifier 调用点既有，预期 grep 命中
-- [ ] _scoped_profile · 清单进位 — 预告: functions.md 行改后读回
+- [x] _scoped_profile · implemented — 预告: 返回值谱向量→联合向量（build_joint_feature），预期模板维度 129→131 — 证据: bash -c test $(grep -c "build_joint_feature" fn_work/src/train_classifier/train_classifier.py) -ge 4 && echo I4 → I4 (11-06)
+- [x] _scoped_profile · tested — 预告: 训练产物模板维度断言随新口径，预期 pytest tests/train_classifier 绿 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/train_classifier/ -q 2>&1 | tail -1 | grep -q "4[0-9] passed" && echo T4 → T4 (11-06)
+- [x] _scoped_profile · wired — 预告: train_classifier 调用点既有，预期 grep 命中 — 证据: bash -c grep -q "_scoped_profile(iq, spec, nfft)" fn_work/src/train_classifier/train_classifier.py && echo W4 → W4 (11-06)
+- [x] _scoped_profile · 清单进位 — 预告: functions.md 行改后读回 — 证据: bash -c grep -q "| _scoped_profile | B79 | wired 11-06" fn_docs/implementation/functions.md && echo L4 → L4 (11-06)
 - [ ] _scoped_profile · commit — 预告: fn(_scoped_profile): wired 含四文档
 ### _predict_one（改造：模板路段）
-- [ ] _predict_one · implemented — 预告: 模板路 profile→联合向量（旧模型 129 维→既有 ValueError 回退链），预期 grep build_joint_feature 命中
-- [ ] _predict_one · tested — 预告: 联合维度匹配+旧模型回退 note 用例绿
-- [ ] _predict_one · wired — 预告: 构造对判别（sweep/chirp 时均谱近轨迹异各判对）实跑
-- [ ] _predict_one · 清单进位 — 预告: functions.md 行改后读回
+- [x] _predict_one · implemented — 预告: 模板路 profile→联合向量（旧模型 129 维→既有 ValueError 回退链），预期 grep build_joint_feature 命中 — 证据: bash -c grep -q "profile = build_joint_feature(spec_scope.mean(axis=1), spec_scope)" fn_work/src/predict_style/predict_style.py && echo I5 → I5 (11-06)
+- [x] _predict_one · tested — 预告: 联合维度匹配+旧模型回退 note 用例绿 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/predict_style/ -q 2>&1 | tail -1 | grep -q "8[0-9] passed" && echo T5 → T5 (11-06)
+- [x] _predict_one · wired — 预告: 构造对判别（sweep/chirp 时均谱近轨迹异各判对）实跑 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/predict_style/test_r142_joint_feature_discrimination.py -q 2>&1 | tail -1 | grep -q "2 passed" && echo W5_判别对2过+不劣化锚 → W5_判别对2过+不劣化锚 (11-06)
+- [x] _predict_one · 清单进位 — 预告: functions.md 行改后读回 — 证据: bash -c grep -q "| _predict_one | B79 | wired 11-06" fn_docs/implementation/functions.md && echo L5 → L5 (11-06)
 - [ ] _predict_one · commit — 预告: fn(_predict_one): wired 含四文档
 ### B79 批验收（R142）
 - [ ] B79 · CV 基线对比 — 预告: 改后 macro_f1 ≥ 0.9741（改前基线在案），预期 view_cv 同命令复跑

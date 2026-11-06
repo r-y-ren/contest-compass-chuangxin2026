@@ -656,9 +656,9 @@ from src.shared.spectral_template_match import spectral_template_match  # noqa: 
 def _template_weights(n=32):
     """两类合成模板模型 weights（{class_mean_spectra: {label: 模板向量}}）：
     tone 单峰=[10,0,...,0]、bandlimited_noise 平铺=[1]*n/√n 量级。"""
-    tone = np.zeros(n)
+    tone = np.concatenate([np.zeros(n), [0.0, 0.0]])  # R142 联合维度尾两键
     tone[0] = 10.0
-    noise = np.full(n, 1.0 / np.sqrt(n))
+    noise = np.concatenate([np.full(n, 1.0 / np.sqrt(n)), [0.0, 0.0]])
     return {"class_mean_spectra": {"tone": tone, "bandlimited_noise": noise}}
 
 
@@ -676,7 +676,7 @@ def test_template_classify_labels_anchor_restricts_to_seven():
     """② labels 锚域透传：锚外模板键（mystery_style 单峰 bin1，与待测 profile
     零距离=若入域必胜）不参与匹配——结果 label 仍限七类名内。"""
     weights = _template_weights()
-    mystery = np.zeros(32)
+    mystery = np.concatenate([np.zeros(32), [0.0, 0.0]])  # R142 联合维度
     mystery[1] = 10.0
     weights["class_mean_spectra"]["mystery_style"] = mystery
     label, _confidence, _extras = _template_classify(mystery, weights, list(_LABELS))
@@ -709,7 +709,7 @@ def test_template_classify_equivalence_anchor_with_shared_matcher():
     rng = np.random.default_rng(11)
     weights = _template_weights()
     for _ in range(5):
-        profile = rng.uniform(0.0, 10.0, 32)
+        profile = np.concatenate([rng.uniform(0.0, 10.0, 32), [0.0, 0.0]])  # R142 联合维度
         label, confidence, _extras = _template_classify(
             profile, weights, list(_LABELS)
         )
@@ -878,12 +878,18 @@ def _seven_class_templates(n_bins, pulse=None, flat_db=-90.0):
     """七类模板库缺省形：tone=单峰向量（bin6≈0.1fs 折合峰 0dB、裙底 -60dB——
     nfft=64 时 tone 时间平均谱为 hann 裙形，裙底均值实测≈-64dB），其余类平铺
     flat_db；pulse 可传入覆写（⑤ 用平铺+单峰近似脉冲串全段谱形）。"""
-    templates = {label: np.full(n_bins, flat_db) for label in _LABELS}
-    tone = np.full(n_bins, -60.0)
+    # R142·域三十三：模板随联合口径补尾两键（sweep_range×10/reversals_norm×10）
+    # ——静态合成模板轨迹取 0（连续单峰/平铺谱逐帧峰不动，轨迹本就≈0）。
+    templates = {
+        label: np.concatenate([np.full(n_bins, flat_db), [0.0, 0.0]])
+        for label in _LABELS
+    }
+    tone = np.concatenate([np.full(n_bins, -60.0), [0.0, 0.0]])
     tone[6] = 0.0
     templates["tone"] = tone
     if pulse is not None:
-        templates["pulse"] = pulse
+        # 覆写方自负联合维度（谱段+尾两键）——本层不重复补尾（防双重拼接）
+        templates["pulse"] = np.asarray(pulse)
     return templates
 
 
@@ -982,7 +988,7 @@ def test_predict_one_two_layer_gating_template_scope_full_segment_not_tone():
     scope）+七类模板库（pulse 模板=平铺+单峰近似脉冲串全段谱形）→ 兜底 scope=
     全段模板匹配：label∈七类且不误判 tone（碎片拼接谱=连续载波的误判路径封
     死）；无门控扩键（gated 三键只在 scope 实际切换时披露——如实口径）。"""
-    pulse_template = np.full(_TEMPLATE_NBINS, -114.0)
+    pulse_template = np.concatenate([np.full(_TEMPLATE_NBINS, -114.0), [0.0, 0.0]])  # R142 联合维度
     pulse_template[6] = -109.0  # 全段谱实测：基座≈-114dB+bin6 单峰≈-110dB
     model = _template_model(
         _seven_class_templates(_TEMPLATE_NBINS, pulse=pulse_template)
@@ -1101,12 +1107,17 @@ def test_r92_end_to_end_train_then_recognize():
     train_rng = np.random.RandomState(42)
     class_mean = {}
     for style in _R92_LABELS:
+        # R142·域三十三：聚合改经 shared build_joint_feature（与 train_classifier
+        # _scoped_profile 新口径同源——谱+轨迹联合，模板维度 nfft//2+1 → +2）。
+        from src.shared.build_joint_feature import build_joint_feature as _bjf
+
         profiles = [
-            make_spectrogram(
-                _r92_synth(style, train_rng, variant), nfft=_R92_NFFT
-            )["spec"]
-            .astype(np.float64)
-            .mean(axis=1)
+            _bjf(
+                (spec := make_spectrogram(
+                    _r92_synth(style, train_rng, variant), nfft=_R92_NFFT
+                )["spec"].astype(np.float64)).mean(axis=1),
+                spec,
+            )
             for variant in range(3)
         ]
         class_mean[style] = [float(v) for v in np.mean(np.stack(profiles), axis=0)]
@@ -1323,7 +1334,7 @@ def test_template_path_nongated_reuses_single_fullsegment_features(monkeypatch):
         return real(iq, spec)
 
     monkeypatch.setattr(ps, "_signal_features", counting)
-    template_vec = list(np.abs(np.arange(129, dtype=np.float64) - 64.0))
+    template_vec = list(np.abs(np.arange(129, dtype=np.float64) - 64.0)) + [0.0, 0.0]  # R142 联合维度
     weights = {"class_mean_spectra": {lab: template_vec for lab in _LABELS}}
     model = {"kind": "cnn_dummy", "labels": list(_LABELS), "weights": weights}
     result = predict_style(_tone_iq(), model=model)  # 连续音调=非 gated
