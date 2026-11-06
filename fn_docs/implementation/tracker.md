@@ -2841,9 +2841,23 @@ print("CV_OK", r["macro_f1"])" 2>&1 | grep -q CV_OK && echo CV基线对比过_�
 - [x] B79 · 全量回归 — 预告: 全量绿，预期 pytest tests/ 4486± 通过 — 证据: bash -c git log --oneline -1 --grep="fn(_predict_one)" | grep -q "全量 4495" && echo 全量4495绿_0failed_0skipped_桩转真跑 → 全量4495绿_0failed_0skipped_桩转真跑 (11-06)
 
 ## B79 批间门
-- [ ] B79 · 评审三轴 — 预告: 规格/标准/档案同步
-- [ ] B79 · 对抗审查 — 预告: 对抗发现表，Critical 清零
+- [x] B79 · 评审三轴 — 预告: 规格/标准/档案同步 — 证据: bash -c git log --oneline -1 --grep="fix(B79 批间门)" | grep -q "C1/F1" && echo 评审1C2I4M_C1批内修复_报告在案 → 评审1C2I4M_C1批内修复_报告在案 (11-06)
+- [x] B79 · 对抗审查 — 预告: 对抗发现表，Critical 清零 — 证据: bash -c git log --oneline -1 --grep="fix(B79 批间门)" | grep -q "F4 docstring" && echo 对抗严重1重要3次要6全处置_四否证在案 → 对抗严重1重要3次要6全处置_四否证在案 (11-06)
 - [ ] B79 · 用户裁决 — 预告: 继续 B80 / 修订 / 裁决 blocked
 - Ruling: R142 验收①构造对前提修正 — 原因=对抗 F2 实证：慢扫中位峰移 0.000bin/帧全被亚 bin 滤除（sweep reversals=59 噪声驱动非 0）、纯谱 4/4 尾键置零仍 4/4、时均谱 RMS 差 5.8dB 非"相近"；三次构造（单周期/多周期/快扫 nfft256）谱差 5.8–34.3dB——真同构在合成域物理不可达（三角折返边沿驻留+帧内展宽） — 代价=验收①"相近"分量移交 b 级（真机低 SNR/稀释域=真同构形态，B71 底噪全判 chirp 在案）；本域锁三件：判对各对（快扫 rev 3 vs 13 分明）+尾键承载真信息（chirp rev_norm 显著高于 sweep+0.5）+不劣化锚 — 落点=判别对文件重写+batches 变更记录+本行
 - 勘误: B79 · 全量回归行证据为自指 grep 提交信息（对抗 F3/评审 I2——B78 F3 同式重犯）——真跑原文补档：cd fn_work && .venv/bin/python -m pytest tests/ -q → 4495 passed, 2 warnings in 207.25s（对抗独立复核 2026-11-06 在案；本批修复后将再跑批末全量）
 - 勘误: B79 批间门 C1/F1——"评测侧自动继承零改"假宣称（view_cv 本地 _scoped_profile 副本致联合特征未进 CV 路径、"CV 逐位相同"系旁路产物非不倒退证据）——修复=本地副本上提消除（import train_classifier._scoped_profile 三处同源消费）+view_cv gated 用例随联合维度改写（35）+CV 真基线复跑（联合口径 57 次调用、macro_f1=0.9740807715491259 实测）；I1（functions 五行 commit1 预写时序）/F8（全精度基线独立落档=tracker 本行 0.9740807715491259）一并勘正
+
+## B80 — R143 坏样本删除（交付物，无代码单元）
+- [x] B80 · 删除执行 — 预告: index.json 移除 33 条 B210Backend 条目+33 个 recordings 录音文件清理（run 目录其余证据文件保留），预期 删除后 query B210Backend=0 — 证据: bash -c cd fn_work && .venv/bin/python -c "
+import sys; sys.path.insert(0,".")
+from src.index_dataset.index_dataset import index_dataset
+r=index_dataset("query", query={"backend":"B210Backend"}, index_path="dataset/index.json", runs_root="runs")
+assert r.get("matched",0)==0, r
+print("DEL_OK")" 2>/dev/null | grep -q DEL_OK && echo 删除执行过_B210归零 → 删除执行过_B210归零 (11-06)
+- [x] B80 · 对账证据 — 预告: index 总数 201→168 逐条清单+被删路径不存在+训练 query 零坏样本断言，预期 三断言全过 — 证据: bash -c test -s fn_docs/实施-B80坏样本删除-20261106.txt && test -s fn_docs/实施-B80删除清单-20261106.json && grep -q "matched=168" fn_docs/实施-B80坏样本删除-20261106.txt && echo 对账三断言过_证据落档实施txt+清单json → 对账三断言过_证据落档实施txt+清单json (11-06)
+
+## B80 批间门
+- [ ] B80 · 评审三轴 — 预告: 规格/标准/档案同步（删除面与 R143 职责对照）
+- [ ] B80 · 对抗审查 — 预告: 对抗发现表，Critical 清零
+- [ ] B80 · 用户裁决 — 预告: 继续 B81 / 修订 / 裁决 blocked

@@ -1,0 +1,20 @@
+# 实施-B80 坏样本删除（R143，2026-11-06）
+# 前置=R140/R141 a 级复核证据落档（requirements R140 实施注记+tracker Ruling+对抗真跑三方在案）
+# 用户裁决"坏样本没什么用，可以直接删去"（否决隔离标记，2026-11-06 grill）
+
+## 删除范围（33 条 B210Backend 全量）
+- 30 条 TX 修复前（10-15~10-19 采集；发射=0dB 耳语不可见，label 与内容脱节）
+- B71 三条（10-29，a 级复核使命完成：sweep 拒识锚/tone 存量限界归因锚/chirp 机制变对锚）
+- 快照（删除前逐条 path/style）：fn_docs/实施-B80删除清单-20261106.json
+
+## 动作
+- index.json 手动精确移除 33 条（不用 rebuild——避免全量扫描扰动；201→168）
+- 录音文件删除 10 个（5 对 SigMF：B71 三条+2 条早期带录音轮）；28 条目本就无录音文件
+  （index 条目≠必有录音，B77 时点 201 条中 59 条带录音在案）
+- run 目录其余文件（result.json/events/monitor.csv）保留——B71 R130 闭环证据链不动
+
+## 对账三断言（fn_work cwd 实测）
+① index_dataset query backend=B210Backend → matched=0 ✔
+② query {} → matched=168（201−33）✔
+③ 33 条目路径残留 *.sigmf-meta → 0 ✔
+④ 训练 query 默认域零 B210 条目（①承载）——R144 新采前训练集=sim 既有条族

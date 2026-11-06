@@ -1,0 +1,205 @@
+{
+ "deleted_at": "2026-11-06",
+ "reason": "R143 坏样本（TX 修复前 label 与内容脱节+B71 三条使命完成——用户裁决直接删）",
+ "count": 33,
+ "entries": [
+  {
+   "path": "runs/20261015-181042/recordings",
+   "style": "tone",
+   "backend": "B210Backend",
+   "run_id": "20261015-181042"
+  },
+  {
+   "path": "runs/20261017-110332/recordings",
+   "style": "tone",
+   "backend": "B210Backend",
+   "run_id": "20261017-110332"
+  },
+  {
+   "path": "runs/20261017-112122/recordings",
+   "style": "tone",
+   "backend": "B210Backend",
+   "run_id": "20261017-112122"
+  },
+  {
+   "path": "runs/20261017-124103/recordings",
+   "style": "tone",
+   "backend": "B210Backend",
+   "run_id": "20261017-124103"
+  },
+  {
+   "path": "runs/20261017-125944/recordings",
+   "style": "bandlimited_noise",
+   "backend": "B210Backend",
+   "run_id": "20261017-125944"
+  },
+  {
+   "path": "runs/20261019-142850/recordings",
+   "style": "tone",
+   "backend": "B210Backend",
+   "run_id": "20261019-142850"
+  },
+  {
+   "path": "runs/20261019-180929/recordings",
+   "style": "tone",
+   "backend": "B210Backend",
+   "run_id": "20261019-180929"
+  },
+  {
+   "path": "runs/20261019-181120/recordings",
+   "style": "tone",
+   "backend": "B210Backend",
+   "run_id": "20261019-181120"
+  },
+  {
+   "path": "runs/20261019-181237/recordings",
+   "style": "sweep",
+   "backend": "B210Backend",
+   "run_id": "20261019-181237"
+  },
+  {
+   "path": "runs/20261019-181355/recordings",
+   "style": "chirp",
+   "backend": "B210Backend",
+   "run_id": "20261019-181355"
+  },
+  {
+   "path": "runs/20261019-181513/recordings",
+   "style": "partial_band",
+   "backend": "B210Backend",
+   "run_id": "20261019-181513"
+  },
+  {
+   "path": "runs/20261019-181630/recordings",
+   "style": "pulse",
+   "backend": "B210Backend",
+   "run_id": "20261019-181630"
+  },
+  {
+   "path": "runs/20261019-182110/recordings",
+   "style": "tone",
+   "backend": "B210Backend",
+   "run_id": "20261019-182110"
+  },
+  {
+   "path": "runs/20261019-182409/recordings",
+   "style": "tone",
+   "backend": "B210Backend",
+   "run_id": "20261019-182409"
+  },
+  {
+   "path": "runs/20261019-182625/recordings",
+   "style": "sweep",
+   "backend": "B210Backend",
+   "run_id": "20261019-182625"
+  },
+  {
+   "path": "runs/20261019-183742/recordings",
+   "style": "bandlimited_noise",
+   "backend": "B210Backend",
+   "run_id": "20261019-183742"
+  },
+  {
+   "path": "runs/20261019-200853/recordings",
+   "style": "tone",
+   "backend": "B210Backend",
+   "run_id": "20261019-200853"
+  },
+  {
+   "path": "runs/20261019-201819/recordings",
+   "style": "tone",
+   "backend": "B210Backend",
+   "run_id": "20261019-201819"
+  },
+  {
+   "path": "runs/20261019-202655/recordings",
+   "style": "tone",
+   "backend": "B210Backend",
+   "run_id": "20261019-202655"
+  },
+  {
+   "path": "runs/20261019-202837/recordings",
+   "style": "bandlimited_noise",
+   "backend": "B210Backend",
+   "run_id": "20261019-202837"
+  },
+  {
+   "path": "runs/20261019-202956/recordings",
+   "style": "tone",
+   "backend": "B210Backend",
+   "run_id": "20261019-202956"
+  },
+  {
+   "path": "runs/20261019-203114/recordings",
+   "style": "sweep",
+   "backend": "B210Backend",
+   "run_id": "20261019-203114"
+  },
+  {
+   "path": "runs/20261019-203232/recordings",
+   "style": "chirp",
+   "backend": "B210Backend",
+   "run_id": "20261019-203232"
+  },
+  {
+   "path": "runs/20261019-203349/recordings",
+   "style": "partial_band",
+   "backend": "B210Backend",
+   "run_id": "20261019-203349"
+  },
+  {
+   "path": "runs/20261019-203507/recordings",
+   "style": "pulse",
+   "backend": "B210Backend",
+   "run_id": "20261019-203507"
+  },
+  {
+   "path": "runs/20261019-203629/recordings",
+   "style": "tone",
+   "backend": "B210Backend",
+   "run_id": "20261019-203629"
+  },
+  {
+   "path": "runs/20261019-203749/recordings",
+   "style": "tone",
+   "backend": "B210Backend",
+   "run_id": "20261019-203749"
+  },
+  {
+   "path": "runs/20261019-203913/recordings",
+   "style": "tone",
+   "backend": "B210Backend",
+   "run_id": "20261019-203913"
+  },
+  {
+   "path": "runs/20261019-204131/recordings",
+   "style": "sweep",
+   "backend": "B210Backend",
+   "run_id": "20261019-204131"
+  },
+  {
+   "path": "runs/20261019-204349/recordings",
+   "style": "bandlimited_noise",
+   "backend": "B210Backend",
+   "run_id": "20261019-204349"
+  },
+  {
+   "path": "runs/20261029-182148/recordings",
+   "style": "sweep",
+   "backend": "B210Backend",
+   "run_id": "20261029-182148"
+  },
+  {
+   "path": "runs/20261029-182305/recordings",
+   "style": "tone",
+   "backend": "B210Backend",
+   "run_id": "20261029-182305"
+  },
+  {
+   "path": "runs/20261029-182408/recordings",
+   "style": "chirp",
+   "backend": "B210Backend",
+   "run_id": "20261029-182408"
+  }
+ ]
+}
