@@ -215,6 +215,7 @@
   - _from_sigmf（改造：首块 → 全块依块序拼接）
   - _emission_absent（新增：发射段存在性判据纯函数）
 - train_classifier + predict_style（改造承载：谱+轨迹联合特征三处同源） ← R142（域三十三：时均谱同构破解）
+- create_console_app + render_console_pages + report_view_area + dataset_area + comparison_area（改造承载：列表分页与搜索） ← R146, R147, R148, R149, R150（域三十四：/api/runs 服务端分页+四页区消费）
   - _scoped_profile（改造：谱向量 → 联合特征向量）
   - _predict_one（改造：拒识分支插入+模板路联合向量）
   - _signal_features（改造：轨迹段计算上提 shared）
@@ -368,6 +369,11 @@
 | R143 | （数据交付物：坏样本删除+对账——无代码单元，同 R126 先例；**前置顺序约束=R140/R141 a 级复核完成后执行**；经 index_dataset 既有面承载） |
 | R144 | （数据/过程交付物：TX 修复后采集 30 条+held-out 清单登记——无代码单元，同 R130 先例；数据面补 3 类 record 场景 yaml+经 execute_scenario/record_run_streams/index_dataset 既有面承载） |
 | R145 | （数据/过程交付物：重训+三级终验证据落档——无代码单元，同 R126/R130 先例；经 train_classifier/predict_style/grouped_cv_evaluate 既有面承载） |
+| R146 | create_console_app（改造承载：/api/runs list_runs 分页 limit/offset/q+响应五键——count 语义变更注记在块） |
+| R147 | render_console_pages（改造承载：运行页列表分页渲染+翻页控件+防抖搜索框+总数行） |
+| R148 | report_view_area（改造承载：运行选择下拉收窄——最近 20+搜索命中集） |
+| R149 | dataset_area（改造承载：卡片区前端分页+本地搜索；browse API 与 footer 语义零变） |
+| R150 | comparison_area（改造承载：对比区选卡同款分页+搜索；选卡对比零回归） |
 
 ## 共享函数（shared/：多顶层共用；矩阵挂全部受益需求）
 
@@ -2693,3 +2699,40 @@
 - **R143**：坏样本删除（复核后清场）——**前置顺序约束：R140/R141 a 级复核（B71 三条存量实测：tone 转对/chirp 机制变对/sweep 拒识）完成落档后方可执行**；动作=index.json 移除 31 条 B210Backend 条目（30 条 TX 修复前+B71 sweep runs/20261029-182148；B71 tone/chirp 两条复核后随删——用户口径"坏样本直接删"）+对应 runs 录音目录清理，经 index_dataset 既有面承载；验收=前后对账（B210Backend 条目 33→0、索引总数 201→168 逐条清单落档实施注记）+删除后训练 query 零坏样本断言。同 R126 数据交付物先例。
 - **R144**：TX 修复后真机采集 30 条——数据面补 3 个 record 场景 yaml（bandlimited_noise/partial_band/pulse，参数口径抄 b71_rec_* 族：fs 1MHz/freq 2450MHz/record_max_blocks 350）；现场采集 sweep/tone/chirp 各 6+其余三类各 4（经 execute_scenario/record_run_streams/index_dataset 既有面；发射逐次授权+用户在场守急停+BOOT 物理配合归用户——B 组纪律沿用）；held-out 10 条（每类 2〔B81 实施取整勘正：实配 sweep 3/tone 2/chirp 2/其余各 1——Ruling 在 batches〕）显式清单登记+与训练 query 零交集断言；验收=采集清单对账（各类 6/6/6/4/4/4）+每条发射可见性抽验（分块能量高于中位+6dB 块数>0——grill 轮实测口径）。同 R130 先例。
 - **R145**：重训+三级终验证据落档——训练集=新采 20 真机+sim 57（既有条族）经 train_classifier 既有面重训（local 模板路，特征随 R142 联合口径）；三级判据：a 级=B71 三条复核（先于 R143 删除执行，证据=R140/R141 验收注记）、b 级=held-out 10 条命中率表（predict_style 批量逐条对照 truth——≥7/10 且 sweep/tone/chirp 各≥1 中，数字只引实测）、c 级=grouped_cv_evaluate sim CV Macro-F1 不低于改前基线+全量回归绿；证据落档 fn_docs/实施-*识别修复*.txt。同 R126/R130 先例。
+
+### 域三十四：操控台列表分页与搜索（2026-11-07 fn-divide·演进轮⑩；R146–R150 五条 P0）
+
+（域三十四：用户痛点"UI 数据过多占空间"+代码盘点（281 run 目录全量返回/87 卡全渲染/报告页下拉 281 项）。**落点决策（divide 定桩）**：R146 走**服务端分页**（/api/runs 全量 281 目录名是唯一服务端痛点——端点改造一处四处受益）；R149/R150 走**前端分页**（数据页/对比区的可回放集 87 条已全量在客户端、browse API 响应形状零变——服务端分页对已到达数据零收益，翻页零延迟）；R147/R148 消费 R146 端点（fetch 改分页参数）；搜索框统一防抖 300ms+子串匹配（运行页/报告页走服务端 q=；数据页/对比区本地过滤——数据在客户端）。翻页控件各页区内嵌实现（先例：dataset_area/emc_area 内嵌 JS 同款；若实现期复制面过大上提 shared 回本阶段快速通道）。既有 e2e 用例随新行为如实改写（非放松）；fn-review I-1/I-2（_emission_absent 规格链滞后/收口账本漂移）随首个批间门轻量对账处置（Ruling 在 batches 立项行在案）。）
+
+## 功能块 create_console_app + 四页区（改造承载：列表分页与搜索）← R146, R147, R148, R149, R150（域三十四，2026-11-07 fn-divide）
+
+- **create_console_app** [L0|改造]
+  - 职责（改造后目标态）：既有全部端点与装配零变；**/api/runs list_runs 扩展**——新增可选查询参数 limit（缺省 20，域 [1,200]，越界/非整数 400 AppError field=limit）、offset（缺省 0，负数 400 field=offset）、q（可选，run_id 子串匹配·目录名原样大小写敏感）；响应五键 {"runs": 本页, "count": 本页条数, "total": 过滤后总数, "offset": 回显}——**count 语义变更注记**（旧=全量总数→新=本页条数，total 承载全量；旧全量行为废除，仓内消费方三处全随 R147/R148 改造+R146 用例锚定，limit=200 为显式大批量逃生口）；排序保持目录名倒序。
+  - 签名意图：输入: 既有+limit/offset/q 查询参数 / 输出: 分页响应五键 / 错误: 参数越界 400 AppError field 指名；report_root 不存在/不可读沿既有。
+  - 调用方：render_console_pages（运行页）/report_view_area（报告页）/e2e
+  - tested 策略：自有单测（tests/serve_console 既有文件扩展——缺省分页/翻页一致性拼接/q 过滤/越界 400 三族/count-total 语义）
+  - 核验命令：测试: tests/serve_console（继承 R146 验收①参数族）
+- **render_console_pages** [L0|改造]
+  - 职责（改造后目标态）：运行页 runs 列表消费改分页——加载"最近一页"（fetch /api/runs 缺省即 20）；列表底部上一页/下一页控件（offset±limit，首页/末页禁用态）+总数行"第 x–y 条 / 共 N 条"；列表上方搜索框（输入 300ms 防抖 fetch q=+offset 归零；清空恢复全量第一页）；轮询/WS 刷新重取当前页（offset 保持）；其余页区与既有逻辑零变。
+  - 签名意图：沿既有（纯前端 JS 改造）/ 错误: fetch 失败沿既有 disconnected 口径。
+  - 调用方：serve_console 页面装配
+  - tested 策略：上游覆盖: e2e（卡行数≤20+翻页+搜索收窄+清空恢复）
+  - 核验命令：上游覆盖: e2e（继承 R147 验收）
+- **report_view_area** [L0|改造]
+  - 职责（改造后目标态）：运行选择 `<select>` 改造——选项只装"最近 20+搜索命中集"（fetch q=&limit=20 刷新选项，输入防抖 300ms）；无搜索时缺省最近 20；选中后报告加载/校验流程零变；旧"全量 281 项下拉"废除。
+  - 签名意图：沿既有 / 错误: fetch 失败沿既有。
+  - 调用方：serve_run_artifacts（报告页装配）
+  - tested 策略：上游覆盖: e2e（选项数≤20+搜索命中+选中加载零回归）
+  - 核验命令：上游覆盖: e2e（继承 R148 验收）
+- **dataset_area** [L0|改造]
+  - 职责（改造后目标态）：数据页卡片区**前端分页**——可回放集（browse API 响应零变）在客户端切片每页 20 卡+上一页/下一页+总数行；搜索框（样式名/run_id 子串**本地过滤**命中集内翻页）；既有"另有 N 条无录音"footer 语义与文案零变（hidden_count=服务端无录音过滤，分页=可回放集内翻页，两行分开）；既有筛选（R111 可回放过滤/R117 错误上屏）零变。
+  - 签名意图：沿既有（browse_dataset_library API 零改）/ 错误: 沿既有。
+  - 调用方：browse_dataset_library（页面装配）
+  - tested 策略：上游覆盖: e2e（≤20 卡+翻页+搜索+footer 并存）
+  - 核验命令：上游覆盖: e2e（继承 R149 验收）
+- **comparison_area** [L0|改造]
+  - 职责（改造后目标态）：对比区选卡与 dataset_area 同款——前端分页每页 20+翻页+本地搜索；选卡对比流程（失效对比）零回归；控件样式与数据页同款（一致交互）。
+  - 签名意图：沿既有 / 错误: 沿既有。
+  - 调用方：view_failure_comparison（装配）
+  - tested 策略：上游覆盖: e2e（≤20 卡+翻页+搜索+选卡对比零回归）
+  - 核验命令：上游覆盖: e2e（继承 R150 验收）
