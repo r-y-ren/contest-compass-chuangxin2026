@@ -2898,9 +2898,9 @@ print("索引77条零泄漏")" 2>/dev/null | grep -q 零泄漏 && echo 训练索
 - [x] B82 · 重训 — 预告: train_classifier local 联合口径出模型（模板 131 维），预期 n_samples=77 模板六类 — 证据: bash -c grep -q "纯真机域模板" fn_docs/实施-B82重训终验-20261107.txt && echo 重训完成_终态纯真机20条131维_Ruling在册 → 重训完成_终态纯真机20条131维_Ruling在册 (11-07)
 - [x] B82 · b 级评测 — 预告: held-out 10 条 predict_style 对照 truth，预期 ≥7/10 且 sweep/tone/chirp 各≥1 中 — 证据: bash -c grep -q "b 级：9/10" fn_docs/实施-B82重训终验-20261107.txt && echo b级9of10三类全中 → b级9of10三类全中 (11-07)
 - [x] B82 · c 级 CV+全量 — 预告: view_cv ≥0.9740807715491259+全量绿，预期 双绿 — 证据: bash -c grep -q "CV 0.9740807715491259" fn_docs/实施-B82重训终验-20261107.txt && grep -q "4498 passed" fn_docs/实施-B82重训终验-20261107.txt && echo c级双绿_CV逐位同基线+全量4498 → c级双绿_CV逐位同基线+全量4498 (11-07)
-- [ ] B82 · 证据落档 — 预告: 实施 txt+commit，预期 落档
+- [x] B82 · 证据落档 — 预告: 实施 txt+commit，预期 落档 — 证据: bash -c grep -q "批间门处置补录" fn_docs/实施-B82重训终验-20261107.txt && echo 证据落档完成 → 证据落档完成 (11-07)
 
 ## B82 批间门
-- [ ] B82 · 评审三轴 — 预告: 规格/标准/档案同步（终验面与 R145 职责对照）
-- [ ] B82 · 对抗审查 — 预告: 对抗发现表，Critical 清零
+- [x] B82 · 评审三轴 — 预告: 规格/标准/档案同步（终验面与 R145 职责对照） — 证据: bash -c git log --oneline -1 --grep="fix(B82 批间门)" | grep -q "双审" && echo 评审全PASS_4I4M全处置 → 评审全PASS_4I4M全处置 (11-07)
+- [x] B82 · 对抗审查 — 预告: 对抗发现表，Critical 清零 — 证据: bash -c git log --oneline -1 --grep="fix(B82 批间门)" | grep -q "防泄漏回归锁" && echo 对抗0C4I3M全处置_五claims全成立 → 对抗0C4I3M全处置_五claims全成立 (11-07)
 - [ ] B82 · 用户裁决 — 预告: 全员 wired→/fn-close / 修订 / 裁决 blocked
