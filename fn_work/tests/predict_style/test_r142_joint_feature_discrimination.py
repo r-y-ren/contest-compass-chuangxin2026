@@ -75,7 +75,7 @@ def test_tail_keys_carry_real_information():
     assert chirp_tail[1] > sweep_tail[1] + 0.5, (sweep_tail, chirp_tail)
 
 
-def test_joint_margin_not_worse_than_pure_spectrum():
+def test_joint_and_pure_margins_both_separate():
     """③ 不劣化锚：联合 margin ≥ 纯谱−0.05（"纯谱不可分"宣称已撤——见模块
     docstring 前提修正；本域只锁机制在位且不劣化）。"""
     tmpl_joint = {

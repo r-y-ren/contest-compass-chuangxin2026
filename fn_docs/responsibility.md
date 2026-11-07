@@ -430,7 +430,7 @@
   - tested 策略：自有单测（构造单向扫谱→sweep_range 大 reversals 少；折返扫谱→reversals 多——R142 构造对判别用例的同源地基）+上游覆盖: _signal_features 既有特征测试族零回归
   - 核验命令：测试: pytest tests/shared（自有单测）+上游覆盖: predict_style
 - **build_joint_feature**（调用方：train_classifier._scoped_profile, predict_style._predict_one）〔新增·演进轮⑨ 2026-11-06；受益需求 R142——"训练=评测=部署"联合特征口径由此承载（先例 spectral_template_match 同型上提）〕
-  - 职责：联合特征向量构造纯函数（单一真值：拼接次序+归一化域）：dB 时间平均谱向量（scope 口径由调用方算好传入）+轨迹标量（内部调 build_track_scalars(spec)）→按固定次序拼接为单一向量——谱段原值 dB、轨迹段标量归一化无量纲（归一化常量为本函数单一真值）；模板与待测同构拼接，下游欧氏距离自动兼顾两域（谱形+轨迹）。向量长度=谱长+轨迹键数（联合模板维度由此定）。
+  - 职责：联合特征向量构造纯函数（单一真值：拼接次序+归一化域）：dB 时间平均谱向量（scope 口径由调用方算好传入）+轨迹标量（内部调 build_track_scalars(spec)）→按固定次序拼接为单一向量——谱段原值 dB、轨迹段标量归一化无量纲（归一化常量为本函数单一真值）；模板与待测同构拼接，下游欧氏距离自动兼顾两域（谱形+轨迹）。向量长度=谱长+轨迹键数（联合模板维度由此定）。〔快速通道·B82 2026-11-07：谱段"dB 原值"语义升级为 **z-score 单位化**（(prof−mean)/std，std=0 保零向量）——dB 欧氏对电平敏感（b 级 1/10 诊断：sim 模板 -150dB 深谷 vs 真机链路 14dB 动态，距离被电平差主导）；单位化=电平/动态双不变量、纯形状距离（动态不变量断言已入测试封 min-max 变异）；×2 中间态已回退终态 ×10；Ruling 在 batches 11-07 两行〕
   - 签名意图：输入: profile（一维 dB 时均谱向量，B79 批间门 F6 后强校验：ndim=1+与 spec 行数一致）+spec（scope 谱矩阵）/ 输出: 一维有限 float 向量（长度谱长+2）/ 错误: 非一维/空/NaN/inf/谱段与 spec bins 不一致/谱形状非法→ValueError。〔axis 精化同上 Ruling〕
   - tested 策略：自有单测（拼接次序确定+归一化域+NaN/inf 拒收）+上游覆盖: train_classifier/predict_style（模板维度与部署特征维度同构断言）
   - 核验命令：测试: pytest tests/shared（自有单测）+上游覆盖: train_classifier

@@ -983,7 +983,7 @@ def test_predict_one_bare_model_empty_weights_also_gets_note():
     assert templated["features"]["template_path"] is True
 
 
-def test_predict_one_two_layer_gating_template_scope_full_segment_not_tone():
+def test_predict_one_two_layer_gating_template_scope_full_segment():
     """⑤ 两层门控模板路：阶梯×短脉冲 IQ（脉内碎片 50<nfft，最长单段判据不切换
     scope）+七类模板库（pulse 模板=平铺+单峰近似脉冲串全段谱形）→ 兜底 scope=
     全段模板匹配：label∈七类且不误判 tone（碎片拼接谱=连续载波的误判路径封

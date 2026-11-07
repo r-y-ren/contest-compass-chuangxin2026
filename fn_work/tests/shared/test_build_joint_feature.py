@@ -63,7 +63,12 @@ def test_spectrum_segment_zscore_normalized():
     p1 = np.full(64, -80.0); p1[0] = -60.0
     p2 = np.full(64, -40.0); p2[0] = -20.0  # p1 +40dB 平移
     j1 = build_joint_feature(p1, spec); j2 = build_joint_feature(p2, spec)
-    assert np.allclose(j1[:-2], j2[:-2])  # 电平不变量
+    assert np.allclose(j1[:-2], j2[:-2])  # 平移（电平）不变量
+    # 动态不变量（B82 对抗 I-3 补——封 min-max 变异：同形状动态×2 拉伸谱段
+    # 逐位同；min-max 归一化无此不变量会被本断言抓红）
+    p3 = p1 + (p1 - p1.mean()) * 1.0  # 同形状动态加倍（span×2）
+    j3 = build_joint_feature(p3, spec)
+    assert np.allclose(j1[:-2], j3[:-2])  # 尺度（动态）不变量
     p3 = np.full(64, -80.0); p3[32] = -60.0  # 不同形状（峰在 bin32）
     j3 = build_joint_feature(p3, spec)
     assert float(np.linalg.norm(j1[:-2] - j3[:-2])) > 0.1  # 形状可分

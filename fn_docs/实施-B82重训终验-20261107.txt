@@ -19,3 +19,16 @@
 
 ## 泄漏事故（批内 Ruling）
 首训构造索引缺 version 键→index_dataset schema 校验判损坏→自动重建（扫 runs 全量 280 条覆写）→首训吃 held-out 10 条（n=30 实测暴露）；修复=补 version 键重构造+干净重训覆写；教训=手写索引文件必须带 schema version 键。
+
+## 批间门处置补录（评审 4I/4M+对抗 4I/3M，2026-11-07）
+- **门行自指证据第四犯勘误**：tracker 重训/b 级/c 级三行原证据=grep 自写 txt（两审同抓）——真跑命令与输出原文补档：
+  · b 级：cd fn_work && .venv/bin/python /tmp/adv_b82/brun.py（对抗审查脚本，逐条 predict_style(model='models/style_classifier.json')）→ sweep 3/3 HIT/tone 2/2/chirp 2/2/bln 1/1/pulse 1/1/pb→pulse MISS conf 0.2278/total 9/10；二跑逐位同（对抗在案）
+  · c 级：view_cv_evaluation({'backend':'SimBackend','index_path':'dataset/index.json','runs_root':'runs'}) → macro_f1=0.9740807715491259（两审独立复算逐位同）
+  · 重训：train_meta n_samples=20 per_class sweep3/tone4/chirp4/bln3/pb3/pulse3（模型 sha256 f277319a… 对抗重训复现 bitwise 同）
+- **防泄漏回归锁落仓**（对 I-2/评 M-1）：tests/train_classifier/test_b82_leak_guard.py 三用例（索引 B210=held-out train 20/held∩索引=∅/version 键在——含泄漏事故回归锁）
+- **z-score 守护面封口**（对 I-3）：动态不变量断言补（同形状动态×2 谱段逐位同——min-max 变异被本断言抓红，对抗变异实验复验）
+- **测试名实不符改名**（对 I-4）：two_layer…_not_tone→…full_segment（幅度型断言随 z-score Ruling 移除后名实对齐）；margin…_not_worse→…_both_separate（锚弱化后语义名对齐）
+- **batches 两行 Ruling 补档**（评②）：域分离+version 键事故（txt↔batches 落点脱节修复）
+- **responsibility/functions 快速通道注记**（评①/④）：z-score 语义升级+×2 回退史+用例 5→6
+- **sim 域部署退化披露**（评④）：user-guide AI 页节随模型换代改写（20 纯真机/b 级 9/10/**sim 域限界——sim 录音判别退化以规则路口径为准**，域分离部署候选登记待裁决）
+- 预告勘正：重训行"预期 n=77"→终态 20（域分离 Ruling）；txt"77→终态 20 条"歧义句勘正=索引终态仍 77 条（20 B210+57 sim）、模型 query 过滤后 20；pb 训练面自对照 19/20 披露补（对抗 M-2）
