@@ -2954,8 +2954,8 @@ print("OK5")" 2>&1 | tail -1 | grep -qx OK5 && echo 端点实跑过五键在位 
 - [x] comparison_area · commit — 预告: fn(comparison_area): wired 含四文档 — 证据: bash -c git log --oneline -1 --grep="fn(run_list_area)" | grep -q R150 && echo C5 → C5 (11-07)
 
 ## B83 批间门
-- [ ] B83 · 评审三轴 — 预告: 规格/标准/档案同步（含 fn-review I-1/I-2/I-3 修复登记核对）
-- [ ] B83 · 对抗审查 — 预告: 对抗发现表，Critical 清零
+- [x] B83 · 评审三轴 — 预告: 规格/标准/档案同步（含 fn-review I-1/I-2/I-3 修复登记核对） — 证据: bash -c git log --oneline -1 --grep="fix(B83 批间门)" | grep -q "F1 Critical" && echo 评审PASS_2I3M+S-I1处置_报告在案 → 评审PASS_2I3M+S-I1处置_报告在案 (11-07)
+- [x] B83 · 对抗审查 — 预告: 对抗发现表，Critical 清零 — 证据: bash -c git log --oneline -1 --grep="fix(B83 批间门)" | grep -q "跨页丢选修复" && echo 对抗1C6I8M全处置_变异四否证在案 → 对抗1C6I8M全处置_变异四否证在案 (11-07)
 - [ ] B83 · 用户裁决 — 预告: 全员 wired→/fn-close / 修订 / 裁决 blocked
 - Ruling: B83 快速通道一（R148 承载勘正 report_view_area→run_list_area 表格分页+view 重复分支移除） — 原因=#run-list 本体=R61 表格（select 系 divide 误认） — 代价=无 — 落点=batches 变更记录+responsibility 矩阵行/详情块注记+requirements R148 注记（本行=A-I1 补档）
 - Ruling: B83 快速通道二（R150 承载勘正 comparison_area→run_list_area 勾选跨页保留） — 原因=对比区无独立选卡（选卡=R61 勾选协作）+分页翻页丢 checked 会破坏对比 — 代价=无（批间门 F1 修复后：对比消费改吃持久集跨页全量） — 落点=batches+responsibility+requirements R150 注记（本行=A-I1 补档）
