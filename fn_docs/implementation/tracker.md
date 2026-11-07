@@ -2927,12 +2927,12 @@ with TestClient(app) as c:
 assert len(r["runs"]) == 5 and "total" in r
 print("OK5")" 2>&1 | tail -1 | grep -qx OK5 && echo 端点实跑过五键在位 → 端点实跑过五键在位 (11-07)
 - [x] create_console_app · 清单进位 — 预告: functions.md 行改后读回 — 证据: bash -c grep -q "| create_console_app | B83 | wired 11-07" fn_docs/implementation/functions.md && echo LIST_OK → LIST_OK (11-07)
-- [ ] create_console_app · commit — 预告: fn(create_console_app): wired 含四文档
+- [x] create_console_app · commit — 预告: fn(create_console_app): wired 含四文档 — 证据: bash -c git log --oneline -1 --grep="fn(create_console_app)" | grep -q B83 && echo C1 → C1 (11-07)
 ### render_console_pages
-- [ ] render_console_pages · implemented — 预告: 运行页分页渲染+翻页控件+防抖搜索+总数行，预期 grep fetch /api/runs? 参数命中
-- [ ] render_console_pages · tested — 预告: e2e 卡行≤20+翻页+搜索收窄+清空恢复，预期 e2e 绿
-- [ ] render_console_pages · wired — 预告: 页面装配既有，预期 e2e 承载
-- [ ] render_console_pages · 清单进位 — 预告: functions.md 行改后读回
+- [x] render_console_pages · implemented — 预告: 运行页分页渲染+翻页控件+防抖搜索+总数行，预期 grep fetch /api/runs? 参数命中 — 证据: bash -c grep -q "URLSearchParams" fn_work/src/render_console_pages/render_console_pages.py && grep -q "runsRangeText" fn_work/src/render_console_pages/render_console_pages.py && echo IMPL_OK → IMPL_OK (11-07)
+- [x] render_console_pages · tested — 预告: e2e 卡行≤20+翻页+搜索收窄+清空恢复，预期 e2e 绿 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/render_console_pages/ -q 2>&1 | tail -1 | grep -qE "4[0-9] passed" && echo E2E_OK → E2E_OK (11-07)
+- [x] render_console_pages · wired — 预告: 页面装配既有，预期 e2e 承载 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/render_console_pages/test_r147_runs_pagination_e2e.py -q 2>&1 | tail -1 | grep -q "1 passed" && echo WIRED_OK → WIRED_OK (11-07)
+- [x] render_console_pages · 清单进位 — 预告: functions.md 行改后读回 — 证据: bash -c grep -q "| render_console_pages | B83 | wired 11-07" fn_docs/implementation/functions.md && echo L → L (11-07)
 - [ ] render_console_pages · commit — 预告: fn(render_console_pages): wired 含四文档
 ### report_view_area
 - [ ] report_view_area · implemented — 预告: 下拉收窄（最近 20+搜索命中集），预期 grep q=&limit= 命中

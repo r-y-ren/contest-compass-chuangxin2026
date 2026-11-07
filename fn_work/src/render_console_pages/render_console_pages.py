@@ -122,7 +122,14 @@ __NAV_HTML__
 
   <section id="report-center" aria-label="报告中心">
     <h2>报告中心</h2>
+    <input v-model="runsQuery" @input="onRunsSearch" placeholder="搜索运行编号…"
+           aria-label="搜索运行编号" style="width:60%;padding:4px 8px;margin-bottom:6px;">
     <ul><li v-for="name in runs" :key="name">{{ name }}</li></ul>
+    <p class="runs-pager">
+      <button :disabled="runsOffset === 0" @click="flipRuns(-1)">上一页</button>
+      <span>{{ runsRangeText }}</span>
+      <button :disabled="runsOffset + runs.length >= runsTotal" @click="flipRuns(1)">下一页</button>
+    </p>
     <button @click="loadRuns">刷新报告列表</button>
   </section>
 
@@ -142,10 +149,17 @@ const app = Vue.createApp({
       powerDbm: -10, attenDb: 0, powerTouched: false, busy: false,
       status: { backend: '未知', link: '未知', clock: '未知' },
       runs: [], kpiSeries: [], disconnected: false, connState: '未连接',
+      runsQuery: '', runsOffset: 0, runsTotal: 0, _searchTimer: null,
       lastRun: null, ledgerText: '加载中…',
     };
   },
   computed: {
+    runsRangeText() {
+      if (this.runsTotal === 0) { return '0 条'; }
+      const from = this.runsOffset + 1;
+      const to = this.runsOffset + this.runs.length;
+      return '第 ' + from + '–' + to + ' 条 / 共 ' + this.runsTotal + ' 条';
+    },
     runLine() {
       // 运行结果一行（可复制文本）：status/failure_levels/report 路径；后台异常
       // 形态（entry.error）如实展示错误文本。
@@ -250,8 +264,30 @@ const app = Vue.createApp({
       } catch (err) { this.ledgerText = '不可用'; }
     },
     async loadRuns() {
-      const resp = await fetch('/api/runs');
-      if (resp.ok) { const body = await resp.json(); this.runs = body.runs || []; }
+      // R147·域三十四：分页+搜索消费（/api/runs?limit=20&offset=&q=——刷新重取
+      // 当前页：runsOffset 保持；搜索触发时 offset 归零由 onRunsSearch 承载）。
+      const params = new URLSearchParams({ limit: '20', offset: String(this.runsOffset) });
+      if (this.runsQuery) { params.set('q', this.runsQuery); }
+      const resp = await fetch('/api/runs?' + params.toString());
+      if (resp.ok) {
+        const body = await resp.json();
+        this.runs = body.runs || [];
+        this.runsTotal = body.total || 0;
+      }
+    },
+    flipRuns(dir) {
+      const next = this.runsOffset + dir * 20;
+      if (next < 0 || next >= this.runsTotal) { return; }
+      this.runsOffset = next;
+      this.loadRuns();
+    },
+    onRunsSearch() {
+      // 300ms 防抖：输入即收窄（offset 归零回第一页）；清空恢复全量第一页。
+      if (this._searchTimer) { clearTimeout(this._searchTimer); }
+      this._searchTimer = setTimeout(() => {
+        this.runsOffset = 0;
+        this.loadRuns();
+      }, 300);
     },
     onKpiFrame(frame) {
       this.kpiSeries.push(frame);
