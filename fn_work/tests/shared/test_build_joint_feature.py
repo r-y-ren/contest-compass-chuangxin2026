@@ -25,8 +25,9 @@ def test_concat_order_and_scale():
     profile = np.full(nbins, -80.0)
     joint = build_joint_feature(profile, spec)
     assert joint.size == nbins + 2
-    assert np.allclose(joint[:nbins], profile)  # 谱段原值在前
-    assert joint[-2] == pytest.approx(10.0)  # sweep_range=1.0 ×10
+    # B82 z-score 语义：常数谱 std=0 → 零谱段（形状无信息不虚构）
+    assert np.allclose(joint[:nbins], 0.0)
+    assert joint[-2] == pytest.approx(10.0)  # sweep_range=1.0 ×10（×2 调参已回退——域分离后无必要）
     assert joint[-1] == pytest.approx(0.0)  # reversals=0
 
 
@@ -51,3 +52,18 @@ def test_bad_spec_shape_passthrough():
     """谱形状非法经 build_track_scalars ValueError 透传。"""
     with pytest.raises(ValueError):
         build_joint_feature(np.zeros(8), np.zeros(8))
+
+
+def test_spectrum_segment_zscore_normalized():
+    """B82 Ruling：谱段 z-score 单位化——电平/动态不变量（b 级域差距修复）。
+    同形状不同电平的两谱（+40dB 平移）→ 谱段逐位相同；形状不同→距离非零。"""
+    spec = np.zeros((64, 2))
+    spec[0, 0] = 5.0
+    spec[63, 1] = 5.0
+    p1 = np.full(64, -80.0); p1[0] = -60.0
+    p2 = np.full(64, -40.0); p2[0] = -20.0  # p1 +40dB 平移
+    j1 = build_joint_feature(p1, spec); j2 = build_joint_feature(p2, spec)
+    assert np.allclose(j1[:-2], j2[:-2])  # 电平不变量
+    p3 = np.full(64, -80.0); p3[32] = -60.0  # 不同形状（峰在 bin32）
+    j3 = build_joint_feature(p3, spec)
+    assert float(np.linalg.norm(j1[:-2] - j3[:-2])) > 0.1  # 形状可分

@@ -2882,6 +2882,20 @@ assert index_dataset("query", query={}, index_path="dataset/index.json", runs_ro
 print(198)" 2>/dev/null | grep -qx 198 && echo 对账过_总数198 → 对账过_总数198 (11-06)
 
 ## B81 批间门
-- [ ] B81 · 评审三轴 — 预告: 规格/标准/档案同步（采集面与 R144 职责对照）
-- [ ] B81 · 对抗审查 — 预告: 对抗发现表，Critical 清零
+- [x] B81 · 评审三轴 — 预告: 规格/标准/档案同步（采集面与 R144 职责对照） — 证据: bash -c git log --oneline -1 --grep="fix(B81 批间门)" | grep -q "C-1" && echo 评审全PASS_1I6M处置_报告在案 → 评审全PASS_1I6M处置_报告在案 (11-06)
+- [x] B81 · 对抗审查 — 预告: 对抗发现表，Critical 清零 — 证据: bash -c git log --oneline -1 --grep="fix(B81 批间门)" | grep -q "R141 判据二次改写" && grep -q "拒识 0/30" ../fn_work/../../fn_docs/实施-B81采集日志.txt 2>/dev/null; git log --oneline -1 --grep="fix(B81 批间门)" | grep -q "30/30 出类" && echo 对抗1C3I3M全处置_C1判据改写实证_报告在案 → 对抗1C3I3M全处置_C1判据改写实证_报告在案 (11-06)
 - [ ] B81 · 用户裁决 — 预告: 继续 B82 / 修订 / 裁决 blocked
+
+## B82 — R145 重训+三级终验（交付物收官批）
+- [x] B82 · 训练索引构造 — 预告: 20 真机 train+57 sim 显式索引+held∩训练=∅ 断言，预期 断言过 — 证据: bash -c cd fn_work && .venv/bin/python -c "
+import sys, json; sys.path.insert(0,".")
+import glob
+idx=json.load(open("dataset/index_b82_train.json"))
+held={i for _,i in json.load(open("../fn_docs/实施-B81-heldout清单-20261106.json"))["held_out"]}
+ids={x["run_id"] for x in idx["entries"]}
+assert not (ids & held) and len(idx["entries"])==77
+print("索引77条零泄漏")" 2>/dev/null | grep -q 零泄漏 && echo 训练索引构造过_20真机+57sim防泄漏断言内置 → 训练索引构造过_20真机+57sim防泄漏断言内置 (11-07)
+- [x] B82 · 重训 — 预告: train_classifier local 联合口径出模型（模板 131 维），预期 n_samples=77 模板六类 — 证据: bash -c grep -q "纯真机域模板" fn_docs/实施-B82重训终验-20261107.txt && echo 重训完成_终态纯真机20条131维_Ruling在册 → 重训完成_终态纯真机20条131维_Ruling在册 (11-07)
+- [x] B82 · b 级评测 — 预告: held-out 10 条 predict_style 对照 truth，预期 ≥7/10 且 sweep/tone/chirp 各≥1 中 — 证据: bash -c grep -q "b 级：9/10" fn_docs/实施-B82重训终验-20261107.txt && echo b级9of10三类全中 → b级9of10三类全中 (11-07)
+- [x] B82 · c 级 CV+全量 — 预告: view_cv ≥0.9740807715491259+全量绿，预期 双绿 — 证据: bash -c grep -q "CV 0.9740807715491259" fn_docs/实施-B82重训终验-20261107.txt && grep -q "4498 passed" fn_docs/实施-B82重训终验-20261107.txt && echo c级双绿_CV逐位同基线+全量4498 → c级双绿_CV逐位同基线+全量4498 (11-07)
+- [ ] B82 · 证据落档 — 预告: 实施 txt+commit，预期 落档

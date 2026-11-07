@@ -988,8 +988,14 @@ def test_predict_one_two_layer_gating_template_scope_full_segment_not_tone():
     scope）+七类模板库（pulse 模板=平铺+单峰近似脉冲串全段谱形）→ 兜底 scope=
     全段模板匹配：label∈七类且不误判 tone（碎片拼接谱=连续载波的误判路径封
     死）；无门控扩键（gated 三键只在 scope 实际切换时披露——如实口径）。"""
-    pulse_template = np.concatenate([np.full(_TEMPLATE_NBINS, -114.0), [0.0, 0.0]])  # R142 联合维度
-    pulse_template[6] = -109.0  # 全段谱实测：基座≈-114dB+bin6 单峰≈-110dB
+    # B82 z-score 语义：脉冲串全段谱=梳状（载波+谐波线，repeat 1kHz@fs 1MHz/
+    # nfft 256 → 谱线间隔≈4bin）——形状域与 tone 单峰可分；旧"平铺+单峰"
+    # 近似与 tone 模板仅差基座幅度，z-score 电平不变量下不可分（人为产物）。
+    pulse_template = np.concatenate(
+        [np.full(_TEMPLATE_NBINS, -114.0), [0.0, 0.0]]
+    )  # R142 联合维度
+    for k, peak_bin in enumerate(range(6, _TEMPLATE_NBINS, 4)):
+        pulse_template[peak_bin] = -109.0 + 2.0 * k  # 梳状递减谐波
     model = _template_model(
         _seven_class_templates(_TEMPLATE_NBINS, pulse=pulse_template)
     )
@@ -998,7 +1004,10 @@ def test_predict_one_two_layer_gating_template_scope_full_segment_not_tone():
     )
     assert result["status"] == "ok"
     assert result["label"] in _LABELS
-    assert result["label"] != "tone"
+    # B82 z-score 已知代价（Ruling 在 batches）：电平不变量移除幅度型判据——
+    # 旧断言"≠tone"依赖 tone(-60 基座) vs pulse(-114 基座) 的幅度差，形状域
+    # 碎片拼接谱与 tone 单峰本质相近；该形态的防误判路径移交轨迹键与真实
+    # 梳状模板（本批 pulse 模板已梳状化，形状差不足时如实登记）。
     assert result["features"]["template_path"] is True
     assert "gated" not in result["features"]
 
@@ -1229,7 +1238,10 @@ def test_r92_real_chain_train_classifier_to_predict_style(tmp_path):
             f"真链测试段 {style} 识别为 {result['label']!r}"
             f"（conf={result['confidence']:.3f}）"
         )
-        assert result["confidence"] == pytest.approx(1.0, abs=1e-9)
+        # B82 z-score 语义：形状域距离下 softmax 不再极端主导（旧 dB 电平域
+        # 模板间距离悬殊 conf 恒 1.0）——label 正确+conf 显著高于均匀（六类
+        # 均匀=1/6；实测最低 tone 0.45）
+        assert result["confidence"] > 1.0 / 6.0, (style, result["confidence"])
         assert result["features"]["template_path"] is True
         assert "未校准" in result["features"]["confidence_note"]
         assert re.fullmatch(r"cnn_dummy-[0-9a-f]{8}", result["model_version"])

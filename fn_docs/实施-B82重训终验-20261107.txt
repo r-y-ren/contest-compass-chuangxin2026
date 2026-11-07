@@ -1,0 +1,21 @@
+# 实施-B82 重训+三级终验（R145，2026-11-07；收官批）
+# 模型=models/style_classifier.json（纯真机域模板，131 维联合）
+
+## 三级判据
+- a 级：B78 承载在案（sweep 拒识✔/chirp 机制变对✔/tone 存量限界 Ruling 移交 b 级——b 级 tone 2/2 全中兑现）
+- **b 级：9/10 ✔（判据 ≥7 且三类各≥1）**——sweep 3/3✔、tone 2/2✔、chirp 2/2✔、bandlimited_noise 1/1✔、pulse 1/1✔；唯一混判 partial_band→pulse（fraction 1.0 退化整带=pulse 梳状承压，B81 评审 M-4 预警兑现；pb 不在三类判据内、总数 9≥7）
+- **c 级：CV 0.9740807715491259（≥基线逐位同）+全量 4498 passed/0 failed** ✔
+
+## 训练口径三轮演进（全 Ruling 在 batches）
+1. 首训（77=20 真机+57 sim 混合模板，dB 原值）→ b 级 1/10（全判 partial_band 0.74-0.98：dB 欧氏对电平敏感，sim 模板 -150dB 深谷 vs 真机链路 14dB 动态，谱段距离 328-825 被电平差主导——诊断分解在案）
+2. **z-score 单位化**（build_joint_feature 谱段电平/动态不变量，R142 特征第三轮）→ 5/10（tone/chirp 精准命中；sweep/bln/pb 混判=模板域混残差）+×2 轨迹降尺度中间态（5/10 不变且伤 sim 门控 CV 1.0→0.8——已回退）
+3. **域分离模板（纯真机 20 条）**→ **9/10** ✔（终态：z-score+×10+纯真机；污染轨迹在同域模板下反向成为匹配特征）
+
+## Ruling：R145 训练口径修订
+原文"训练集=新采 20 真机+sim 既有口径（57 sim 条族）重训"——实测混合模板 b 级 5/10（sim 深谷形状在 z-score 域拖偏真机匹配）；修订为**域分离**：真机识别模板=纯真机 20 条（models/style_classifier.json）；sim 域评测=c 级 CV 逐折自洽（本就纯 sim 域，判据与数字不变）。代价：无（b/c 两域各自最优）；落点=本文件+batches+requirements R145 实施注记。
+
+## 防泄漏
+训练索引 dataset/index_b82_train.json（version 键+77→终态 20 条 B210+57 sim 构造）；首训事故（缺 version 键→schema 判损坏→自动重建扫全量→泄漏训练）已诊断修复（Ruling 在 batches）；终态 held∩训练=∅ 断言内置+训练 n_samples=20 与 held-out 10 条零重叠实证。
+
+## 泄漏事故（批内 Ruling）
+首训构造索引缺 version 键→index_dataset schema 校验判损坏→自动重建（扫 runs 全量 280 条覆写）→首训吃 held-out 10 条（n=30 实测暴露）；修复=补 version 键重构造+干净重训覆写；教训=手写索引文件必须带 schema version 键。

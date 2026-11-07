@@ -14,10 +14,11 @@ from src.shared.build_track_scalars import build_track_scalars
 
 __all__ = ["build_joint_feature"]
 
-#: 轨迹段尺度因子（拼接向量单一真值之一）：sweep_range/reversals_norm 原域 [0,1]，
-#: 乘 10 后与 dB 谱段典型类间距离（~10dB 量级）可比——轨迹项在"谱近平"时起
-#: 仲裁作用（sweep vs chirp 时均谱同构、谱段距离≈0，轨迹段 3–7 的贡献成为
-#: 判别主导），谱形悬殊时谱段主导（轨迹 0–10 不干扰几十 dB 的谱差）。
+#: 轨迹段尺度因子（B82 调参史注）：×2 中间态已回退——混合模板下轨迹污染
+#: （环境尖峰帧劫持帧峰/argmax 对梳状谱失效）曾为主导项，降尺度缓解；但
+#: 根因=模板域混（sim 深谷形状拖偏），域分离模板（纯真机）后 ×10 保持
+#: b 级 9/10 且 sim 门控 CV 判别不受损（×2 实测伤 sim 域 1.0→0.8）——终态
+#: ×10。污染轨迹在同域模板（真机 train 同污染）下反向成为匹配特征。
 _TRACK_SCALE = 10.0
 
 
@@ -44,6 +45,13 @@ def build_joint_feature(profile: np.ndarray, spec: np.ndarray) -> np.ndarray:
         raise ValueError("profile 谱向量不能为空")
     if not bool(np.isfinite(prof).all()):
         raise ValueError("profile 含非有限值（NaN/inf 拒收）")
+    # B82 批内（R142 特征第三轮·Ruling）：谱段 z-score 单位化——b 级 1/10 诊断
+    # 实证 dB 欧氏对绝对电平敏感（sim 模板谱底噪 -150dB 深谷 vs 真机链路
+    # -74dB/动态 14dB，谱段距离 328-825 被电平差主导而形状差被淹没）；单位化
+    # 后欧氏=纯形状距离（电平/动态不变量），模板与待测同构变换。std=0（全平
+    # 谱）保持零向量（形状无信息不虚构）。
+    std = float(prof.std())
+    prof = (prof - float(prof.mean())) / std if std > 0.0 else prof * 0.0
     track = build_track_scalars(spec)  # spec 形状校验（非二维/空拒）在此透传
     spec_arr = np.asarray(spec)
     if prof.size != spec_arr.shape[0]:  # B79 批间门 F6：谱段与 spec bins 一致性
