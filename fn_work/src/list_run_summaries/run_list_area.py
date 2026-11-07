@@ -52,6 +52,13 @@ _BLOCK_TEMPLATE = r"""<section id="run-list-area" aria-label="运行报告列表
 </style>
 <h2>运行报告列表</h2>
 <p class="rla-status" id="rla-status">载入运行摘要中……（数据源 /api/runs/summaries，新建在前）。</p>
+<input type="search" id="rla-search" placeholder="搜索运行编号/场景/样式…" aria-label="搜索运行"
+       style="width:60%;padding:4px 8px;margin-bottom:6px;display:block;">
+<p class="rla-pager" id="rla-pager" style="margin:6px 0;">
+  <button id="rla-prev" disabled>上一页</button>
+  <span id="rla-range" style="margin:0 8px;"></span>
+  <button id="rla-next" disabled>下一页</button>
+</p>
 <script>
 (function () {
   var TABLE_ID = 'run-summary-table';
@@ -119,26 +126,72 @@ _BLOCK_TEMPLATE = r"""<section id="run-list-area" aria-label="运行报告列表
     table.appendChild(tbody);
     return table;
   };
+  // R148·域三十四（B83）：前端分页+本地搜索——summaries 全量行在客户端，
+  // 每页 20 切片渲染；搜索（run_id/场景/样式子串）命中集内翻页；翻页只重挂表格
+  // 不动搜索框/控件（均在 mount 外层，textContent 清空仅作用表格容器内）。
+  var PAGE = 20;
+  var allRows = [];
+  var filtered = [];
+  var pageIdx = 0;
+  var renderPage = function () {
+    mount.textContent = '';
+    if (!filtered.length) {
+      say('（无匹配运行）——清空搜索恢复。');
+      return;
+    }
+    var from = pageIdx * PAGE;
+    mount.appendChild(buildTable(filtered.slice(from, from + PAGE)));
+    var to = Math.min(from + PAGE, filtered.length);
+    say('第 ' + (from + 1) + '–' + to + ' 条 / 共 ' + filtered.length + ' 次运行'
+      + '（新建在前；勾选后可在下方跨轮对比区出对比表）。');
+    document.getElementById('rla-prev').disabled = pageIdx === 0;
+    document.getElementById('rla-next').disabled = to >= filtered.length;
+    document.getElementById('rla-range').textContent =
+      '第 ' + (from + 1) + '–' + to + ' 条 / 共 ' + filtered.length + ' 条';
+  };
+  var applyFilter = function (q) {
+    if (!q) { filtered = allRows; }
+    else {
+      filtered = allRows.filter(function (r) {
+        return (String(r.run_id).indexOf(q) >= 0)
+          || (String(r.scenario_name || '').indexOf(q) >= 0)
+          || (String(r.style || '').indexOf(q) >= 0);
+      });
+    }
+    pageIdx = 0;
+    renderPage();
+  };
   fetch('/api/runs/summaries').then(function (resp) {
     if (!resp.ok) { throw new Error('HTTP ' + resp.status); }
     return resp.json();
   }).then(function (data) {
-    var rows = (data && data.summaries) || [];
-    mount.textContent = '';
-    if (!rows.length) {
+    allRows = (data && data.summaries) || [];
+    if (!allRows.length) {
       say('暂无运行——发起一次运行后此处列出元数据行。');
       return;
     }
-    mount.appendChild(buildTable(rows));
-    say('共 ' + rows.length + ' 次运行（新建在前；勾选后可在下方跨轮对比区出对比表）。');
-    // 共页守护：R60 报告查看区无 ?run= 参数分支也会写 #run-list——被覆写即重挂
-    // 本表格（其分支为一次性 fetch，无循环竞争；?run= 钻取路径互不干扰）。
+    applyFilter('');
+    var searchBox = document.getElementById('rla-search');
+    var debounce = null;
+    if (searchBox) {
+      searchBox.addEventListener('input', function () {
+        if (debounce) { clearTimeout(debounce); }
+        var q = searchBox.value;
+        debounce = setTimeout(function () { applyFilter(q); }, 300);
+      });
+    }
+    document.getElementById('rla-prev').addEventListener('click', function () {
+      if (pageIdx > 0) { pageIdx -= 1; renderPage(); }
+    });
+    document.getElementById('rla-next').addEventListener('click', function () {
+      if ((pageIdx + 1) * PAGE < filtered.length) { pageIdx += 1; renderPage(); }
+    });
+    // 共页守护（R148 后弱化保留）：报告查看区旧分支已随批移除重复写——观察器
+    // 仍防第三方覆写（兜底重挂当前页）。
     if (typeof MutationObserver !== 'undefined') {
       new MutationObserver(function () {
-        if (!mount.querySelector('#' + TABLE_ID)) {
-          var table = buildTable(rows);
-          mount.textContent = '';
-          mount.appendChild(table);
+        if (!mount.querySelector('#' + TABLE_ID) && filtered.length) {
+          renderPage();
         }
       }).observe(mount, { childList: true });
     }

@@ -70,23 +70,10 @@ _BLOCK_TEMPLATE = r"""<section id="report-view-area" aria-label="报告查看区
 
   if (!runId) {
     // 未指定运行：拉运行清单（run-list 挂载点），链接回本页 ?run=<name>。
-    say('未指定运行——请带 ?run=<运行目录名> 访问，或从下方运行列表选择。');
-    fetch('/api/runs').then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (data) {
-        var listMount = document.getElementById('run-list');
-        if (!listMount || !data || !data.runs || !data.runs.length) { return; }
-        var ul = document.createElement('ul');
-        data.runs.forEach(function (name) {
-          var li = document.createElement('li');
-          var a = document.createElement('a');
-          a.href = '/pages/reports?run=' + encodeURIComponent(name);
-          a.textContent = name;
-          li.appendChild(a);
-          ul.appendChild(li);
-        });
-        listMount.textContent = '';
-        listMount.appendChild(ul);
-      }).catch(function () { /* 运行清单尽力而为：失败不掩报告主路径 */ });
+    // R148·域三十四（B83）：运行清单职能归 list_run_summaries 表格区（同页
+    // run-list 挂载点本体——本区旧"全量链接列表"分支为被表格覆盖的重复写者，
+    // 随批移除；此处仅留指引）。报告主路径（?run= 钻取）零变。
+    say('未指定运行——请带 ?run=<运行目录名> 访问，或使用下方运行列表（可搜索/翻页）。');
     return;
   }
 

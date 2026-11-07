@@ -371,7 +371,7 @@
 | R145 | （数据/过程交付物：重训+三级终验证据落档——无代码单元，同 R126/R130 先例；经 train_classifier/predict_style/grouped_cv_evaluate 既有面承载） |
 | R146 | create_console_app（改造承载：/api/runs list_runs 分页 limit/offset/q+响应五键——count 语义变更注记在块） |
 | R147 | render_console_pages（改造承载：运行页列表分页渲染+翻页控件+防抖搜索框+总数行） |
-| R148 | report_view_area（改造承载：运行选择下拉收窄——最近 20+搜索命中集） |
+| R148 | run_list_area（改造承载·快速通道勘正 2026-11-07：报告中心运行列表表格前端分页+本地搜索——原申报 report_view_area 系误认，#run-list 挂载点本体=list_run_summaries 表格（R61），view 区旧链接列表分支为被覆盖的重复写者随批移除） |
 | R149 | dataset_area（改造承载：卡片区前端分页+本地搜索；browse API 与 footer 语义零变） |
 | R150 | comparison_area（改造承载：对比区选卡同款分页+搜索；选卡对比零回归） |
 

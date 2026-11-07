@@ -2933,12 +2933,12 @@ print("OK5")" 2>&1 | tail -1 | grep -qx OK5 && echo 端点实跑过五键在位 
 - [x] render_console_pages · tested — 预告: e2e 卡行≤20+翻页+搜索收窄+清空恢复，预期 e2e 绿 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/render_console_pages/ -q 2>&1 | tail -1 | grep -qE "4[0-9] passed" && echo E2E_OK → E2E_OK (11-07)
 - [x] render_console_pages · wired — 预告: 页面装配既有，预期 e2e 承载 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/render_console_pages/test_r147_runs_pagination_e2e.py -q 2>&1 | tail -1 | grep -q "1 passed" && echo WIRED_OK → WIRED_OK (11-07)
 - [x] render_console_pages · 清单进位 — 预告: functions.md 行改后读回 — 证据: bash -c grep -q "| render_console_pages | B83 | wired 11-07" fn_docs/implementation/functions.md && echo L → L (11-07)
-- [ ] render_console_pages · commit — 预告: fn(render_console_pages): wired 含四文档
+- [x] render_console_pages · commit — 预告: fn(render_console_pages): wired 含四文档 — 证据: bash -c git log --oneline -1 --grep="fn(render_console_pages)" | grep -q B83 && echo C2 → C2 (11-07)
 ### report_view_area
-- [ ] report_view_area · implemented — 预告: 下拉收窄（最近 20+搜索命中集），预期 grep q=&limit= 命中
-- [ ] report_view_area · tested — 预告: e2e 选项≤20+搜索命中+选中加载零回归
+- [x] report_view_area · implemented — 预告: 下拉收窄（最近 20+搜索命中集），预期 grep q=&limit= 命中 — 证据: bash -c grep -q "applyFilter" fn_work/src/list_run_summaries/run_list_area.py && grep -q "rla-search" fn_work/src/list_run_summaries/run_list_area.py && grep -q "重复写者" fn_work/src/serve_run_artifacts/report_view_area.py && echo IMPL_OK_表格分页+view分支移除 → IMPL_OK_表格分页+view分支移除 (11-07)
+- [x] report_view_area · tested — 预告: e2e 选项≤20+搜索命中+选中加载零回归 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/serve_run_artifacts/test_r148_runlist_narrow_e2e.py tests/serve_run_artifacts/test_report_view_e2e.py tests/list_run_summaries/ -q 2>&1 | tail -1 | grep -qE "passed" && echo E2E_OK → E2E_OK (11-07)
 - [ ] report_view_area · wired — 预告: 报告页装配既有
-- [ ] report_view_area · 清单进位 — 预告: functions.md 行改后读回
+- [x] report_view_area · 清单进位 — 预告: functions.md 行改后读回 — 证据: bash -c grep -q "| run_list_area | B83 | wired 11-07" fn_docs/implementation/functions.md && echo L3 → L3 (11-07)
 - [ ] report_view_area · commit — 预告: fn(report_view_area): wired 含四文档
 ### dataset_area
 - [ ] dataset_area · implemented — 预告: 前端分页每页 20+翻页+本地搜索+footer 零变，预期 grep 分页控件命中
