@@ -228,7 +228,7 @@ def test_browse_dataset_e2e_date_filter_field_error_on_screen(dataset_server):
             )
             status_after = page.text_content("#dsla-status") or ""
             assert "dsla-error" not in (page.get_attribute("#dsla-status", "class") or "")
-            assert "共 1 /" in status_after  # date_from=20261016 起始→仅当日一条可回放
+            assert "共 1 条可回放" in status_after  # R149 分页文案（date_from=20261016→当日一条；旧"共 1 /"文案随分页改写）
             assert page.query_selector(
                 "#dataset-grid .dataset-card[data-run='20261016-120000']"
             ) is not None

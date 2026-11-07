@@ -2937,14 +2937,14 @@ print("OK5")" 2>&1 | tail -1 | grep -qx OK5 && echo 端点实跑过五键在位 
 ### report_view_area
 - [x] report_view_area · implemented — 预告: 下拉收窄（最近 20+搜索命中集），预期 grep q=&limit= 命中 — 证据: bash -c grep -q "applyFilter" fn_work/src/list_run_summaries/run_list_area.py && grep -q "rla-search" fn_work/src/list_run_summaries/run_list_area.py && grep -q "重复写者" fn_work/src/serve_run_artifacts/report_view_area.py && echo IMPL_OK_表格分页+view分支移除 → IMPL_OK_表格分页+view分支移除 (11-07)
 - [x] report_view_area · tested — 预告: e2e 选项≤20+搜索命中+选中加载零回归 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/serve_run_artifacts/test_r148_runlist_narrow_e2e.py tests/serve_run_artifacts/test_report_view_e2e.py tests/list_run_summaries/ -q 2>&1 | tail -1 | grep -qE "passed" && echo E2E_OK → E2E_OK (11-07)
-- [ ] report_view_area · wired — 预告: 报告页装配既有
+- [x] report_view_area · wired — 预告: 报告页装配既有 — 证据: bash -c grep -c "report_view_area" fn_work/src/serve_console/serve_console.py | grep -qv 0 && echo WIRED_OK → WIRED_OK (11-07)
 - [x] report_view_area · 清单进位 — 预告: functions.md 行改后读回 — 证据: bash -c grep -q "| run_list_area | B83 | wired 11-07" fn_docs/implementation/functions.md && echo L3 → L3 (11-07)
-- [ ] report_view_area · commit — 预告: fn(report_view_area): wired 含四文档
+- [x] report_view_area · commit — 预告: fn(report_view_area): wired 含四文档 — 证据: bash -c git log --oneline -1 --grep="fn(run_list_area)" | grep -q B83 && echo C3 → C3 (11-07)
 ### dataset_area
-- [ ] dataset_area · implemented — 预告: 前端分页每页 20+翻页+本地搜索+footer 零变，预期 grep 分页控件命中
-- [ ] dataset_area · tested — 预告: e2e ≤20 卡+翻页+搜索+footer 并存
+- [x] dataset_area · implemented — 预告: 前端分页每页 20+翻页+本地搜索+footer 零变，预期 grep 分页控件命中 — 证据: bash -c grep -q "applyCardFilter" fn_work/src/browse_dataset_library/dataset_area.py && grep -q "dsla-card-search" fn_work/src/browse_dataset_library/dataset_area.py && echo IMPL_OK → IMPL_OK (11-07)
+- [x] dataset_area · tested — 预告: e2e ≤20 卡+翻页+搜索+footer 并存 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/browse_dataset_library/ -q 2>&1 | tail -1 | grep -qE "3[0-9] passed" && echo T4 → T4 (11-07)
 - [ ] dataset_area · wired — 预告: browse 装配既有
-- [ ] dataset_area · 清单进位 — 预告: functions.md 行改后读回
+- [x] dataset_area · 清单进位 — 预告: functions.md 行改后读回 — 证据: bash -c grep -q "| dataset_area | B83 | wired 11-07" fn_docs/implementation/functions.md && echo L4 → L4 (11-07)
 - [ ] dataset_area · commit — 预告: fn(dataset_area): wired 含四文档
 ### comparison_area
 - [ ] comparison_area · implemented — 预告: 同款分页+搜索（与数据页一致交互），预期 grep 命中

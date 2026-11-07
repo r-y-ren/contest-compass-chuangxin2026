@@ -68,6 +68,13 @@ _BLOCK_TEMPLATE = r"""<section id="dataset-library-area" aria-label="录音库�
 <h2>录音库与数据集</h2>
 <p class="dsla-status" id="dsla-status">载入数据集索引中……（数据源 /api/dataset）。</p>
 <p class="dsla-footer" id="dsla-hidden-footer"></p>
+<input type="search" id="dsla-card-search" placeholder="搜索运行编号/样式…" aria-label="搜索录音卡"
+       style="width:60%;padding:4px 8px;margin:6px 0;display:block;">
+<p class="dsla-pager" id="dsla-pager" style="margin:6px 0;">
+  <button id="dsla-prev" disabled>上一页</button>
+  <span id="dsla-range" style="margin:0 8px;"></span>
+  <button id="dsla-next" disabled>下一页</button>
+</p>
 <script>
 (function () {
   var grid = document.getElementById('dataset-grid');
@@ -190,6 +197,59 @@ _BLOCK_TEMPLATE = r"""<section id="dataset-library-area" aria-label="录音库�
     box.appendChild(btn);
     return box;
   };
+  // ---- R149 卡片分页+本地搜索（域三十四 B83）----
+  var CARD_PAGE = 20;
+  var allCards = [];
+  var cardFiltered = [];
+  var cardIdx = 0;
+  var cardSearchBox = document.getElementById('dsla-card-search');
+  var renderCardPage = function () {
+    grid.textContent = '';
+    if (!cardFiltered.length) {
+      document.getElementById('dsla-prev').disabled = true;
+      document.getElementById('dsla-next').disabled = true;
+      document.getElementById('dsla-range').textContent = '0 条';
+      say('（无匹配卡片）——清空搜索恢复。');
+      return;
+    }
+    var from = cardIdx * CARD_PAGE;
+    cardFiltered.slice(from, from + CARD_PAGE).forEach(function (row) {
+      grid.appendChild(card(row));
+    });
+    var to = Math.min(from + CARD_PAGE, cardFiltered.length);
+    say('第 ' + (from + 1) + '–' + to + ' 条 / 共 ' + cardFiltered.length
+      + ' 条可回放录音匹配当前筛选（每页 ' + CARD_PAGE + ' 张）。');
+    document.getElementById('dsla-prev').disabled = cardIdx === 0;
+    document.getElementById('dsla-next').disabled = to >= cardFiltered.length;
+    document.getElementById('dsla-range').textContent =
+      '第 ' + (from + 1) + '–' + to + ' 条 / 共 ' + cardFiltered.length + ' 条';
+  };
+  var applyCardFilter = function (q) {
+    if (!q) { cardFiltered = allCards; }
+    else {
+      cardFiltered = allCards.filter(function (row) {
+        return (String(row.run_id || row.source_run || '').indexOf(q) >= 0)
+          || (String(row.style || '').indexOf(q) >= 0);
+      });
+    }
+    cardIdx = 0;
+    renderCardPage();
+  };
+  if (cardSearchBox) {
+    var cardDebounce = null;
+    cardSearchBox.addEventListener('input', function () {
+      if (cardDebounce) { clearTimeout(cardDebounce); }
+      var q = cardSearchBox.value;
+      cardDebounce = setTimeout(function () { applyCardFilter(q); }, 300);
+    });
+  }
+  document.getElementById('dsla-prev').addEventListener('click', function () {
+    if (cardIdx > 0) { cardIdx -= 1; renderCardPage(); }
+  });
+  document.getElementById('dsla-next').addEventListener('click', function () {
+    if ((cardIdx + 1) * CARD_PAGE < cardFiltered.length) { cardIdx += 1; renderCardPage(); }
+  });
+
   // ---- 载入（当前筛选条件）----
   var load = function () {
     say('载入数据集卡片中……');
@@ -224,8 +284,11 @@ _BLOCK_TEMPLATE = r"""<section id="dataset-library-area" aria-label="录音库�
           + '）——调整筛选或重建索引。');
         return;
       }
-      rows.forEach(function (row) { grid.appendChild(card(row)); });
-      say('共 ' + rows.length + ' / ' + (data.total || rows.length) + ' 条可回放录音匹配当前筛选。');
+      // R149·域三十三→三十四（B83）：卡片前端分页——服务端可回放集全量在
+      // 客户端，每页 20 切片；本地搜索（run_id/样式子串）命中集内翻页；上方
+      // hidden footer 语义零变（服务端无录音过滤≠分页——两行文案分开）。
+      allCards = rows;
+      applyCardFilter(cardSearchBox && cardSearchBox.value ? cardSearchBox.value : '');
     }).catch(function (err) {
       // R117：已取到服务端 detail 原文→原样上屏；否则（网络错/体不可读）补
       // 通用口径提示兜底。
