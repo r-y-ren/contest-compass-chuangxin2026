@@ -373,7 +373,7 @@
 | R147 | render_console_pages（改造承载：运行页列表分页渲染+翻页控件+防抖搜索框+总数行） |
 | R148 | run_list_area（改造承载·快速通道勘正 2026-11-07：报告中心运行列表表格前端分页+本地搜索——原申报 report_view_area 系误认，#run-list 挂载点本体=list_run_summaries 表格（R61），view 区旧链接列表分支为被覆盖的重复写者随批移除） |
 | R149 | dataset_area（改造承载：卡片区前端分页+本地搜索；browse API 与 footer 语义零变） |
-| R150 | comparison_area（改造承载：对比区选卡同款分页+搜索；选卡对比零回归） |
+| R150 | run_list_area（改造承载·快速通道勘正 2026-11-07：对比区无独立选卡列表——选卡=R61 表格 run-select 勾选同页协作，实际工作=勾选**跨页保留**（分页重渲染丢 checked 的修复：持久集+恢复+已勾数披露）；comparison_area 消费面零改） |
 
 ## 共享函数（shared/：多顶层共用；矩阵挂全部受益需求）
 

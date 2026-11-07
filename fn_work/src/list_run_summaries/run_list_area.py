@@ -80,6 +80,10 @@ _BLOCK_TEMPLATE = r"""<section id="run-list-area" aria-label="运行报告列表
       return (e && typeof e === 'object') ? String(e.failure_level_db) : '?';
     }).join(', ');
   };
+  // R150·域三十四（B83）：勾选跨页保留——分页翻页重渲染会重建 DOM，
+  // checked 状态由持久集 checkedRuns 承载（buildTable 恢复+change 同步；
+  // 对比区消费不变：#run-list input.run-select:checked）。
+  var checkedRuns = {};
   var buildTable = function (rows) {
     var table = document.createElement('table');
     table.id = TABLE_ID;
@@ -99,6 +103,12 @@ _BLOCK_TEMPLATE = r"""<section id="run-list-area" aria-label="运行报告列表
       box.className = 'run-select';           // R62 对比页区从此勾选运行集
       box.setAttribute('data-run', row.run_id);
       box.setAttribute('aria-label', '选择运行 ' + row.run_id);
+      box.checked = !!checkedRuns[row.run_id];  // R150：跨页勾选恢复
+      box.addEventListener('change', function () {
+        checkedRuns[row.run_id] = box.checked;
+        if (!box.checked) { delete checkedRuns[row.run_id]; }
+        renderPage();  // 状态行"已勾选 N 条"随勾选即时更新
+      });
       sel.appendChild(box); tr.appendChild(sel);
       [fmtTime(row.started_at), String(row.scenario_name), String(row.style),
        String(row.backend)].forEach(function (text) {
@@ -142,8 +152,10 @@ _BLOCK_TEMPLATE = r"""<section id="run-list-area" aria-label="运行报告列表
     var from = pageIdx * PAGE;
     mount.appendChild(buildTable(filtered.slice(from, from + PAGE)));
     var to = Math.min(from + PAGE, filtered.length);
+    var picked = Object.keys(checkedRuns).filter(function (k) { return checkedRuns[k]; });
     say('第 ' + (from + 1) + '–' + to + ' 条 / 共 ' + filtered.length + ' 次运行'
-      + '（新建在前；勾选后可在下方跨轮对比区出对比表）。');
+      + '（新建在前' + (picked.length ? '；已勾选 ' + picked.length + ' 条（跨页保留）' : '')
+      + '；勾选后可在下方跨轮对比区出对比表）。');
     document.getElementById('rla-prev').disabled = pageIdx === 0;
     document.getElementById('rla-next').disabled = to >= filtered.length;
     document.getElementById('rla-range').textContent =

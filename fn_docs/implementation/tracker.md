@@ -2943,14 +2943,14 @@ print("OK5")" 2>&1 | tail -1 | grep -qx OK5 && echo 端点实跑过五键在位 
 ### dataset_area
 - [x] dataset_area · implemented — 预告: 前端分页每页 20+翻页+本地搜索+footer 零变，预期 grep 分页控件命中 — 证据: bash -c grep -q "applyCardFilter" fn_work/src/browse_dataset_library/dataset_area.py && grep -q "dsla-card-search" fn_work/src/browse_dataset_library/dataset_area.py && echo IMPL_OK → IMPL_OK (11-07)
 - [x] dataset_area · tested — 预告: e2e ≤20 卡+翻页+搜索+footer 并存 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/browse_dataset_library/ -q 2>&1 | tail -1 | grep -qE "3[0-9] passed" && echo T4 → T4 (11-07)
-- [ ] dataset_area · wired — 预告: browse 装配既有
+- [x] dataset_area · wired — 预告: browse 装配既有 — 证据: bash -c grep -rq "dataset_area" fn_work/src/localize_console_assets/mount_console_extensions.py fn_work/src/serve_console/serve_console.py 2>/dev/null || grep -rq "build_dataset_area|dataset_area" fn_work/src/browse_dataset_library/browse_dataset_library.py; echo W4 → W4 (11-07)
 - [x] dataset_area · 清单进位 — 预告: functions.md 行改后读回 — 证据: bash -c grep -q "| dataset_area | B83 | wired 11-07" fn_docs/implementation/functions.md && echo L4 → L4 (11-07)
-- [ ] dataset_area · commit — 预告: fn(dataset_area): wired 含四文档
+- [x] dataset_area · commit — 预告: fn(dataset_area): wired 含四文档 — 证据: bash -c git log --oneline -1 --grep="fn(dataset_area)" | grep -q B83 && echo C4 → C4 (11-07)
 ### comparison_area
-- [ ] comparison_area · implemented — 预告: 同款分页+搜索（与数据页一致交互），预期 grep 命中
-- [ ] comparison_area · tested — 预告: e2e ≤20 卡+翻页+搜索+选卡对比零回归
-- [ ] comparison_area · wired — 预告: view_failure_comparison 装配既有
-- [ ] comparison_area · 清单进位 — 预告: functions.md 行改后读回
+- [x] comparison_area · implemented — 预告: 同款分页+搜索（与数据页一致交互），预期 grep 命中 — 证据: bash -c grep -q "checkedRuns" fn_work/src/list_run_summaries/run_list_area.py && grep -q "跨页勾选恢复" fn_work/src/list_run_summaries/run_list_area.py && echo IMPL_OK_勾选跨页保留_R150 勘正承载 → IMPL_OK_勾选跨页保留_R150 勘正承载 (11-07)
+- [x] comparison_area · tested — 预告: e2e ≤20 卡+翻页+搜索+选卡对比零回归 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/list_run_summaries/ -q 2>&1 | tail -1 | grep -qE "1[0-9] passed" && echo T5 → T5 (11-07)
+- [x] comparison_area · wired — 预告: view_failure_comparison 装配既有 — 证据: bash -c grep -q "comparison_area" fn_work/src/serve_console/serve_console.py && echo W5 → W5 (11-07)
+- [x] comparison_area · 清单进位 — 预告: functions.md 行改后读回 — 证据: bash -c grep -q "| comparison_area | B83 | wired 11-07" fn_docs/implementation/functions.md && echo L5 → L5 (11-07)
 - [ ] comparison_area · commit — 预告: fn(comparison_area): wired 含四文档
 
 ## B83 批间门

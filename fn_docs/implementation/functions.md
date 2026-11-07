@@ -278,3 +278,4 @@
 | run_list_area | B83 | wired 11-07（改造承载 R148·快速通道勘正：报告中心表格前端分页每页 20+翻页控件+范围文案+防抖 300ms 本地搜索（run_id/场景/样式）——原申报 report_view_area 系误认，#run-list 本体=R61 表格区） | e2e test_r148_runlist_narrow_e2e → 1 passed（默认 20/翻页 5 行/搜索 1 行/查看报告零回归）+report_view_e2e 2 passed（主路径+reverify）+list_run_summaries 模块绿 | 本批 commit |
 | report_view_area | B83 | wired 11-07（随批：无 ?run= 重复写 run-list 的链接列表分支移除——被表格覆盖的历史重复写者（docstring 自认两写者），清单职能归表格；报告主路径 ?run= 钻取零变） | tests/serve_run_artifacts → 102 passed（含 view e2e 双例零回归） | 本批 commit |
 | dataset_area | B83 | wired 11-07（改造承载 R149：卡片前端分页每页 20+翻页控件+范围文案+防抖本地搜索（run_id/样式）——browse API 与 hidden footer 语义零变） | e2e test_r149_card_pagination_e2e → 1 passed（20 张/翻页 5 张/搜索 1 张/footer"另有 3 条"并存）+模块 32 passed（旧"共 1 /"断言随分页文案如实改写） | 本批 commit |
+| comparison_area | B83 | wired 11-07（改造承载 R150·快速通道勘正：对比区无独立选卡——选卡=R61 表格勾选同页协作；实际工作=run_list_area 勾选跨页保留（持久集+恢复+即时披露），对比消费面零改） | e2e test_r150_crosspage_check_e2e → 1 passed（勾选翻页往返仍在+已勾选披露+对比按钮消费） | 本批 commit |

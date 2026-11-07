@@ -179,3 +179,5 @@
 | 11-07 | Ruling（补档）：训练索引缺 version 键泄漏事故——首训手写索引无 version→index_dataset schema 判损坏→自动重建扫 runs 全量 280 条覆写→训练吃 held-out（n=30 实测暴露）；修复=补 version 键重构造+干净重训覆写（对抗复算 bitwise+sha256 双锚定）；回归锁=tests/train_classifier/test_b82_leak_guard.py 三用例（含 version 键断言） | 教训=手写索引文件必须带 schema version 键（对抗机制复现吻合）；批间门对 I-2/评 M-1 承接 |
 
 | 11-07 | Ruling（快速通道·fn-divide）：R148 承载函数勘正 report_view_area→run_list_area — 原因=实现时发现 #run-list 挂载点本体=list_run_summaries 表格区（R61，消费 /api/runs/summaries 出元数据表格+run-select 勾选供对比区），report_view_area 的无 ?run= 链接列表分支是被表格覆盖的历史重复写者（其 docstring 自认两写者协作） — 代价=无（表格是运行列表真身；落法=表格前端分页每页 20+本地搜索与 R149/R150 同款，summaries 端点零改；重复分支随批移除） — 落点=responsibility R148 行勘正+本行+tracker Ruling |
+
+| 11-07 | Ruling（快速通道·fn-divide）：R150 承载勘正 comparison_area→run_list_area 勾选保留 — 原因=实现时发现对比区无独立选卡列表（选卡=R61 表格 run-select 勾选同页协作）——R148 分页翻页重渲染丢 checked=对比功能被分页破坏的新缺陷 — 代价=无（持久集+恢复+已勾数披露；对比消费面零改） — 落点=responsibility R150 行勘正+本行+tracker |
