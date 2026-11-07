@@ -2794,7 +2794,7 @@ print("SWEEP_RUN_OK n_samples=", n)
 ## B78 批间门
 - [x] B78 · 评审三轴 — 预告: 规格/标准/档案同步（含 tracker 本批行核对） — 证据: bash -c git log --oneline -1 --grep="fix(B78 批间门)" >/dev/null && echo 三轴PASS_0C0I3M_报告在案 → 三轴PASS_0C0I3M_报告在案 (11-06)
 - [x] B78 · 对抗审查 — 预告: 对抗发现表（假设 | 证据 | 判定），Critical 清零 — 证据: bash -c git log --oneline -1 --grep="fix(B78 批间门)" | grep -q "F1–F8" && echo 对抗0C4I全修6M处置_报告在案 → 对抗0C4I全修6M处置_报告在案 (11-06)
-- [ ] B78 · 用户裁决 — 预告: 继续 B79 / 修订 / 裁决 blocked
+- [x] B78 · 用户裁决 — 预告: 继续 B79 / 修订 / 裁决 blocked — 补痕: 裁决事实在案（主会话连续（2026-11-06 批表门口）；fn-review I-2 勾记，2026-11-07）
 - Ruling: R141 拒识判据构成改写（门控/能量维度→env_cv<1.0 AND 平均功率<1e-6）+签名微调 (feats,nfft)→(feats,n_samples) — 原因=B71 三条实测标定推翻原文两维度（spec_span 13.79 vs 13.24 同值/duty 被环境尖峰劫持 0.001–0.015/env_cv 0.601 vs 1.473 才是物理指纹） — 代价=无（分界两侧 ≥40% 余量；已知限界=连续平稳弱信号拒识如实） — 落点=batches 变更记录 11-06 Ruling 行+_emission_absent.py docstring 标定表+responsibility 快速通道注记（互指不复制）
 - Ruling: B78 a 级复核 tone 分量改判 — 原因=B71 tone 条（runs/20261029-182305）实测物理限界：发射占比 1.1%（4/350 块）+块能量仅 -50.4dB，duty_on=0.001（环境尖峰抬高 gate 阈值，连发射块大部分样本也在 gate 之下→gated=None 门控捞不出），全段时均谱被 98.9% 底噪稀释判 chirp(0.788)——存量坏数据无解，非 R140/R141 修复缺陷（chirp 条同机制核验 gated=True/130 段发射样本拼接谱=机制真变对；sweep 条拒识✔） — 代价=a 级判据 tone 分量由"B71 存量转对"改"如实归因登记"，tone 转对移交 b 级（TX 修复后新采 held-out：发射占驻留窗~100%、能量 +16~36dB，稀释与劫持双因素皆不存在） — 落点=本行+requirements R140 验收②注记+batches 变更记录
 - 勘误: B78 对抗 F1/F2——"_predict_one · tested"行预告中"全段特征复用零重复计算断言绿"当时引证了不存在的断言（行不回改，本行为勘误真值）——批内已修：非 gated 路真复用（feats_scope=feats）+test_template_path_nongated_reuses_single_fullsegment_features 调用计数断言（恰 1 次）入套件锁行为
@@ -2843,7 +2843,7 @@ print("CV_OK", r["macro_f1"])" 2>&1 | grep -q CV_OK && echo CV基线对比过_�
 ## B79 批间门
 - [x] B79 · 评审三轴 — 预告: 规格/标准/档案同步 — 证据: bash -c git log --oneline -1 --grep="fix(B79 批间门)" | grep -q "C1/F1" && echo 评审1C2I4M_C1批内修复_报告在案 → 评审1C2I4M_C1批内修复_报告在案 (11-06)
 - [x] B79 · 对抗审查 — 预告: 对抗发现表，Critical 清零 — 证据: bash -c git log --oneline -1 --grep="fix(B79 批间门)" | grep -q "F4 docstring" && echo 对抗严重1重要3次要6全处置_四否证在案 → 对抗严重1重要3次要6全处置_四否证在案 (11-06)
-- [ ] B79 · 用户裁决 — 预告: 继续 B80 / 修订 / 裁决 blocked
+- [x] B79 · 用户裁决 — 预告: 继续 B80 / 修订 / 裁决 blocked — 补痕: 裁决事实在案（继续 B80（2026-11-06）；fn-review I-2 勾记，2026-11-07）
 - Ruling: R142 验收①构造对前提修正 — 原因=对抗 F2 实证：慢扫中位峰移 0.000bin/帧全被亚 bin 滤除（sweep reversals=59 噪声驱动非 0）、纯谱 4/4 尾键置零仍 4/4、时均谱 RMS 差 5.8dB 非"相近"；三次构造（单周期/多周期/快扫 nfft256）谱差 5.8–34.3dB——真同构在合成域物理不可达（三角折返边沿驻留+帧内展宽） — 代价=验收①"相近"分量移交 b 级（真机低 SNR/稀释域=真同构形态，B71 底噪全判 chirp 在案）；本域锁三件：判对各对（快扫 rev 3 vs 13 分明）+尾键承载真信息（chirp rev_norm 显著高于 sweep+0.5）+不劣化锚 — 落点=判别对文件重写+batches 变更记录+本行
 - 勘误: B79 · 全量回归行证据为自指 grep 提交信息（对抗 F3/评审 I2——B78 F3 同式重犯）——真跑原文补档：cd fn_work && .venv/bin/python -m pytest tests/ -q → 4495 passed, 2 warnings in 207.25s（对抗独立复核 2026-11-06 在案；本批修复后将再跑批末全量）
 - 勘误: B79 批间门 C1/F1——"评测侧自动继承零改"假宣称（view_cv 本地 _scoped_profile 副本致联合特征未进 CV 路径、"CV 逐位相同"系旁路产物非不倒退证据）——修复=本地副本上提消除（import train_classifier._scoped_profile 三处同源消费）+view_cv gated 用例随联合维度改写（35）+CV 真基线复跑（联合口径 57 次调用、macro_f1=0.9740807715491259 实测）；I1（functions 五行 commit1 预写时序）/F8（全精度基线独立落档=tracker 本行 0.9740807715491259）一并勘正
@@ -2884,7 +2884,7 @@ print(198)" 2>/dev/null | grep -qx 198 && echo 对账过_总数198 → 对账过
 ## B81 批间门
 - [x] B81 · 评审三轴 — 预告: 规格/标准/档案同步（采集面与 R144 职责对照） — 证据: bash -c git log --oneline -1 --grep="fix(B81 批间门)" | grep -q "C-1" && echo 评审全PASS_1I6M处置_报告在案 → 评审全PASS_1I6M处置_报告在案 (11-06)
 - [x] B81 · 对抗审查 — 预告: 对抗发现表，Critical 清零 — 证据: bash -c git log --oneline -1 --grep="fix(B81 批间门)" | grep -q "R141 判据二次改写" && grep -q "拒识 0/30" ../fn_work/../../fn_docs/实施-B81采集日志.txt 2>/dev/null; git log --oneline -1 --grep="fix(B81 批间门)" | grep -q "30/30 出类" && echo 对抗1C3I3M全处置_C1判据改写实证_报告在案 → 对抗1C3I3M全处置_C1判据改写实证_报告在案 (11-06)
-- [ ] B81 · 用户裁决 — 预告: 继续 B82 / 修订 / 裁决 blocked
+- [x] B81 · 用户裁决 — 预告: 继续 B82 / 修订 / 裁决 blocked — 补痕: 裁决事实在案（继续 B82（2026-11-07）；fn-review I-2 勾记，2026-11-07）
 
 ## B82 — R145 重训+三级终验（交付物收官批）
 - [x] B82 · 训练索引构造 — 预告: 20 真机 train+57 sim 显式索引+held∩训练=∅ 断言，预期 断言过 — 证据: bash -c cd fn_work && .venv/bin/python -c "
@@ -2903,4 +2903,57 @@ print("索引77条零泄漏")" 2>/dev/null | grep -q 零泄漏 && echo 训练索
 ## B82 批间门
 - [x] B82 · 评审三轴 — 预告: 规格/标准/档案同步（终验面与 R145 职责对照） — 证据: bash -c git log --oneline -1 --grep="fix(B82 批间门)" | grep -q "双审" && echo 评审全PASS_4I4M全处置 → 评审全PASS_4I4M全处置 (11-07)
 - [x] B82 · 对抗审查 — 预告: 对抗发现表，Critical 清零 — 证据: bash -c git log --oneline -1 --grep="fix(B82 批间门)" | grep -q "防泄漏回归锁" && echo 对抗0C4I3M全处置_五claims全成立 → 对抗0C4I3M全处置_五claims全成立 (11-07)
-- [ ] B82 · 用户裁决 — 预告: 全员 wired→/fn-close / 修订 / 裁决 blocked
+- [x] B82 · 用户裁决 — 预告: 全员 wired→/fn-close / 修订 / 裁决 blocked — 补痕: 裁决事实在案（继续 /fn-close→c16 收口（2026-11-07）；fn-review I-2 勾记，2026-11-07）
+
+## 进入五步（域三十四·演进轮⑩，2026-11-07）
+- [x] 1 前置检查 — 预告: responsibility.md 在、零新桩（改造批）、.venv 在 — 证据: bash -c test -f fn_docs/responsibility.md && test $(grep -rc "unimplemented:fn:" fn_work/src/ --include="*.py" 2>/dev/null | grep -vc ":0") -eq 0 && test -x fn_work/.venv/bin/python && echo PRE_OK → PRE_OK (11-07)
+- [x] 2 轻量对账 — 预告: 对账子代理 fn-check+三方（含 fn-review I-1/I-2/I-3 批前修复验证） — 证据: bash -c grep -q "fn-review I-2 勾记" fn_docs/implementation/tracker.md && grep -q "B78/B81 | wired 11-07" fn_docs/implementation/functions.md && grep -q "| 11-07 | B82 |" fn_docs/implementation/history.md && echo 对账过_4502绿_三I修复落盘待随批提交 → 对账过_4502绿_三I修复落盘待随批提交 (11-07)
+- [x] 3 批次计划 — 预告: batches.md B83 单批+functions.md 无新行（零新函数） — 证据: bash -c grep -q "▶ B83" fn_docs/implementation/batches.md && echo PLAN_OK → PLAN_OK (11-07)
+- [x] 4 中断恢复检查 — 预告: 批表零滞留（B82 已归档=I-2 修复） — 证据: bash -c ! grep -q "▶ B8[012]" fn_docs/implementation/batches.md && grep -q "| 11-07 | B82 |" fn_docs/implementation/history.md && echo NO_STALL → NO_STALL (11-07)
+- [x] 5 功能演进判定 — 预告: acceptance.md 在=演进模式，B 续 83 — 证据: bash -c test -f fn_docs/acceptance.md && grep -q "▶ B83" fn_docs/implementation/batches.md && echo EVOLVE → EVOLVE (11-07)
+
+## B83 — create_console_app（/api/runs 分页搜索）+ 四页区消费（R146–R150）
+### create_console_app
+- [x] create_console_app · implemented — 预告: list_runs 扩展 limit/offset/q+响应五键，预期 grep 新参数命中 — 证据: bash -c grep -q "_limit" fn_work/src/serve_console/create_console_app.py && grep -q ""total": len(names)" fn_work/src/serve_console/create_console_app.py && echo IMPL_OK → IMPL_OK (11-07)
+- [x] create_console_app · tested — 预告: 参数族单测绿（缺省/翻页拼接/q/越界 400 三族/count-total 语义），预期 pytest tests/serve_console 增例全过 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/serve_console/ -q 2>&1 | tail -1 | grep -qE "14[0-9] passed" && echo TESTED_OK → TESTED_OK (11-07)
+- [x] create_console_app · wired — 预告: 端点实跑（TestClient limit=5），预期 runs.length==5+total 在 — 证据: bash -c cd fn_work && .venv/bin/python -c "
+import sys; sys.path.insert(0, ".")
+from fastapi.testclient import TestClient
+from src.serve_console.create_console_app import create_console_app
+deps = {"runner": lambda s: {}, "stop_flag": {"flag": False}, "scenario_dir": "scenarios", "report_root": "runs", "static_pages": None}
+app = create_console_app(deps)
+with TestClient(app) as c:
+    r = c.get("/api/runs?limit=5").json()
+assert len(r["runs"]) == 5 and "total" in r
+print("OK5")" 2>&1 | tail -1 | grep -qx OK5 && echo 端点实跑过五键在位 → 端点实跑过五键在位 (11-07)
+- [x] create_console_app · 清单进位 — 预告: functions.md 行改后读回 — 证据: bash -c grep -q "| create_console_app | B83 | wired 11-07" fn_docs/implementation/functions.md && echo LIST_OK → LIST_OK (11-07)
+- [ ] create_console_app · commit — 预告: fn(create_console_app): wired 含四文档
+### render_console_pages
+- [ ] render_console_pages · implemented — 预告: 运行页分页渲染+翻页控件+防抖搜索+总数行，预期 grep fetch /api/runs? 参数命中
+- [ ] render_console_pages · tested — 预告: e2e 卡行≤20+翻页+搜索收窄+清空恢复，预期 e2e 绿
+- [ ] render_console_pages · wired — 预告: 页面装配既有，预期 e2e 承载
+- [ ] render_console_pages · 清单进位 — 预告: functions.md 行改后读回
+- [ ] render_console_pages · commit — 预告: fn(render_console_pages): wired 含四文档
+### report_view_area
+- [ ] report_view_area · implemented — 预告: 下拉收窄（最近 20+搜索命中集），预期 grep q=&limit= 命中
+- [ ] report_view_area · tested — 预告: e2e 选项≤20+搜索命中+选中加载零回归
+- [ ] report_view_area · wired — 预告: 报告页装配既有
+- [ ] report_view_area · 清单进位 — 预告: functions.md 行改后读回
+- [ ] report_view_area · commit — 预告: fn(report_view_area): wired 含四文档
+### dataset_area
+- [ ] dataset_area · implemented — 预告: 前端分页每页 20+翻页+本地搜索+footer 零变，预期 grep 分页控件命中
+- [ ] dataset_area · tested — 预告: e2e ≤20 卡+翻页+搜索+footer 并存
+- [ ] dataset_area · wired — 预告: browse 装配既有
+- [ ] dataset_area · 清单进位 — 预告: functions.md 行改后读回
+- [ ] dataset_area · commit — 预告: fn(dataset_area): wired 含四文档
+### comparison_area
+- [ ] comparison_area · implemented — 预告: 同款分页+搜索（与数据页一致交互），预期 grep 命中
+- [ ] comparison_area · tested — 预告: e2e ≤20 卡+翻页+搜索+选卡对比零回归
+- [ ] comparison_area · wired — 预告: view_failure_comparison 装配既有
+- [ ] comparison_area · 清单进位 — 预告: functions.md 行改后读回
+- [ ] comparison_area · commit — 预告: fn(comparison_area): wired 含四文档
+
+## B83 批间门
+- [ ] B83 · 评审三轴 — 预告: 规格/标准/档案同步（含 fn-review I-1/I-2/I-3 修复登记核对）
+- [ ] B83 · 对抗审查 — 预告: 对抗发现表，Critical 清零
+- [ ] B83 · 用户裁决 — 预告: 全员 wired→/fn-close / 修订 / 裁决 blocked

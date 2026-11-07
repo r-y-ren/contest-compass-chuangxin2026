@@ -3,7 +3,11 @@
 
 | 批次 | 函数/任务清单 | 验收点 | 注 |
 |---|---|---|---|
-| ▶ B82 | R145 重训+三级终验（交付物） | b 级 held-out ≥7/10 且三类各≥1 中+c 级 sim CV 不倒退+全量绿；证据落档实施 txt | 无代码单元批；a 级已由 B78 验收承载、c 级 CV 基线由 B79 承载 |
+
+
+| 批次 | 函数/任务清单 | 验收点 | 注 |
+|---|---|---|---|
+| ▶ B83 | create_console_app（/api/runs 分页搜索）+render_console_pages/report_view_area/dataset_area/comparison_area（四页区消费） | R146–R150：pytest 参数族+五处 e2e（≤20/翻页/搜索/零回归）+全量回归 | 单批五改造（零新桩）；fn-review I-1/I-2/I-3 批前对账修复已落（I-3 随 grill 批、I-1/I-2 本进入步） |
 
 
 ## 变更记录（计划层事件：签名微调、需求变更往返、放弃等）

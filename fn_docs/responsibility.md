@@ -2670,8 +2670,8 @@
   - tested 策略：上游覆盖: predict_style（多块 SigMF 构造用例：发射段在非首块——识别吃全块）
   - 核验命令：上游覆盖: predict_style（继承 R140 验收①构造用例+②a 级复核 tone 转对/chirp 机制变对）
 - **_emission_absent** [L1|新增]
-  - 职责：发射段存在性判据纯函数（单一转变）：消费 _signal_features 产物 feats（门控/能量/结构键），判定录音**不存在可识别发射段**——判据构成=门控维度（无有效 on 段：duty_on≈0 或门控全关）或能量维度（pwr_sum/spec_span 落底噪级——阈值常量沿 _DEGENERATE_* 同族量级实现定标；验收锚=a 级复核 B71 sweep 条 0/350 块拒识承载）；True=应拒识（no_signal）。〔快速通道·Ruling 2026-11-06（B78 实施标定）：判据构成改写为"包络平稳 env_cv<1.0 **AND** 全段平均功率<1e-6"——原文两维度被 B71 三条实测推翻（真机环境谱时均起伏 13.79dB 与 chirp 时均平台 13.24dB 同值；门控 duty_on 被环境尖峰劫持 0.001–0.015 三条不可分）；env_cv=物理指纹（纯底噪 0.601≈Rayleigh 0.523 vs 最低占比发射 1.473）；标定表与已知限界（连续平稳弱信号拒识如实）见 _emission_absent.py docstring；Ruling 行=batches 变更记录+tracker〕
-  - 签名意图：输入: feats dict（_signal_features 13 键契约）+nfft / 输出: bool / 错误: 缺键 KeyError 自然抛（层内契约输入，先例沿 _rule_decision——防御不承诺）。〔签名微调·同 Ruling：nfft→n_samples（pwr_sum 长度归一——和值随样本数增长，跨录音长度可比须均值）〕
+  - 职责：发射段存在性判据纯函数（单一转变）：消费 _signal_features 产物 feats（门控/能量/结构键），判定录音**不存在可识别发射段**——判据构成=门控维度（无有效 on 段：duty_on≈0 或门控全关）或能量维度（pwr_sum/spec_span 落底噪级——阈值常量沿 _DEGENERATE_* 同族量级实现定标；验收锚=a 级复核 B71 sweep 条 0/350 块拒识承载）；True=应拒识（no_signal）。〔快速通道·Ruling·二次改写 2026-11-07（B81 批间门对抗 C-1）：判据终态=**块级能量动态双闸**（65536 样本/块 max−median<5dB AND 平均功率<1e-6→拒）——首版 env_cv 双闸对 B81 真实链路数据不可分实证（30/30 误拒：env_cv 主驱动=幅度比非占比，纯底噪 0.601 vs 新数据最低 0.625）；标定表与 B81 形态回归锁见 _emission_absent.py docstring+测试；首版 Ruling 存档：判据构成改写为"包络平稳 env_cv<1.0 **AND** 全段平均功率<1e-6"——原文两维度被 B71 三条实测推翻（真机环境谱时均起伏 13.79dB 与 chirp 时均平台 13.24dB 同值；门控 duty_on 被环境尖峰劫持 0.001–0.015 三条不可分）；env_cv=物理指纹（纯底噪 0.601≈Rayleigh 0.523 vs 最低占比发射 1.473）；标定表与已知限界（连续平稳弱信号拒识如实）见 _emission_absent.py docstring；Ruling 行=batches 变更记录+tracker〕
+  - 签名意图：输入: iq（全段 complex 一维——块级动态数据源）+feats dict（13 键契约，消费 pwr_sum） / 输出: bool / 错误: 缺键 KeyError 自然抛；iq 空 ValueError。〔签名两轮微调·Ruling 在案：首版 feats+nfft→B78 feats+n_samples（长度归一）→B81 C-1 终态 iq+feats（块级维度数据源）〕
   - 调用方：_predict_one
   - tested 策略：自有单测（全底噪合成 feats→True；含发射段 feats→False 负向断言）
   - 核验命令：测试: tests/predict_style（继承 R141 验收①拒识正负用例）

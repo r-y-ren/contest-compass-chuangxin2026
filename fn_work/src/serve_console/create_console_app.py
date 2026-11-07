@@ -657,10 +657,34 @@ def create_console_app(deps: dict) -> "FastAPI":
         return {"stopped": result.get("stop_flag_set") is True, "emergency_stop": result}
 
     @app.get("/api/runs")
-    async def list_runs() -> dict:
+    async def list_runs(
+        limit: str = "20", offset: str = "0", q: str | None = None
+    ) -> dict:
+        """运行清单（R146·域三十四 2026-11-07 分页搜索）：缺省每页 20、最新在前。
+
+        - limit/offset 以 str 接收自转（越界/类型错统一 AppError 400 field
+          指名——避免 FastAPI 原生 422 与项目 400 口径分裂）：limit∈[1,200]、
+          offset≥0、q=run_id 子串匹配（目录名原样大小写敏感）；
+        - 响应五键：runs=本页 / count=本页条数 / total=过滤后总数 /
+          offset=回显——count 语义变更注记（旧=全量总数，total 承载之；
+          旧全量行为废除，仓内三消费方随 R147/R148 改造，limit=200 大批量
+          逃生口）。
+        """
         root = deps["report_root"]
         if not os.path.isdir(root):
             raise AppError(f"report_root 不存在或非目录: {root}", field="report_root")
+        try:
+            _limit = int(limit)
+        except ValueError:
+            raise AppError(f"limit 须为 [1,200] 整数，收到: {limit!r}", field="limit")
+        if not 1 <= _limit <= 200:
+            raise AppError(f"limit 须为 [1,200] 整数，收到: {limit!r}", field="limit")
+        try:
+            _offset = int(offset)
+        except ValueError:
+            raise AppError(f"offset 须为非负整数，收到: {offset!r}", field="offset")
+        if _offset < 0:
+            raise AppError(f"offset 须为非负整数，收到: {offset!r}", field="offset")
         try:
             entries = os.listdir(root)
         except OSError as exc:
@@ -668,7 +692,15 @@ def create_console_app(deps: dict) -> "FastAPI":
         names = sorted(
             (n for n in entries if os.path.isdir(os.path.join(root, n))), reverse=True
         )
-        return {"runs": names, "count": len(names)}
+        if q:
+            names = [n for n in names if q in n]
+        page = names[_offset : _offset + _limit]
+        return {
+            "runs": page,
+            "count": len(page),
+            "total": len(names),
+            "offset": _offset,
+        }
 
     @app.get("/api/runs/{run_id}")
     async def get_run(run_id: str) -> dict:

@@ -265,7 +265,14 @@ def test_get_runs_lists_report_dirs_newest_first(tmp_path):
         resp = client.get("/api/runs")
     assert resp.status_code == 200
     body = resp.json()
-    assert body == {"runs": ["run-b", "run-a"], "count": 2}
+    # R146·域三十四：响应五键（count=本页条数/total=全量/offset 回显）——
+    # 两目录全量<每页 20，runs 全量在册。
+    assert body == {
+        "runs": ["run-b", "run-a"],
+        "count": 2,
+        "total": 2,
+        "offset": 0,
+    }
 
 
 @needs_fastapi
@@ -1277,3 +1284,61 @@ def test_dual_suffix_scenarios_read_write_delete_consistent(tmp_path):
         assert deleted.status_code == 200
         assert not yaml_path.exists() and not yml_path.exists()  # 双删
         assert client.get("/api/scenarios/both").status_code == 404
+
+
+# --- R146 /api/runs 分页搜索（域三十四 B83）---
+
+
+@needs_fastapi
+def test_get_runs_pagination_default_limit_and_flip(tmp_path):
+    """R146①缺省分页+翻页拼接：5 目录缺省 20 全量；limit=2 两页拼接=倒序全集。"""
+    root = tmp_path / "reports"
+    root.mkdir()
+    for i in range(5):
+        (root / f"20261107-{i:02d}").mkdir()
+    deps = _base_deps(tmp_path)
+    deps["report_root"] = str(root)
+    app = create_console_app(deps)
+    with TestClient(app) as client:
+        first = client.get("/api/runs").json()
+        assert first["count"] == 5 and first["total"] == 5
+        p1 = client.get("/api/runs?limit=2&offset=0").json()
+        p2 = client.get("/api/runs?limit=2&offset=2").json()
+    assert p1["runs"] == ["20261107-04", "20261107-03"]
+    assert p2["runs"] == ["20261107-02", "20261107-01"]
+    assert p1["total"] == p2["total"] == 5
+    assert p1["count"] == p2["count"] == 2
+
+
+@needs_fastapi
+def test_get_runs_search_substring_filter(tmp_path):
+    """R146②q= 子串过滤：命中集分页+无命中空页 total=0。"""
+    root = tmp_path / "reports"
+    root.mkdir()
+    for name in ("20261106-225424", "20261107-230020", "20261105-120000"):
+        (root / name).mkdir()
+    deps = _base_deps(tmp_path)
+    deps["report_root"] = str(root)
+    app = create_console_app(deps)
+    with TestClient(app) as client:
+        hit = client.get("/api/runs?q=20261107").json()
+        miss = client.get("/api/runs?q=no-such-prefix").json()
+    assert hit["total"] == 1 and hit["runs"] == ["20261107-230020"]
+    assert miss["total"] == 0 and miss["runs"] == [] and miss["count"] == 0
+
+
+@needs_fastapi
+def test_get_runs_param_validation_three_families(tmp_path):
+    """R146③越界/类型三族 400 AppError field 指名（str 自转统一 400 非 422）。"""
+    app = create_console_app(_base_deps(tmp_path))
+    with TestClient(app) as client:
+        for url, field in (
+            ("/api/runs?limit=0", "limit"),
+            ("/api/runs?limit=201", "limit"),
+            ("/api/runs?limit=abc", "limit"),
+            ("/api/runs?offset=-1", "offset"),
+            ("/api/runs?offset=xyz", "offset"),
+        ):
+            resp = client.get(url)
+            assert resp.status_code == 400, (url, resp.status_code)
+            assert resp.json()["detail"]["field"] == field, url
