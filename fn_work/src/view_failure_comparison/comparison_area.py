@@ -65,10 +65,20 @@ _BLOCK_TEMPLATE = r"""<section id="comparison-area" aria-label="跨轮失效对�
   };
   var append = function (node) { mount.appendChild(node); };
   button.addEventListener('click', function () {
-    // 运行集来自 R61 run-list 行勾选（同页协作——input.run-select 复选框）。
-    var checked = Array.prototype.slice.call(
-      document.querySelectorAll('#run-list input.run-select:checked'));
-    var runIds = checked.map(function (box) { return box.getAttribute('data-run'); });
+    // 运行集来源（B83 批间门 F1 修复）：优先消费 run_list_area 持久集
+    // window.__RUN_LIST_CHECKED__（跨页勾选保留——分页后他页行不在 DOM，
+    // DOM :checked 只见当前页）；持久集不在（表格未加载/直开报告页）回落
+    // DOM 勾选（R61 原口径）。
+    var runIds;
+    if (window.__RUN_LIST_CHECKED__) {
+      runIds = Object.keys(window.__RUN_LIST_CHECKED__).filter(function (k) {
+        return window.__RUN_LIST_CHECKED__[k];
+      });
+    } else {
+      var checked = Array.prototype.slice.call(
+        document.querySelectorAll('#run-list input.run-select:checked'));
+      runIds = checked.map(function (box) { return box.getAttribute('data-run'); });
+    }
     mount.textContent = '';
     if (!runIds.length) {
       say('未勾选任何运行——请先在上方运行列表勾选要对比的运行。', true);

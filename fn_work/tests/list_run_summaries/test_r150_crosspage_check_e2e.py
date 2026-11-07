@@ -106,12 +106,21 @@ def test_checkbox_retained_across_pages(runs_server):
             "input.run-select"
         ).is_checked()  # ①勾选仍在
         # ③对比区消费面：点击对比按钮（勾选集→POST /api/runs/compare）
-        # ③对比区消费面：按钮=#cmp-run——勾选 1 条点击后发起对比（状态行
-        # 离开初始静态提示=checked 集被消费；单条对比的服务端响应如实呈现）
-        page.click("#cmp-run")
+        # ③对比消费面（B83 批间门 F1/F2 修复后口径）：跨页双勾（页1 两条+
+        # 页2 一条）→停在页 2 点对比——**抓 POST 体断言 3 条全在**（旧断言
+        # 恒真已被对抗实锤：初始文案本含"对比"字样零点击即绿）。
+        page.locator("#run-list tbody tr").nth(1).locator(
+            "input.run-select"
+        ).check()  # 页 1 第二条
+        page.click("#rla-next")
         page.wait_for_function(
-          "const t = document.querySelector('#cmp-status') ? "
-          "document.querySelector('#cmp-status').textContent : ''; "
-          "t.includes('对比') || t.includes('失败') || t.includes('不足')"
+            "document.querySelectorAll('#run-list tbody tr').length === 5"
         )
+        page.locator("#run-list tbody tr").first.locator(
+            "input.run-select"
+        ).check()  # 页 2 第一条
+        with page.expect_request(lambda r: "/api/runs/compare" in r.url) as req_info:
+            page.click("#cmp-run")
+        body = req_info.value.post_data
+        assert body is not None and body.count("2026110") == 3, body  # 3 条全消费
         browser.close()

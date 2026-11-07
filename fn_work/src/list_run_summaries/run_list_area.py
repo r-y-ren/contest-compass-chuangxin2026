@@ -84,6 +84,9 @@ _BLOCK_TEMPLATE = r"""<section id="run-list-area" aria-label="运行报告列表
   // checked 状态由持久集 checkedRuns 承载（buildTable 恢复+change 同步；
   // 对比区消费不变：#run-list input.run-select:checked）。
   var checkedRuns = {};
+  // B83 批间门 F1：持久集挂 window——对比区（comparison_area）跨页消费源
+  // （DOM :checked 只含当前页行，跨页勾选会静默丢失；此键为两区共享契约）。
+  window.__RUN_LIST_CHECKED__ = checkedRuns;
   var buildTable = function (rows) {
     var table = document.createElement('table');
     table.id = TABLE_ID;

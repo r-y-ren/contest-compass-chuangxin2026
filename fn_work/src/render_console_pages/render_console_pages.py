@@ -155,9 +155,10 @@ const app = Vue.createApp({
   },
   computed: {
     runsRangeText() {
-      if (this.runsTotal === 0) { return '0 条'; }
+      if (this.runsTotal === 0 || this.runs.length === 0) { return '0 条'; }
       const from = this.runsOffset + 1;
       const to = this.runsOffset + this.runs.length;
+      if (to < from) { return '0 条'; }  // 越尾空页防御（offset>total 刷新态）
       return '第 ' + from + '–' + to + ' 条 / 共 ' + this.runsTotal + ' 条';
     },
     runLine() {
@@ -266,11 +267,15 @@ const app = Vue.createApp({
     async loadRuns() {
       // R147·域三十四：分页+搜索消费（/api/runs?limit=20&offset=&q=——刷新重取
       // 当前页：runsOffset 保持；搜索触发时 offset 归零由 onRunsSearch 承载）。
+      // B83 批间门 F6：请求代次守卫（B60 _cardsRefreshSeq 同款）——快速翻页/
+      // 搜索时旧响应不覆盖新响应。
+      const seq = (this._runsSeq = (this._runsSeq || 0) + 1);
       const params = new URLSearchParams({ limit: '20', offset: String(this.runsOffset) });
       if (this.runsQuery) { params.set('q', this.runsQuery); }
       const resp = await fetch('/api/runs?' + params.toString());
       if (resp.ok) {
         const body = await resp.json();
+        if (seq !== this._runsSeq) { return; }  // 已有更新请求在途/完成
         this.runs = body.runs || [];
         this.runsTotal = body.total || 0;
       }

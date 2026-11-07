@@ -1342,3 +1342,19 @@ def test_get_runs_param_validation_three_families(tmp_path):
             resp = client.get(url)
             assert resp.status_code == 400, (url, resp.status_code)
             assert resp.json()["detail"]["field"] == field, url
+
+
+@needs_fastapi
+def test_get_runs_offset_beyond_total_empty_page(tmp_path):
+    """R146 补（B83 批间门 S-M2）：offset 越尾→空页但 total 完好（负向）。"""
+    root = tmp_path / "reports"
+    root.mkdir()
+    for i in range(3):
+        (root / f"r{i}").mkdir()
+    deps = _base_deps(tmp_path)
+    deps["report_root"] = str(root)
+    app = create_console_app(deps)
+    with TestClient(app) as client:
+        body = client.get("/api/runs?limit=20&offset=999").json()
+    assert body["runs"] == [] and body["count"] == 0
+    assert body["total"] == 3 and body["offset"] == 999
