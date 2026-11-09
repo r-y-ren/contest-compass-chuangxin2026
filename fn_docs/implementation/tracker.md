@@ -3010,7 +3010,7 @@ print("OK5")" 2>&1 | tail -1 | grep -qx OK5 && echo 端点实跑过五键在位 
 - [x] serve_console · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/serve_console -q 2>&1 | tail -1 | grep -q "149 passed" && echo TESTED_OK_149含3新_域标注TestClient载荷断言承载_e2e等价B83先例 → TESTED_OK_149含3新_域标注TestClient载荷断言承载_e2e等价B83先例 (11-09)
 - [x] serve_console · wired — 证据: bash -c grep -q "uvicorn|create_console_app" fn_work/src/serve_console/serve_console.py && grep -q "serve_console" fn_work/src/serve_console/__main__.py 2>/dev/null; grep -rln "serve_console" fn_work/src --include="*.py" | grep -v "src/serve_console/" | grep -q . && echo WIRED_OK_服务入口装配既有 → WIRED_OK_服务入口装配既有 (11-09)
 - [x] serve_console · 清单进位 — 证据: bash -c grep -q "| serve_console | B84 | wired 11-09" fn_docs/implementation/functions.md && echo L_OK → L_OK (11-09)
-- [ ] serve_console · commit — 预告: fn(serve_console): wired 含四文档
+- [x] serve_console · commit — 证据: bash -c git log --oneline -1 | grep -q "fn(serve_console): wired" && echo C_OK → C_OK (11-09)
 
 ## B84 批间门
 - [ ] B84 · 评审三轴 — 预告: 规格/标准/档案同步（含 B83 归档与 functions 状态进位核对）
@@ -3076,3 +3076,5 @@ print("OK5")" 2>&1 | tail -1 | grep -qx OK5 && echo 端点实跑过五键在位 
 - [ ] B87 · 评审三轴 — 预告: 规格/标准/档案同步
 - [ ] B87 · 对抗审查 — 预告: 对抗发现表，Critical 清零
 - [ ] B87 · 用户裁决 — 预告: 全员 wired→/fn-close / 修订 / 裁决 blocked
+- Ruling: build_report 域回退传 None（保守口径）而非 result.backend 推域 — 原因=result 虽携 backend 键（build_report.py:486 已读）但按其推域会使 sim run 报告在 R154 sim 模型落库前翻"无模型"（run_demo 216 用例实证风险面），与本批验收"真机域报告零变化+既有报告用例零回归"冲突 — 代价=sim run 报告模型版本暂显真机域全局回退 — 落点=代码内留注 :322-325+本行+functions.md build_report 行注；启用与否随 B85 批间一并裁决
+- Ruling: AI 页训练表单无 backend 输入控件（调用面事实） — 原因=表单 query 恒不带 backend 键→UI 覆写警示恒真机域形态，sim 域训练经 API 直达（TestClient ⑥d 实证） — 代价=UI 无 sim 域训练入口（守"不为页面加新功能"纪律未加控件） — 落点=functions.md launch_classifier_training 行注+本行；是否加控件留后续裁决
