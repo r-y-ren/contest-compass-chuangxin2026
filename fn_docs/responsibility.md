@@ -10,6 +10,7 @@
 > **演进轮②（2026-10-14）**：域二十一 R76–R87 新增块见文末（R82 演示批、R87 延后为 P1）；旧块不动、无旧函数改造。**承载方式例外**：R77–R83 为手册章节文档交付物、R87 为真机复查过程交付物——矩阵注明"无代码单元"（规格=需求条目，结构自检经 check_demo_manual 承载、命令走查按批执行）；代码单元=prepare_demo_assets / check_demo_manual / 固件两工程（esp32_wifi_firmware、nrf24_link_firmware）及 Python 帧参考实现两叶。
 > **审查收口轮（2026-11-01）**：域二十八 R131–R132——纯文档/台账交付物（无代码单元、无新函数、旧块零改动）：R131 手册与外围文档口径收口（九处锚点更正/丰富，手册面经 check_demo_manual 既有结构自检承载+grep 锚点验收，prepare_demo_assets 仅注释勘正、职责不变）；R132 台账两族格式对账（batches.md 删 B68–B71 四行+tracker.md 双段行改证据首段，验收=fn-doc-lint 错误数 675→618〔勘正：批前基线实测 678→批末 621，Ruling 在 tracker B72 节〕+grep 归零）。承载方式同 R124/R112 先例（矩阵括注交付物），不新开功能块。
 > **台账加固轮（2026-11-01）**：域二十九 R133–R134（B72 对抗 F5+F6 裁决"立即立项"兑现）——R133 新功能块 replay_ledger_evidence（台账证据重放工具，一顶一叶）见文末；R134 历史证据行全量回改为数据交付物（矩阵括注+文末交付物节条目，同 R126 先例；验收经 R133 工具承载，环境依赖行豁免标注）。
+> **演进轮⑪（2026-11-08）**：域三十五 R151–R155（sim 域识别域分离部署）——识别链功能块+交付物节见文末；新 shared resolve_domain_model（域解析单一真值，七处消费）；旧块不动（predict_style/train_classifier 既有块的改造以域三十五新块承载——演进模式只增不改）。
 
 ## 结构概览（纯结构，不带职责）
 
@@ -215,10 +216,17 @@
   - _from_sigmf（改造：首块 → 全块依块序拼接）
   - _emission_absent（新增：发射段存在性判据纯函数）
 - train_classifier + predict_style（改造承载：谱+轨迹联合特征三处同源） ← R142（域三十三：时均谱同构破解）
-- create_console_app + render_console_pages + report_view_area + dataset_area + comparison_area（改造承载：列表分页与搜索） ← R146, R147, R148, R149, R150（域三十四：/api/runs 服务端分页+四页区消费）
   - _scoped_profile（改造：谱向量 → 联合特征向量）
   - _predict_one（改造：拒识分支插入+模板路联合向量）
   - _signal_features（改造：轨迹段计算上提 shared）
+- create_console_app + render_console_pages + report_view_area + dataset_area + comparison_area（改造承载：列表分页与搜索） ← R146, R147, R148, R149, R150（域三十四：/api/runs 服务端分页+四页区消费）
+- predict_style + train_classifier（改造承载：域感知分派与域隔离训练） ← R151, R152, R153（域三十五：sim 域识别域分离——识别链按 backend 选域模型+训练域隔离+规则路 bln 护栏）〔概览勘正 2026-11-08：上三条目子行原错挂本位置之下的域三十四条目，已归位 R142 条目下〕
+  - resolve_domain_model（新增 shared：backend→domain+域模型路径+跨域校验）
+  - _from_sigmf（改造：补读 SigMF global jam:backend 透出）
+  - _from_dataset_query（改造：entry backend 直取透出）
+  - _predict_one（改造：domain 透传进结果行）
+  - _rule_decision（改造：pulse 首判据谱平坦护栏——R153）
+  - launch_classifier_training / infer_style_entry / view_cv_evaluation / build_report / serve_console（改造：模型路径五消费点经 resolve_domain_model 按域解析——R152）
 
 ## 需求覆盖矩阵（P1 在 R 号后标注；非功能约束不进矩阵，fn-close 终检对照 requirements 非功能节）
 
@@ -374,6 +382,11 @@
 | R148 | run_list_area（改造承载·快速通道勘正 2026-11-07：报告中心运行列表表格前端分页+本地搜索——原申报 report_view_area 系误认，#run-list 挂载点本体=list_run_summaries 表格（R61），view 区旧链接列表分支为被覆盖的重复写者随批移除） |
 | R149 | dataset_area（改造承载：卡片区前端分页+本地搜索；browse API 与 footer 语义零变） |
 | R150 | run_list_area（改造承载·快速通道勘正 2026-11-07：对比区无独立选卡列表——选卡=R61 表格 run-select 勾选同页协作，实际工作=勾选**跨页保留**（分页重渲染丢 checked 的修复：持久集+恢复+已勾数披露）；comparison_area 消费面零改） |
+| R151 | predict_style（改造承载：识别链域感知——_from_sigmf 补读 jam:backend/_from_dataset_query entry 直取→domain 映射；model=None 缺省路径经 shared resolve_domain_model 按域选模型文件；结果行增 domain 键；显式 model 参数不分派零扰动） |
+| R152 | train_classifier（改造承载：域隔离训练主承载——query backend 推域+缺省 out_path 域文件+train_meta domain 键+跨域覆写拒绝）+ 五消费点改造（launch_classifier_training/infer_style_entry/view_cv_evaluation/build_report/serve_console 硬编码文件名改经 resolve_domain_model；真机域文件名与 B82 回归锁路径零动） |
+| R153 | predict_style（改造承载·私有叶 _rule_decision：pulse 首判据加谱平坦护栏——门控占空+周期命中且 ripple20 表明谱平坦时不判 pulse 落 bln 判据；其余四类判定序零动；双守断言=bln 翻正+真 pulse 不误伤）——无独立顶层（判定逻辑内嵌识别链，先例同 R141 挂 predict_style 块） |
+| R154 | （数据/过程交付物：sim 域模板训练落库 style_classifier_sim.json——无代码单元，同 R126/R145 先例；经 train_classifier 既有面（R152 改造后）承载；确定性抽签 held-out 每类≥1+零交集断言） |
+| R155 | （数据/过程交付物：四级终验证据落档——无代码单元，同 R145 先例；a 存量翻正/b held-out 六类各≥1/c CV 对照 0.9740807715491259/d 真机 9/10 锁+全量绿，经 predict_style/view_cv_evaluation/test_b82_heldout_regression/fn-check 既有面承载） |
 
 ## 共享函数（shared/：多顶层共用；矩阵挂全部受益需求）
 
@@ -440,6 +453,11 @@
   - 签名意图：输入: profile（一维 dB 时均谱向量，B79 批间门 F6 后强校验：ndim=1+与 spec 行数一致）+spec（scope 谱矩阵）/ 输出: 一维有限 float 向量（长度谱长+2）/ 错误: 非一维/空/NaN/inf/谱段与 spec bins 不一致/谱形状非法→ValueError。〔axis 精化同上 Ruling〕
   - tested 策略：自有单测（拼接次序确定+归一化域+NaN/inf 拒收）+上游覆盖: train_classifier/predict_style（模板维度与部署特征维度同构断言）
   - 核验命令：测试: pytest tests/shared（自有单测）+上游覆盖: train_classifier
+- **resolve_domain_model**（调用方：predict_style, train_classifier, launch_classifier_training, infer_style_entry, view_cv_evaluation, build_report；serve_console 经 B84 实施勘正**无运行期消费**——:607 系装配注释非硬编码，三端点路径物理承载于 launch/infer/view 三语义函数）〔新增·演进轮⑪ 2026-11-08；受益需求 R151, R152〕
+  - 职责：域解析单一真值纯函数（backend→域+域模型文件路径+跨域校验）：输入 backend 字符串（索引条目类名形 SimBackend/B210Backend 或 SigMF global jam:backend 小写形 sim/b210；None/未知值→undetermined），映射 domain（sim/b210/undetermined）与该域模型文件名（sim→fn_work/models/style_classifier_sim.json、b210→fn_work/models/style_classifier.json——路径经 shared resolve_models_dir 锚定仓库根，cwd 无关，R107 口径沿用；undetermined→缺省真机域文件+note 语义由调用方承载）；域文件名为本函数单一真值（改造前五处硬编码收编于此）；跨域校验形态（**窄口径**——B84 实施定桩，护存量 tmp 训练用例）：仅当 target_path 解析后恰为**另一域正典模型文件**（按传入 models_dir 或缺省锚比对目录+文件名）→ValueError 指名（防跨域覆写，train_classifier 消费；其余调用方只读不校验）；无关路径（tmp 测试产物/合法相对路径）一律放行。
+  - 签名意图：输入: backend（str|None）+models_dir 可选注入（测试隔离用，缺省 resolve_models_dir）+target_path 可选（仅跨域校验时传）/ 输出: (domain: str, model_path: Path)——domain∈{'sim','b210','undetermined'}，undetermined 时 model_path=真机域缺省 / 错误: target_path 与 domain 推出的域不一致→ValueError（消息含两域名与路径）；backend 未知不抛（undetermined 如实）。
+  - tested 策略：自有单测（两形 backend 映射/None 与未知→undetermined/路径锚定 cwd 无关/跨域校验正负）
+  - 核验命令：测试: pytest tests/shared（继承 R151 验收①域映射族+R152 验收跨域覆写拒绝）
 
 ## 功能块 load_scenario ← R1
 
@@ -2736,3 +2754,81 @@
   - 调用方：view_failure_comparison（装配）
   - tested 策略：上游覆盖: e2e（≤20 卡+翻页+搜索+选卡对比零回归）
   - 核验命令：上游覆盖: e2e（继承 R150 验收）
+
+### 域三十五：sim 域识别域分离部署（2026-11-08 fn-divide·演进轮⑪；R151–R155 五条 P0）
+
+（域三十五：题源=user-guide 已知限制 18（B82 域分离训练后 sim 判别退化+规则路 bln 误判 pulse）——详见 requirements 域三十五题源注。**落点决策（divide 定桩）**：①域解析单一真值上提 shared **resolve_domain_model**（五处硬编码模型文件名收编+predict_style/train_classifier 共用——先例 spectral_template_match/build_joint_feature 同型上提）；②R151 域分派**只开 model=None 缺省路径**（显式 model 参数不分派零扰动——R96 SimBackend 鸭子判据同款纪律），backend 缺失/未知→undetermined+缺省真机域+note（不抛不拒）；③R152 域隔离主承载=train_classifier（query backend 推域→缺省 out_path 域文件+train_meta domain 键+跨域覆写拒绝），五消费点=一行级接线改造（硬编码文件名→resolve_domain_model），真机域文件名与 test_b82_heldout_regression 钉死路径零动；④R153 护栏形态定桩=pulse 首判据内加**谱平坦甄别**（占空+周期命中且 ripple20≤6.0〔bln 现阈值〕→不判 pulse、落后续 bln 判据）——用现有 13 键特征零新计算；**实施期双守断言若红**（sim bln 3 条 ripple20 与 sim pulse 3 条分布重叠→护栏不可分）→判据形态调整（候选：门控段内谱平坦/梳状特征）回快速通道改本块；⑤AI 页 domain 标注经 serve_console/infer_style_entry 结果行透传（前端展示文案随 serve_console 行）。交付物 R154/R155 见下节。）
+
+## 功能块 predict_style + train_classifier（改造承载：域感知分派与域隔离训练）← R151, R152, R153（域三十五，2026-11-08 fn-divide）
+
+- **predict_style** [L0|改造]
+  - 职责（改造后目标态）：既有逐源推理编排与产物行结构零变；**新增域感知分派**（R151）：model 参数为 None 时，取当前源的 backend（_from_sigmf/_from_dataset_query 透出，undetermined 同样透出）→ shared resolve_domain_model 得 (domain, model_path) → 按域模型文件加载（文件缺失→沿既有 no_model 口径+note，不阻塞）；结果行增 domain 键（sim/b210/undetermined）；**显式 model 参数（dict/str）传入时不分派**——加载与推理路径与改前逐位同（零扰动断言承载）。
+  - 签名意图：输入: 沿既有（iq_source, model=None, nfft…）/ 输出: 产物行增 domain / 错误: 沿既有（一切失败转 status 不抛）。
+  - 调用方：run_demo 识别链/infer_style_entry/AI 页
+  - tested 策略：自有单测扩展（tests/predict_style：域分派族——sim 源→sim 域模型/B210 源→真机模型/显式 model 零扰动/backend 缺失 undetermined+note）
+  - 核验命令：测试: pytest tests/predict_style（继承 R151 验收①②）
+- **_from_sigmf** [L1|改造]
+  - 职责（改造后目标态）：R140 全块拼接口径与错误语义零变；**补读 SigMF global jam:backend**（read_sigmf_timeline 不透出该键——meta 文件重读一次 global 直取，小写形 sim/b210）随返回值透出（无该键→None）。
+  - 签名意图：输入: meta_path / 输出: (IQ, 摘要, backend|None, None|失败) / 错误: 沿既有（bad_iq/no_iq 不抛）。
+  - 调用方：_acquire_iq
+  - tested 策略：上游覆盖: predict_style（含/不含 jam:backend 两形用例）
+  - 核验命令：上游覆盖: predict_style（继承 R151 验收①）
+- **_from_dataset_query** [L1|改造]
+  - 职责（改造后目标态）：既有 query 遍历与逐源产出零变；每条 entry 的 backend 字段直取随返回值透出（缺字段→None）。
+  - 签名意图：输入: 沿既有 / 输出: 每源附 backend / 错误: 沿既有。
+  - 调用方：_acquire_iq
+  - tested 策略：上游覆盖: predict_style
+  - 核验命令：上游覆盖: predict_style（继承 R151 验收①）
+- **_predict_one** [L1|改造]
+  - 职责（改造后目标态）：R140/R141/R142 全部既有分流（前置拒识/模板路联合向量/规则路回退/gated 三键）零变；**domain 透传**：入参增可选 domain（predict_style 主函数从 resolve_domain_model 得来传入），产物行原样带出；不透传时行为与改前逐位同（缺省 None→undetermined 带出）。
+  - 签名意图：输入: 沿既有+domain 可选 / 输出: 产物行增 domain / 错误: 沿既有。
+  - 调用方：predict_style
+  - tested 策略：上游覆盖: predict_style
+  - 核验命令：上游覆盖: predict_style（继承 R151 验收①②）
+- **_rule_decision** [L2|改造]（R153 承载）
+  - 职责（改造后目标态）：决策序与其余四类判据（chirp/sweep/tone/pb/bln/composite 兜底）零变；**pulse 首判据加谱平坦护栏**：门控占空+周期性命中 pulse 判据时，加查 ripple20（现有 13 键特征）——ripple20≤6.0（谱平坦，bln 现阈值沿用）则不判 pulse、沿决策序落后续判据（bln 的 ripple20 判据自然承接）；真 pulse 梳状谱 ripple20 大不受护栏影响（双守负例承载；若 sim bln/pulse 语料 ripple20 分布重叠→判据形态调整回快速通道，见块引言④）。
+  - 签名意图：输入: feats（13 键契约，消费既有 ripple20）/ 输出: 判定 / 错误: 沿既有。
+  - 调用方：_classify_dummy
+  - tested 策略：上游覆盖: predict_style（正：sim bln 3 条规则路翻正；负：sim pulse 3 条仍判 pulse；零回归：57 sim 族规则路全量对照基线仅 bln 类变化）
+  - 核验命令：上游覆盖: predict_style（继承 R153 验收①②③）
+- **train_classifier** [L0|改造]（R152 主承载）
+  - 职责（改造后目标态）：既有 query 透传/特征（_scoped_profile 联合口径）/local 类均值模板产物结构零变；**域隔离三件**：①缺省 out_path 推导改经 resolve_domain_model——query 含 backend=SimBackend → sim 域文件、B210Backend → 真机域文件（显式 out_path 优先不变；既缺省 fn_work/models/style_classifier.json 的 cwd 相对口径随收编改仓库根锚定，R107 口径）；②产物 train_meta 增 domain 键（按 query backend 推出，无 backend 键→'b210' 缺省注记）；③跨域覆写拒绝：显式 out_path 的域与 query backend 推出的域不一致→ValueError 指名（消息含两域名与路径，不写文件）。
+  - 签名意图：输入: 沿既有（query/out_path…）/ 输出: 产物增 train_meta.domain / 错误: 跨域覆写 ValueError（新增）；其余沿既有。
+  - 调用方：launch_classifier_training/AI 页训练/CLI
+  - tested 策略：自有单测扩展（tests/train_classifier：域推导/跨域拒绝正负/train_meta.domain 断言+真机模型文件前后哈希零变）
+  - 核验命令：测试: pytest tests/train_classifier（继承 R152 验收①）
+- **launch_classifier_training** [L1|改造]（R152 接线面）
+  - 职责（改造后目标态）：既有训练编排零变；缺省 out_path 注入改经 resolve_domain_model 按 query backend 域推导（sim 训练写 sim 文件）；AI 页覆写警示文案按域（"将覆写 sim 域模型"）。
+  - 签名意图：沿既有 / 错误: 沿既有。
+  - 调用方：create_console_app 训练端点
+  - tested 策略：上游覆盖: serve_console e2e（AI 页 sim 训练后真机模型哈希零变）
+  - 核验命令：上游覆盖: e2e（继承 R152 验收②）
+- **infer_style_entry** [L1|改造]（R152 接线面）
+  - 职责（改造后目标态）：既有识别入口编排零变；缺省模型路径解析改经 resolve_domain_model（按入口 query/录音 backend 域解析；实现期若入口无 backend 语境则沿真机域缺省+domain 标注 undetermined——以实际调用面为准，快速通道留注）。
+  - 签名意图：沿既有 / 错误: 沿既有。
+  - 调用方：run_demo 识别链/AI 页
+  - tested 策略：上游覆盖: predict_style 域分派族
+  - 核验命令：上游覆盖: predict_style（继承 R151/R152 验收）
+- **view_cv_evaluation** [L1|改造]（R152 接线面）
+  - 职责（改造后目标态）：既有分组 CV 编排与 _scoped_profile 同源消费零变；缺省模型路径回显改经 resolve_domain_model 按评测 query backend 域解析（sim 评测回显 sim 域文件）；CV 本身逐折自训自评与模型文件解耦的既有语义不变。
+  - 签名意图：沿既有 / 错误: 沿既有。
+  - 调用方：AI 页评测
+  - tested 策略：上游覆盖: view_cv_evaluation 既有用例+域回显断言
+  - 核验命令：上游覆盖: pytest tests/view_cv_evaluation（继承 R155 c 级口径）
+- **build_report** [L1|改造]（R152 接线面）
+  - 职责（改造后目标态）：报告生成零变；识别相关节的模型版本回显经 resolve_domain_model 域解析后的文件（真机域报告零变化承载）。
+  - 签名意图：沿既有 / 错误: 沿既有。
+  - 调用方：finalize_run 报告链
+  - tested 策略：上游覆盖: 既有报告用例零回归
+  - 核验命令：上游覆盖: pytest tests/build_report
+- **serve_console** [L1|改造]（R152 接线面+domain 标注）
+  - 职责（改造后目标态）：既有服务装配零变；AI 页模型路径（识别/训练/评测三端点缺省）改经 resolve_domain_model；识别结果行透传 domain 至前端展示（"域：sim/真机/未定"文案——用户可见域标注）；模型列表展示双域文件（若既有列表经 models 目录枚举则自然继承，实现期核对）。
+  - 签名意图：沿既有 / 错误: 沿既有。
+  - 调用方：uvicorn 服务入口
+  - tested 策略：上游覆盖: serve_console e2e（AI 页识别结果含域标注）
+  - 核验命令：上游覆盖: e2e（继承 R151 验收②集成）
+
+## 文档/数据/过程交付物（无代码单元）·sim 域识别域分离轮 ← R154, R155（域三十五，2026-11-08 fn-divide）
+
+- **R154**：sim 域模板训练交付物——确定性抽签 held-out：57 条活 sim 语料（dataset/index.json 口径：sweep 40/tone 4/chirp 4/pulse 3/pb 3/bln 3）按固定种子每类抽 1 共 6 条留出（held-out 清单 JSON 落档 fn_docs/实施-*sim-heldout*，B82 清单先例形态）；训练 51 条经 train_classifier 既有面（R152 改造后：query {'backend':'SimBackend'}+排除 held-out run_id——排除机制沿 B82 index_b82_train.json 构造先例或 query 过滤，实施期按既有面取）；产物落库 fn_work/models/style_classifier_sim.json（labels 六类/n_samples=51/train_meta.domain='sim'）；验收=训练命令实跑+模型文件在位断言+held-out 与训练集零交集断言（B82 test_b82_leak_guard 纪律同构）。同 R126/R145 数据交付物先例。
+- **R155**：四级终验证据落档——a 级=sim 存量抽测复核（含 c16 走查 sim sweep→chirp 误判样本翻正——predict_style 逐条对照）；b 级=held-out 6 条逐条识别对照（六类各≥1 命中）；c 级=view_cv_evaluation backend=SimBackend 口径复跑 Macro-F1 不低于 0.9740807715491259；d 级=test_b82_heldout_regression 9/10 回归锁绿+fn-check 全量绿（真机域零回归）。证据落档 fn_docs/实施-*sim域分离*.txt（命令+读数原文，禁转述）；任级不过如实登记不硬凑（域三十三纪律沿用）。同 R145 先例。
