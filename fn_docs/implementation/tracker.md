@@ -3078,3 +3078,5 @@ print("OK5")" 2>&1 | tail -1 | grep -qx OK5 && echo 端点实跑过五键在位 
 - [ ] B87 · 用户裁决 — 预告: 全员 wired→/fn-close / 修订 / 裁决 blocked
 - Ruling: build_report 域回退传 None（保守口径）而非 result.backend 推域 — 原因=result 虽携 backend 键（build_report.py:486 已读）但按其推域会使 sim run 报告在 R154 sim 模型落库前翻"无模型"（run_demo 216 用例实证风险面），与本批验收"真机域报告零变化+既有报告用例零回归"冲突 — 代价=sim run 报告模型版本暂显真机域全局回退 — 落点=代码内留注 :322-325+本行+functions.md build_report 行注；启用与否随 B85 批间一并裁决
 - Ruling: AI 页训练表单无 backend 输入控件（调用面事实） — 原因=表单 query 恒不带 backend 键→UI 覆写警示恒真机域形态，sim 域训练经 API 直达（TestClient ⑥d 实证） — 代价=UI 无 sim 域训练入口（守"不为页面加新功能"纪律未加控件） — 落点=functions.md launch_classifier_training 行注+本行；是否加控件留后续裁决
+- 勘误: "serve_console · wired"与"build_report · wired"两行证据命令结构性恒真（B84 批间门对抗 I-3——首 grep 失败被 `;`+末段 `grep -q .` 兜底吞掉，B83 F4 同型复发）——行不回改本行为勘误真值；真命令重验输出在批间门处置记录（build_report 调用链 grep 命中 manage_run/serve_run_artifacts 面+serve_console 装配实文件 grep 命中）
+- Ruling 补注: build_report 保守口径 Ruling 两处措辞精确化（对抗 M-2/M-3）——"run_demo 216 用例实证风险面"精确口径=run_demo(147)+build_report(69) 两套件合计收集数、其中**恰 1 例**（test_report_builder_global_model_fallback）实钉回退行为；":486"系批前行号、批后 :495

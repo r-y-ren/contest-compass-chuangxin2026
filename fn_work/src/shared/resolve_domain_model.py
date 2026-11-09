@@ -1,10 +1,11 @@
 """域解析单一真值纯函数——重写规约与签名意图详见 fn_docs/responsibility.md 共享函数节。
 
 〔新增·演进轮⑪ 2026-11-08（R151/R152）：sim 域识别域分离部署——backend→
-域+域模型文件路径+跨域覆写校验由此承载；改造前五处硬编码模型文件名
+域+域模型文件路径+跨域覆写校验由此承载；改造前四处运行期硬编码模型文件名
 （infer_style_entry/view_cv_evaluation/launch_classifier_training/
-build_report/serve_console）收编于本函数单一真值（先例
-spectral_template_match/build_joint_feature 同型上提）。〕
+build_report）收编于本函数单一真值（先例
+spectral_template_match/build_joint_feature 同型上提；B84 实施勘正：
+原盘点第五处 serve_console 系装配注释非硬编码——76c5676/functions 在案）。〕
 
 落地口径（B84 实现转正）：
 

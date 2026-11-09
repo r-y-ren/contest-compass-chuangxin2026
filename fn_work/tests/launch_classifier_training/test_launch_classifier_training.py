@@ -275,6 +275,33 @@ def test_ai_train_view_sim_backend_default_lands_sim_domain_file(tmp_path, monke
     assert result["train_meta"]["domain"] == "sim"  # 域键随 train_classifier 返回
 
 
+def test_ai_train_view_caller_models_dir_anchor_honored(tmp_path, monkeypatch):
+    """⑥e B84 批间门 I-2 回归锁：调用方显式传 hyperparams['models_dir']（隔离锚）
+    且不传 out_path → 缺省注入须落**调用方锚**（对抗 F3：曾硬编 resolve_models_dir
+    真锚旁路调用方隔离语义）；真机域文件两锚均零写。"""
+    global_models = _patch_global_models(monkeypatch, tmp_path)  # 真锚替身（不应被用）
+    index_path, runs_root, _models_dir = _dataset(tmp_path)
+    caller_anchor = tmp_path / "caller_anchor"
+    caller_anchor.mkdir()
+    params = {
+        "query": {"backend": "sim", "style": ["tone", "bandlimited_noise"]},
+        "where": "local",
+        "dry_run": False,
+        "hyperparams": {"index_path": index_path, "runs_root": runs_root,
+                        "nfft": 64, "min_samples": 4,
+                        "models_dir": str(caller_anchor)},  # 调用方锚+无 out_path
+    }
+    handle = launch_classifier_training(params)
+    task = _wait_task(handle["task_id"])
+    assert task["status"] == "done"
+    result = task["result"]
+    assert result["model_path"] == str(caller_anchor / "style_classifier_sim.json")
+    assert (caller_anchor / "style_classifier_sim.json").is_file()  # 产物落调用方锚
+    assert not (global_models / "style_classifier_sim.json").exists()  # 真锚零写
+    assert not (global_models / "style_classifier.json").exists()
+
+
+
 def test_ai_train_view_explicit_out_path_not_overridden(tmp_path, monkeypatch):
     """⑥c 显式 out_path 覆盖优先（缺省注入不覆写调用方显式落点）。"""
     _patch_global_models(monkeypatch, tmp_path)

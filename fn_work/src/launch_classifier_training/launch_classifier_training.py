@@ -195,8 +195,13 @@ def launch_classifier_training(params: dict) -> dict:
     # shared resolve_models_dir 仓库根锚定 cwd 无关，models_dir 显式传入保测试
     # 隔离锚可打）；显式给出则尊重不覆写（跨域窄校验由 train_classifier 承载）。
     hp = dict(hyperparams)
+    # B84 批间门 I-2 修复：调用方显式传 hyperparams['models_dir']（测试隔离锚）时
+    # 缺省注入须落**调用方锚**而非硬编真锚——否则隔离语义被旁路（对抗 F3：传
+    # models_dir 不给 out_path 产物落真锚、调用方锚空）。缺省锚沿 resolve_models_dir。
+    _anchor = hp.get("models_dir")
     _domain, _domain_model_path = resolve_domain_model(
-        query.get("backend"), models_dir=str(resolve_models_dir())
+        query.get("backend"),
+        models_dir=_anchor if _anchor is not None else str(resolve_models_dir()),
     )
     hp.setdefault("out_path", str(_domain_model_path))
     entry = {
