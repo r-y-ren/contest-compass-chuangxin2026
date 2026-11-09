@@ -2986,12 +2986,12 @@ print("OK5")" 2>&1 | tail -1 | grep -qx OK5 && echo 端点实跑过五键在位 
 - [x] launch_classifier_training · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/launch_classifier_training -q 2>&1 | tail -1 | grep -q "15 passed" && echo TESTED_OK_15含⑥d服务级sim域实证 → TESTED_OK_15含⑥d服务级sim域实证 (11-09)
 - [x] launch_classifier_training · wired — 证据: bash -c grep -q "launch_classifier_training" fn_work/src/serve_console/serve_console.py && echo WIRED_OK_训练端点装配既有 → WIRED_OK_训练端点装配既有 (11-09)
 - [x] launch_classifier_training · 清单进位 — 证据: bash -c grep -q "| launch_classifier_training | B84 | wired 11-09" fn_docs/implementation/functions.md && echo L_OK → L_OK (11-09)
-- [ ] launch_classifier_training · commit — 预告: fn(launch_classifier_training): wired 含四文档
+- [x] launch_classifier_training · commit — 证据: bash -c git log --oneline -1 | grep -q "fn(launch_classifier_training): wired" && echo C_OK → C_OK (11-09)
 ### infer_style_entry
-- [ ] infer_style_entry · implemented — 预告: 缺省模型路径经 resolve_domain_model，预期 grep 命中
-- [ ] infer_style_entry · tested — 预告: 上游覆盖（predict_style 域分派族）
-- [ ] infer_style_entry · wired — 预告: run_demo/AI 页既有链，预期 grep 命中
-- [ ] infer_style_entry · 清单进位 — 预告: functions.md 行改后读回
+- [x] infer_style_entry · implemented — 证据: bash -c grep -q "resolve_domain_model(" fn_work/src/infer_style_entry/infer_style_entry.py && grep -q "undetermined" fn_work/src/infer_style_entry/infer_style_entry.py && echo IMPL_OK_274条目backend直取_sigmf直给路undetermined留注 → IMPL_OK_274条目backend直取_sigmf直给路undetermined留注 (11-09)
+- [x] infer_style_entry · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/infer_style_entry -q 2>&1 | tail -1 | grep -q "17 passed" && echo TESTED_OK_17含domain断言与双域fixture → TESTED_OK_17含domain断言与双域fixture (11-09)
+- [x] infer_style_entry · wired — 证据: bash -c grep -q "infer_style_entry" fn_work/src/serve_console/serve_console.py && echo WIRED_OK_serve_console_AI页端点装配既有 → WIRED_OK_serve_console_AI页端点装配既有 (11-09)
+- [x] infer_style_entry · 清单进位 — 证据: bash -c grep -q "| infer_style_entry | B84 | wired 11-09" fn_docs/implementation/functions.md && echo L_OK → L_OK (11-09)
 - [ ] infer_style_entry · commit — 预告: fn(infer_style_entry): wired 含四文档
 ### view_cv_evaluation
 - [ ] view_cv_evaluation · implemented — 预告: 缺省模型路径按评测 query 域回显，预期 grep 命中

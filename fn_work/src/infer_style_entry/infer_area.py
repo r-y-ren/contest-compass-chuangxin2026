@@ -10,7 +10,9 @@ R63 build_dataset_area 的 serve_console 缺省装配注入模式）：
   run 自带 models/ 优先，再回退全局 fn_work/models/style_classifier.json，
   R107）；
 - 结果行：样式标签+置信度+模型版本+真值对照（truth.source/truth.style+
-  hit 命中徽标——真值缺失如实「不可考」不虚构）；
+  hit 命中徽标——真值缺失如实「不可考」不虚构）；**域透传展示**（B84·域三十
+  五 R152：结果行带 ``domain`` 键则展示「域：sim/真机/未定」——带则显示，
+  无 domain 键的行不展示；predict_style 全链出 domain 归 B85）；
 - 模型缺失→提示态上屏（note 含「先训练」指引原文），不报错拦页；
 - 零外链：仅同源相对路径 fetch（/api/ai/infer）。
 """
@@ -69,6 +71,10 @@ _BLOCK_TEMPLATE = r"""<section id="infer-panel-area" aria-label="AI 主动推理
     var el = document.createElement('p'); el.className = 'ipa-row' + (cls ? ' ' + cls : '');
     el.textContent = text; return el;
   };
+  // B84·域三十五 R152：结果行 domain 值→展示文案（sim/真机/未定——带则显示）。
+  var domainText = function (d) {
+    return {sim: 'sim', b210: '真机', undetermined: '未定'}[d] || d;
+  };
   inferBtn.addEventListener('click', function () {
     var body = {};
     if (runInput.value.trim()) { body.run_id = runInput.value.trim(); }
@@ -85,6 +91,11 @@ _BLOCK_TEMPLATE = r"""<section id="infer-panel-area" aria-label="AI 主动推理
       return resp.json();
     }).then(function (data) {
       resultMount.textContent = '';
+      // B84·域三十五 R152：结果行带 domain 则透传展示（「域：sim/真机/未定」
+      // ——无 domain 键的行不展示；predict_style 全链出 domain 归 B85）。
+      if (data.domain != null) {
+        resultMount.appendChild(row('域：' + domainText(data.domain)));
+      }
       if (data.recognized) {
         var hitText;
         if (data.hit === true) { hitText = '命中'; }

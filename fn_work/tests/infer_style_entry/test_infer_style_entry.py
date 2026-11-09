@@ -110,15 +110,21 @@ def _src(runs_root, **over):
     return source
 
 
-def _patch_global_models(monkeypatch, tmp_path, with_model=False):
-    """R107：全局模型目录锚隔离——infer 模块 resolve_models_dir 打向 tmp
-    （真 fn_work/models 不被触碰）；with_model=True 时预置全局
-    style_classifier.json。返回全局目录路径。"""
+def _patch_global_models(monkeypatch, tmp_path, with_model=False, sim_model=False):
+    """R107→B84 R152：全局模型目录锚隔离——infer 模块 resolve_models_dir 打向
+    tmp（真 fn_work/models 不被触碰）；with_model=True 预置真机域
+    style_classifier.json、sim_model=True 预置 sim 域 style_classifier_sim.json
+    （缺省回落按条目 backend 推域消费对应域文件——B84 R152）。返回全局目录路径。"""
     global_models = tmp_path / "global-models"
     global_models.mkdir(exist_ok=True)
     if with_model:
         with open(
             global_models / "style_classifier.json", "w", encoding="utf-8"
+        ) as fh:
+            json.dump(_DUMMY_MODEL, fh)
+    if sim_model:
+        with open(
+            global_models / "style_classifier_sim.json", "w", encoding="utf-8"
         ) as fh:
             json.dump(_DUMMY_MODEL, fh)
     monkeypatch.setattr(
@@ -145,6 +151,7 @@ def test_ai_infer_view_known_sample_correct_label_and_hit(tmp_path):
     assert row["hit"] is True  # 对照标准答案命中
     assert row["model_version"].startswith("cnn_dummy")
     assert meta in row["iq_source"]  # 来源摘要指明消费的 SigMF
+    assert "domain" not in row  # 显式 model 路不推域（B84 R152：只开缺省回落路）
 
 
 def test_ai_infer_view_model_missing_hint_not_blocking(tmp_path, monkeypatch):
@@ -175,24 +182,55 @@ def _spy_model_choice(monkeypatch):
 
 
 def test_ai_infer_view_global_model_fallback(tmp_path, monkeypatch):
-    """②b R107 回落真身：'model' 未显式给出且 run 无自带 models/ → 全局
-    fn_work/models/style_classifier.json（隔离锚 tmp）在位即用——识别行 ok。"""
+    """②b R107 回落真身（B84 R152 按域口径改写）：'model' 未显式给出且 run 无
+    自带 models/ → 全局**域模型文件**——sim 条目（索引 backend='sim'）经
+    resolve_domain_model 推域回落 style_classifier_sim.json（隔离锚 tmp 预置
+    sim 域文件）；识别行 ok+domain='sim' 透传。"""
     runs_root = str(tmp_path / "runs")
     _make_run(runs_root, "20260101-000000", style="tone")
-    global_models = _patch_global_models(monkeypatch, tmp_path, with_model=True)
+    global_models = _patch_global_models(monkeypatch, tmp_path, sim_model=True)
     captured = _spy_model_choice(monkeypatch)
     row = infer_style_entry(_src(runs_root, run_id="20260101-000000"))
     assert row["status"] == "ok" and row["recognized"] is True
-    assert row["label"] == "tone"  # 全局模型消费（非 no_model 提示态）
+    assert row["label"] == "tone"  # 全局 sim 域模型消费（非 no_model 提示态）
     assert captured["model"] == os.path.join(
-        str(global_models), "style_classifier.json"
-    )  # 回落对象=全局 fn_work/models 落点（R107）
+        str(global_models), "style_classifier_sim.json"
+    )  # 回落对象=按条目域解析的全局落点（B84 R152）
+    assert row["domain"] == "sim"  # 结果行域透传
     assert row["hit"] is True
 
 
+def test_ai_infer_view_sim_entry_not_fed_b210_model(tmp_path, monkeypatch):
+    """②d B84 R152 域隔离真身：sim 条目缺省回落只认 sim 域文件——真机域
+    style_classifier.json 单独在位不消费（sim 判别不退化到真机模型，域三十
+    五题源），no_model 提示态+domain='sim' 如实。"""
+    runs_root = str(tmp_path / "runs")
+    _make_run(runs_root, "20260101-000000", style="tone")
+    _patch_global_models(monkeypatch, tmp_path, with_model=True)  # 仅真机域文件
+    captured = _spy_model_choice(monkeypatch)
+    row = infer_style_entry(_src(runs_root, run_id="20260101-000000"))
+    assert row["status"] == "no_model" and row["recognized"] is False
+    assert captured["model"] is None  # 未误消费真机域文件（回落两处皆无）
+    assert row["domain"] == "sim"  # 域语境仍如实透传
+
+
+def test_ai_infer_view_sigmf_path_direct_undetermined_domain(tmp_path, monkeypatch):
+    """②e B84 R152 快速通道口径：sigmf_path 直给路无索引 backend 语境 →
+    domain='undetermined'+真机域缺省回落（真机域文件在位即用——SigMF global
+    jam:backend 重读透出归 B85 predict_style _from_sigmf，本批留注）。"""
+    runs_root = str(tmp_path / "runs")
+    meta = _make_run(runs_root, "20260101-000000", style="tone")
+    _patch_global_models(monkeypatch, tmp_path, with_model=True)
+    captured = _spy_model_choice(monkeypatch)
+    row = infer_style_entry({"sigmf_path": meta})
+    assert row["status"] == "ok" and row["recognized"] is True
+    assert captured["model"].endswith("style_classifier.json")  # 真机域缺省
+    assert row["domain"] == "undetermined"  # 无语境如实未定
+
+
 def test_ai_infer_view_run_local_model_preferred_over_global(tmp_path, monkeypatch):
-    """②c run 自带模型仍优先（R107）：run_dir/models/ 与全局都在位 → 消费
-    run 自带文件（回落序 run → 全局，不因全局在位而绕开 run 落点）。"""
+    """②c run 自带模型仍优先（R107）：run_dir/models/ 与全局（双域文件）都在位
+    → 消费 run 自带文件（回落序 run → 全局，不因全局在位而绕开 run 落点）。"""
     runs_root = str(tmp_path / "runs")
     _make_run(runs_root, "20260101-000000", style="tone")
     run_models = os.path.join(runs_root, "20260101-000000", "models")
@@ -200,7 +238,7 @@ def test_ai_infer_view_run_local_model_preferred_over_global(tmp_path, monkeypat
     run_model = {"kind": "cnn_dummy", "labels": list(SEVEN_STYLE_LABELS)}
     with open(os.path.join(run_models, "style_classifier.json"), "w", encoding="utf-8") as fh:
         json.dump(run_model, fh)
-    _patch_global_models(monkeypatch, tmp_path, with_model=True)
+    _patch_global_models(monkeypatch, tmp_path, with_model=True, sim_model=True)
     captured = _spy_model_choice(monkeypatch)
     row = infer_style_entry(_src(runs_root, run_id="20260101-000000"))
     assert row["status"] == "ok" and row["recognized"] is True
@@ -322,10 +360,13 @@ def test_ai_infer_view_bad_source_shape_value_error(tmp_path):
 
 def _client(tmp_path, monkeypatch, with_model=True):
     """装配真 app+合成运行目录；R107 缺省模型回落对象=全局 fn_work/models
-    （resolve_models_dir 隔离锚 tmp——with_model=True 时预置，真目录不触碰）。"""
+    （resolve_models_dir 隔离锚 tmp——with_model=True 时预置双域文件（真机+
+    sim，条目 backend='sim' 消费 sim 域），真目录不触碰）。"""
     runs_root = str(tmp_path / "runs")
     _make_run(runs_root, "20260101-000000", style="tone")
-    _patch_global_models(monkeypatch, tmp_path, with_model=with_model)
+    _patch_global_models(
+        monkeypatch, tmp_path, with_model=with_model, sim_model=with_model
+    )
     deps = {
         "runner": lambda scenario: {},
         "stop_flag": {"flag": False},
@@ -339,8 +380,8 @@ def _client(tmp_path, monkeypatch, with_model=True):
 @needs_fastapi
 def test_ai_infer_view_endpoint_default_model_and_hit(tmp_path, monkeypatch):
     """⑩ 端点：POST /api/ai/infer {'run_id'}→200 识别行——缺省模型回落
-    （R107：run 自带→全局 fn_work/models，隔离锚预置在位即用）+真值对照
-    hit=True 上页。"""
+    （R107→B84 R152：run 自带→全局域模型文件——sim 条目回落 sim 域文件，
+    隔离锚预置在位即用）+真值对照 hit=True+domain='sim' 透传上页。"""
     client = _client(tmp_path, monkeypatch)
     resp = client.post("/api/ai/infer", json={"run_id": "20260101-000000"})
     assert resp.status_code == 200
@@ -348,6 +389,7 @@ def test_ai_infer_view_endpoint_default_model_and_hit(tmp_path, monkeypatch):
     assert payload["status"] == "ok" and payload["label"] == "tone"
     assert payload["truth"] == {"source": "sigmf_annotation", "style": "tone"}
     assert payload["hit"] is True
+    assert payload["domain"] == "sim"  # 域透传（B84 R152——AI 页带则显示消费）
 
 
 @needs_fastapi
@@ -380,10 +422,13 @@ def test_ai_infer_view_endpoint_bad_shape_400(tmp_path, monkeypatch):
 
 
 def test_ai_infer_view_infer_area_zero_external_links_and_wiring():
-    """⑬ infer 页区零外链（R56 断网全可用红线）+消费挂载点与端点接线。"""
+    """⑬ infer 页区零外链（R56 断网全可用红线）+消费挂载点与端点接线；
+    B84 R152：结果行 domain 带则显示（「域：」+三形态文案）接线。"""
     block = build_infer_area()
     assert "http://" not in block and "https://" not in block
     assert "'infer-panel'" in block  # 挂载点
     assert "'/api/ai/infer'" in block  # 推理数据源
     assert "标准答案" in block and "命中" in block  # 真值对照要素
     assert "识别" in block  # 表单按钮
+    assert "'域：' + domainText(data.domain)" in block  # 域透传展示（B84 R152）
+    assert "undetermined: '未定'" in block and "b210: '真机'" in block  # 三形态
