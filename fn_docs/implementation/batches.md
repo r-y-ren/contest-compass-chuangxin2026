@@ -7,7 +7,10 @@
 
 | 批次 | 函数/任务清单 | 验收点 | 注 |
 |---|---|---|---|
-| ▶ B83 | create_console_app（/api/runs 分页搜索）+render_console_pages/report_view_area/dataset_area/comparison_area（四页区消费） | R146–R150：pytest 参数族+五处 e2e（≤20/翻页/搜索/零回归）+全量回归 | 单批五改造（零新桩）；fn-review I-1/I-2/I-3 批前对账修复已落（I-3 随 grill 批、I-1/I-2 本进入步） |
+| ▶ B84 | resolve_domain_model（shared 转正）+train_classifier（域隔离三件）+launch_classifier_training/infer_style_entry/view_cv_evaluation/build_report/serve_console（五接线面） | R152：域推导族+跨域覆写 ValueError 正负+train_meta.domain 断言+真机模型文件前后哈希零变+AI 页 sim 训练 e2e+全量回归 | 7 函数（≥6 建议子代理档）；随批：B83 归档（本表移行+history 尾行，756838d 先例） |
+| B85 | predict_style（域感知分派）+_from_sigmf/_from_dataset_query（backend 透出）+_predict_one（domain 透传）+_rule_decision（pulse 谱平坦护栏） | R151：域分派族（sim/b210/undetermined+显式 model 零扰动）+R153：bln 翻正双守+57 sim 族规则路对照基线仅 bln 类变化+全量回归 | 5 函数；R151/R153 同批（识别链一子树）；依赖 B84（resolve_domain_model） |
+| B86 | R154 sim 域模板训练交付物（无代码单元） | 确定性抽签 held-out 每类≥1+训练 51 条落库 style_classifier_sim.json（train_meta.domain='sim'）+零交集断言+实施 txt 落档 | 数据交付物批（B82 先例）；依赖 B84 |
+| B87 | R155 四级终验交付物（无代码单元） | a 存量翻正/b held-out 六类各≥1/c CV≥0.9740807715491259/d 真机 9/10 锁+全量绿——读数原文落实施 txt | 验收轮（R145 先例）；依赖 B84–B86 |
 
 
 ## 变更记录（计划层事件：签名微调、需求变更往返、放弃等）
@@ -181,3 +184,4 @@
 | 11-07 | Ruling（快速通道·fn-divide）：R148 承载函数勘正 report_view_area→run_list_area — 原因=实现时发现 #run-list 挂载点本体=list_run_summaries 表格区（R61，消费 /api/runs/summaries 出元数据表格+run-select 勾选供对比区），report_view_area 的无 ?run= 链接列表分支是被表格覆盖的历史重复写者（其 docstring 自认两写者协作） — 代价=无（表格是运行列表真身；落法=表格前端分页每页 20+本地搜索与 R149/R150 同款，summaries 端点零改；重复分支随批移除） — 落点=responsibility R148 行勘正+本行+tracker Ruling |
 
 | 11-07 | Ruling（快速通道·fn-divide）：R150 承载勘正 comparison_area→run_list_area 勾选保留 — 原因=实现时发现对比区无独立选卡列表（选卡=R61 表格 run-select 勾选同页协作）——R148 分页翻页重渲染丢 checked=对比功能被分页破坏的新缺陷 — 代价=无（持久集+恢复+已勾数披露；对比消费面零改） — 落点=responsibility R150 行勘正+本行+tracker |
+| 2026-11-09 | 域三十五批次计划（B84–B87 四批，演进轮⑪） | B84=7 函数（shared 转正+域隔离训练+五接线，随批 B83 归档）；B85=5 函数（识别链域感知+规则路护栏）；B86=R154 训练交付物；B87=R155 四级终验。▶ B83 行随计划写移出批表（B83→history 归档随 B84 首个 commit，756838d 先例） | grill/divide/scaffold 三阶段产物落盘后进入 fn-implement；对账=4510 passed+1 skipped（scaffold 占位）+桩标记 2 处=期望态 |

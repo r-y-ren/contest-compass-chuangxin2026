@@ -2956,7 +2956,123 @@ print("OK5")" 2>&1 | tail -1 | grep -qx OK5 && echo 端点实跑过五键在位 
 ## B83 批间门
 - [x] B83 · 评审三轴 — 预告: 规格/标准/档案同步（含 fn-review I-1/I-2/I-3 修复登记核对） — 证据: bash -c git log --oneline -1 --grep="fix(B83 批间门)" | grep -q "F1 Critical" && echo 评审PASS_2I3M+S-I1处置_报告在案 → 评审PASS_2I3M+S-I1处置_报告在案 (11-07)
 - [x] B83 · 对抗审查 — 预告: 对抗发现表，Critical 清零 — 证据: bash -c git log --oneline -1 --grep="fix(B83 批间门)" | grep -q "跨页丢选修复" && echo 对抗1C6I8M全处置_变异四否证在案 → 对抗1C6I8M全处置_变异四否证在案 (11-07)
-- [ ] B83 · 用户裁决 — 预告: 全员 wired→/fn-close / 修订 / 裁决 blocked
+- [x] B83 · 用户裁决 — 预告: 全员 wired→/fn-close / 修订 / 裁决 blocked — 补痕: 裁决事实在案（继续 /fn-close→c17 收口（2026-11-07，commit 0188fb7 acceptance 落盘）；本行域三十五进入对账补勾，B82 同款补痕先例）
 - Ruling: B83 快速通道一（R148 承载勘正 report_view_area→run_list_area 表格分页+view 重复分支移除） — 原因=#run-list 本体=R61 表格（select 系 divide 误认） — 代价=无 — 落点=batches 变更记录+responsibility 矩阵行/详情块注记+requirements R148 注记（本行=A-I1 补档）
 - Ruling: B83 快速通道二（R150 承载勘正 comparison_area→run_list_area 勾选跨页保留） — 原因=对比区无独立选卡（选卡=R61 勾选协作）+分页翻页丢 checked 会破坏对比 — 代价=无（批间门 F1 修复后：对比消费改吃持久集跨页全量） — 落点=batches+responsibility+requirements R150 注记（本行=A-I1 补档）
 - 勘误: "dataset_area · wired"行证据命令 `;echo W4` 结构性恒真（对抗 F4——grep 不命中仍 W4）——真实装配在 serve_console.py:598 build_dataset_area（评审 S 复核在案）；行不回改本行为勘误真值
+
+## 进入五步（域三十五·演进轮⑪，2026-11-09）
+- [x] 1 前置检查 — 证据: bash -c test -f fn_docs/responsibility.md && grep -q "resolve_domain_model" fn_docs/responsibility.md && grep -rn "unimplemented:fn:resolve_domain_model" fn_work/src --include="*.py" | grep -q . && test -x fn_work/.venv/bin/python && echo PRECHECK_OK → PRECHECK_OK (11-09)
+- [x] 2 轻量对账 — 证据: bash -c grep -q "4510 passed, 1 skipped" /tmp/zcode-bash-pjyzWm/sess_7c9c286b-3961-46b4-943f-d5de2be79e7c/call_0bf96e2cdc7641c38f51ff19-stdout.log && grep -q "c17" fn_docs/acceptance.md && echo RECON_OK_4510+1skip_scaffold态 → RECON_OK_4510+1skip_scaffold态 (11-09)
+- [x] 3 批次计划 — 证据: bash -c grep -q "▶ B84" fn_docs/implementation/batches.md && grep -q "| resolve_domain_model | B84 | stub" fn_docs/implementation/functions.md && echo PLAN_OK → PLAN_OK (11-09)
+- [x] 4 中断恢复检查 — 证据: bash -c ! grep -q "^| ▶ B83" fn_docs/implementation/batches.md && grep -q "^| ▶ B84" fn_docs/implementation/batches.md && grep -q "B83 归档" fn_docs/implementation/batches.md && echo NO_STRANDED_B83表行已移_归档随B84首commit → NO_STRANDED_B83表行已移_归档随B84首commit (11-09)
+- [x] 5 功能演进判定 — 证据: bash -c test -f fn_docs/acceptance.md && grep -q "R151" fn_docs/requirements.md && echo EVOLVE_MODE_B续84 → EVOLVE_MODE_B续84 (11-09)
+
+## B84 — resolve_domain_model（shared 转正）+ train_classifier（域隔离三件）+ 五接线面（R152）
+### resolve_domain_model
+- [x] resolve_domain_model · implemented — 证据: bash -c test $(grep -rn "unimplemented:fn:resolve_domain_model" fn_work/src --include="*.py" | wc -l) -eq 0 && grep -q "_BACKEND_TO_DOMAIN" fn_work/src/shared/resolve_domain_model.py && echo IMPL_OK_桩清零_两形映射表在位 → IMPL_OK_桩清零_两形映射表在位 (11-09)
+- [x] resolve_domain_model · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/shared/test_resolve_domain_model.py -q 2>&1 | tail -1 | grep -q "10 passed" && echo TESTED_OK_10用例_两形undetermined锚定跨域正负 → TESTED_OK_10用例_两形undetermined锚定跨域正负 (11-09)
+- [x] resolve_domain_model · wired — 证据: bash -c test $(grep -c "resolve_domain_model(" fn_work/src/train_classifier/train_classifier.py) -ge 2 && echo WIRED_OK_消费点2处_261缺省推导_266跨域校验 → WIRED_OK_消费点2处_261缺省推导_266跨域校验 (11-09)
+- [x] resolve_domain_model · 清单进位 — 证据: bash -c grep -q "| resolve_domain_model | B84 | wired 11-09" fn_docs/implementation/functions.md && echo L_OK → L_OK (11-09)
+- [ ] resolve_domain_model · commit — 预告: fn(resolve_domain_model): wired 含四文档
+### train_classifier
+- [ ] train_classifier · implemented — 预告: 域隔离三件（缺省 out_path 域推导/train_meta.domain/跨域覆写 ValueError），预期 grep resolve_domain_model 命中
+- [ ] train_classifier · tested — 预告: 域推导族+跨域正负+真机模型哈希零变断言绿
+- [ ] train_classifier · wired — 预告: launch_classifier_training/AI 页既有链实跑，预期 sim query 训练落独立文件
+- [ ] train_classifier · 清单进位 — 预告: functions.md 行改后读回
+- [ ] train_classifier · commit — 预告: fn(train_classifier): wired 含四文档
+### launch_classifier_training
+- [ ] launch_classifier_training · implemented — 预告: 缺省 out_path 注入按域+覆写警示按域，预期 grep 命中
+- [ ] launch_classifier_training · tested — 预告: 上游覆盖（serve_console e2e：sim 训练后真机模型哈希零变）
+- [ ] launch_classifier_training · wired — 预告: create_console_app 训练端点既有，预期 grep 命中
+- [ ] launch_classifier_training · 清单进位 — 预告: functions.md 行改后读回
+- [ ] launch_classifier_training · commit — 预告: fn(launch_classifier_training): wired 含四文档
+### infer_style_entry
+- [ ] infer_style_entry · implemented — 预告: 缺省模型路径经 resolve_domain_model，预期 grep 命中
+- [ ] infer_style_entry · tested — 预告: 上游覆盖（predict_style 域分派族）
+- [ ] infer_style_entry · wired — 预告: run_demo/AI 页既有链，预期 grep 命中
+- [ ] infer_style_entry · 清单进位 — 预告: functions.md 行改后读回
+- [ ] infer_style_entry · commit — 预告: fn(infer_style_entry): wired 含四文档
+### view_cv_evaluation
+- [ ] view_cv_evaluation · implemented — 预告: 缺省模型路径按评测 query 域回显，预期 grep 命中
+- [ ] view_cv_evaluation · tested — 预告: 既有用例零回归+域回显断言绿
+- [ ] view_cv_evaluation · wired — 预告: AI 页评测既有链，预期 grep 命中
+- [ ] view_cv_evaluation · 清单进位 — 预告: functions.md 行改后读回
+- [ ] view_cv_evaluation · commit — 预告: fn(view_cv_evaluation): wired 含四文档
+### build_report
+- [ ] build_report · implemented — 预告: 模型版本回显经域解析路径，预期 grep 命中
+- [ ] build_report · tested — 预告: 既有报告用例零回归绿
+- [ ] build_report · wired — 预告: finalize_run 报告链既有，预期 grep 命中
+- [ ] build_report · 清单进位 — 预告: functions.md 行改后读回
+- [ ] build_report · commit — 预告: fn(build_report): wired 含四文档
+### serve_console
+- [ ] serve_console · implemented — 预告: AI 页三端点缺省模型路径按域+识别结果 domain 透传前端，预期 grep 命中
+- [ ] serve_console · tested — 预告: e2e 识别结果含域标注绿
+- [ ] serve_console · wired — 预告: uvicorn 服务入口既有，预期 grep 命中
+- [ ] serve_console · 清单进位 — 预告: functions.md 行改后读回
+- [ ] serve_console · commit — 预告: fn(serve_console): wired 含四文档
+
+## B84 批间门
+- [ ] B84 · 评审三轴 — 预告: 规格/标准/档案同步（含 B83 归档与 functions 状态进位核对）
+- [ ] B84 · 对抗审查 — 预告: 对抗发现表（假设|证据|判定），Critical 清零
+- [ ] B84 · 用户裁决 — 预告: 继续 B85 / 修订 / 裁决 blocked
+
+## B85 — predict_style（域感知分派）+ _from_sigmf/_from_dataset_query/_predict_one + _rule_decision（R151+R153）
+### predict_style
+- [ ] predict_style · implemented — 预告: model=None 域分派（resolve_domain_model）+结果行 domain，预期 grep 命中
+- [ ] predict_style · tested — 预告: 域分派族绿（sim/b210/undetermined+显式 model 零扰动逐位断言）
+- [ ] predict_style · wired — 预告: run_demo/infer_style_entry 既有链，预期 grep 命中
+- [ ] predict_style · 清单进位 — 预告: functions.md 行改后读回
+- [ ] predict_style · commit — 预告: fn(predict_style): wired 含四文档
+### _from_sigmf
+- [ ] _from_sigmf · implemented — 预告: 补读 SigMF global jam:backend 透出，预期 grep 命中
+- [ ] _from_sigmf · tested — 预告: 上游覆盖（含/不含 jam:backend 两形用例）
+- [ ] _from_sigmf · wired — 预告: _acquire_iq 既有链，预期 grep 命中
+- [ ] _from_sigmf · 清单进位 — 预告: functions.md 行改后读回
+- [ ] _from_sigmf · commit — 预告: 随 B85 批 commit（私有叶同批落）
+### _from_dataset_query
+- [ ] _from_dataset_query · implemented — 预告: entry backend 直取透出，预期 grep 命中
+- [ ] _from_dataset_query · tested — 预告: 上游覆盖（域分派族）
+- [ ] _from_dataset_query · wired — 预告: _acquire_iq 既有链，预期 grep 命中
+- [ ] _from_dataset_query · 清单进位 — 预告: functions.md 行改后读回
+- [ ] _from_dataset_query · commit — 预告: 随 B85 批 commit
+### _predict_one
+- [ ] _predict_one · implemented — 预告: domain 可选入参透传结果行，预期 grep 命中
+- [ ] _predict_one · tested — 预告: 上游覆盖（域分派族+既有分流零回归）
+- [ ] _predict_one · wired — 预告: predict_style 既有链，预期 grep 命中
+- [ ] _predict_one · 清单进位 — 预告: functions.md 行改后读回
+- [ ] _predict_one · commit — 预告: 随 B85 批 commit
+### _rule_decision
+- [ ] _rule_decision · implemented — 预告: pulse 首判据谱平坦护栏（ripple20≤6.0 不判 pulse），预期 grep 命中
+- [ ] _rule_decision · tested — 预告: 双守正负（bln 3 条翻正+pulse 3 条不误伤）+57 sim 族对照仅 bln 类变化
+- [ ] _rule_decision · wired — 预告: _classify_dummy 既有链，预期 grep 命中
+- [ ] _rule_decision · 清单进位 — 预告: functions.md 行改后读回
+- [ ] _rule_decision · commit — 预告: fn(_rule_decision): wired 含四文档
+
+## B85 批间门
+- [ ] B85 · 评审三轴 — 预告: 规格/标准/档案同步
+- [ ] B85 · 对抗审查 — 预告: 对抗发现表，Critical 清零
+- [ ] B85 · 用户裁决 — 预告: 继续 B86 / 修订 / 裁决 blocked
+
+## B86 — R154 sim 域模板训练交付物（无代码单元批）
+- [ ] B86 · held-out 抽签 — 预告: 固定种子每类≥1 共 6 条+清单 JSON 落档，预期 清单在案
+- [ ] B86 · 训练落库 — 预告: 51 条训练落 fn_work/models/style_classifier_sim.json（labels 六类/train_meta.domain='sim'），预期 文件在位断言过
+- [ ] B86 · 防泄漏断言 — 预告: held-out 与训练集零交集断言过（B82 纪律同构）
+- [ ] B86 · 证据落档 — 预告: 实施 txt（命令+train_meta+类分布+held-out 清单）落档+commit
+
+## B86 批间门
+- [ ] B86 · 评审三轴 — 预告: 规格/标准/档案同步
+- [ ] B86 · 对抗审查 — 预告: 对抗发现表，Critical 清零
+- [ ] B86 · 用户裁决 — 预告: 继续 B87 / 修订 / 裁决 blocked
+
+## B87 — R155 四级终验交付物（无代码单元批）
+- [ ] B87 · a 级存量翻正 — 预告: sim 存量抽测（含 c16 走查 sweep→chirp 误判样本）翻正，预期 对照表在案
+- [ ] B87 · b 级 held-out — 预告: 6 条逐条识别六类各≥1 命中，预期 对照表在案
+- [ ] B87 · c 级 CV 对照 — 预告: view_cv_evaluation sim 域复跑 ≥0.9740807715491259，预期 读数在案
+- [ ] B87 · d 级零回归 — 预告: test_b82_heldout_regression 9/10 锁绿+fn-check 全量绿，预期 双绿在案
+- [ ] B87 · 证据落档 — 预告: 实施 txt 四级读数原文落档+commit
+
+## B87 批间门
+- [ ] B87 · 评审三轴 — 预告: 规格/标准/档案同步
+- [ ] B87 · 对抗审查 — 预告: 对抗发现表，Critical 清零
+- [ ] B87 · 用户裁决 — 预告: 全员 wired→/fn-close / 修订 / 裁决 blocked
