@@ -610,9 +610,11 @@ def mount_console_extensions(app, deps: dict):
     # （任务表自建键空间——后台线程调 train_classifier，拒训 TrainError 终态
     # failed 附原文；模型文件列表）；本路由层薄转接：body 形状校验（AppError
     # 400 字段级指错）+操控台域缺省注入（index_path/runs_root 与 R63/R64 同
-    # 口径派生；out_path 缺省由 launch_classifier_training 注入全局 fn_work/
-    # models/style_classifier.json——R107 shared resolve_models_dir，训练→列表
-    # 同目录，显式给出则尊重）。POST 路径不与既有路由冲突；GET
+    # 口径派生；out_path 缺省由 launch_classifier_training 按 query backend
+    # 推域注入——B84 R152：经 shared resolve_domain_model，sim 训练→全局
+    # fn_work/models/style_classifier_sim.json、真机/无 backend 键→
+    # style_classifier.json〔R107 shared resolve_models_dir 训练→列表同目录〕，
+    # 显式给出则尊重）。POST 路径不与既有路由冲突；GET
     # /api/ai/train/{task_id} 单段参数路由在 /api/ai 命名空间内无字面同段路由，
     # 无需路由序手术。
 
@@ -673,8 +675,10 @@ def mount_console_extensions(app, deps: dict):
         hp = dict(hyperparams)
         hp.setdefault("index_path", index_path)
         hp.setdefault("runs_root", runs_root)
-        # out_path 不再端点注入——launch_classifier_training 缺省注入全局
-        # fn_work/models/style_classifier.json（R107），显式给出则尊重。
+        # out_path 不再端点注入——launch_classifier_training 缺省按 query
+        # backend 推域注入（B84 R152：经 resolve_domain_model——sim→
+        # style_classifier_sim.json、真机/无键→style_classifier.json〔R107
+        # 全局锚〕），显式给出则尊重。
         try:
             handle = launch_classifier_training(
                 {
@@ -759,8 +763,10 @@ def mount_console_extensions(app, deps: dict):
                 f"实际: {model_path!r}",
                 field="model_path",
             )
-        # model_path 缺省 None → view_cv_evaluation 内解析全局 fn_work/models/
-        # style_classifier.json（R107 shared resolve_models_dir——评测默认同目录）。
+        # model_path 缺省 None → view_cv_evaluation 内按评测 query backend 推域
+        # 解析域模型文件（B84 R152：经 resolve_domain_model——sim 评测→
+        # style_classifier_sim.json、真机/无键→style_classifier.json〔R107
+        # shared resolve_models_dir 评测默认同目录〕）。
         index_path, runs_root = _r63_paths()
         eval_query = dict(query)
         eval_query.setdefault("index_path", index_path)
@@ -776,9 +782,11 @@ def mount_console_extensions(app, deps: dict):
     # 语义核心在 src.infer_style_entry.infer_style_entry（纯函数——IQ 源三选一
     # 解析→predict_style 结果行+真值双源对照（SigMF 标注→场景副本）+hit 判定；
     # 模型缺失→no_model 提示态不报错）；本路由层薄转接：body 即 source 透传+
-    # 索引落点注入；缺省模型回落（run 自带 models/ 优先→全局 fn_work/models，
-    # R107 shared resolve_models_dir）由 infer_style_entry 函数本体承载；
-    # 一切提示态行 200 原样返回（不阻塞）。
+    # 索引落点注入；缺省模型回落（run 自带 models/ 优先→全局域模型文件——
+    # B84 R152：按条目 backend 经 resolve_domain_model 推域，sim→
+    # style_classifier_sim.json、真机/无语境→style_classifier.json〔R107
+    # shared resolve_models_dir〕）与结果行 domain 透传均由 infer_style_entry
+    # 函数本体承载；一切提示态行 200 原样返回（不阻塞）。
 
     @app.post("/api/ai/infer")
     async def ai_infer(request: Request) -> dict:

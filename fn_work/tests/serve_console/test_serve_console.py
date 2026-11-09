@@ -349,6 +349,121 @@ def test_console_api_default_ai_page_injects_train_eval_infer_areas(tmp_path):
 
 
 @needs_fastapi
+def test_console_api_ai_page_infer_domain_display_wiring(tmp_path):
+    """B84·域三十五 R152 接线（serve_console 面①）：缺省装配 ai 页推理结果行
+    domain 透传展示接线在位——「域：」文案+三形态映射（sim/真机/未定）+带则
+    显示判空守卫（无 domain 键的行不展示）；零外链红线不破。"""
+    cfg = _base_config(tmp_path)
+    cfg["dry_run"] = True
+    result = serve_console(cfg)
+    with TestClient(result["app"]) as client:
+        page = client.get("/pages/ai").text
+    assert "'域：' + domainText(data.domain)" in page  # 带则显示透传接线
+    assert "sim: 'sim'" in page and "b210: '真机'" in page  # 三形态文案
+    assert "undetermined: '未定'" in page
+    assert "data.domain != null" in page  # 判空守卫（带则显示）
+    assert "http://" not in page and "https://" not in page  # 零外链红线
+
+
+@needs_fastapi
+def test_console_api_infer_endpoint_domain_in_payload(tmp_path, monkeypatch):
+    """B84·域三十五 R152 接线（serve_console 面②）：TestClient 实打 POST
+    /api/ai/infer（sim 条目+全局 sim 域模型预置，隔离锚 tmp）→200 载荷带
+    domain='sim'——AI 页「带则显示」的数据面（带 domain 的载荷；B85
+    predict_style 全链出 domain 前的透传口径）。"""
+    import json as _json
+    import os as _os
+
+    import numpy as _np
+
+    from src.index_dataset.index_dataset import index_dataset
+    from src.infer_style_entry import infer_style_entry as _infer_module
+    from src.predict_style.predict_style import SEVEN_STYLE_LABELS
+
+    runs_root = _os.path.join(str(tmp_path), "reports")
+    rec_dir = _os.path.join(runs_root, "20260101-000000", "recordings")
+    _os.makedirs(rec_dir, exist_ok=True)
+    iq = _np.exp(1j * 2.0 * _np.pi * 0.1 * _np.arange(4096)).astype(_np.complex64)
+    iq.tofile(_os.path.join(rec_dir, "rec.sigmf-data"))
+    meta = {
+        "global": {
+            "core:sample_rate": 1e6,
+            "core:datatype": "cf32_le",
+            "core:num_samples": int(iq.size),
+        },
+        "captures": [{"core:sample_start": 0}],
+        "annotations": [
+            {"core:sample_start": 0, "core:sample_count": int(iq.size), "jam:style": "tone"}
+        ],
+    }
+    with open(_os.path.join(rec_dir, "rec.sigmf-meta"), "w", encoding="utf-8") as fh:
+        _json.dump(meta, fh)
+    index_dataset(
+        "register",
+        record={
+            "run_id": "20260101-000000",
+            "path": rec_dir,
+            "style": "tone",
+            "freq_mhz": 2400.0,
+            "date": "20260101",
+            "backend": "sim",  # sim 条目——缺省回落按域解析的入口语境
+        },
+        index_path=_os.path.join(runs_root, "dataset-index.json"),
+        runs_root=runs_root,
+    )
+    global_models = tmp_path / "global-models"
+    global_models.mkdir()
+    with open(
+        global_models / "style_classifier_sim.json", "w", encoding="utf-8"
+    ) as fh:
+        _json.dump({"kind": "cnn_dummy", "labels": list(SEVEN_STYLE_LABELS)}, fh)
+    monkeypatch.setattr(
+        _infer_module, "resolve_models_dir", lambda repo_root=None: global_models
+    )
+    cfg = _base_config(tmp_path)
+    cfg["report_root"] = runs_root  # /api/ai/infer 索引落点（R63 同口径派生）
+    cfg["dry_run"] = True
+    result = serve_console(cfg)
+    with TestClient(result["app"]) as client:
+        resp = client.post("/api/ai/infer", json={"run_id": "20260101-000000"})
+    assert resp.status_code == 200
+    payload = resp.json()
+    assert payload["status"] == "ok" and payload["label"] == "tone"
+    assert payload["domain"] == "sim"  # 带 domain 的载荷（带则显示的数据面）
+
+
+@needs_fastapi
+def test_console_api_models_endpoint_natural_dual_domain_listing(tmp_path, monkeypatch):
+    """B84·域三十五 R152（serve_console 面③核对）：GET /api/ai/models 经
+    models 目录 *.json 枚举——双域文件（style_classifier.json+
+    style_classifier_sim.json）自然同列（隔离锚 tmp），不为列表加新功能
+    （既有 list_model_files 口径零变）。"""
+    from src.launch_classifier_training import (
+        launch_classifier_training as _launch_module,
+    )
+
+    global_models = tmp_path / "global-models"
+    global_models.mkdir()
+    for name in ("style_classifier.json", "style_classifier_sim.json"):
+        (global_models / name).write_text(
+            '{"kind": "cnn_dummy", "labels": ["tone"]}', encoding="utf-8"
+        )
+    monkeypatch.setattr(
+        _launch_module, "resolve_models_dir", lambda repo_root=None: global_models
+    )
+    cfg = _base_config(tmp_path)
+    cfg["dry_run"] = True
+    result = serve_console(cfg)
+    with TestClient(result["app"]) as client:
+        resp = client.get("/api/ai/models")
+    payload = resp.json()
+    names = {row["name"] for row in payload["models"]}
+    assert names == {"style_classifier.json", "style_classifier_sim.json"}  # 自然双域
+    assert payload["count"] == 2
+    assert payload["models_dir"] == str(global_models)
+
+
+@needs_fastapi
 def test_console_api_default_pages_inject_calibration_and_ledger_audit_areas(tmp_path):
     """R70/R71 wired 回归：缺省装配的 instruments 页注入标定看板区（instrument
     挂载点附近——calibration-status 区块：三件只读看板+合成演示一键走，GET

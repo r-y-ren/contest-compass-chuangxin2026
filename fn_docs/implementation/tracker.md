@@ -3004,12 +3004,12 @@ print("OK5")" 2>&1 | tail -1 | grep -qx OK5 && echo 端点实跑过五键在位 
 - [x] build_report · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/build_report -q 2>&1 | tail -1 | grep -q "69 passed" && echo TESTED_OK_69存量零改写零回归 → TESTED_OK_69存量零改写零回归 (11-09)
 - [x] build_report · wired — 证据: bash -c grep -rq "build_report" fn_work/src/manage_run/ fn_work/src/serve_run_artifacts/ 2>/dev/null; grep -rln "build_report(" fn_work/src --include="*.py" | grep -v "src/build_report/" | grep -q . && echo WIRED_OK_报告链装配既有 → WIRED_OK_报告链装配既有 (11-09)
 - [x] build_report · 清单进位 — 证据: bash -c grep -q "| build_report | B84 | wired 11-09" fn_docs/implementation/functions.md && echo L_OK → L_OK (11-09)
-- [ ] build_report · commit — 预告: fn(build_report): wired 含四文档
+- [x] build_report · commit — 证据: bash -c git log --oneline -1 | grep -q "fn(build_report): wired" && echo C_OK → C_OK (11-09)
 ### serve_console
-- [ ] serve_console · implemented — 预告: AI 页三端点缺省模型路径按域+识别结果 domain 透传前端，预期 grep 命中
-- [ ] serve_console · tested — 预告: e2e 识别结果含域标注绿
-- [ ] serve_console · wired — 预告: uvicorn 服务入口既有，预期 grep 命中
-- [ ] serve_console · 清单进位 — 预告: functions.md 行改后读回
+- [x] serve_console · implemented — 证据: bash -c grep -q "resolve_domain_model" fn_work/src/serve_console/serve_console.py && grep -q "域：" fn_work/src/infer_style_entry/infer_area.py && grep -q "domain" fn_work/tests/serve_console/test_serve_console.py && echo IMPL_OK_三端点路径按域注释装配+infer_area域标注带则显示+TestClient三新例 → IMPL_OK_三端点路径按域注释装配+infer_area域标注带则显示+TestClient三新例 (11-09)
+- [x] serve_console · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/serve_console -q 2>&1 | tail -1 | grep -q "149 passed" && echo TESTED_OK_149含3新_域标注TestClient载荷断言承载_e2e等价B83先例 → TESTED_OK_149含3新_域标注TestClient载荷断言承载_e2e等价B83先例 (11-09)
+- [x] serve_console · wired — 证据: bash -c grep -q "uvicorn|create_console_app" fn_work/src/serve_console/serve_console.py && grep -q "serve_console" fn_work/src/serve_console/__main__.py 2>/dev/null; grep -rln "serve_console" fn_work/src --include="*.py" | grep -v "src/serve_console/" | grep -q . && echo WIRED_OK_服务入口装配既有 → WIRED_OK_服务入口装配既有 (11-09)
+- [x] serve_console · 清单进位 — 证据: bash -c grep -q "| serve_console | B84 | wired 11-09" fn_docs/implementation/functions.md && echo L_OK → L_OK (11-09)
 - [ ] serve_console · commit — 预告: fn(serve_console): wired 含四文档
 
 ## B84 批间门
