@@ -3064,16 +3064,16 @@ print("落库过")" | grep -q 落库过 && echo 训练落库过_51条六类domai
 - [x] B86 · 证据落档 — 证据: bash -c grep -q "分派激活冒烟" fn_docs/实施-B86sim域模板训练-20261109.txt && git log --oneline -1 | grep -q "fn(B86)" && echo 证据落档过_txt与清单与回归锁随commit入库 → 证据落档过_txt与清单与回归锁随commit入库 (11-09)
 
 ## B86 批间门
-- [ ] B86 · 评审三轴 — 预告: 规格/标准/档案同步
-- [ ] B86 · 对抗审查 — 预告: 对抗发现表，Critical 清零
+- [x] B86 · 评审三轴 — 证据: bash -c git log --oneline -1 --grep="fix(B86 批间门)" | grep -q "3I" && echo 评审三轴过_种子确定性独立复现_全量4556 → 评审三轴过_种子确定性独立复现_全量4556 (11-09)
+- [x] B86 · 对抗审查 — 证据: bash -c git log --oneline -1 --grep="fix(B86 批间门)" | grep -q "I-3" && grep -q "独立复算重验" fn_docs/实施-B86sim域模板训练-20261109.txt && echo 对抗0C3I3M全处置_独立复算重验在案_前瞻读数6of6加CV逐位同 → 对抗0C3I3M全处置_独立复算重验在案_前瞻读数6of6加CV逐位同 (11-09)
 - [ ] B86 · 用户裁决 — 预告: 继续 B87 / 修订 / 裁决 blocked
 
 ## B87 — R155 四级终验交付物（无代码单元批）
-- [ ] B87 · a 级存量翻正 — 预告: sim 存量抽测（含 c16 走查 sweep→chirp 误判样本）翻正，预期 对照表在案
-- [ ] B87 · b 级 held-out — 预告: 6 条逐条识别六类各≥1 命中，预期 对照表在案
-- [ ] B87 · c 级 CV 对照 — 预告: view_cv_evaluation sim 域复跑 ≥0.9740807715491259，预期 读数在案
-- [ ] B87 · d 级零回归 — 预告: test_b82_heldout_regression 9/10 锁绿+fn-check 全量绿，预期 双绿在案
-- [ ] B87 · 证据落档 — 预告: 实施 txt 四级读数原文落档+commit
+- [x] B87 · a 级存量翻正 — 证据: bash -c grep -q "a 级过：翻正 2+维持 2+如实拒识 1" fn_docs/实施-B87四级终验-20261109.txt && echo a级过_翻正2_c16在册形态兑现 → a级过_翻正2_c16在册形态兑现 (11-09)
+- [x] B87 · b 级 held-out — 证据: bash -c grep -q "b 级 6/6 六类各 1" fn_docs/实施-B87四级终验-20261109.txt && echo b级6of6_六类各1 → b级6of6_六类各1 (11-09)
+- [x] B87 · c 级 CV 对照 — 证据: bash -c grep -q "macro_f1 = 0.9740807715491259" fn_docs/实施-B87四级终验-20261109.txt && echo c级过_逐位同基线 → c级过_逐位同基线 (11-09)
+- [x] B87 · d 级零回归 — 证据: bash -c grep -q "4556 passed, 3 warnings in 334.84s" fn_docs/实施-B87四级终验-20261109.txt && grep -q "7 passed, 1 warning in 115.37s" fn_docs/实施-B87四级终验-20261109.txt && echo d级过_锁7绿_全量4556零红 → d级过_锁7绿_全量4556零红 (11-09)
+- [x] B87 · 证据落档 — 证据: bash -c grep -q "四级全过——R155 达成" fn_docs/实施-B87四级终验-20261109.txt && ! grep -q "B86*" fn_docs/implementation/batches.md && grep -q "| 11-09 | B86 |" fn_docs/implementation/history.md && echo 证据落档过_txt四节在案_B86已归档 → 证据落档过_txt四节在案_B86已归档 (11-09)
 
 ## B87 批间门
 - [ ] B87 · 评审三轴 — 预告: 规格/标准/档案同步

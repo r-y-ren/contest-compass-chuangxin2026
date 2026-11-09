@@ -1,0 +1,31 @@
+# 实施-B87 四级终验（R155，2026-11-09；域三十五收官批）
+# 判据=a 存量翻正 / b held-out 六类各≥1 / c CV≥0.9740807715491259 / d 真机 9/10 锁+全量绿
+
+## a 级：sim 存量抽测（旧真机域模板 vs sim 域分派对照——model=真机文件 vs model=None）
+20261015-094250: truth=sweep | 旧=no_signal | 新=no_signal domain=sim → 如实拒识（R141 契约，两侧一致——老录音无发射段，非误判）
+20261016-172357: truth=sweep | 旧=chirp | 新=sweep domain=sim conf=0.2662 → 翻正 ✔（c16 在册 sim sweep→chirp 退化形态）
+20261016-172713: truth=sweep | 旧=chirp | 新=sweep domain=sim conf=0.2662 → 翻正 ✔
+20261016-172659: truth=tone | 旧=tone | 新=tone domain=sim conf=0.3647 → 维持正确 ✔
+20261016-173013: truth=bandlimited_noise | 旧=bandlimited_noise | 新=bandlimited_noise domain=sim conf=0.3792 → 维持正确 ✔
+**a 级过：翻正 2+维持 2+如实拒识 1**（判据=误判样本翻正；no_signal 计如实非 MISS——R141 拒识诚实性在册）
+
+## b 级：sim held-out 6 条判卷（model=None 域分派；考卷=实施-B86 清单，种子 86）
+20261016-173006: truth=bandlimited_noise -> bandlimited_noise domain=sim conf=0.3750 HIT
+20261016-172847: truth=chirp -> chirp domain=sim conf=0.2637 HIT
+20261016-172958: truth=partial_band -> partial_band domain=sim conf=0.2660 HIT
+20261016-172916: truth=pulse -> pulse domain=sim conf=0.3426 HIT
+20261016-172822: truth=sweep -> sweep domain=sim conf=0.2662 HIT
+20261016-172800: truth=tone -> tone domain=sim conf=0.3647 HIT
+**b 级 6/6 六类各 1 ✔**（判据 ≥每类 1；考卷与训练零交集——test_b86_sim_leak_guard 承载）
+
+## c 级：CV 对照
+view_cv_evaluation({'backend':'SimBackend','index_path':'dataset/index.json','runs_root':'runs'}) → macro_f1 = 0.9740807715491259
+**c 级过：与基线逐位同**（≥0.9740807715491259；CV 逐折自训自评与模型文件解耦——B86 对抗已实证移走 sim 模型复跑仍同值）
+
+## d 级：真机域零回归+全量绿
+- tests/predict_style/test_b82_heldout_regression.py（真机 9/10 皇冠锁）+test_b82_leak_guard+test_b86_sim_leak_guard → 7 passed, 1 warning in 115.37s
+- 全量 pytest -q → **4556 passed, 3 warnings in 334.84s**（0 failed / 0 skipped）
+**d 级过：真机域行为零变化+全量零红**
+
+## 结论
+四级全过——R155 达成；域三十五 R151–R155 全员 wired/完成。sim 域识别"仅供参考"限界收口（user-guide 18 更新随 fn-close）。
