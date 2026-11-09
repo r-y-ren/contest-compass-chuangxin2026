@@ -51,7 +51,7 @@ def _paths(tmp_path):
     return os.path.join(runs_root, "dataset-index.json"), runs_root
 
 
-def _register(runs_root, index_path, run_id, style, iq):
+def _register(runs_root, index_path, run_id, style, iq, backend="sim"):
     """写 run_id/recordings/rec.sigmf-{data,meta} 对并登记索引。"""
     rec_dir = os.path.join(runs_root, run_id, "recordings")
     os.makedirs(rec_dir, exist_ok=True)
@@ -75,7 +75,7 @@ def _register(runs_root, index_path, run_id, style, iq):
             "style": style,
             "freq_mhz": 2400.0,
             "date": "20260101",
-            "backend": "sim",
+            "backend": backend,
         },
         index_path=index_path,
         runs_root=runs_root,
@@ -93,6 +93,22 @@ def _dataset(tmp_path, per_class=6):
             f"20260102-{i:06d}",
             "bandlimited_noise",
             _noise_iq(seed=500 + i),
+        )
+    return index_path, runs_root
+
+
+def _sim_backend_dataset(tmp_path, per_class=3):
+    """backend='SimBackend'（类名形）两类数据集——query backend 过滤+域推域两用
+    （B84 R152 用例夹具）。"""
+    index_path, runs_root = _paths(tmp_path)
+    for i in range(per_class):
+        _register(
+            runs_root, index_path, f"20260103-{i:06d}", "tone", _tone_iq(),
+            backend="SimBackend",
+        )
+        _register(
+            runs_root, index_path, f"20260104-{i:06d}", "bandlimited_noise",
+            _noise_iq(seed=700 + i), backend="SimBackend",
         )
     return index_path, runs_root
 
@@ -166,6 +182,36 @@ def test_ai_eval_view_default_model_path_global_dir(tmp_path, monkeypatch):
         {"nfft": 64, "index_path": index_path, "runs_root": runs_root}, "m.json"
     )
     assert explicit["model_path"] == "m.json" and explicit["model_exists"] is False
+
+
+def test_ai_eval_view_sim_backend_default_echoes_sim_domain_file(tmp_path, monkeypatch):
+    """②c B84·域三十五 R152 接线真身：query backend='SimBackend'（类名形——
+    两形归一）且 model_path 缺省 → 回显 sim 域文件 style_classifier_sim.json
+    （resolve_domain_model 域解析，隔离锚 tmp）；真机域文件单独在位不误标
+    model_exists（域隔离回显）；query 无 backend 键仍真机域缺省（R107 沿承）。"""
+    global_models = tmp_path / "global-models"
+    global_models.mkdir()
+    (global_models / "style_classifier_sim.json").write_text(
+        json.dumps({"kind": "cnn_dummy", "labels": []}), encoding="utf-8"
+    )
+    monkeypatch.setattr(
+        view_module, "resolve_models_dir", lambda repo_root=None: global_models
+    )
+    _sim_backend_dataset(tmp_path)
+    index_path, runs_root = _paths(tmp_path)
+    out = view_cv_evaluation(
+        {"backend": "SimBackend", "nfft": 64, "index_path": index_path,
+         "runs_root": runs_root}  # model_path 省缺——按 query backend 推域
+    )
+    assert out["model_path"] == str(global_models / "style_classifier_sim.json")
+    assert out["model_exists"] is True  # sim 域文件在位标注
+    assert out["query"] == {"backend": "SimBackend"}  # backend 是检索条件（非传输键）
+    # 无 backend 键：真机域缺省回显（真机域文件不在位→model_exists=False 如实）。
+    plain = view_cv_evaluation(
+        {"nfft": 64, "index_path": index_path, "runs_root": runs_root}
+    )
+    assert plain["model_path"] == str(global_models / "style_classifier.json")
+    assert plain["model_exists"] is False
 
 
 def test_ai_eval_view_transport_keys_stripped_from_query_echo(tmp_path):

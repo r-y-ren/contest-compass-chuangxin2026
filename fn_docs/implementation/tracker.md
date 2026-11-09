@@ -2992,12 +2992,12 @@ print("OK5")" 2>&1 | tail -1 | grep -qx OK5 && echo 端点实跑过五键在位 
 - [x] infer_style_entry · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/infer_style_entry -q 2>&1 | tail -1 | grep -q "17 passed" && echo TESTED_OK_17含domain断言与双域fixture → TESTED_OK_17含domain断言与双域fixture (11-09)
 - [x] infer_style_entry · wired — 证据: bash -c grep -q "infer_style_entry" fn_work/src/serve_console/serve_console.py && echo WIRED_OK_serve_console_AI页端点装配既有 → WIRED_OK_serve_console_AI页端点装配既有 (11-09)
 - [x] infer_style_entry · 清单进位 — 证据: bash -c grep -q "| infer_style_entry | B84 | wired 11-09" fn_docs/implementation/functions.md && echo L_OK → L_OK (11-09)
-- [ ] infer_style_entry · commit — 预告: fn(infer_style_entry): wired 含四文档
+- [x] infer_style_entry · commit — 证据: bash -c git log --oneline -1 | grep -q "fn(infer_style_entry): wired" && echo C_OK → C_OK (11-09)
 ### view_cv_evaluation
-- [ ] view_cv_evaluation · implemented — 预告: 缺省模型路径按评测 query 域回显，预期 grep 命中
-- [ ] view_cv_evaluation · tested — 预告: 既有用例零回归+域回显断言绿
-- [ ] view_cv_evaluation · wired — 预告: AI 页评测既有链，预期 grep 命中
-- [ ] view_cv_evaluation · 清单进位 — 预告: functions.md 行改后读回
+- [x] view_cv_evaluation · implemented — 证据: bash -c grep -q "resolve_domain_model(" fn_work/src/view_cv_evaluation/view_cv_evaluation.py && echo IMPL_OK_197评测query域解析回显 → IMPL_OK_197评测query域解析回显 (11-09)
+- [x] view_cv_evaluation · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/view_cv_evaluation -q 2>&1 | tail -1 | grep -q "18 passed" && echo TESTED_OK_18含②c域回显 → TESTED_OK_18含②c域回显 (11-09)
+- [x] view_cv_evaluation · wired — 证据: bash -c grep -q "view_cv_evaluation" fn_work/src/serve_console/serve_console.py && echo WIRED_OK_AI页评测端点装配既有 → WIRED_OK_AI页评测端点装配既有 (11-09)
+- [x] view_cv_evaluation · 清单进位 — 证据: bash -c grep -q "| view_cv_evaluation | B84 | wired 11-09" fn_docs/implementation/functions.md && echo L_OK → L_OK (11-09)
 - [ ] view_cv_evaluation · commit — 预告: fn(view_cv_evaluation): wired 含四文档
 ### build_report
 - [ ] build_report · implemented — 预告: 模型版本回显经域解析路径，预期 grep 命中

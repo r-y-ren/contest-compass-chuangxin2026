@@ -21,7 +21,10 @@
   部署同源回调——评测的=部署的）；可选 protocol='intrinsic_dummy' 走内置
   dummy 对照；
 - ``model_path``（模型标识）：结果页回显+``model_exists`` 在位标注（分组 CV
-  逐折自训自评，不消费模型文件本体——标识用于溯源对照）；
+  逐折自训自评，不消费模型文件本体——标识用于溯源对照）；缺省 None → 经
+  shared ``resolve_domain_model`` 按评测 query ``backend`` 键推域解析（B84·域
+  三十五 R152 接线：sim 评测→``style_classifier_sim.json``、真机/无 backend
+  键→``style_classifier.json``——R107 全局锚 resolve_models_dir 沿承）；
 - 分组信息缺失（单批次键/每折训练集空）、检索条件非法、样本不足/标签少于
   2 类等 R31 拒绝 → ``EvalError``（含原文上屏——沿用 R31 口径）。
 """
@@ -40,6 +43,7 @@ from src.index_dataset.index_dataset import (
     index_dataset,
 )
 from src.make_spectrogram.make_spectrogram import make_spectrogram
+from src.shared.resolve_domain_model import resolve_domain_model
 from src.shared.resolve_models_dir import resolve_models_dir
 # C1 修复：库内跨模块引用 predict_style 私有叶（_signal_features/
 # _extract_gate_segments）与门控判据常量——评测特征的门控感知 scope 与部署
@@ -65,8 +69,10 @@ _DEFAULT_NFFT = 256
 #: 分组 CV 目标折数缺省（query['k'] 可覆盖——make_group_splits 域校验）。
 _DEFAULT_K = 5
 
-#: 缺省模型标识（R107）：model_path 未显式给出时解析全局 fn_work/models/
-#: style_classifier.json（shared resolve_models_dir——仓库根锚定 cwd 无关）。
+#: 缺省模型标识（R107→B84 R152）：model_path 未显式给出时经 shared
+#: resolve_domain_model 按评测 query backend 键推域解析域模型文件（sim 评测→
+#: style_classifier_sim.json、真机/无 backend 键→style_classifier.json——全局锚
+#: shared resolve_models_dir 仓库根锚定 cwd 无关）；本常量仅历史名保留。
 _MODEL_FILENAME = "style_classifier.json"
 
 #: query 的传输/评测参数键（取数前剥离，不进 index_dataset 检索条件）；
@@ -150,9 +156,10 @@ def view_cv_evaluation(
             取数前剥离不进检索条件。
         model_path: 模型标识 str——结果页回显溯源；分组 CV 逐折自训自评
             不消费模型文件本体，仅在位性如实标注 model_exists。缺省 None →
-            解析全局 fn_work/models/style_classifier.json（R107 shared
-            resolve_models_dir——评测默认与训练/列表同目录）；显式给出须为
-            非空 str（空白串 ValueError）。
+            经 resolve_domain_model 按评测 query backend 键推域解析（B84 R152：
+            sim 评测→fn_work/models/style_classifier_sim.json、真机/无 backend
+            键→style_classifier.json——R107 全局锚与训练/列表同目录）；显式
+            给出须为非空 str（空白串 ValueError）。
         protocol: 评测口径 str——取值 {'aligned_template'（缺省：注入部署
             同源对齐回调）, 'intrinsic_dummy'（内置 dummy 对照——不注入回调，
             eval_protocol 缺省）}；其他取值 ValueError（含合法取值提示）。
@@ -182,9 +189,15 @@ def view_cv_evaluation(
             f"query 必须为 dict（数据集筛选），实际 {type(query).__name__}: {query!r}"
         )
     if model_path is None:
-        # R107 评测默认：未显式给出 → 全局 fn_work/models/style_classifier.json
-        # （shared resolve_models_dir 仓库根锚定——与训练/列表/推理回落同目录）。
-        model_path = os.path.join(str(resolve_models_dir()), _MODEL_FILENAME)
+        # R107 评测默认→B84·域三十五 R152 接线：未显式给出 → 经 shared
+        # resolve_domain_model 按评测 query backend 键推域解析域模型文件
+        # （sim 评测回显 style_classifier_sim.json、真机/无 backend 键→
+        # style_classifier.json——全局锚 resolve_models_dir 仓库根锚定；CV 逐折
+        # 自训自评不消费模型文件本体的既有语义不变，model_path 仅溯源标识）。
+        _domain, domain_model_path = resolve_domain_model(
+            query.get("backend"), models_dir=str(resolve_models_dir())
+        )
+        model_path = str(domain_model_path)
     if not isinstance(model_path, str) or not model_path.strip():
         raise ValueError(
             f"model_path 必须为非空 str（模型标识），实际: {model_path!r}"
