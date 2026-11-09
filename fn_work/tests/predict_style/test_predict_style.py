@@ -557,12 +557,16 @@ def _rule_feats(**overrides):
 
 def test_rule_decision_gated_pulse_first_priority():
     """① 门控脉冲（首序）：duty_on=0.25（duty_off=0.75）/gated/periodic → pulse，
-    conf=0.5+0.45*0.75=0.8375 精确断言——扫频判据键同时似然仍不抢道（首序优先）。"""
+    conf=0.5+0.45*0.75=0.8375 精确断言——扫频判据键同时似然仍不抢道（首序优先）。
+    〔R153·域三十五 2026-11-09 适配〕bandwidth_3db 补窄带覆写 0.02（≤0.25 护栏
+    阈）——真脉冲门控段谱=载波线谱/基带脉冲窄谱；缺省 0.5（宽带）在 R153 带宽
+    甄别下如实让位后续判据（bln 翻正路），不再是合法 pulse 直构形态。"""
     feats = _rule_feats(
         duty_on=0.25,
         duty_off=0.75,
         duty_gated=True,
         gate_periodic=True,
+        bandwidth_3db=0.02,
         env_cv=0.1,
         sweep_range=0.3,
         reversals=5,
@@ -625,9 +629,17 @@ def test_rule_decision_composite_uneven_wideband_fallback():
 
 def test_rule_decision_intra_segment_gate_also_pulse():
     """⑧ 段内两层门控语义锚：段内特征（duty_on=0.3/gated/periodic）→ 同判 pulse
-    （conf=0.5+0.45*0.7=0.815）——判据本身不区分全段/段内。"""
+    （conf=0.5+0.45*0.7=0.815）——判据本身不区分全段/段内。〔R153·域三十五
+    2026-11-09 适配〕bandwidth_3db 补窄带覆写 0.02（同①——缺省 0.5 宽带在
+    R153 带宽甄别下让位后续判据）。"""
     label, confidence = _rule_decision(
-        _rule_feats(duty_on=0.3, duty_off=0.7, duty_gated=True, gate_periodic=True)
+        _rule_feats(
+            duty_on=0.3,
+            duty_off=0.7,
+            duty_gated=True,
+            gate_periodic=True,
+            bandwidth_3db=0.02,
+        )
     )
     assert label == "pulse"
     assert confidence == pytest.approx(0.815, abs=1e-12)

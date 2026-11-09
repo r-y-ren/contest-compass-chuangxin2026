@@ -7,8 +7,7 @@
 
 | 批次 | 函数/任务清单 | 验收点 | 注 |
 |---|---|---|---|
-| ▶ B84 | resolve_domain_model（shared 转正）+train_classifier（域隔离三件）+launch_classifier_training/infer_style_entry/view_cv_evaluation/build_report/serve_console（五接线面） | R152：域推导族+跨域覆写 ValueError 正负+train_meta.domain 断言+真机模型文件前后哈希零变+AI 页 sim 训练 e2e+全量回归 | 7 函数（≥6 建议子代理档）；随批：B83 归档（本表移行+history 尾行，756838d 先例） |
-| B85 | predict_style（域感知分派）+_from_sigmf/_from_dataset_query（backend 透出）+_predict_one（domain 透传）+_rule_decision（pulse 谱平坦护栏） | R151：域分派族（sim/b210/undetermined+显式 model 零扰动）+R153：bln 翻正双守+57 sim 族规则路对照基线仅 bln 类变化+全量回归 | 5 函数；R151/R153 同批（识别链一子树）；依赖 B84（resolve_domain_model） |
+| ▶ B85 | predict_style（域感知分派）+_from_sigmf/_from_dataset_query（backend 透出）+_predict_one（domain 透传）+_rule_decision（pulse 谱平坦护栏） | R151：域分派族（sim/b210/undetermined+显式 model 零扰动）+R153：bln 翻正双守+57 sim 族规则路对照基线仅 bln 类变化+全量回归 | 5 函数；R151/R153 同批（识别链一子树）；依赖 B84（resolve_domain_model） |
 | B86 | R154 sim 域模板训练交付物（无代码单元） | 确定性抽签 held-out 每类≥1+训练 51 条落库 style_classifier_sim.json（train_meta.domain='sim'）+零交集断言+实施 txt 落档 | 数据交付物批（B82 先例）；依赖 B84 |
 | B87 | R155 四级终验交付物（无代码单元） | a 存量翻正/b held-out 六类各≥1/c CV≥0.9740807715491259/d 真机 9/10 锁+全量绿——读数原文落实施 txt | 验收轮（R145 先例）；依赖 B84–B86 |
 
@@ -187,3 +186,4 @@
 | 2026-11-09 | 域三十五批次计划（B84–B87 四批，演进轮⑪） | B84=7 函数（shared 转正+域隔离训练+五接线，随批 B83 归档）；B85=5 函数（识别链域感知+规则路护栏）；B86=R154 训练交付物；B87=R155 四级终验。▶ B83 行随计划写移出批表（B83→history 归档随 B84 首个 commit，756838d 先例） | grill/divide/scaffold 三阶段产物落盘后进入 fn-implement；对账=4510 passed+1 skipped（scaffold 占位）+桩标记 2 处=期望态 |
 | 2026-11-09 | B84 两 Ruling 登记 | ①build_report 域回退传 None 保守口径（result.backend 推域会使 sim run 报告在 R154 落库前翻无模型——启用随 B85 批间裁决，tracker Ruling 行互指）；②AI 页训练表单无 backend 控件=调用面事实（UI 恒真机域形态，sim 域经 API 直达；不加控件守页面零新功能纪律） | 漂移三则之"计划错走 Ruling 行"通道 |
 | 2026-11-09 | B84 批间门事故一行 | I-2 首版中间态（补丁缝旁路）期间失败测试副作用覆写真机域模型——stray 清+确定性重训恢复（train_meta 逐位同 B82、锁 9/10 复绿、sha256 基线 f277319a→92800e0a=train_meta.domain 新键所致）；详 tracker 事故行 | 数字纪律如实登记；全量终验随批 |
+| 2026-11-09 | B85 两 Ruling 登记（快速通道） | ①R153 判据形态 ripple20→bandwidth_3db（0.25）——定桩被基线实证不可分（时均谱抹平梳状），块引言④预授权程序兑现；②R151 undetermined 不加载真机缺省（保守口径同 B84 build_report——护 infer setdefault 语境）；详 tracker Ruling 行+responsibility 注记 | 漂移三则之 Ruling 通道 |

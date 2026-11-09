@@ -1,4 +1,7 @@
-"""识别推理入口：模型加载（缺失→未识别标注不阻塞）→IQ 取数→make_spectrogram→七类 dummy 规则分类——重写规约与签名意图详见 fn_docs/responsibility.md（B14 顶层/R32；调用方 build_report/serve_console）。"""
+"""识别推理入口：模型加载（缺失→未识别标注不阻塞；model=None 缺省路径经
+resolve_domain_model 域分派——R151·域三十五）→IQ 取数→make_spectrogram→
+七类 dummy 规则分类（pulse 首判据带宽护栏——R153）——重写规约与签名意图
+详见 fn_docs/responsibility.md（B14 顶层/R32；调用方 build_report/serve_console）。"""
 from __future__ import annotations
 
 import hashlib
@@ -14,6 +17,7 @@ from src.open_replay_backend.read_sigmf_timeline import read_sigmf_timeline
 from src.predict_style._emission_absent import _emission_absent
 from src.shared.build_joint_feature import build_joint_feature
 from src.shared.build_track_scalars import build_track_scalars
+from src.shared.resolve_domain_model import resolve_domain_model
 from src.shared.spectral_template_match import spectral_template_match
 
 __all__ = ["SEVEN_STYLE_LABELS", "predict_style"]
@@ -51,6 +55,20 @@ _PULSE_DUTY_MIN = 0.05
 _PULSE_DUTY_MAX = 0.5
 _PULSE_DUTY_EPS = 0.01
 _PULSE_AC_PEAK = 0.3
+#: R153·域三十五 pulse 首判据谱甄别阈：门控占空+周期命中时带宽（bandwidth_3db）
+#: 超过此值 → 不判 pulse、沿决策序落后续判据（bln 的 ripple20≤6 平坦判据自然
+#: 承接）。定标实测（2026-11-09，dataset/index.json sim 活语料+合成各族）：bln
+#: 3 条（被误判 pulse 的带限噪声——包络 Rayleigh 起伏打穿 -20dB 门控阈造成伪
+#: 门控）bw3db=0.5039；真 sim pulse 3 条 bw3db=0.1163、合成 pulse 族（B14 三
+#: 占空/20kHz/配方缺省/门控 tone/嵌套碎片）0.0233–0.1628（真脉冲门控段谱=
+#: 载波线谱/基带脉冲窄谱）。阈 0.25 居两族之间（两侧裕度 ≥1.5×/2.0×）。
+#: 〔形态调整·规约域三十五块引言④预授权程序〕divide 原定 ripple20≤6.0 谱平坦
+#: 甄别——实施期双守预检实证不可分：真 sim pulse 3 条 ripple20=1.048 与 bln
+#: 3 条 3.286–3.479 同落 ≤6 区（真脉冲时均谱非梳状、反而最平坦），且合成配方
+#: 缺省 pulse ripple20=2.735 亦与 bln 重叠；候选"门控段内谱平坦"不可行（bln/
+#: pulse 最长 on 段 62/100 样本均 <nfft 不可谱分析）；duty_off/env_cv/spec_span
+#: 与合成族逐一重叠——带宽为现有 13 键特征中唯一可分判据。
+_PULSE_GUARD_BW3DB_MAX = 0.25
 #: 门控感知两级分类连续判据（R91）：duty_on ≥ 此值视为无显著通断（连续录音），
 #: 全段决策直出——连续合成信号零漂移。底噪尾巴实测 duty_on 58.5–77.5%，故含
 #: 真实通断结构的阶梯驻留录音（duty_on≈0.23–0.42）恒入门控路。
@@ -171,10 +189,28 @@ def _to_complex128(iq: Any) -> np.ndarray:
     return arr.reshape(-1).astype(np.complex128)
 
 
-def _from_sigmf(meta_path: str) -> tuple[np.ndarray, str, dict | None]:
-    """SigMF meta 路径 → (全块 IQ, 摘要, 失败结果|None)。复用 read_sigmf_timeline
-    的全套解析校验（datatype/num_samples/captures 时间轴等）；任何读错误 → bad_iq
-    （不抛）；空录制 → no_iq。
+def _sigmf_jam_backend(meta_path: str) -> "str | None":
+    """SigMF global ``jam:backend`` 直取（R151·域三十五）：meta JSON 文件重读一次
+    global 直取——read_sigmf_timeline 不透出该键；缺失/非 str/空串/不可读 → None
+    （域语境缺失不构成取数错误——R140 错误语义零变；小写形 sim/b210 由
+    resolve_domain_model 归一映射，非 str 原样透出交其判 undetermined）。"""
+    try:
+        with open(meta_path, "r", encoding="utf-8") as fh:
+            meta = json.load(fh)
+    except (OSError, ValueError):
+        return None
+    glob = meta.get("global") if isinstance(meta, dict) else None
+    backend = glob.get("jam:backend") if isinstance(glob, dict) else None
+    if isinstance(backend, str) and backend.strip():
+        return backend.strip()
+    return None
+
+
+def _from_sigmf(meta_path: str) -> tuple[np.ndarray, str, "str | None", dict | None]:
+    """SigMF meta 路径 → (全块 IQ, 摘要, backend|None, 失败结果|None)。复用
+    read_sigmf_timeline 的全套解析校验（datatype/num_samples/captures 时间轴等）；
+    任何读错误 → bad_iq（不抛，backend=None——meta 不可解析即无域语境可言）；空
+    录制 → no_iq（meta 已证可解析，域语境仍透出）。
 
     〔R140·域三十三 2026-11-06〕blk0→全块：此前只取首块（真机多块录音 blk0
     常为发射前底噪——B71 三条 blk0 全 -72~-74dB 底噪、识别实为底噪平谱判
@@ -182,56 +218,92 @@ def _from_sigmf(meta_path: str) -> tuple[np.ndarray, str, dict | None]:
     一维数组（空 samples 块跳过不计序）；摘要后缀 #blk0[n] → #blocks[k/n]
     （多块口径如实可观测）。sim 单块录音：全块=首块，实质零变化。训练侧
     _read_cf32 本就整文件直读——部署取数口径自此对齐。
+
+    〔R151·域三十五 2026-11-08〕backend 透出：SigMF global ``jam:backend``
+    （小写形 sim/b210）随返回值透出——域分派消费见 _predict_one 分派路。
     """
     summary = f"sigmf:{meta_path}"
     try:
         blocks = list(read_sigmf_timeline(meta_path))
     except Exception as exc:  # BackendError/ValueError/OSError 一律转 bad_iq 不抛
-        return _EMPTY_IQ, summary, _fail("bad_iq", f"SigMF 读取失败: {exc}", summary)
+        return _EMPTY_IQ, summary, None, _fail("bad_iq", f"SigMF 读取失败: {exc}", summary)
     chunks = [
         np.asarray(block["samples"], dtype=np.complex128)
         for block in blocks
         if block.get("samples")  # 空 samples 块跳过不计序（list 真值，read_sigmf_timeline 契约）
     ]
     if not chunks:
-        return _EMPTY_IQ, summary, _fail("no_iq", f"SigMF 录制无样本: {meta_path}", summary)
+        backend = _sigmf_jam_backend(meta_path)  # meta 可解析——空录制仍透出域语境
+        return (
+            _EMPTY_IQ,
+            summary,
+            backend,
+            _fail("no_iq", f"SigMF 录制无样本: {meta_path}", summary),
+        )
     iq = chunks[0] if len(chunks) == 1 else np.concatenate(chunks)
-    return iq, f"{summary}#blocks[{len(chunks)}/{int(iq.size)}]", None
+    return (
+        iq,
+        f"{summary}#blocks[{len(chunks)}/{int(iq.size)}]",
+        _sigmf_jam_backend(meta_path),
+        None,
+    )
 
 
-def _from_dataset_query(query: dict) -> tuple[np.ndarray, str, dict | None]:
+def _from_dataset_query(query: dict) -> tuple[np.ndarray, str, "str | None", dict | None]:
     """dict 源 → 数据集条件检索（index_dataset 'query'，索引落点用其缺省相对路径）
     → 首条匹配的 recordings 目录内最早 .sigmf-meta → SigMF 路径复用。
 
     检索失败（QueryError/索引损坏不可重建等）→ bad_iq；无匹配/无可用录制 → no_iq。
+
+    〔R151·域三十五 2026-11-08〕backend 透出：首条可用条目的 ``backend`` 字段
+    **直取**（缺/非 str/空串 → None——索引条目形 SimBackend/B210Backend 由
+    resolve_domain_model 归一映射）；条目 backend 为域语境单一真值，不重读
+    SigMF global jam:backend（两源各透各的——str 直给路语境归 _from_sigmf）。
     """
     summary = "dataset-query:" + json.dumps(query, sort_keys=True, ensure_ascii=False, default=str)
     try:
         found = index_dataset("query", query=query)
         entries = found.get("entries", [])
     except Exception as exc:  # QueryError/IndexFormatError/IndexWriteError → bad_iq 不抛
-        return _EMPTY_IQ, summary, _fail("bad_iq", f"数据集检索失败: {exc}", summary)
+        return _EMPTY_IQ, summary, None, _fail("bad_iq", f"数据集检索失败: {exc}", summary)
     for entry in entries:
         rec_dir = entry.get("path") if isinstance(entry, dict) else None
         if not isinstance(rec_dir, str) or not os.path.isdir(rec_dir):
             continue
         metas = sorted(f for f in os.listdir(rec_dir) if f.endswith(".sigmf-meta"))
         if metas:
-            return _from_sigmf(os.path.join(rec_dir, metas[0]))
+            backend = entry.get("backend")
+            backend = (
+                backend.strip()
+                if isinstance(backend, str) and backend.strip()
+                else None
+            )
+            iq, meta_summary, _meta_backend, fail = _from_sigmf(
+                os.path.join(rec_dir, metas[0])
+            )
+            return iq, meta_summary, backend, fail
     return (
         _EMPTY_IQ,
         summary,
+        None,
         _fail("no_iq", "数据集查询无可用录制（无匹配条目或 recordings 缺 .sigmf-meta）", summary),
     )
 
 
-def _acquire_iq(iq_source: Any) -> tuple[np.ndarray, str, dict | None]:
+def _acquire_iq(iq_source: Any) -> tuple[np.ndarray, str, "str | None", dict | None]:
     """IQ 取数：None→no_iq；str→SigMF；dict→数据集检索；ndarray/list/tuple→直用。
 
-    返回 (complex128 一维数组, 来源摘要, 失败结果|None)；失败时数组为空占位。
+    返回 (complex128 一维数组, 来源摘要, backend|None——str/dict 源的域语境透出
+    （R151·域三十五；裸 IQ 形态恒 None——无域语境可言）, 失败结果|None)；
+    失败时数组为空占位。
     """
     if iq_source is None:
-        return _EMPTY_IQ, "None", _fail("no_iq", "iq_source 为 None（无输入段）", "None")
+        return (
+            _EMPTY_IQ,
+            "None",
+            None,
+            _fail("no_iq", "iq_source 为 None（无输入段）", "None"),
+        )
     if isinstance(iq_source, str):
         return _from_sigmf(iq_source)
     if isinstance(iq_source, dict):
@@ -240,13 +312,13 @@ def _acquire_iq(iq_source: Any) -> tuple[np.ndarray, str, dict | None]:
         iq = _to_complex128(iq_source)
     except (TypeError, ValueError) as exc:
         summary = f"{type(iq_source).__name__}（长度未知）"
-        return _EMPTY_IQ, summary, _fail("bad_iq", f"IQ 规整失败: {exc}", summary)
+        return _EMPTY_IQ, summary, None, _fail("bad_iq", f"IQ 规整失败: {exc}", summary)
     summary = (
         f"ndarray:{iq_source.dtype}[{int(iq.size)}]"
         if isinstance(iq_source, np.ndarray)
         else f"{type(iq_source).__name__}[{int(iq.size)}]"
     )
-    return iq, summary, None
+    return iq, summary, None, None
 
 
 def _gate_autocorr_peak(gate: np.ndarray) -> bool:
@@ -345,10 +417,40 @@ def _classify_dummy(iq: np.ndarray, spec_res: dict) -> tuple[str, float, dict]:
     return label, float(min(max(confidence, 0.0), 1.0)), features
 
 
+def _with_domain(row: dict, domain: "str | None") -> dict:
+    """结果行域注记（R151·域三十五）：域可判（sim/b210）时结果行带 domain 键
+    （setdefault——不覆写既有值）；undetermined/None 不落键——无域语境不虚构，
+    推断归上游语境（如 infer_style_entry 的 setdefault 透传）。_predict_one
+    分派路的行级格式化 helper，不新增计算。"""
+    if domain in ("sim", "b210"):
+        row.setdefault("domain", domain)
+    return row
+
+
 def _predict_one(
-    iq_source: Any, loaded: dict | None, model_err: dict | None, nfft: int
+    iq_source: Any,
+    loaded: dict | None,
+    model_err: dict | None,
+    nfft: int,
+    domain: "str | None" = None,
 ) -> dict:
-    """单源推理：模型①② → IQ 取数③ → 谱图④ → 分类⑤⑥ 分流（一切失败转 status 不抛）。
+    """单源推理：模型①② → IQ 取数③ → 谱图④ → 分类⑤⑥ 分流（一切失败转 status
+    不抛）；R151·域三十五 domain 透传——入参增可选 domain，产物行原样带出
+    （_with_domain：sim/b210 落键、None/undetermined 不落——不缺省真机，如实
+    未定，上游语境推断不覆写）。
+
+    〔R151 分派路〕predict_style 在 model=None 且源带 backend 语境（str SigMF/
+    dict 数据集检索）时传 (loaded=None, model_err=None) 哨兵进入分派路：③ 取数
+    前置一次（backend 语境随取数透出——_from_sigmf 读 jam:backend/
+    _from_dataset_query 直取条目 backend）→ resolve_domain_model 得
+    (domain, model_path) → 域模型文件加载（sim→style_classifier_sim.json、
+    b210→style_classifier.json，仓库根锚 cwd 无关）。域模型文件缺失 → 沿既有
+    no_model 口径+域注记 note（"sim 域模型未在库"对应形态，不阻塞——B86 训练
+    落库前 sim 域即此态）；undetermined（backend 缺失/未知）→ **不加载任何域
+    模型**（B84 build_report Ruling 保守口径同款：防无域语境误消费在库真机
+    模板——真机域缺省文件仅在 note 披露路径），no_model+域未定 note 不抛不
+    拒。取数/加载后既有分流（R140 全块/R141 拒识/R142 联合向量/门控三键）零
+    变；非分派路（显式 model 或裸 IQ 形态+model=None）行为与改前逐位同。
 
     ⑤⑥ 分类分流（R92）：模型 weights 含非空 dict 'class_mean_spectra' → 模板路
     ——门控感知骨架与 _classify_dummy 规则路同型（docstring 互指）：全段
@@ -369,19 +471,49 @@ def _predict_one(
     （R113：与模板缺失同口径，不静默冒充模板路）。model_version 恒
     kind-sha256(weights)（有模板自然带指纹）；结果行结构不变。
     """
+    # R151 分派哨兵：(loaded, model_err)==(None, None) 仅由 predict_style 的
+    # model=None+带 backend 语境源路径传入（显式 model 路恒有其一非 None）。
+    dispatch = loaded is None and model_err is None
+    if dispatch:
+        # ③′ 分派前置取数（一次）：backend 语境随取数透出 → 域解析 → 域模型加载。
+        # 模型缺载先于 unsupported/谱图等既有分流返回——与显式 model 路的
+        # model_err 最高优先级同构。
+        iq, summary, backend, iq_err = _acquire_iq(iq_source)
+        domain, model_path = resolve_domain_model(backend)
+        if domain == "undetermined":
+            loaded = None
+            model_err = {
+                "status": "no_model",
+                "recognized": False,
+                "note": (
+                    f"未识别（无模型）——不阻塞主流程；识别域未定（源缺 backend "
+                    f"语境），真机域缺省模型不加载: {model_path}"
+                ),
+            }
+        else:
+            loaded, model_err = _load_model(str(model_path))
+            if model_err is not None:
+                model_err = dict(model_err)
+                model_err["note"] = (
+                    f"{model_err['note']}——{domain} 域模型未在库"
+                    f"（{model_path.name}）"
+                )
     if model_err is not None:  # ①② 模型缺失/不可读/缺 kind —— 最高优先级不阻塞
-        return dict(model_err)
+        return _with_domain(dict(model_err), domain)
     kind = loaded["kind"]
     if kind not in _SUPPORTED_KINDS:
         if kind == "cnn":
             note = "模型 kind='cnn' 真网络前向归远期（not_implemented_yet）：本批仅实现 cnn_dummy"
         else:
             note = f"模型 kind={kind!r} 不受支持（本批实现: {list(_SUPPORTED_KINDS)}）"
-        return {"status": "unsupported_model", "recognized": False, "note": note}
+        return _with_domain(
+            {"status": "unsupported_model", "recognized": False, "note": note}, domain
+        )
 
-    iq, summary, iq_err = _acquire_iq(iq_source)  # ③ IQ 获取
+    if not dispatch:  # ③ IQ 获取（分派路已于 ③′ 前置取数——不重复读）
+        iq, summary, backend, iq_err = _acquire_iq(iq_source)
     if iq_err is not None:
-        return iq_err
+        return _with_domain(iq_err, domain)
 
     # ④ 谱图：先空段干跑——只过 nfft 域校验（非法 → ValueError 透传给调用方），
     # 真数据段的 ValueError（NaN/inf 脏 IQ、帧规模超上限）则转 bad_iq 不抛。
@@ -389,12 +521,17 @@ def _predict_one(
     try:
         spec_res = make_spectrogram(iq, nfft=nfft)
     except ValueError as exc:
-        return _fail("bad_iq", f"谱图计算失败: {exc}", summary)
+        return _with_domain(
+            _fail("bad_iq", f"谱图计算失败: {exc}", summary), domain
+        )
     if int(spec_res["frames"]) == 0 or int(spec_res["skipped"]):
-        return _fail(
-            "short_iq",
-            f"段长不足一个窗长（samples={int(iq.size)} < nfft={spec_res['params']['nfft']}）",
-            summary,
+        return _with_domain(
+            _fail(
+                "short_iq",
+                f"段长不足一个窗长（samples={int(iq.size)} < nfft={spec_res['params']['nfft']}）",
+                summary,
+            ),
+            domain,
         )
 
     # ⑤前置拒识（R141·域三十三 2026-11-06；判据 B81 批间门 C-1 改写）：无发射段
@@ -406,10 +543,13 @@ def _predict_one(
     # docstring：纯底噪 3.0dB vs B81 新采 30 条 7.0–14.6dB 实测）。
     feats = _signal_features(iq, spec_res["spec"].astype(np.float64))
     if _emission_absent(iq, feats):
-        return _fail(
-            "no_signal",
-            "不可识别（无信号）：录音中未检出可识别发射段",
-            summary,
+        return _with_domain(
+            _fail(
+                "no_signal",
+                "不可识别（无信号）：录音中未检出可识别发射段",
+                summary,
+            ),
+            domain,
         )
 
     # ⑤⑥ 分类分流（R92）+ 结果行：weights 含非空 dict 'class_mean_spectra' →
@@ -488,15 +628,18 @@ def _predict_one(
         # 与模板缺失同口径，不静默冒充模板路。
         label, confidence, features = _classify_dummy(iq, spec_res)
         features["note"] = "无模板数据（裸模型缺 weights/class_mean_spectra），回退规则路"
-    return {
-        "status": "ok",
-        "recognized": True,
-        "label": label,
-        "confidence": confidence,
-        "model_version": _model_version(kind, loaded.get("weights")),
-        "features": features,
-        "iq_source": summary,
-    }
+    return _with_domain(
+        {
+            "status": "ok",
+            "recognized": True,
+            "label": label,
+            "confidence": confidence,
+            "model_version": _model_version(kind, loaded.get("weights")),
+            "features": features,
+            "iq_source": summary,
+        },
+        domain,
+    )
 
 
 def _is_batch(iq_source: Any) -> bool:
@@ -513,8 +656,8 @@ def _is_batch(iq_source: Any) -> bool:
 
 
 def predict_style(iq_source, model=None, nfft: int = 256) -> dict | list[dict]:
-    """识别推理入口（B14 顶层/R32；B47 R91 门控感知/R92 模板路）：IQ 段 →
-    样式标签+置信度+模型版本结果行。
+    """识别推理入口（B14 顶层/R32；B47 R91 门控感知/R92 模板路；R151·域三十五
+    域感知分派）：IQ 段 → 样式标签+置信度+模型版本结果行。
 
     输入:
         iq_source: 单源三形态——SigMF meta 路径 str（复用 read_sigmf_timeline 解析，
@@ -524,8 +667,18 @@ def predict_style(iq_source, model=None, nfft: int = 256) -> dict | list[dict]:
             dict（index_dataset 'query' 口径，索引落点为其缺省相对路径）→ 首条匹配
             recordings 目录内最早 .sigmf-meta。批量：list[上述单源]（元素须均为
             str/None/ndarray/dict 形态，否则该 list 按 IQ 样本直用）→ 逐源结果 list。
-        model: None → {'status':'no_model','recognized':False,'note':'未识别（无模型）
-            ——不阻塞主流程'}（R32 规约，不抛）；dict {'kind':'cnn_dummy'|'cnn',
+        model: **None 且源带 backend 语境（str SigMF/dict 数据集检索）→ R151 域
+            分派**：取当前源的 backend（SigMF global jam:backend 重读/索引条目
+            backend 直取）→ shared resolve_domain_model 得 (domain, model_path) →
+            按域模型文件加载（sim→style_classifier_sim.json、b210→
+            style_classifier.json——仓库根锚 cwd 无关；域文件缺失 → 沿既有
+            no_model 口径+域注记 note（"sim 域模型未在库"对应形态），不阻塞；
+            backend 缺失/未知 → undetermined，不加载任何域模型（B84 保守口径：
+            防无域语境误消费在库真机模板——真机域缺省文件路径仅在 note 披露），
+            no_model+域未定 note 不抛不拒）。**None 且裸 IQ 形态（ndarray/list/
+            None/tuple——无 backend 语境）→ 不分派**，沿 R32 规约 no_model 行
+            （与改前逐位同）。**显式 model（dict/str）传入时分派不触发**——加载
+            与推理路径与改前逐位同（零扰动）。dict {'kind':'cnn_dummy'|'cnn',
             'labels':[...七类名], 'weights':...}；或模型 json 文件路径 str（读失败
             → no_model 同语义+note '模型文件不可读'）。本批实现 kind='cnn_dummy'
             双路分类（R92 分流）：weights 含非空 dict 'class_mean_spectra'
@@ -541,6 +694,11 @@ def predict_style(iq_source, model=None, nfft: int = 256) -> dict | list[dict]:
         kind+'-'+sha256(weights)[:8]（无 weights → kind+'-dummy'）, 'features':
         dict（键集随分类路扩键，见下）, 'iq_source': 来源摘要}。失败行：no_model/
         unsupported_model/no_iq/bad_iq/short_iq + recognized=False + note。
+        〔R151〕分派路（model=None+str/dict 源）且域可判时结果行增 'domain':
+        'sim'|'b210'（ok 与失败行同附——setdefault 不覆写既有值）；undetermined
+        不落 domain 键（无域语境不虚构，推断归上游语境——如 infer_style_entry
+        的 setdefault 透传）。非分派路（显式 model/裸 IQ+None）结果行结构与
+        改前逐位同（零 domain 键）。
 
         features 基础两键恒在：'centroid_hz'（谱质心，相对量纲 0=DC/1=Nyquist）/
         'bandwidth_3db'（-3dB 带宽，正频率轴份额 0–1）；按分类路扩键——
@@ -581,8 +739,17 @@ def predict_style(iq_source, model=None, nfft: int = 256) -> dict | list[dict]:
         make_spectrogram 透传（空段干跑先行触发，先于任何数据计算）。
     """
     if _is_batch(iq_source):
+        if model is None:
+            # R151 分派：批量+缺省模型 → 逐源域分派（各源域可异——模型逐源
+            # 加载，无"一次共享"可言；裸 IQ 元素走分派哨兵内 undetermined 路）。
+            return [_predict_one(item, None, None, nfft) for item in iq_source]
         loaded, model_err = _load_model(model)  # 批量：模型只载入一次共享
         return [_predict_one(item, loaded, model_err, nfft) for item in iq_source]
+    if model is None and isinstance(iq_source, (str, dict)):
+        # R151 域分派（只开 model=None 缺省路径）：源带 backend 语境（str SigMF/
+        # dict 数据集检索）→ (None, None) 哨兵入 _predict_one 分派路；裸 IQ
+        # 形态无域语境不分派（沿 _load_model(None) 的 R32 no_model 口径）。
+        return _predict_one(iq_source, None, None, nfft)
     loaded, model_err = _load_model(model)
     return _predict_one(iq_source, loaded, model_err, nfft)
 
@@ -695,6 +862,13 @@ def _rule_decision(feats: dict) -> tuple[str, float]:
     partial_band→bandlimited_noise→composite 兜底。段内特征命中门控脉冲=两层
     门控判 pulse（判据本身不区分全段/段内，天然语义）。
 
+    〔R153·域三十五 2026-11-09〕pulse 首判据加**带宽甄别护栏**：门控占空+周期
+    命中且 bandwidth_3db > _PULSE_GUARD_BW3DB_MAX（0.25，定标注记见常量）→
+    不判 pulse、沿决策序落后续判据（bln 的 ripple20≤6 平坦判据自然承接——
+    sim bln 3 条实测翻正即此路）；真脉冲门控段谱=载波线谱/基带脉冲窄谱
+    （bw3db 0.023–0.163）不受护栏影响（双守负例承载）。其余四类判定序与
+    判据零动。
+
     键契约（与 _signal_features 13 键一致，只从 feats 取键不自算）：'centroid'/
     'bandwidth_3db'/'ripple20'/'env_cv'/'duty_on'/'duty_off'/'duty_gated'/
     'gate_periodic'/'gate'/'sweep_range'/'reversals'/'spec_span'/'pwr_sum'——本
@@ -711,7 +885,9 @@ def _rule_decision(feats: dict) -> tuple[str, float]:
     bw3db = feats["bandwidth_3db"]
     ripple20 = feats["ripple20"]
 
-    if duty_gated and gate_periodic:  # 门控+占空带宽+周期性 → 脉冲（全段/段内同判据）
+    if (
+        duty_gated and gate_periodic and bw3db <= _PULSE_GUARD_BW3DB_MAX
+    ):  # 门控+占空带宽+周期性+带宽甄别（R153）→ 脉冲（全段/段内同判据）
         label, confidence = "pulse", min(0.95, 0.5 + 0.45 * duty_off)
     elif env_cv < 0.35 and (sweep_range > 0.02 or reversals >= 4):  # 确定性扫频轨迹
         if reversals >= 3:

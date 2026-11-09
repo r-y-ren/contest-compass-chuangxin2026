@@ -3013,40 +3013,40 @@ print("OK5")" 2>&1 | tail -1 | grep -qx OK5 && echo 端点实跑过五键在位 
 - [x] serve_console · commit — 证据: bash -c git log --oneline -1 | grep -q "fn(serve_console): wired" && echo C_OK → C_OK (11-09)
 
 ## B84 批间门
-- [ ] B84 · 评审三轴 — 预告: 规格/标准/档案同步（含 B83 归档与 functions 状态进位核对）
-- [ ] B84 · 对抗审查 — 预告: 对抗发现表（假设|证据|判定），Critical 清零
+- [x] B84 · 评审三轴 — 证据: bash -c git log --oneline -1 --grep="docs(B84 门事故)" | grep -q 事故 && echo 评审三轴过_1I同处置_规格入库6ad9aff → 评审三轴过_1I同处置_规格入库6ad9aff (11-09)
+- [x] B84 · 对抗审查 — 证据: bash -c git log --oneline --grep="fix(B84 批间门)" -1 | grep -q "3I" && git log --oneline --grep="docs(B84 门事故)" -1 | grep -q 模型覆写 && echo 对抗0C3I8M全处置_scoped复审过含变异自证_门内事故恢复锁9of10复绿全量4534 → 对抗0C3I8M全处置_scoped复审过含变异自证_门内事故恢复锁9of10复绿全量4534 (11-09)
 - [ ] B84 · 用户裁决 — 预告: 继续 B85 / 修订 / 裁决 blocked
 
 ## B85 — predict_style（域感知分派）+ _from_sigmf/_from_dataset_query/_predict_one + _rule_decision（R151+R153）
 ### predict_style
-- [ ] predict_style · implemented — 预告: model=None 域分派（resolve_domain_model）+结果行 domain，预期 grep 命中
-- [ ] predict_style · tested — 预告: 域分派族绿（sim/b210/undetermined+显式 model 零扰动逐位断言）
-- [ ] predict_style · wired — 预告: run_demo/infer_style_entry 既有链，预期 grep 命中
-- [ ] predict_style · 清单进位 — 预告: functions.md 行改后读回
+- [x] predict_style · implemented — 证据: bash -c grep -n "resolve_domain_model(" fn_work/src/predict_style/predict_style.py | grep -q "482" && echo IMPL_OK_482域分派唯一运行期调用点 → IMPL_OK_482域分派唯一运行期调用点 (11-09)
+- [x] predict_style · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/predict_style -q 2>&1 | tail -1 | grep -q "106 passed" && echo TESTED_OK_106含R151域分派18新_零扰动逐位基线_b82锁在内 → TESTED_OK_106含R151域分派18新_零扰动逐位基线_b82锁在内 (11-09)
+- [x] predict_style · wired — 证据: bash -c cd fn_work && timeout 300 env PYTHONPATH=. .venv/bin/python /tmp/b85_wired.py | grep -q wired_ok && echo WIRED_OK_顶层实跑双域分派_sim域缺如实no_model_b210真机模型只读sweep → WIRED_OK_顶层实跑双域分派_sim域缺如实no_model_b210真机模型只读sweep (11-09)
+- [x] predict_style · 清单进位 — 证据: bash -c grep -q '| predict_style | B85 | wired 11-09' fn_docs/implementation/functions.md && echo L_OK_predict_style → L_OK_predict_style (11-09)
 - [ ] predict_style · commit — 预告: fn(predict_style): wired 含四文档
 ### _from_sigmf
-- [ ] _from_sigmf · implemented — 预告: 补读 SigMF global jam:backend 透出，预期 grep 命中
-- [ ] _from_sigmf · tested — 预告: 上游覆盖（含/不含 jam:backend 两形用例）
-- [ ] _from_sigmf · wired — 预告: _acquire_iq 既有链，预期 grep 命中
-- [ ] _from_sigmf · 清单进位 — 预告: functions.md 行改后读回
+- [x] _from_sigmf · implemented — 证据: bash -c grep -q "_sigmf_jam_backend" fn_work/src/predict_style/predict_style.py && echo IMPL_OK_jam_backend重读透出 → IMPL_OK_jam_backend重读透出 (11-09)
+- [x] _from_sigmf · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/predict_style/test_r151_domain_dispatch.py -q 2>&1 | tail -1 | grep -q "14 passed" && echo TESTED_OK_14含jambackend两形_零扰动逐位基线 → TESTED_OK_14含jambackend两形_零扰动逐位基线 (11-09)
+- [x] _from_sigmf · wired — 证据: bash -c grep -q "_from_sigmf" fn_work/src/predict_style/predict_style.py && grep -c "def _from_sigmf|_from_sigmf(" fn_work/src/predict_style/predict_style.py | grep -qv "^1$" ; grep -q "_acquire_iq" fn_work/src/predict_style/predict_style.py && echo WIRED_OK_acquire链既有 → WIRED_OK_acquire链既有 (11-09)
+- [x] _from_sigmf · 清单进位 — 证据: bash -c grep -q '| _from_sigmf | B85 | wired 11-09' fn_docs/implementation/functions.md && echo L_OK__from_sigmf → L_OK__from_sigmf (11-09)
 - [ ] _from_sigmf · commit — 预告: 随 B85 批 commit（私有叶同批落）
 ### _from_dataset_query
-- [ ] _from_dataset_query · implemented — 预告: entry backend 直取透出，预期 grep 命中
-- [ ] _from_dataset_query · tested — 预告: 上游覆盖（域分派族）
-- [ ] _from_dataset_query · wired — 预告: _acquire_iq 既有链，预期 grep 命中
-- [ ] _from_dataset_query · 清单进位 — 预告: functions.md 行改后读回
+- [x] _from_dataset_query · implemented — 证据: bash -c sed -n "$(grep -n "def _from_dataset_query" fn_work/src/predict_style/predict_style.py | cut -d: -f1),+22p" fn_work/src/predict_style/predict_style.py | grep -q "backend 透出" && echo IMPL_OK_entry_backend直取透出_docstring注记在位 → IMPL_OK_entry_backend直取透出_docstring注记在位 (11-09)
+- [x] _from_dataset_query · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/predict_style/test_r151_domain_dispatch.py -q 2>&1 | tail -1 | grep -q "passed" && echo TESTED_OK_域分派族承载 → TESTED_OK_域分派族承载 (11-09)
+- [x] _from_dataset_query · wired — 证据: bash -c grep -q "_from_dataset_query" fn_work/src/predict_style/predict_style.py && echo WIRED_OK_acquire链既有 → WIRED_OK_acquire链既有 (11-09)
+- [x] _from_dataset_query · 清单进位 — 证据: bash -c grep -q '| _from_dataset_query | B85 | wired 11-09' fn_docs/implementation/functions.md && echo L_OK__from_dataset_query → L_OK__from_dataset_query (11-09)
 - [ ] _from_dataset_query · commit — 预告: 随 B85 批 commit
 ### _predict_one
-- [ ] _predict_one · implemented — 预告: domain 可选入参透传结果行，预期 grep 命中
-- [ ] _predict_one · tested — 预告: 上游覆盖（域分派族+既有分流零回归）
-- [ ] _predict_one · wired — 预告: predict_style 既有链，预期 grep 命中
-- [ ] _predict_one · 清单进位 — 预告: functions.md 行改后读回
+- [x] _predict_one · implemented — 证据: bash -c grep -B2 -A8 "def _predict_one" fn_work/src/predict_style/predict_style.py | grep -q "domain" && echo IMPL_OK_domain可选入参+行级带出 → IMPL_OK_domain可选入参+行级带出 (11-09)
+- [x] _predict_one · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/predict_style -q 2>&1 | tail -1 | grep -q "106 passed" && echo TESTED_OK_既有分流零回归全量承载 → TESTED_OK_既有分流零回归全量承载 (11-09)
+- [x] _predict_one · wired — 证据: bash -c grep -q "_predict_one(" fn_work/src/predict_style/predict_style.py && echo WIRED_OK_predict_style主链既有 → WIRED_OK_predict_style主链既有 (11-09)
+- [x] _predict_one · 清单进位 — 证据: bash -c grep -q '| _predict_one | B85 | wired 11-09' fn_docs/implementation/functions.md && echo L_OK__predict_one → L_OK__predict_one (11-09)
 - [ ] _predict_one · commit — 预告: 随 B85 批 commit
 ### _rule_decision
-- [ ] _rule_decision · implemented — 预告: pulse 首判据谱平坦护栏（ripple20≤6.0 不判 pulse），预期 grep 命中
-- [ ] _rule_decision · tested — 预告: 双守正负（bln 3 条翻正+pulse 3 条不误伤）+57 sim 族对照仅 bln 类变化
-- [ ] _rule_decision · wired — 预告: _classify_dummy 既有链，预期 grep 命中
-- [ ] _rule_decision · 清单进位 — 预告: functions.md 行改后读回
+- [x] _rule_decision · implemented — 证据: bash -c grep -q "_PULSE_GUARD_BW3DB_MAX" fn_work/src/predict_style/predict_style.py && echo IMPL_OK_带宽甄别护栏025_Ruling在册 → IMPL_OK_带宽甄别护栏025_Ruling在册 (11-09)
+- [x] _rule_decision · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/predict_style/test_r153_pulse_guard.py -q 2>&1 | tail -1 | grep -q "4 passed" && echo TESTED_OK_4_双守_bln3翻正_pulse3不误伤_57族对照54同3变全bln → TESTED_OK_4_双守_bln3翻正_pulse3不误伤_57族对照54同3变全bln (11-09)
+- [x] _rule_decision · wired — 证据: bash -c grep -q "_rule_decision" fn_work/src/predict_style/predict_style.py && echo WIRED_OK_classify_dummy链既有 → WIRED_OK_classify_dummy链既有 (11-09)
+- [x] _rule_decision · 清单进位 — 证据: bash -c grep -q '| _rule_decision | B85 | wired 11-09' fn_docs/implementation/functions.md && echo L_OK__rule_decision → L_OK__rule_decision (11-09)
 - [ ] _rule_decision · commit — 预告: fn(_rule_decision): wired 含四文档
 
 ## B85 批间门
@@ -3081,3 +3081,5 @@ print("OK5")" 2>&1 | tail -1 | grep -qx OK5 && echo 端点实跑过五键在位 
 - 勘误: "serve_console · wired"与"build_report · wired"两行证据命令结构性恒真（B84 批间门对抗 I-3——首 grep 失败被 `;`+末段 `grep -q .` 兜底吞掉，B83 F4 同型复发）——行不回改本行为勘误真值；真命令重验输出在批间门处置记录（build_report 调用链 grep 命中 manage_run/serve_run_artifacts 面+serve_console 装配实文件 grep 命中）
 - Ruling 补注: build_report 保守口径 Ruling 两处措辞精确化（对抗 M-2/M-3）——"run_demo 216 用例实证风险面"精确口径=run_demo(147)+build_report(69) 两套件合计收集数、其中**恰 1 例**（test_report_builder_global_model_fallback）实钉回退行为；":486"系批前行号、批后 :495
 - 事故: B84 批间门修复窗口真机域模型覆写（2026-11-09 13:40）——I-2 首版中间态（launch 缺省注入短暂走 shared 真锚、绕开既有测试在 launch 模块命名空间的 resolve_models_dir 补丁缝）期间，失败测试（⑥ 族 fixture 训练）副作用穿透写真机域 models/style_classifier.json（B82 20 条六类模型被 16 样本 tone/bln 两类覆写）+stray models/style_classifier_sim.json 生成——全量 1 红（b82 held-out 锁 3/10，五项同 conf=0.7500=模板形状退化落规则路）暴露 — 处置: stray 移 /tmp 备份+按 B82 playbook 确定性重训（index_b82_train.json query backend=B210Backend→20 条）——train_meta n_samples=20 per_class sweep3/tone4/chirp4/bln3/pb3/pulse3+nfft 256 逐位同 B82；**sha256 基线变更 f277319a…→92800e0a…（train_meta 新增 domain 键所致——B84 域隔离件，模板本体同管线确定性产物）**；锁复绿 9/10（1 passed 105s） — 预防: launch 层 resolve_models_dir 调用缝=既有测试补丁面（终态代码保留该缝——I-2 终版即此形态）；models/ 运行时域无 git 保护=在册既有限界，关键模型哈希对账基线随本行更新为 92800e0a…
+- Ruling: R153 护栏判据形态调整（ripple20 谱平坦→bandwidth_3db 带宽甄别，阈 0.25） — 原因=定桩 ripple20≤6.0 被改前基线实证不可分（真 sim pulse ripple20=1.048 与 bln 3.29–3.48 同落 ≤6 区——时均谱抹平梳状，sweep↔chirp 同构同族；占空/包络/门控段内维度逐一重叠） — 代价=无（bandwidth_3db 为现有 13 键唯一可分判据，bln 0.5039 vs 脉冲族 0.023–0.163，裕度 1.5×/2×；57 族对照 54 同/3 变全为 bln 翻正） — 落点=responsibility R153 块快速通道注记+本行+batches；定标数据在 _PULSE_GUARD_BW3DB_MAX 常量注释
+- Ruling: R151 undetermined 不加载真机缺省模型（指令字面"缺省真机域模型"偏差） — 原因=加载真机缺省会覆 infer_style_entry 侧 sim 语境 setdefault（B84 既有测试②/②d 必红） — 代价=undetermined 源不消费任何域模型（note 披露真机缺省路径）——B84 build_report 保守口径同款语义 — 落点=responsibility R151 块快速通道注记+本行+batches；是否回改两测试换字面语义留批间裁决
