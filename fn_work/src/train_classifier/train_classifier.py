@@ -25,8 +25,12 @@
 - local：dummy 训练器（kind='cnn_dummy'）——每类聚合时间平均谱的均值谱，
   产 {'kind','labels','class_mean_spectra','train_meta'}，供 predict_style
   规则判据后续消费（本批只产模型文件）；
-- 落盘：hyperparams['out_path']（缺省 fn_work/models/style_classifier.json，
-  目录自动建），写失败 → TrainError（IO）。
+- 落盘：hyperparams['out_path'] 显式给出则尊重（目录自动建）；缺省按 query
+  backend 键推域经 shared resolve_domain_model 取域模型文件（sim→
+  style_classifier_sim.json、b210/无 backend 键/未知→style_classifier.json；
+  resolve_models_dir 仓库根锚 cwd 无关——B84·域三十五 R152 替换旧 cwd 相对
+  缺省），写失败 → TrainError（IO）；显式 out_path 恰为另一域正典模型文件 →
+  ValueError 跨域覆写拒绝（不写文件，窄校验——无关路径放行）。
 """
 from __future__ import annotations
 
@@ -39,6 +43,7 @@ from .dispatch_remote_training import RemoteError, dispatch_remote_training
 from src.index_dataset.index_dataset import QueryError, index_dataset
 from src.make_spectrogram.make_spectrogram import make_spectrogram
 from src.shared.build_joint_feature import build_joint_feature
+from src.shared.resolve_domain_model import resolve_domain_model
 # C1 修复：库内跨模块引用 predict_style 私有叶（_signal_features/
 # _extract_gate_segments）与门控判据常量——门控感知 scope 与部署模板路
 # （_predict_one 模板路 scope 判定）同型骨架，特征与判据同源不复制魔数。
@@ -56,9 +61,6 @@ _DEFAULT_NFFT = 256
 
 #: 有效谱样本下限缺省；hyperparams['min_samples'] 可覆盖。
 _DEFAULT_MIN_SAMPLES = 20
-
-#: 本地模型落点缺省（相对 fn_work 运行目录；测试一律显式传 tmp_path 覆盖）。
-_DEFAULT_OUT_PATH = os.path.join("fn_work", "models", "style_classifier.json")
 
 #: 远程训练包缺省入口（模块.函数形状；hyperparams['entrypoint'] 可覆盖）。
 _DEFAULT_ENTRYPOINT = "seven_cls.train"
@@ -200,21 +202,28 @@ def train_classifier(
         query: 数据集检索条件（原样透传 index_dataset('query')，支持
             style/freq_range/date_range/backend/failed/batch_key）。
         hyperparams: 训练超参与落点选项——nfft（缺省 256）、min_samples（缺省
-            20）、out_path（缺省 fn_work/models/style_classifier.json）、
-            index_path/runs_root（索引落点，缺省用 index_dataset 缺省）、
-            code_root/entrypoint（远程包）；其余键原样进远程包 hyperparams。
+            20）、out_path（缺省按 query backend 键推域：sim→全局 style_classifier_
+            sim.json、b210/无 backend 键→全局 style_classifier.json——B84 R152
+            域推导，resolve_models_dir 仓库根锚）、models_dir（可选模型目录锚
+            str|os.PathLike——测试隔离用，缺省 None 走全局锚）、index_path/
+            runs_root（索引落点，缺省用 index_dataset 缺省）、code_root/
+            entrypoint（远程包）；其余键原样进远程包 hyperparams。
         where: 'remote'（默认，派发 remote-compute）| 'local'（显式本地降级）。
         dry_run: 透传 dispatch_remote_training——不真派发，返回 dispatched=False。
 
     Returns:
         {'model_path': str|None（remote 不落本地模型）、'labels': 出现过的类别
         列表、'n_samples': 有效谱样本数、'where': 'remote'|'local'、'train_meta':
-        {'n_samples','nfft','per_class'（local 另附整体模型同款）,'dispatch'（remote）}、
-        'skipped': 跳段数、'dispatched': bool（remote 派发结果透传；local 恒 False）}。
+        {'n_samples','nfft','per_class','domain'（B84 R152：query backend 推域
+        'sim'|'b210'，undetermined 记生效缺省 'b210'；local 另附整体模型同款）,
+        'dispatch'（remote）}、'skipped': 跳段数、'dispatched': bool（remote 派发
+        结果透传；local 恒 False）}。
 
     Raises:
         ValueError: query/hyperparams 形状错（非 dict）、nfft/min_samples 不可转
-            int、where 非法（nfft 域错由 make_spectrogram 上抛同语义）。
+            int、where 非法、显式 out_path 恰为另一域正典模型文件（跨域覆写
+            拒绝——窄校验，无关路径放行）（nfft 域错由 make_spectrogram 上抛
+            同语义）。
         TrainError: 查询零匹配/有效样本不足（附数与阈值）/类别单类/远程不可达
             （含 where='local' 降级提示）/模型落盘 IO 失败/query 条件非法
             （QueryError 包装，含原文）。
@@ -235,6 +244,28 @@ def train_classifier(
     min_samples = _hyper_int(hp, "min_samples", _DEFAULT_MIN_SAMPLES)
     # nfft 域干跑预检（空段只走参数校验分支）：域错在取数前以 ValueError 拒。
     make_spectrogram(_EMPTY_IQ, nfft=nfft)
+
+    # ⓪ 域隔离三件（B84·域三十五 R152）：query backend 键推域经 shared
+    # resolve_domain_model 单一真值（SimBackend/sim→sim、B210Backend/b210→
+    # b210、无 backend 键/未知→undetermined 生效缺省真机域 b210）——①缺省
+    # out_path=域模型文件（resolve_models_dir 仓库根锚，替换旧 cwd 相对缺省）；
+    # ③显式 out_path 窄校验：恰为另一域正典模型文件→ValueError（不写文件），
+    # 无关路径放行；②train_meta.domain 由 effective_domain 进（见 ③/⑤）。
+    models_dir = hp.get("models_dir")
+    if models_dir is not None and not isinstance(models_dir, (str, os.PathLike)):
+        raise ValueError(
+            f"hyperparams['models_dir'] 必须为 str | os.PathLike | None"
+            f"（模型目录锚——测试隔离用），得到 {models_dir!r}"
+        )
+    backend = query.get("backend")
+    domain, domain_model_path = resolve_domain_model(backend, models_dir=models_dir)
+    # undetermined 记生效缺省域 'b210'（与实际落点域一致，如实注记不虚标）。
+    effective_domain = "b210" if domain == "undetermined" else domain
+    explicit_out = hp.get("out_path")
+    if isinstance(explicit_out, str) and explicit_out:
+        resolve_domain_model(
+            backend, models_dir=models_dir, target_path=explicit_out
+        )
 
     # ① 取数：query 原样透传；QueryError（未知字段等）包装 TrainError 含原文。
     index_kwargs = {
@@ -307,7 +338,14 @@ def train_classifier(
             reason="insufficient_classes",
         )
     per_class = {label: sum(1 for style, _ in samples if style == label) for label in labels}
-    train_meta = {"n_samples": len(samples), "nfft": nfft, "per_class": per_class}
+    # ②train_meta 增 domain 键（R152：query backend 推域；undetermined 记生效
+    # 缺省真机域 'b210'——与缺省落点同域）。
+    train_meta = {
+        "n_samples": len(samples),
+        "nfft": nfft,
+        "per_class": per_class,
+        "domain": effective_domain,
+    }
 
     # ④ remote：组装 task_package 派发；RemoteError → TrainError（附降级提示）。
     if where == "remote":
@@ -373,8 +411,13 @@ def train_classifier(
         "train_meta": dict(train_meta),
     }
 
-    # ⑥ 模型落盘（目录自动建；写失败 → TrainError IO）。
-    out_path = hp.get("out_path", _DEFAULT_OUT_PATH)
+    # ⑥ 模型落盘（目录自动建；写失败 → TrainError IO）。缺省=域模型文件
+    # （①：backend 推域经 resolve_domain_model——resolve_models_dir 锚定
+    # cwd 无关；显式 out_path 已在 ⓪ 过跨域窄校验，优先不变）。
+    if "out_path" in hp:
+        out_path = hp["out_path"]
+    else:
+        out_path = str(domain_model_path)
     if not isinstance(out_path, str) or not out_path:
         raise ValueError(f"hyperparams['out_path'] 必须为非空 str，得到 {out_path!r}")
     try:

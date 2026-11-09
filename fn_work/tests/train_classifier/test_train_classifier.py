@@ -6,6 +6,7 @@
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -36,8 +37,9 @@ def _noise_iq(n=512, seed=11):
     return (rng.standard_normal(n) + 1j * rng.standard_normal(n)).astype(np.complex64)
 
 
-def _register(tmp_path, index_path, run_id, style, iq, date="20260101"):
-    """写 run_id/recordings/rec.sigmf-{data,meta} 对并登记索引。"""
+def _register(tmp_path, index_path, run_id, style, iq, date="20260101", backend="sim"):
+    """写 run_id/recordings/rec.sigmf-{data,meta} 对并登记索引（backend 可参
+    ——B84 域隔离用例以两形形态登记条目）。"""
     rec_dir = tmp_path / "runs_root" / run_id / "recordings"
     rec_dir.mkdir(parents=True)
     np.asarray(iq, dtype=np.complex64).tofile(str(rec_dir / "rec.sigmf-data"))
@@ -59,7 +61,7 @@ def _register(tmp_path, index_path, run_id, style, iq, date="20260101"):
             "style": style,
             "freq_mhz": 100.0,
             "date": date,
-            "backend": "sim",
+            "backend": backend,
         },
         index_path=str(index_path),
         runs_root=str(tmp_path / "runs_root"),
@@ -589,3 +591,148 @@ def test_train_classifier_gated_entry_scope_matches_continuous_template(tmp_path
     ]
     tmpl_full_legacy = np.mean(np.stack(full_profiles), axis=0)  # R142：同联合维度对照
     assert similarity > _cos(tmpl_full_legacy, tmpl_cont)
+
+
+# --- B84·域三十五 R152：域隔离三件（缺省 out_path 域推导/train_meta.domain/
+# --- 跨域覆写拒绝/真机在库模型零变）——models_dir 一律 tmp 注入，不写真 fn_work/models ---
+
+
+def _domain_dataset(tmp_path, backend, per_class=3):
+    """两类×per_class 条登记（backend 可参）→ index_path（B84 域隔离用例）。"""
+    index_path = tmp_path / f"index-{backend}.json"
+    for cls_idx, style in enumerate(("tone", "bandlimited_noise")):
+        for i in range(per_class):
+            iq = (
+                _tone_iq()
+                if style == "tone"
+                else _noise_iq(seed=900 + cls_idx * 40 + i)
+            )
+            _register(
+                tmp_path, index_path, f"b84{backend}{cls_idx}{i:03d}", style, iq,
+                backend=backend,
+            )
+    return index_path
+
+
+def _domain_hp(tmp_path, index_path, models_dir, **over):
+    """域隔离用例基础超参：无 out_path（走缺省域推导）+tmp models_dir 注入锚。"""
+    hp = {
+        "index_path": str(index_path),
+        "runs_root": str(tmp_path / "runs_root"),
+        "nfft": 64,
+        "min_samples": 6,
+        "models_dir": str(models_dir),
+    }
+    hp.update(over)
+    return hp
+
+
+def test_train_classifier_default_out_path_and_domain_sim_query(tmp_path):
+    """R152①②：sim 域 query（backend 小写形 'sim'——两形归一）未显式给
+    out_path → 缺省落注入锚 style_classifier_sim.json，train_meta.domain='sim'
+    （返回与产物 json 同键）；不触真机域文件名。"""
+    index_path = _domain_dataset(tmp_path, "sim")
+    md = tmp_path / "md"
+    result = train_classifier(
+        {"style": ["tone", "bandlimited_noise"], "backend": "sim"},
+        hyperparams=_domain_hp(tmp_path, index_path, md),
+        where="local",
+    )
+    expected = md / "style_classifier_sim.json"
+    assert result["model_path"] == str(expected)
+    assert expected.is_file()
+    assert not (md / "style_classifier.json").exists()  # 不落真机域文件
+    assert result["train_meta"]["domain"] == "sim"
+    model = json.loads(expected.read_text(encoding="utf-8"))
+    assert model["train_meta"]["domain"] == "sim"
+
+
+def test_train_classifier_default_out_path_and_domain_b210_query(tmp_path):
+    """R152①②：B210Backend query（类名形）→ 缺省落注入锚 style_classifier.json
+    （真机域文件名零动），train_meta.domain='b210'。"""
+    index_path = _domain_dataset(tmp_path, "B210Backend")
+    md = tmp_path / "md"
+    result = train_classifier(
+        {"style": ["tone", "bandlimited_noise"], "backend": "B210Backend"},
+        hyperparams=_domain_hp(tmp_path, index_path, md),
+        where="local",
+    )
+    expected = md / "style_classifier.json"
+    assert result["model_path"] == str(expected)
+    assert expected.is_file()
+    assert not (md / "style_classifier_sim.json").exists()
+    assert result["train_meta"]["domain"] == "b210"
+    model = json.loads(expected.read_text(encoding="utf-8"))
+    assert model["train_meta"]["domain"] == "b210"
+
+
+def test_train_classifier_default_domain_b210_without_backend_key(tmp_path):
+    """R152②：query 无 backend 键 → 缺省真机域文件+train_meta.domain='b210'
+    （推导取 query 键而非条目 backend——条目 sim 亦真机域缺省）。"""
+    index_path = _domain_dataset(tmp_path, "sim")  # 条目 backend='sim'
+    md = tmp_path / "md2"
+    result = train_classifier(
+        {"style": ["tone", "bandlimited_noise"]},  # 无 backend 键
+        hyperparams=_domain_hp(tmp_path, index_path, md),
+        where="local",
+    )
+    assert result["model_path"] == str(md / "style_classifier.json")
+    assert (md / "style_classifier.json").is_file()
+    assert result["train_meta"]["domain"] == "b210"
+
+
+def test_train_classifier_cross_domain_out_path_rejected_no_write(tmp_path):
+    """R152③正例：sim query + 显式 out_path=另一域（b210）正典文件（注入锚
+    同目录同名）→ ValueError（消息含两域名与路径），域文件一个都不写。"""
+    index_path = _domain_dataset(tmp_path, "sim")
+    md = tmp_path / "md"
+    target = md / "style_classifier.json"
+    with pytest.raises(ValueError) as excinfo:
+        train_classifier(
+            {"style": ["tone", "bandlimited_noise"], "backend": "sim"},
+            hyperparams=_domain_hp(tmp_path, index_path, md, out_path=str(target)),
+            where="local",
+        )
+    msg = str(excinfo.value)
+    assert "sim" in msg and "b210" in msg
+    assert "style_classifier.json" in msg  # 指名路径
+    assert not target.exists()  # 不写文件
+    assert not (md / "style_classifier_sim.json").exists()  # 缺省域文件也不落
+
+
+def test_train_classifier_explicit_out_path_unrelated_allowed_and_priority(tmp_path):
+    """R152③负例+显式优先：sim query + 无关 tmp out_path → 放行且显式落点
+    优先（不落域缺省文件）；sim query + 本域正典文件显式给出 → 同域放行。"""
+    index_path = _domain_dataset(tmp_path, "sim")
+    md = tmp_path / "md"
+    unrelated = tmp_path / "unrelated" / "m.json"
+    result = train_classifier(
+        {"style": ["tone", "bandlimited_noise"], "backend": "sim"},
+        hyperparams=_domain_hp(tmp_path, index_path, md, out_path=str(unrelated)),
+        where="local",
+    )
+    assert result["model_path"] == str(unrelated)  # 显式落点优先
+    assert unrelated.is_file()
+    assert not (md / "style_classifier_sim.json").exists()  # 域缺省不落
+    canonical = md / "style_classifier_sim.json"  # 本域正典文件：同域放行
+    result2 = train_classifier(
+        {"style": ["tone", "bandlimited_noise"], "backend": "sim"},
+        hyperparams=_domain_hp(tmp_path, index_path, md, out_path=str(canonical)),
+        where="local",
+    )
+    assert result2["model_path"] == str(canonical) and canonical.is_file()
+
+
+def test_train_classifier_sim_training_leaves_in_repo_b210_model_untouched(tmp_path):
+    """真机在库模型零变断言：训练 sim query（tmp 注入锚落 tmp）前后，
+    fn_work/models/style_classifier.json 哈希逐位同（域隔离不触真机域文件）。"""
+    real_model = Path(__file__).resolve().parents[2] / "models" / "style_classifier.json"
+    before = hashlib.sha256(real_model.read_bytes()).hexdigest()
+    index_path = _domain_dataset(tmp_path, "sim")
+    train_classifier(
+        {"style": ["tone", "bandlimited_noise"], "backend": "sim"},
+        hyperparams=_domain_hp(tmp_path, index_path, tmp_path / "md"),
+        where="local",
+    )
+    after = hashlib.sha256(real_model.read_bytes()).hexdigest()
+    assert after == before  # 逐位同
