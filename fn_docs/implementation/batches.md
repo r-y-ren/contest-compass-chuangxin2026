@@ -186,3 +186,4 @@
 | 11-07 | Ruling（快速通道·fn-divide）：R150 承载勘正 comparison_area→run_list_area 勾选保留 — 原因=实现时发现对比区无独立选卡列表（选卡=R61 表格 run-select 勾选同页协作）——R148 分页翻页重渲染丢 checked=对比功能被分页破坏的新缺陷 — 代价=无（持久集+恢复+已勾数披露；对比消费面零改） — 落点=responsibility R150 行勘正+本行+tracker |
 | 2026-11-09 | 域三十五批次计划（B84–B87 四批，演进轮⑪） | B84=7 函数（shared 转正+域隔离训练+五接线，随批 B83 归档）；B85=5 函数（识别链域感知+规则路护栏）；B86=R154 训练交付物；B87=R155 四级终验。▶ B83 行随计划写移出批表（B83→history 归档随 B84 首个 commit，756838d 先例） | grill/divide/scaffold 三阶段产物落盘后进入 fn-implement；对账=4510 passed+1 skipped（scaffold 占位）+桩标记 2 处=期望态 |
 | 2026-11-09 | B84 两 Ruling 登记 | ①build_report 域回退传 None 保守口径（result.backend 推域会使 sim run 报告在 R154 落库前翻无模型——启用随 B85 批间裁决，tracker Ruling 行互指）；②AI 页训练表单无 backend 控件=调用面事实（UI 恒真机域形态，sim 域经 API 直达；不加控件守页面零新功能纪律） | 漂移三则之"计划错走 Ruling 行"通道 |
+| 2026-11-09 | B84 批间门事故一行 | I-2 首版中间态（补丁缝旁路）期间失败测试副作用覆写真机域模型——stray 清+确定性重训恢复（train_meta 逐位同 B82、锁 9/10 复绿、sha256 基线 f277319a→92800e0a=train_meta.domain 新键所致）；详 tracker 事故行 | 数字纪律如实登记；全量终验随批 |
