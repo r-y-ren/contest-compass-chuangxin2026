@@ -186,3 +186,4 @@
 | 2026-11-09 | B84 批间门事故一行 | I-2 首版中间态（补丁缝旁路）期间失败测试副作用覆写真机域模型——stray 清+确定性重训恢复（train_meta 逐位同 B82、锁 9/10 复绿、sha256 基线 f277319a→92800e0a=train_meta.domain 新键所致）；详 tracker 事故行 | 数字纪律如实登记；全量终验随批 |
 | 2026-11-09 | B85 两 Ruling 登记（快速通道） | ①R153 判据形态 ripple20→bandwidth_3db（0.25）——定桩被基线实证不可分（时均谱抹平梳状），块引言④预授权程序兑现；②R151 undetermined 不加载真机缺省（保守口径同 B84 build_report——护 infer setdefault 语境）；详 tracker Ruling 行+responsibility 注记 | 漂移三则之 Ruling 通道 |
 | 2026-11-09 | B85 批间门处置 | 对抗 0C/5I/7M+评审 1I/3M 全处置——F1/F2 批量裸 IQ note 破口修复（改前模块 git 对象独立对照逐位同+⑤c 回归锁）/F4"唯一可分判据"勘正为相对量纲稳健（附 reversals·pwr_sum 排除理由）/F5 恒真证据第三犯勘误+证据命令形态纪律升级/F3 query 直调双锚矛盾限界登记（R140 面）/F6-F9 docstring 与 requirements 层勘正注记/F10-F11 观察登记；详 tracker 勘误+Ruling+限界三行 | 评审三轴过；scoped 复审随批 |
+| 2026-11-09 | B87 批间门处置 | 双审 0C/3I/3M+4M 全处置——I-1 语料内容层事实披露（11 unique 波形/47 组字节重复/真泛化 2/6）/I-2 a 级 in-sample 如实/I-3 收口口径降格（可用+两条新限界随 close）/M-1 锁措辞勘正（≥7 锁+实测 9/10）；补采 novel 语料+内容级泄漏锁=移交用户裁决；README 段态收口移交 fn-close 显式登记 | 数字纪律：如实披露优于字面通过 |

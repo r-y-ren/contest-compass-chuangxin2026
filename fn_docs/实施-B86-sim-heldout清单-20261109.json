@@ -30,5 +30,5 @@
   "seed": 86,
   "drawn_at": "2026-11-09",
   "train": "dataset/index_sim_train.json（51 条=57−6，version 1）",
-  "note": "B86·R154 sim 域确定性抽签 held-out（种子 86，每类 1 条共 6；训练 51 条=index_sim_train.json）；与 B210 域 held-out（实施-B81 清单）互不相干——本清单仅 sim 域 R155 b 级考卷；与 B210 域 held-out（实施-B81 清单）互不相干——本清单仅 sim 域 R155 b 级考卷"
+  "note": "B86·R154 sim 域确定性抽签 held-out（种子 86，每类 1 条共 6；训练 51 条=index_sim_train.json）；与 B210 域 held-out（实施-B81 清单）互不相干——本清单仅 sim 域 R155 b 级考卷"
 }
