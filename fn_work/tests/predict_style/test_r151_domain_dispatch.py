@@ -594,3 +594,18 @@ def test_r151_explicit_batch_model_shared_once_bit_identical(tmp_path):
     ]
     rows = predict_style([_tone_iq(), None, _wide_noise_iq()], model=dict(_BARE))
     assert rows == baseline
+
+
+def test_batch_none_bare_iq_rows_keep_r32_short_note(tmp_path):
+    """⑤c B85 批间门 F1 回归锁：批量+model=None 的**裸 IQ 元素**沿 R32 短 note
+    （无"域未定+真机缺省路径"长 note）——与改前（ffc6d9c^）批量/单源两路逐位同；
+    str/dict 元素照常域分派（混批各走各路）。"""
+    import numpy as np
+    from src.predict_style.predict_style import predict_style
+    tone = np.exp(2j * np.pi * 0.10 * np.arange(4096))
+    rows = predict_style([tone, None], model=None)
+    assert rows[1]["status"] == "no_model"
+    note = rows[1].get("note", "")
+    assert "识别域未定" not in note and "真机域缺省模型不加载" not in note, note
+    assert note == "未识别（无模型）——不阻塞主流程", note  # R32 原文
+    assert "domain" not in rows[1]  # 裸 IQ 无域语境不落键

@@ -2762,11 +2762,12 @@
 ## 功能块 predict_style + train_classifier（改造承载：域感知分派与域隔离训练）← R151, R152, R153（域三十五，2026-11-08 fn-divide）
 
 - **predict_style** [L0|改造]
-  - 职责（改造后目标态）：既有逐源推理编排与产物行结构零变；**新增域感知分派**（R151）：model 参数为 None 时，取当前源的 backend（_from_sigmf/_from_dataset_query 透出，undetermined 同样透出）→ shared resolve_domain_model 得 (domain, model_path) → 按域模型文件加载（文件缺失→沿既有 no_model 口径+note，不阻塞）；结果行增 domain 键（sim/b210/undetermined）；**显式 model 参数（dict/str）传入时不分派**——加载与推理路径与改前逐位同（零扰动断言承载）。
+  - 职责（改造后目标态）：既有逐源推理编排与产物行结构零变；**新增域感知分派**（R151）：model 参数为 None 时，取当前源的 backend（_from_sigmf/_from_dataset_query 透出，undetermined 同样透出）→ shared resolve_domain_model 得 (domain, model_path) → 按域模型文件加载（文件缺失→沿既有 no_model 口径+note，不阻塞）；结果行增 domain 键（sim/b210 落键；undetermined 不落键由上游语境保留——B85 实现定桩，①d 断言在案）；**显式 model 参数（dict/str）传入时不分派**（批量+None 的裸 IQ 元素沿 R32 短 note 路——B85 批间门 F1 修复+⑤c 回归锁）——加载与推理路径与改前逐位同（零扰动断言承载）。
   - 签名意图：输入: 沿既有（iq_source, model=None, nfft…）/ 输出: 产物行增 domain / 错误: 沿既有（一切失败转 status 不抛）。
   - 调用方：run_demo 识别链/infer_style_entry/AI 页
   - tested 策略：自有单测扩展（tests/predict_style：域分派族——sim 源→sim 域模型/B210 源→真机模型/显式 model 零扰动/backend 缺失 undetermined+note）
   - 核验命令：测试: pytest tests/predict_style（继承 R151 验收①②）
+  - 限界登记（B85 批间门 F3）：query dict 直调在真实盘布局下不可达——R140 既有双锚矛盾（缺省索引锚相对仓库根 vs 条目 path 相对 fn_work）两 cwd 各错一头；生产主链经 infer_style_entry 注入绝对锚+str 直给路承载（对抗 F14 AI 页全链实证）；锚语义统一属 R140 面另立轮
 - **_from_sigmf** [L1|改造]
   - 职责（改造后目标态）：R140 全块拼接口径与错误语义零变；**补读 SigMF global jam:backend**（read_sigmf_timeline 不透出该键——meta 文件重读一次 global 直取，小写形 sim/b210）随返回值透出（无该键→None）。
   - 签名意图：输入: meta_path / 输出: (IQ, 摘要, backend|None, None|失败) / 错误: 沿既有（bad_iq/no_iq 不抛）。

@@ -187,3 +187,4 @@
 | 2026-11-09 | B84 两 Ruling 登记 | ①build_report 域回退传 None 保守口径（result.backend 推域会使 sim run 报告在 R154 落库前翻无模型——启用随 B85 批间裁决，tracker Ruling 行互指）；②AI 页训练表单无 backend 控件=调用面事实（UI 恒真机域形态，sim 域经 API 直达；不加控件守页面零新功能纪律） | 漂移三则之"计划错走 Ruling 行"通道 |
 | 2026-11-09 | B84 批间门事故一行 | I-2 首版中间态（补丁缝旁路）期间失败测试副作用覆写真机域模型——stray 清+确定性重训恢复（train_meta 逐位同 B82、锁 9/10 复绿、sha256 基线 f277319a→92800e0a=train_meta.domain 新键所致）；详 tracker 事故行 | 数字纪律如实登记；全量终验随批 |
 | 2026-11-09 | B85 两 Ruling 登记（快速通道） | ①R153 判据形态 ripple20→bandwidth_3db（0.25）——定桩被基线实证不可分（时均谱抹平梳状），块引言④预授权程序兑现；②R151 undetermined 不加载真机缺省（保守口径同 B84 build_report——护 infer setdefault 语境）；详 tracker Ruling 行+responsibility 注记 | 漂移三则之 Ruling 通道 |
+| 2026-11-09 | B85 批间门处置 | 对抗 0C/5I/7M+评审 1I/3M 全处置——F1/F2 批量裸 IQ note 破口修复（改前模块 git 对象独立对照逐位同+⑤c 回归锁）/F4"唯一可分判据"勘正为相对量纲稳健（附 reversals·pwr_sum 排除理由）/F5 恒真证据第三犯勘误+证据命令形态纪律升级/F3 query 直调双锚矛盾限界登记（R140 面）/F6-F9 docstring 与 requirements 层勘正注记/F10-F11 观察登记；详 tracker 勘误+Ruling+限界三行 | 评审三轴过；scoped 复审随批 |

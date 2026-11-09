@@ -1040,6 +1040,7 @@
 - 内容：predict_style 增域感知——取数路径透出 backend（_from_dataset_query 从 entry['backend'] 直取；_from_sigmf 补读 SigMF global jam:backend——read_sigmf_timeline 现不透出该键，meta 重读一次 global 即得）；按 backend 映射域（SimBackend/sim→sim 域、B210Backend/b210→真机域、缺失/未知→缺省真机域+note 域未定）选域模型文件（仅 model=None 缺省路径分派；显式传 model 参数时不分派、行为零变）；识别结果行增 domain 键（sim/b210/undetermined）。输入=既有 iq_source+model；输出=结果行增 domain；错误=域模型文件缺失→沿既有 no_model 口径+note（不阻塞，与现行单模型缺失行为同构）。
 - 验收方式（两级制）：命令+期望输出——①pytest：dataset query 路 sim 条目→domain='sim' 且消费 sim 域模型文件；B210 条目→domain='b210' 且消费真机模型；backend 缺失→'undetermined'+note+缺省真机模型；显式 model 参数→域分派不触发（零扰动断言：输出与改前逐位同）。②集成：sim 录音经识别入口全链实跑 domain='sim'。
 - 参考映射：本轮代码盘点（predict_style.py:348-499 零域感知；query_dataset.py:89-93；annotate_truth_labels.py:187）。
+- 〔快速通道注记·B85 2026-11-09〕①验收①"backend 缺失→undetermined+note+缺省真机模型"实做=**不加载任何域模型**（保守口径——加载会覆 infer 侧 sim 语境 setdefault；Ruling 行在 tracker+batches）；②"dataset query 路"在真实盘布局下经 infer_style_entry 注入锚承载（query 直调双锚矛盾=R140 既有口径，限界登记在 responsibility R151）。
 
 **R152 sim 域模型文件与训练入口域隔离 [P0]**
 - 内容：models 目录增 sim 域模型文件 fn_work/models/style_classifier_sim.json；训练入口域隔离——train_classifier 以 query backend=SimBackend 训练时 out_path 指向 sim 域文件（显式 out_path 优先、缺省推导规则 divide 定桩：按 query backend 推域文件）；产物 train_meta 增 domain 键（'sim'/'b210'，不入 weights 哈希）；五消费点按域解析模型路径（真机域=现文件名零动、sim 域=新文件名）；AI 页训练覆写警示按域（sim 训练写 sim 文件，与真机模型物理隔离）；在库真机模型 style_classifier.json 与 test_b82_heldout_regression 钉死路径零动。输入=训练请求（query/out_path）；输出=域隔离模型文件；错误=跨域覆写（sim 域训练请求写真机域文件路径或反之）→拒绝+指名（divide 定具体判据）。

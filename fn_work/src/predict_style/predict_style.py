@@ -67,7 +67,10 @@ _PULSE_AC_PEAK = 0.3
 #: 3 条 3.286–3.479 同落 ≤6 区（真脉冲时均谱非梳状、反而最平坦），且合成配方
 #: 缺省 pulse ripple20=2.735 亦与 bln 重叠；候选"门控段内谱平坦"不可行（bln/
 #: pulse 最长 on 段 62/100 样本均 <nfft 不可谱分析）；duty_off/env_cv/spec_span
-#: 与合成族逐一重叠——带宽为现有 13 键特征中唯一可分判据。
+#: 与合成族逐一重叠——带宽为现有 13 键特征中唯一**相对量纲**稳健可分判据
+#: 〔B85 批间门 F4 勘正：reversals 对当前语料亦可分（bln 116–124 vs 脉冲族
+#: 0–75）但依赖门控段长形态（长段 pulse 可达 75+、bln 短段可低）；pwr_sum
+#: 可分性被增益/段数打破；bandwidth_3db 归一化带宽与段长/增益双无关故稳健〕。
 _PULSE_GUARD_BW3DB_MAX = 0.25
 #: 门控感知两级分类连续判据（R91）：duty_on ≥ 此值视为无显著通断（连续录音），
 #: 全段决策直出——连续合成信号零漂移。底噪尾巴实测 duty_on 58.5–77.5%，故含
@@ -193,7 +196,7 @@ def _sigmf_jam_backend(meta_path: str) -> "str | None":
     """SigMF global ``jam:backend`` 直取（R151·域三十五）：meta JSON 文件重读一次
     global 直取——read_sigmf_timeline 不透出该键；缺失/非 str/空串/不可读 → None
     （域语境缺失不构成取数错误——R140 错误语义零变；小写形 sim/b210 由
-    resolve_domain_model 归一映射，非 str 原样透出交其判 undetermined）。"""
+    resolve_domain_model 归一映射，非小写形 str（如类名形）原样透出交其判 undetermined）。"""
     try:
         with open(meta_path, "r", encoding="utf-8") as fh:
             meta = json.load(fh)
@@ -209,7 +212,7 @@ def _sigmf_jam_backend(meta_path: str) -> "str | None":
 def _from_sigmf(meta_path: str) -> tuple[np.ndarray, str, "str | None", dict | None]:
     """SigMF meta 路径 → (全块 IQ, 摘要, backend|None, 失败结果|None)。复用
     read_sigmf_timeline 的全套解析校验（datatype/num_samples/captures 时间轴等）；
-    任何读错误 → bad_iq（不抛，backend=None——meta 不可解析即无域语境可言）；空
+    任何读错误 → bad_iq（不抛，backend=None——保守取舍：bad_iq 源录音本体不可读、域语境即使 meta 完好亦不消费〔B85 批间门 F6 勘正：原句"meta 不可解析即无域语境"不实——data 缺时 meta 可完好，取舍如实〕）；空
     录制 → no_iq（meta 已证可解析，域语境仍透出）。
 
     〔R140·域三十三 2026-11-06〕blk0→全块：此前只取首块（真机多块录音 blk0
@@ -741,8 +744,16 @@ def predict_style(iq_source, model=None, nfft: int = 256) -> dict | list[dict]:
     if _is_batch(iq_source):
         if model is None:
             # R151 分派：批量+缺省模型 → 逐源域分派（各源域可异——模型逐源
-            # 加载，无"一次共享"可言；裸 IQ 元素走分派哨兵内 undetermined 路）。
-            return [_predict_one(item, None, None, nfft) for item in iq_source]
+            # 加载，无"一次共享"可言）。str/dict 源走分派哨兵；**裸 IQ 元素沿
+            # _load_model(None) 的 R32 短 note 路**（B85 批间门 F1 修复：分派
+            # 哨兵内裸 IQ 曾附"域未定+真机缺省路径"长 note——与改前批量/单源
+            # 两路均不逐位同；裸 IQ 无域语境，回 R32 口径与改前逐位同）。
+            return [
+                _predict_one(item, None, None, nfft)
+                if isinstance(item, (str, dict))
+                else _predict_one(item, *_load_model(None), nfft)
+                for item in iq_source
+            ]
         loaded, model_err = _load_model(model)  # 批量：模型只载入一次共享
         return [_predict_one(item, loaded, model_err, nfft) for item in iq_source]
     if model is None and isinstance(iq_source, (str, dict)):
