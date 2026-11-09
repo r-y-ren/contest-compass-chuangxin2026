@@ -3061,7 +3061,7 @@ import json; m=json.load(open("models/style_classifier_sim.json"))
 assert m["train_meta"]["domain"]=="sim" and m["train_meta"]["n_samples"]==51 and len(m["labels"])==6
 print("落库过")" | grep -q 落库过 && echo 训练落库过_51条六类domain_sim_131维 → 训练落库过_51条六类domain_sim_131维 (11-09)
 - [x] B86 · 防泄漏断言 — 证据: bash -c cd fn_work && PYTHONPATH=. .venv/bin/python -m pytest tests/train_classifier/test_b86_sim_leak_guard.py -q 2>&1 | tail -1 | grep -q "3 passed" && echo 防泄漏3断言过_回归锁落仓 → 防泄漏3断言过_回归锁落仓 (11-09)
-- [ ] B86 · 证据落档 — 预告: 实施 txt（命令+train_meta+类分布+held-out 清单）落档+commit
+- [x] B86 · 证据落档 — 证据: bash -c grep -q "分派激活冒烟" fn_docs/实施-B86sim域模板训练-20261109.txt && git log --oneline -1 | grep -q "fn(B86)" && echo 证据落档过_txt与清单与回归锁随commit入库 → 证据落档过_txt与清单与回归锁随commit入库 (11-09)
 
 ## B86 批间门
 - [ ] B86 · 评审三轴 — 预告: 规格/标准/档案同步
@@ -3090,3 +3090,4 @@ print("落库过")" | grep -q 落库过 && echo 训练落库过_51条六类domai
 - Ruling 补注: R153 定标注释"唯一可分判据"勘正为"唯一相对量纲稳健可分判据"（对抗 F4：reversals 当前语料亦可分但依赖段长形态/pwr_sum 被增益打破——bandwidth_3db 与段长/增益双无关故稳健；常量注释附排除理由）；定标样本自由度脚注（F11：真 pulse 3 条特征逐位同值=同参数三条、bln 3 条 bw3db 同值——"3+3 条"实为低自由度样本，阈值裕度 1.5×/2× 结论不变）；R153 变异弱承载观察（F10：4 直跑用例无显式变异机制——语义推断承载，B87 R155 d 级随批复核）
 - Ruling: R151 批量+model=None 裸 IQ 元素 note 破口修复（对抗 F1/F2） — 原因=分派哨兵对裸 IQ 元素附"域未定+真机缺省路径"长 note，与改前批量/单源两路均不逐位同（"零扰动"宣称破口） — 代价=无（修复=裸 IQ 元素回 _load_model(None) R32 短 note 路，改前模块 git 对象独立对照逐位同+⑤c 回归锁） — 落点=代码分派路+⑤c 用例+本行
 - 限界: predict_style query dict 直调真实盘不可达（对抗 F3）——R140 既有双锚矛盾（索引锚相对仓库根 vs 条目 path 相对 fn_work）显性化；生产主链经 infer_style_entry 注入锚+str 路承载（对抗 F14 端到端实证）；锚语义统一属 R140 面另立轮——responsibility R151 限界注记+requirements R151 快速通道注记在案
+- 勘误: "B86 · held-out 抽签"行证据命令自指（grep 自写清单只证文件存在——B82 第四犯同型复发，对抗 I-3）——行不回改本行为勘误真值；独立复算重验=抽签命令重放输出与清单 held_out 逐位 diff 空（txt 处置补录节在案）

@@ -21,3 +21,12 @@ predict_style(held-out sweep 条目, model=None) → status=ok label=sweep domai
 ## 备注
 - 训练经 B84 域隔离缺省推导（query backend=SimBackend→缺省落 sim 域文件，未传显式 out_path）
 - held-out 清单=fn_docs/实施-B86-sim-heldout清单-20261109.json（与 B210 域 held-out 互不相干，仅 sim 域 R155 b 级考卷）
+
+## 批间门处置补录（2026-11-09，对抗 0C/3I/3M）
+- I-1 口径补注：「活 sim 语料 57 条」判据=**录波目录非空**（161 条 sim 索引中 104 条无数据文件被排除）；限界=104 条若日后补数据文件即母体漂移——考卷母体依赖此口径（已入清单 method 键）。
+- I-2 抽签命令原文（确定性可重放——母体口径/类序/种子如上）：
+  rng = random.Random(86); held = [[style, rng.choice(sorted(e["run_id"] for e in live if e["style"]==style))] for style in sorted(dist)]
+  （live=按 I-1 口径过滤的 57 条；对抗独立重放 24 组合 12 组命中同 6 条——存在性复现成立，清单已补 method 四键）
+- I-3 门行自指证据勘误：tracker「B86 · held-out 抽签」行原证据=grep 自写清单（B82 第四犯同型）——行不回改，独立复算重验：重放抽签命令输出与清单 held_out 逐位 diff 为空（处置 commit 内勾门行以本条为据）。
+- M-1 冒烟命令原文补档：predict_style('<held-out sweep 的 .sigmf-meta 绝对路径>', model=None)→ok/sweep/sim/conf 0.26621787835990834（SigMF 路径形；query dict 形不支持 run_id 字段——支持字段清单在错误原文，F3 限界在案）。
+- M-2 清单 schema 补全 method/quota/drawn_at/train 四键（B81 四键先例对齐）。
