@@ -113,7 +113,13 @@ _BLOCK_TEMPLATE = r"""<section id="train-panel-area" aria-label="AI 训练任务
     var body = { where: whereSel.value, dry_run: dryBox.checked };
     if (styleInput.value.trim()) { body.query = { style: styleInput.value.trim() }; }
     else { body.query = {}; }
-    say('训练任务提交中……（POST /api/ai/train）');
+    // B84·域三十五 R152：覆写警示按域——query.backend 推域（与服务端
+    // resolve_domain_model 两形归一同口径）：sim 域→style_classifier_sim.json、
+    // 真机域→style_classifier.json；表单未带 backend 键时按真机域缺省注记。
+    var domName = { SimBackend: 'sim', sim: 'sim', B210Backend: 'b210', b210: 'b210' }[(body.query && body.query.backend) || ''];
+    var domText = domName === 'sim' ? 'sim' : '真机';
+    var domFile = domName === 'sim' ? 'style_classifier_sim.json' : 'style_classifier.json';
+    say('训练任务提交中……（POST /api/ai/train，将覆写 ' + domText + '域模型 ' + domFile + '）');
     fetch('/api/ai/train', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -130,9 +136,11 @@ _BLOCK_TEMPLATE = r"""<section id="train-panel-area" aria-label="AI 训练任务
             if (task.status === 'running') { setTimeout(poll, 500); return; }
             if (task.status === 'done') {
               var r = task.result || {};
+              var meta = r.train_meta || {};
               say('训练完成：task=' + task.task_id + ' where=' + task.where +
                   ' n_samples=' + r.n_samples + ' labels=' + (r.labels || []).join(',') +
-                  ' dispatched=' + r.dispatched + '（模型列表已刷新）');
+                  ' dispatched=' + r.dispatched + ' 域=' + (meta.domain || '?') +
+                  '（模型列表已刷新）');
               loadModels();
             } else {
               say('训练失败（拒训/远程不可达——原因原文）: ' + (task.error || 'unknown'), true);

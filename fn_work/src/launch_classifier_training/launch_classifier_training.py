@@ -12,8 +12,10 @@
   'dry_run': bool（缺省 False——remote 不真派发，dispatched=False）,
   'hyperparams': dict|None（nfft/min_samples/out_path/index_path/runs_root/
   code_root/entrypoint 等，原样透传 train_classifier——out_path 缺省由本函数
-  注入 shared resolve_models_dir 的全局落点 fn_work/models/
-  style_classifier.json（R107），显式给出则尊重）}``；
+  按 query backend 键推域注入（B84·域三十五 R152 接线：经 shared
+  resolve_domain_model——sim 训练请求→fn_work/models/style_classifier_sim.json、
+  真机/无 backend 键→style_classifier.json〔R107 全局落点，resolve_models_dir
+  仓库根锚〕），显式给出则尊重——跨域窄校验由 train_classifier 承载）}``；
 - 模型文件列表：``list_model_files(models_root=None)`` 扫描模型目录下 *.json
   模型条目（name/path/size_bytes/modified_at/labels——labels 读 JSON 根对象
   'labels' 键，损坏文件 labels=None 如实标注不剔除）；models_root 缺省 None →
@@ -28,6 +30,7 @@ import threading
 import uuid
 from datetime import datetime, timezone
 
+from src.shared.resolve_domain_model import resolve_domain_model
 from src.shared.resolve_models_dir import resolve_models_dir
 from src.train_classifier.train_classifier import train_classifier
 
@@ -42,7 +45,9 @@ __all__ = [
 #: 执行地缺省（remote——派发 remote-compute；网页表单可显式 where='local' 降级）。
 DEFAULT_WHERE = "remote"
 
-#: 模型文件名（train_classifier out_path 约定文件——全局目录 fn_work/models 下）。
+#: 模型文件名（历史常量——B84 R152 起缺省注入按 query backend 推域经 shared
+#: resolve_domain_model（sim→style_classifier_sim.json、真机→style_classifier.json
+#: 单一真值），本常量仅历史名保留、不再被缺省注入消费）。
 MODEL_FILENAME = "style_classifier.json"
 
 #: run 目录根（report_root）下模型目录名（旧口径兼容常量——R107 起全局落点
@@ -184,12 +189,16 @@ def launch_classifier_training(params: dict) -> dict:
         )
 
     task_id = uuid.uuid4().hex[:12]
-    # R107：out_path 缺省注入全局落点 fn_work/models/style_classifier.json
-    # （shared resolve_models_dir——仓库根锚定 cwd 无关）；显式给出则尊重不覆写。
+    # R107→B84·域三十五 R152 接线：out_path 缺省注入改按 query backend 键推域
+    # 经 shared resolve_domain_model（SimBackend/sim→sim 域 style_classifier_sim.json、
+    # B210Backend/b210/无 backend 键→真机域 style_classifier.json——全局落点仍
+    # shared resolve_models_dir 仓库根锚定 cwd 无关，models_dir 显式传入保测试
+    # 隔离锚可打）；显式给出则尊重不覆写（跨域窄校验由 train_classifier 承载）。
     hp = dict(hyperparams)
-    hp.setdefault(
-        "out_path", os.path.join(str(resolve_models_dir()), MODEL_FILENAME)
+    _domain, _domain_model_path = resolve_domain_model(
+        query.get("backend"), models_dir=str(resolve_models_dir())
     )
+    hp.setdefault("out_path", str(_domain_model_path))
     entry = {
         "task_id": task_id,
         "status": "running",

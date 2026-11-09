@@ -2980,12 +2980,12 @@ print("OK5")" 2>&1 | tail -1 | grep -qx OK5 && echo 端点实跑过五键在位 
 - [x] train_classifier · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/train_classifier -q 2>&1 | tail -1 | grep -q "53 passed" && echo TESTED_OK_53含域推导两向_meta_domain_跨域正负_真机哈希零变断言 → TESTED_OK_53含域推导两向_meta_domain_跨域正负_真机哈希零变断言 (11-09)
 - [x] train_classifier · wired — 证据: bash -c cd fn_work && timeout 120 env PYTHONPATH=. .venv/bin/python /tmp/wired_b84_train.py | grep -q wired_ok && sha256sum models/style_classifier.json | grep -q f277319a0af865f03bd644e3183b4300893dc6d011f9e0d00191b389a274ef25 && echo WIRED_OK_实跑sim缺省落sim域文件_真机哈希不变 → WIRED_OK_实跑sim缺省落sim域文件_真机哈希不变 (11-09)
 - [x] train_classifier · 清单进位 — 证据: bash -c grep -q "| train_classifier | B84 | wired 11-09（改造承载 R152" fn_docs/implementation/functions.md && echo L_OK → L_OK (11-09)
-- [ ] train_classifier · commit — 预告: fn(train_classifier): wired 含四文档
+- [x] train_classifier · commit — 证据: bash -c git log --oneline -1 | grep -q "fn(train_classifier): wired" && echo C_OK → C_OK (11-09)
 ### launch_classifier_training
-- [ ] launch_classifier_training · implemented — 预告: 缺省 out_path 注入按域+覆写警示按域，预期 grep 命中
-- [ ] launch_classifier_training · tested — 预告: 上游覆盖（serve_console e2e：sim 训练后真机模型哈希零变）
-- [ ] launch_classifier_training · wired — 预告: create_console_app 训练端点既有，预期 grep 命中
-- [ ] launch_classifier_training · 清单进位 — 预告: functions.md 行改后读回
+- [x] launch_classifier_training · implemented — 证据: bash -c grep -q "resolve_domain_model(" fn_work/src/launch_classifier_training/launch_classifier_training.py && grep -q "覆写警示按域" fn_work/src/launch_classifier_training/train_area.py && echo IMPL_OK_198域推导注入_train_area警示按域 → IMPL_OK_198域推导注入_train_area警示按域 (11-09)
+- [x] launch_classifier_training · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/launch_classifier_training -q 2>&1 | tail -1 | grep -q "15 passed" && echo TESTED_OK_15含⑥d服务级sim域实证 → TESTED_OK_15含⑥d服务级sim域实证 (11-09)
+- [x] launch_classifier_training · wired — 证据: bash -c grep -q "launch_classifier_training" fn_work/src/serve_console/serve_console.py && echo WIRED_OK_训练端点装配既有 → WIRED_OK_训练端点装配既有 (11-09)
+- [x] launch_classifier_training · 清单进位 — 证据: bash -c grep -q "| launch_classifier_training | B84 | wired 11-09" fn_docs/implementation/functions.md && echo L_OK → L_OK (11-09)
 - [ ] launch_classifier_training · commit — 预告: fn(launch_classifier_training): wired 含四文档
 ### infer_style_entry
 - [ ] infer_style_entry · implemented — 预告: 缺省模型路径经 resolve_domain_model，预期 grep 命中

@@ -251,6 +251,30 @@ def test_ai_train_view_default_out_path_lands_in_global_models(tmp_path, monkeyp
     assert set(rows[0]["labels"]) == {"tone", "bandlimited_noise"}  # 列表可见
 
 
+def test_ai_train_view_sim_backend_default_lands_sim_domain_file(tmp_path, monkeypatch):
+    """⑥d B84·域三十五 R152 接线真身：query backend='sim'（小写形——与索引条目
+    一致）且不传 out_path → 缺省注入 sim 域文件 style_classifier_sim.json
+    （resolve_domain_model 域推导——隔离锚 tmp），真机域 style_classifier.json
+    不被建/不被写（域隔离：sim 训练不落真机域文件）。"""
+    global_models = _patch_global_models(monkeypatch, tmp_path)
+    index_path, runs_root, _models_dir = _dataset(tmp_path)
+    params = {
+        "query": {"backend": "sim", "style": ["tone", "bandlimited_noise"]},
+        "where": "local",
+        "dry_run": False,
+        "hyperparams": {"index_path": index_path, "runs_root": runs_root,
+                        "nfft": 64, "min_samples": 4},  # 无 out_path——按域注入
+    }
+    handle = launch_classifier_training(params)
+    task = _wait_task(handle["task_id"])
+    assert task["status"] == "done"
+    result = task["result"]
+    assert result["model_path"] == str(global_models / "style_classifier_sim.json")
+    assert (global_models / "style_classifier_sim.json").is_file()  # sim 域产物在位
+    assert not (global_models / "style_classifier.json").exists()  # 真机域零写
+    assert result["train_meta"]["domain"] == "sim"  # 域键随 train_classifier 返回
+
+
 def test_ai_train_view_explicit_out_path_not_overridden(tmp_path, monkeypatch):
     """⑥c 显式 out_path 覆盖优先（缺省注入不覆写调用方显式落点）。"""
     _patch_global_models(monkeypatch, tmp_path)
@@ -444,7 +468,8 @@ def test_ai_train_view_endpoint_status_404_and_bad_shapes(tmp_path, monkeypatch)
 
 
 def test_ai_train_view_train_area_zero_external_links_and_wiring():
-    """⑪ train 页区零外链（R56 断网全可用红线）+消费挂载点与端点接线。"""
+    """⑪ train 页区零外链（R56 断网全可用红线）+消费挂载点与端点接线；
+    B84 R152：覆写警示文案按域（sim 域/真机域两形态+域文件名单一真值）。"""
     block = build_train_area()
     assert "http://" not in block and "https://" not in block
     assert "'train-panel'" in block  # 挂载点
@@ -452,3 +477,5 @@ def test_ai_train_view_train_area_zero_external_links_and_wiring():
     assert "'/api/ai/models'" in block  # 模型列表数据源
     assert "发起训练" in block and "dry_run" in block  # 表单要素
     assert "model-row" in block  # 模型条目锚点
+    assert "将覆写 " in block  # 覆写警示按域（B84 R152）
+    assert "style_classifier_sim.json" in block and "真机" in block  # 两域文案形态
