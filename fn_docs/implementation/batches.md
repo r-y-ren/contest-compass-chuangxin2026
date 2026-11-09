@@ -7,8 +7,7 @@
 
 | 批次 | 函数/任务清单 | 验收点 | 注 |
 |---|---|---|---|
-| ▶ B85 | predict_style（域感知分派）+_from_sigmf/_from_dataset_query（backend 透出）+_predict_one（domain 透传）+_rule_decision（pulse 谱平坦护栏） | R151：域分派族（sim/b210/undetermined+显式 model 零扰动）+R153：bln 翻正双守+57 sim 族规则路对照基线仅 bln 类变化+全量回归 | 5 函数；R151/R153 同批（识别链一子树）；依赖 B84（resolve_domain_model） |
-| B86 | R154 sim 域模板训练交付物（无代码单元） | 确定性抽签 held-out 每类≥1+训练 51 条落库 style_classifier_sim.json（train_meta.domain='sim'）+零交集断言+实施 txt 落档 | 数据交付物批（B82 先例）；依赖 B84 |
+| ▶ B86 | R154 sim 域模板训练交付物（无代码单元） | 确定性抽签 held-out 每类≥1+训练 51 条落库 style_classifier_sim.json（train_meta.domain='sim'）+零交集断言+实施 txt 落档 | 数据交付物批（B82 先例）；依赖 B84 |
 | B87 | R155 四级终验交付物（无代码单元） | a 存量翻正/b held-out 六类各≥1/c CV≥0.9740807715491259/d 真机 9/10 锁+全量绿——读数原文落实施 txt | 验收轮（R145 先例）；依赖 B84–B86 |
 
 

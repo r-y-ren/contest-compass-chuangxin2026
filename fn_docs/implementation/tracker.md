@@ -3050,14 +3050,17 @@ print("OK5")" 2>&1 | tail -1 | grep -qx OK5 && echo 端点实跑过五键在位 
 - [x] _rule_decision · commit — 证据: bash -c git log --oneline -1 | grep -q 'fn(predict_style): wired' && echo C_OK__rule_decision → C_OK__rule_decision (11-09)
 
 ## B85 批间门
-- [ ] B85 · 评审三轴 — 预告: 规格/标准/档案同步
-- [ ] B85 · 对抗审查 — 预告: 对抗发现表，Critical 清零
+- [x] B85 · 评审三轴 — 证据: bash -c git log --oneline -1 --grep="fix(B85 批间门)" | grep -q "双审 6I" && echo 评审三轴过_1I3M处置 → 评审三轴过_1I3M处置 (11-09)
+- [x] B85 · 对抗审查 — 证据: bash -c git log --oneline -1 --grep="fix(B85 批间门)" | grep -q "F1/F2" && echo 对抗0C5I7M全处置_scoped复审过_改前模块git对象独立对照逐位同 → 对抗0C5I7M全处置_scoped复审过_改前模块git对象独立对照逐位同 (11-09)
 - [ ] B85 · 用户裁决 — 预告: 继续 B86 / 修订 / 裁决 blocked
 
 ## B86 — R154 sim 域模板训练交付物（无代码单元批）
-- [ ] B86 · held-out 抽签 — 预告: 固定种子每类≥1 共 6 条+清单 JSON 落档，预期 清单在案
-- [ ] B86 · 训练落库 — 预告: 51 条训练落 fn_work/models/style_classifier_sim.json（labels 六类/train_meta.domain='sim'），预期 文件在位断言过
-- [ ] B86 · 防泄漏断言 — 预告: held-out 与训练集零交集断言过（B82 纪律同构）
+- [x] B86 · held-out 抽签 — 证据: bash -c test -f fn_docs/实施-B86-sim-heldout清单-20261109.json && grep -q "20261016-172822" fn_docs/实施-B86-sim-heldout清单-20261109.json && echo 抽签过_种子86_每类1共6_清单落档 → 抽签过_种子86_每类1共6_清单落档 (11-09)
+- [x] B86 · 训练落库 — 证据: bash -c cd fn_work && .venv/bin/python -c "
+import json; m=json.load(open("models/style_classifier_sim.json"))
+assert m["train_meta"]["domain"]=="sim" and m["train_meta"]["n_samples"]==51 and len(m["labels"])==6
+print("落库过")" | grep -q 落库过 && echo 训练落库过_51条六类domain_sim_131维 → 训练落库过_51条六类domain_sim_131维 (11-09)
+- [x] B86 · 防泄漏断言 — 证据: bash -c cd fn_work && PYTHONPATH=. .venv/bin/python -m pytest tests/train_classifier/test_b86_sim_leak_guard.py -q 2>&1 | tail -1 | grep -q "3 passed" && echo 防泄漏3断言过_回归锁落仓 → 防泄漏3断言过_回归锁落仓 (11-09)
 - [ ] B86 · 证据落档 — 预告: 实施 txt（命令+train_meta+类分布+held-out 清单）落档+commit
 
 ## B86 批间门

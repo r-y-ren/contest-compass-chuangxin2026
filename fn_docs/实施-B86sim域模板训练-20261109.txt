@@ -1,0 +1,23 @@
+# 实施-B86 sim 域模板训练（R154，2026-11-09；交付物批）
+# 模型=models/style_classifier_sim.json（sim 域模板，131 维联合，train_meta.domain='sim'）
+
+## 抽签与索引（种子 86，确定性——重跑同值）
+- 活 sim 语料 57 条（dataset/index.json 口径：sweep 40/tone 4/chirp 4/pulse 3/pb 3/bln 3）
+- held-out 每类恰 1 共 6 条：bln 20261016-173006 / chirp 20261016-172847 / pb 20261016-172958 / pulse 20261016-172916 / sweep 20261016-172822 / tone 20261016-172800
+- 训练索引 dataset/index_sim_train.json：51 条（sweep 39/tone 3/chirp 3/pulse 2/pb 2/bln 2）+version 键（B82 index_b82_train 构造先例）
+- 防泄漏断言：held∩训练=∅（构造时+读回双断言过）；回归锁落仓 tests/train_classifier/test_b86_sim_leak_guard.py 3 passed
+
+## 训练命令与输出原文
+cd fn_work && PYTHONPATH=. .venv/bin/python -c "from src.train_classifier.train_classifier import train_classifier; import json;
+r=train_classifier({'backend':'SimBackend'}, hyperparams={'index_path':'dataset/index_sim_train.json','runs_root':'runs'}, where='local'); print(r['model_path'], json.load(open(r['model_path']))['train_meta'])"
+→ /mnt/…/fn_work/models/style_classifier_sim.json {'n_samples': 51, 'nfft': 256, 'per_class': {'sweep': 39, 'tone': 3, 'chirp': 3, 'pulse': 2, 'partial_band': 2, 'bandlimited_noise': 2}, 'domain': 'sim'}
+- labels 六类齐 | 模板维度 131（129 z-score 谱+2 轨迹×10——R142 联合口径与 B82 真机域同构）
+- 真机域零写：models/style_classifier.json 哈希训练前后均 92800e0aa30900aa36e7cd7a3d8ba4bcb5863abc9fe8a72a95550455a26a5524
+
+## 分派激活冒烟（B85 wired 注记"B86 落库后翻 ok"兑现面）
+predict_style(held-out sweep 条目, model=None) → status=ok label=sweep domain=sim conf=0.2662
+（B85 态同源曾 no_model+domain='sim'——落库后自动翻 ok，域分派端到端成立；b 级全量考卷归 B87 R155）
+
+## 备注
+- 训练经 B84 域隔离缺省推导（query backend=SimBackend→缺省落 sim 域文件，未传显式 out_path）
+- held-out 清单=fn_docs/实施-B86-sim-heldout清单-20261109.json（与 B210 域 held-out 互不相干，仅 sim 域 R155 b 级考卷）
