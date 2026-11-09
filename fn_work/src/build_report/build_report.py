@@ -15,8 +15,11 @@
   render_failure_section 单一实现产出——验证器（R105-B″）用同一函数从
   events 的 failure_level 事件重建期望节并逐字比对；
 - ④ 样式识别：先查 run_dir/models/style_classifier.json，缺失再查全局
-  fn_work/models/style_classifier.json（R107 回退——shared resolve_models_dir
-  仓库根锚定；旧 run 无自带模型时用全局模型）；任一在位即载入 predict_style
+  域模型文件（R107 回退→B84·域三十五 R152 接线：文件名经 shared
+  resolve_domain_model 域解析单一真值——报告链无 backend 推域语境，undetermined
+  生效真机域 style_classifier.json（resolve_models_dir 仓库根锚定；真机域报告
+  行为零变化承载——识别源域分派归 B85 predict_style 域感知分派）；旧 run 无
+  自带模型时用全局模型）；任一在位即载入 predict_style
   （两处皆无→段标「未识别（无模型）」，R32 口径不阻塞；IQ 取 result
   ['iq_source']，缺则 recordings/ 首个 .sigmf-meta，再缺→no_iq 如实标注）；
 - ⑤ EMC 段：result 含 'emc' 键才嵌入，经 render_emc_flow_section 按段内
@@ -57,6 +60,7 @@ from src.shared.render_failure_section import (
     failure_section_body,
     sanitize_cell as _sanitize_cell,
 )
+from src.shared.resolve_domain_model import resolve_domain_model
 from src.shared.resolve_models_dir import resolve_models_dir
 
 __all__ = ["build_report"]
@@ -306,19 +310,24 @@ def _failure_md(failure_levels: list, missing: list[str]) -> str:
 
 
 def _style_md(result: dict, run_dir: str, missing: list[str]) -> str:
-    """样式识别段：任一在位即载入 predict_style（run 自带优先→全局回退，
-    R107）；两处皆无→「未识别（无模型）」缺项口径不虚构；结果行如实。"""
+    """样式识别段：任一在位即载入 predict_style（run 自带优先→全局回退——
+    文件名经 resolve_domain_model 真机域缺省，R107→B84 R152）；两处皆无→
+    「未识别（无模型）」缺项口径不虚构；结果行如实。"""
     model_path = os.path.isfile(os.path.join(run_dir, _MODEL_RELPATH)) and os.path.join(
         run_dir, _MODEL_RELPATH
     )
     if not model_path:
         # 惰性回退：run 自带模型未中才解析全局目录（resolve_models_dir 含
         # mkdir 副作用——报告只读场景不应对真全局目录无谓建目录）。
-        global_path = os.path.join(
-            str(resolve_models_dir()), "style_classifier.json"
+        # B84·域三十五 R152 接线：全局回退文件名改经 shared resolve_domain_model
+        # 域解析单一真值——报告链无 backend 推域语境（result['backend'] 为运行
+        # 执行地而非识别域语义，且按源域分派归 B85 predict_style），故传 None：
+        # undetermined 生效真机域 style_classifier.json（真机域报告行为零变化）。
+        _domain, global_path = resolve_domain_model(
+            None, models_dir=str(resolve_models_dir())
         )
         if os.path.isfile(global_path):
-            model_path = global_path
+            model_path = str(global_path)
     has_model = bool(model_path)
     if not has_model:
         missing.append(f"{_MODEL_RELPATH}（样式识别模型不存在——识别段未识别）")

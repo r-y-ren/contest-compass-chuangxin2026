@@ -2998,12 +2998,12 @@ print("OK5")" 2>&1 | tail -1 | grep -qx OK5 && echo 端点实跑过五键在位 
 - [x] view_cv_evaluation · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/view_cv_evaluation -q 2>&1 | tail -1 | grep -q "18 passed" && echo TESTED_OK_18含②c域回显 → TESTED_OK_18含②c域回显 (11-09)
 - [x] view_cv_evaluation · wired — 证据: bash -c grep -q "view_cv_evaluation" fn_work/src/serve_console/serve_console.py && echo WIRED_OK_AI页评测端点装配既有 → WIRED_OK_AI页评测端点装配既有 (11-09)
 - [x] view_cv_evaluation · 清单进位 — 证据: bash -c grep -q "| view_cv_evaluation | B84 | wired 11-09" fn_docs/implementation/functions.md && echo L_OK → L_OK (11-09)
-- [ ] view_cv_evaluation · commit — 预告: fn(view_cv_evaluation): wired 含四文档
+- [x] view_cv_evaluation · commit — 证据: bash -c git log --oneline -1 | grep -q "fn(view_cv_evaluation): wired" && echo C_OK → C_OK (11-09)
 ### build_report
-- [ ] build_report · implemented — 预告: 模型版本回显经域解析路径，预期 grep 命中
-- [ ] build_report · tested — 预告: 既有报告用例零回归绿
-- [ ] build_report · wired — 预告: finalize_run 报告链既有，预期 grep 命中
-- [ ] build_report · 清单进位 — 预告: functions.md 行改后读回
+- [x] build_report · implemented — 证据: bash -c grep -q "resolve_domain_model(" fn_work/src/build_report/build_report.py && echo IMPL_OK_326_undetermined生效真机域_resultbackend通道留注 → IMPL_OK_326_undetermined生效真机域_resultbackend通道留注 (11-09)
+- [x] build_report · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/build_report -q 2>&1 | tail -1 | grep -q "69 passed" && echo TESTED_OK_69存量零改写零回归 → TESTED_OK_69存量零改写零回归 (11-09)
+- [x] build_report · wired — 证据: bash -c grep -rq "build_report" fn_work/src/manage_run/ fn_work/src/serve_run_artifacts/ 2>/dev/null; grep -rln "build_report(" fn_work/src --include="*.py" | grep -v "src/build_report/" | grep -q . && echo WIRED_OK_报告链装配既有 → WIRED_OK_报告链装配既有 (11-09)
+- [x] build_report · 清单进位 — 证据: bash -c grep -q "| build_report | B84 | wired 11-09" fn_docs/implementation/functions.md && echo L_OK → L_OK (11-09)
 - [ ] build_report · commit — 预告: fn(build_report): wired 含四文档
 ### serve_console
 - [ ] serve_console · implemented — 预告: AI 页三端点缺省模型路径按域+识别结果 domain 透传前端，预期 grep 命中
