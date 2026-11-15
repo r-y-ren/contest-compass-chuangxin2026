@@ -9,8 +9,7 @@
 |---|---|---|---|
 
 
-| ▶ B89 | start_serial_line_reader（shared 转正）+drive_nrf24_link/drive_esp32_link（读线程接入改造）+run_baseline_check（帧数口径分档） | R156：读线程三断言（不阻塞/坏帧停发射/join 次序）+sim 全量零回归；R157：分档三族+B71 拒收形态翻正 | 4 函数（依赖序：shared→双 drive→baseline）；R156+R157 同批 |
-| B90 | validate_scenario_schema（dut_freq_hz 键）+guard_compliance（频差守卫）+build_link_quality_area（卡片转正+端点+挂载）+build_report（实测曲线节） | R158：域校验三族+守卫两态+2476 族 load 实跑；R159：卡片/端点/报告节合成帧流断言 | 4 函数+2476 场景族三件随批 |
+| ▶ B90 | validate_scenario_schema（dut_freq_hz 键）+guard_compliance（频差守卫）+build_link_quality_area（卡片转正+端点+挂载）+build_report（实测曲线节） | R158：域校验三族+守卫两态+2476 族 load 实跑；R159：卡片/端点/报告节合成帧流断言 | 4 函数+2476 场景族三件随批 |
 | B91 | R160 协议级评估真机验证轮（交付物） | 双链同信道+邻信道实测 PER 曲线读数原文落 txt——发射逐次授权+在场守急停 | 无代码单元；依赖 B89–B90；到节点停等用户授权 |
 | B92 | execute_gb42590_protocol（pb 部分带合法判据改写）+calibrate_confidence（转正：NLL 求T+写 calibration 节）+predict_style（cal_conf 键） | R162：fraction 0.5 过+事件键+1.0 零变三族；R164：T=1 退化锚+校准集零交+读数落档 | 3 函数；pb 补采交付物待授权轮随批登记 |
 | B93 | open_b210_backend（set_rx_freq 新方法+注册表）+capture_monitor_spectrum（subscan 段轮转）+run_relative_gain_calibration（转正）+view_calibration_status（relative_gain 表） | R165：sim 子扫轴断言四族+单窗零回归；R166：合成标定序列差值表+看板三分支 | 4 函数；真机换频/标定验证随 B91 授权轮 |
