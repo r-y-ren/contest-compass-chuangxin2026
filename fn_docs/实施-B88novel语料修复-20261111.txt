@@ -23,3 +23,14 @@
 ## 结论
 B87 移交项修复闭环：sim 域考卷从"记忆命中 6/6"升级为"真泛化 8/12 六类全中+误判模式可见"；内容级泄漏锁落仓；语料资产+24 novel 波形（主索引 sim 活条目 57→81）。c 级判据经 frozen 口径保持可比；补充读数 0.8809 为 sim 域当前真实泛化水平的诚实基线。
 - d 级全量补行（2026-11-15 实跑）：**4558 passed, 3 warnings in 345.16s**（0 failed/0 skipped；首跑 1 红=57 族对照测试钉死活条目 57 计数被 B88 24 条触发漂移——对照域收窄为基线 57 族（b88 cohort 无改前基线不在对照范围）后复跑全绿；改写属如实非放松，注释在案）。
+
+## 批间门处置补录（2026-11-15，评审 1I/2M+对抗 1C/2I/4M 全处置）
+- **勘误（C-1/I-1，读数真值以此节为准）**：上文"重训+四级复跑"节 b 级逐条读数系**转录笔误**——原文写"sweep H1 HIT/3 MISS 全→pulse"，实跑（对话原始输出在案）=**sweep 0/2（150405→chirp 0.2417 MISS+150410→pulse MISS）、共 4 MISS（3→pulse+1→chirp）**；且该 8/12 读数下"六类各≥1"**不成立**（sweep 类零命中被笔误掩盖）。评审与对抗独立复算同指（对抗并排除模型口径歧义：盘上模型=索引确定性重训）。
+- **根因修复（对抗 I-2，C-1 的实质）**：23 条索引的 sweep 模板被 20261015-094250 污染——该条为 R141 在册"老录音无发射段"no-signal 条目，因 sha 唯一被去重机制机械保留为 sweep 类代表（其底噪平谱拖偏类均值，sweep 判别崩、in-sample 18/23）。**修复=内容级判据"无发射段录音不作类模板"：剔 094250 重建索引 22 条（sweep 类代表改由纯 sweep 波形承载）+重训**。
+- **b 级终读数（22 条模型，逐条原文）**：150405 sweep→sweep HIT 0.2626 / 150410 sweep→pulse MISS 0.2790 / 150423 chirp→chirp HIT 0.2533 / 150428 chirp→pulse MISS 0.2896 / 150820 pulse→pulse HIT 0.3021 / 150825 pulse→pulse HIT 0.2607 / 150834 bln→pulse MISS 0.2223 / 150839 bln→bln HIT 0.3343 / 150852 pb→pb HIT 0.2561 / 150857 pb→pb HIT 0.2429 / 151054 tone→tone HIT 0.2538 / 151058 tone→tone HIT 0.2136。**9/12 六类各≥1 ✔（sweep1/chirp1/pulse2/bln1/pb2/tone2；3 MISS 全→pulse）**。**考卷读数锁落仓**：tests/predict_style/test_b88_novel_exam_lock.py（slow，六类各≥1+总数≥8——读数不再依赖 txt 转录，C-1 堵口）。
+- c 级复验：frozen CV 0.9740807715491259 逐位同（模型更替后 CV 解耦再证）；泄漏锁 5→6 用例（22 同步+held×held 互异新断言——M-4 补口）。
+- **判据措辞降格（对抗 I-3）**："真泛化"降为**"同轴单旋钮变体的插值/外推检验"**——T/H 同轴不同值（部分为训练区间内插值点：tone H1 56%/sweep H1 20% 等，部分为外推：H2 系 67%-154%），非波形结构泛化；txt 原结论节"真泛化 8/12"表述过账，以本节口径为准。
+- M-3 补：噪声类逐 run 新字节重放命令=对任一 b88 bln/pb 场景重跑 `cd fn_work && .venv/bin/python -c "import sys; from src.run_demo.run_demo import run_demo; sys.exit(run_demo(['scenarios/b88_partial_band_T1.yaml','--backend','sim']))"` 后 sha256 对比新 run 的 .sigmf-data（gen 侧 seed=None 真随机在册）。
+- 评审建议补：frozen 快照再生成命令=以 dataset/index.json 按"backend==SimBackend 且 batch_key!=b88_novel 且录波目录非空"过滤写 index（与 index_b88_cv.json 同构；r153 基线 dict 已在仓内钉同 57 run_id）。
+- M-2：全量"零红"在真机在场环境非确定（B21 短流时序 flake 隔离重跑绿——与 B88 无关，登记）；d 级全量终读数见下。
+- d 级终读数（2026-11-15 实跑）：**4560 passed, 4 warnings in 335.49s**（0 failed/0 skipped；含考卷读数锁 1+泄漏锁 6；第 4 warning=考卷锁 slow 标记未注册同款在册形态）。

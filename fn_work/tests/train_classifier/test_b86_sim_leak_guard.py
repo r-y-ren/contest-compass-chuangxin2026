@@ -29,7 +29,7 @@ def test_train_index_shape_and_run_id_disjoint():
     held = {r for _, r in json.loads(_HELD_MANIFEST.read_text(encoding="utf-8"))["held_out"]}
     ids = {e["run_id"] for e in idx["entries"]}
     styles = {e["style"] for e in idx["entries"]}
-    assert len(ids) == 23  # B88 终态（旧 unique 11+新 T12）
+    assert len(ids) == 22  # B88 门勘正终态（旧 unique 代表 10——剔 094250 no-signal 条目不作类模板+新 T12）
     assert all(e["backend"] == "SimBackend" for e in idx["entries"])
     assert styles == {"sweep", "tone", "chirp", "pulse", "partial_band", "bandlimited_noise"}
     assert not (ids & held)  # run_id 层零交（B86 原断言延续）
@@ -59,4 +59,11 @@ def test_train_index_dedup_all_unique_waveforms():
     """去重承诺：训练索引内 sigmf-data sha 全 unique（sweep 39 拷贝时代终结）。"""
     idx = json.loads(_TRAIN_INDEX.read_text(encoding="utf-8"))
     shas = [_data_sha(e["run_id"]) for e in idx["entries"]]
-    assert len(shas) == len(set(shas)) == 23
+    assert len(shas) == len(set(shas)) == 22
+
+
+def test_held_out_manifest_pairwise_distinct_waveforms():
+    """考卷内部 12 条波形互异（B88 门对抗 M-4 补口）。"""
+    held = [r for _, r in json.loads(_HELD_MANIFEST.read_text(encoding="utf-8"))["held_out"]]
+    shas = [_data_sha(r) for r in held]
+    assert len(shas) == len(set(shas)) == 12
