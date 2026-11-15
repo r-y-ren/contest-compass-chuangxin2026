@@ -1,10 +1,13 @@
 """ESP32 链路驱动：串口连接+KPI 帧流（断开先停发射）——重写规约与签名意图详见 fn_docs/responsibility.md。"""
 from __future__ import annotations
 
+import queue
 import time
 from typing import Iterator
 from uuid import uuid4
 
+from src.shared.start_serial_line_reader import LinkError as _ReaderLinkError
+from src.shared.start_serial_line_reader import start_serial_line_reader
 from src.shared.stop_transmit_safely import stop_transmit_safely
 
 from .parse_esp32_frame import FrameError, parse_esp32_frame
@@ -13,8 +16,8 @@ from .parse_esp32_frame import FrameError, parse_esp32_frame
 _DEFAULT_BAUD = 115200
 _DEFAULT_BAD_FRAME_LIMIT = 5
 _VALID_SOURCES = ("serial", "lines")
-# source='serial' 且 pyserial 缺失时随 LinkError 给出的安装提示
-_INSTALL_HINT = "pip install pyserial"
+# serial 源行队列消费节拍（秒）：queue.get 短超时——无帧不阻塞编排（R156）
+_QUEUE_GET_TIMEOUT_S = 0.5
 
 #: 自生成 run_token 前缀（同 drive_nrf24_link/run_power_ladder）：ctx 未提供 token
 #: 时自生成并写回 ctx——同 backend 跨调用各配独立 token，停发射按 (backend, token)
@@ -76,24 +79,29 @@ def _validate_config(serial_config: dict) -> dict:
         "baud": baud,
         "lines": lines,
         "bad_frame_limit": bad_frame_limit,
+        # read_timeout_s 透传（serial 源逐块读超时，start_serial_line_reader 校验；
+        # lines 源不消费此键）
+        "read_timeout_s": serial_config.get("read_timeout_s"),
     }
 
 
-def _open_serial(config: dict):
-    """打开真实串口；pyserial 缺失/port 缺失→LinkError（含提示），打开失败→原异常上抛。"""
-    try:
-        import serial  # 延迟导入：无 pyserial 的环境走到 serial 源才报 LinkError
-    except ImportError as exc:
-        raise LinkError(
-            f"pyserial 未安装或不可用（{exc}）：source='serial' 需先安装（{_INSTALL_HINT}）"
-        ) from exc
-    port = config["port"]
-    if not port:
-        raise LinkError(
-            f"serial 源缺少可用 port（serial_config['port']={port!r}）："
-            "请提供如 '/dev/ttyUSB0' 的串口名，或改用 source='lines' 注入帧行"
-        )
-    return serial.Serial(port, config["baud"])
+def _serial_queue_lines(handle: dict) -> Iterator[object]:
+    """serial 源句柄行队列→行迭代（R156：读线程接入后的消费侧）。
+
+    queue.get 短超时（_QUEUE_GET_TIMEOUT_S）——queue.Empty 续轮不阻塞编排
+    （无帧时生成器不 yield 不卡死）；读线程无错收尾=行流耗尽自然结束
+    （不算错误），读线程留档异常原样上抛（交上层「先停发射再包 LinkError」）。
+    """
+    line_queue: queue.Queue = handle["queue"]
+    while True:
+        try:
+            yield line_queue.get(timeout=_QUEUE_GET_TIMEOUT_S)
+        except queue.Empty:
+            if not handle["alive"]() and line_queue.empty():
+                error = handle["error"]()
+                if error is not None:
+                    raise error
+                return
 
 
 def _sample_from_frame(frame: dict, prev: dict) -> dict:
@@ -147,14 +155,19 @@ def _sample_stream(
     config: dict, backend: object, run_token: object
 ) -> Iterator[dict]:
     """真实生成器体：驱动行流→逐帧解析→逐样本产出（错误路径先停发射）。"""
-    serial_port = None
+    reader_handle: dict | None = None
     # 上一好帧累计计数（首帧基线 seq 未知/sent=err=0）
     prev: dict = {"seq": None, "sent": 0, "err": 0}
     consecutive_bad = 0
     try:
         if config["source"] == "serial":
-            serial_port = _open_serial(config)  # 缺库/缺 port→LinkError；打开失败→走下方统一停发射
-            line_stream = serial_port
+            try:
+                # 读线程接入（R156）：非侵入开串口+行队列；缺库/缺 port→基建
+                # LinkError（链路从未建立）重导为本模块 LinkError 口径——不停发射。
+                reader_handle = start_serial_line_reader(config)
+            except _ReaderLinkError as exc:
+                raise LinkError(str(exc)) from exc
+            line_stream = _serial_queue_lines(reader_handle)
         else:
             line_stream = iter(config["lines"])
         for raw in line_stream:
@@ -183,23 +196,24 @@ def _sample_stream(
             f"ESP32 串口打开或读取失败（疑似断开）：{type(exc).__name__}: {exc}"
         ) from exc
     finally:
-        if serial_port is not None:
-            close = getattr(serial_port, "close", None)
-            if close is not None:
-                try:
-                    close()
-                except Exception:  # noqa: BLE001 - 关闭失败不得掩盖主结果/主错误
-                    pass
+        if reader_handle is not None:
+            # 收尾次序（R156）：置 stop_event→join 读线程→关串口（关串口责任归
+            # 句柄 join 流程，关失败吞错不掩盖主结果/主错误）。
+            reader_handle["stop_event"].set()
+            reader_handle["join"]()
 
 
 def drive_esp32_link(serial_config: dict, ctx: dict | None = None) -> Iterator[dict]:
     """ESP32 链路驱动（生成器）：打开串口/注入行流，逐帧产出 KPI 样本（断开先停发射）。
 
     输入: serial_config——
-          'source': 'serial'（默认，真实串口 serial.Serial(port, baud)）| 'lines'
-                    （注入 Iterable[bytes|str] 帧行，测试/sim 数据用；耗尽=正常结束）；
+          'source': 'serial'（默认，真实串口经 shared start_serial_line_reader
+                    读线程行队列——probe 非侵入配方开串口+rts/dtr=False 防板卡
+                    复位，行队列消费不阻塞编排）| 'lines'（注入 Iterable[bytes|str]
+                    帧行，测试/sim 数据用；耗尽=正常结束）；
           'port': str|None（serial 源用）；
           'baud': 正整数，默认 115200；
+          'read_timeout_s': 逐块读超时秒（可选，透传读线程基建）；
           'lines': source='lines' 时必填；
           'bad_frame_limit': 连续坏帧阈值，默认 5（与 drive_nrf24_link 同键名同缺省）。
           ctx——可选 dict，可含 'backend'（鸭子类型发射后端；断开/坏帧超阈经

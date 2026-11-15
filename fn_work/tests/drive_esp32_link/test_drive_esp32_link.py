@@ -1,5 +1,9 @@
-"""drive_esp32_link 对抗单测（slug=dut_esp32 的 B11 顶层：ESP32 链路驱动，lines 注入）。"""
+"""drive_esp32_link 对抗单测（slug=dut_esp32 的 B11 顶层：ESP32 链路驱动，lines 注入）
++R156 serial 源读线程接入（mock 句柄注入——真线程行为经 shared 单测承载）。"""
+import queue
 import sys
+import threading
+import time
 import types
 
 import pytest
@@ -254,10 +258,16 @@ def test_dut_esp32_missing_port_with_importable_serial_link_error(monkeypatch):
 
 
 def test_dut_esp32_serial_open_failure_stops_tx_then_link_error(monkeypatch):
-    def _serial_boom(port, baud):
-        raise RuntimeError(f"could not open port {port!r}")
+    # R156 起开串口走 shared start_serial_line_reader 的 probe 非侵入配方
+    # （构造不连口→rts/dtr=False→open()）——打开失败在 open() 处原异常上抛。
+    class _SerialOpenBoom:
+        def __init__(self, **kwargs):
+            pass
 
-    _fake_serial_module(monkeypatch, _serial_boom)
+        def open(self):
+            raise RuntimeError("could not open port '/dev/ttyUSB99'")
+
+    _fake_serial_module(monkeypatch, _SerialOpenBoom)
     backend = _FakeBackend()
     cfg = {"source": "serial", "port": "/dev/ttyUSB99", "baud": 115200}
     with pytest.raises(LinkError) as excinfo:
@@ -345,3 +355,116 @@ def test_dut_esp32_external_run_token_not_overwritten():
         list(drive_esp32_link(_lines_cfg(["x"] * 2, bad_frame_limit=2), ctx))
     assert ctx["run_token"] == "caller-token"
     assert backend.calls == ["stop_tx", "set_tx_gain:0"]  # 未增长
+
+
+# ---------------------------------------------------------------------------
+# R156：serial 源改经 start_serial_line_reader——mock 句柄注入三断言
+# ---------------------------------------------------------------------------
+class _FakeReaderHandle:
+    """start_serial_line_reader 假句柄：后台线程按延迟表喂行，耗尽即收尾
+    （alive→False=行流耗尽自然结束）；error 注入读线程留档异常语义。"""
+
+    def __init__(self, plan, error=None):
+        # plan: list[(delay_s, line)]——逐行延迟入队（帧间隔可编排）；error: 流末留档
+        self.queue = queue.Queue()
+        self.stop_event = threading.Event()
+        self.join_calls = 0
+        self._error = error
+        self._thread = threading.Thread(target=self._produce, args=(list(plan),), daemon=True)
+        self._thread.start()
+
+    def _produce(self, plan):
+        for delay, line in plan:
+            if self.stop_event.wait(delay):
+                return  # 停止请求即止（不再入队）
+            self.queue.put(line)
+
+    def __getitem__(self, key):  # 真句柄为 dict：订阅访问契约由本垫片承载
+        return getattr(self, key)
+
+    def dropped(self):
+        return 0
+
+    def error(self):
+        return self._error
+
+    def alive(self):
+        return self._thread.is_alive()
+
+    def join(self, timeout=None):
+        self.join_calls += 1
+        self.stop_event.set()
+        self._thread.join(timeout)
+
+
+def _patch_reader(monkeypatch, handle):
+    monkeypatch.setattr(
+        "src.drive_esp32_link.drive_esp32_link.start_serial_line_reader",
+        lambda serial_config, max_queue=1000: handle,
+    )
+
+
+def test_dut_esp32_serial_queue_consumes_slow_frames_without_blocking(monkeypatch):
+    """① serial 源消费路径：帧间隔 0.7s>queue.get tick 0.5s——空窗轮次
+    Empty→continue 不阻塞编排，慢帧照常产出且样本口径零变；耗尽自然结束
+    （不算错误）；finally 恰一次 stop→join。"""
+    backend = _FakeBackend()
+    handle = _FakeReaderHandle([
+        (0.0, _frame(1, 100, 1)),
+        (0.7, _frame(2, 200, 4)),  # 帧间隔>tick：必经 Empty 续轮
+    ])
+    _patch_reader(monkeypatch, handle)
+    start = time.monotonic()
+    samples = list(drive_esp32_link(
+        {"source": "serial", "port": "/dev/ttyUSB0"}, {"backend": backend}
+    ))
+    elapsed = time.monotonic() - start
+    assert [s["seq"] for s in samples] == [1, 2]  # 慢帧未丢：空窗不终止流
+    assert samples[0]["per_raw"] == pytest.approx(1 / 100)
+    assert samples[1]["per_raw"] == pytest.approx(3 / 100)
+    assert set(samples[0]) == _BASE_KEYS  # 样本构造零变（恰基线键集）
+    assert 1.0 <= elapsed < 4.0  # 等到慢帧（0.7s+尾轮空窗）且不挂死
+    assert backend.calls == []  # 自然耗尽不停发射
+    assert handle.join_calls == 1  # finally：置 stop→join 恰一次
+    assert handle.stop_event.is_set()
+
+
+def test_dut_esp32_serial_queue_bad_streak_stops_tx_then_link_error(monkeypatch):
+    """② serial 源坏帧超阈：经行队列路径语义零变——先停发射再抛 LinkError。"""
+    backend = _FakeBackend()
+    handle = _FakeReaderHandle(
+        [(0.0, _frame(1, 100, 1))] + [(0.0, "garbage,not,a,frame")] * 5
+    )
+    _patch_reader(monkeypatch, handle)
+    got = []
+    with pytest.raises(LinkError) as excinfo:
+        for sample in drive_esp32_link(
+            {"source": "serial", "port": "/dev/ttyUSB0"}, {"backend": backend}
+        ):
+            got.append(sample)
+    assert [s["seq"] for s in got] == [1]  # 首好帧已产出，随后 5 连坏断流
+    assert backend.calls == ["stop_tx", "set_tx_gain:0"]  # 先停发射再抛
+    assert "5" in str(excinfo.value)
+    assert handle.join_calls == 1
+
+
+def test_dut_esp32_serial_queue_reader_error_stops_tx_then_link_error(monkeypatch):
+    """③ 读线程留档异常（串口断开语境）：已产出样本保留，先停发射再抛
+    LinkError（链上原始异常）。"""
+    backend = _FakeBackend()
+    handle = _FakeReaderHandle(
+        [(0.0, _frame(1, 100, 1)), (0.0, _frame(2, 200, 4))],
+        error=OSError("device disconnected"),
+    )
+    _patch_reader(monkeypatch, handle)
+    got = []
+    with pytest.raises(LinkError) as excinfo:
+        for sample in drive_esp32_link(
+            {"source": "serial", "port": "/dev/ttyUSB0"}, {"backend": backend}
+        ):
+            got.append(sample)
+    assert [s["seq"] for s in got] == [1, 2]  # 断开前好帧已产出
+    assert isinstance(excinfo.value.__cause__, OSError)
+    assert "disconnected" in str(excinfo.value.__cause__)
+    assert backend.calls == ["stop_tx", "set_tx_gain:0"]
+    assert handle.join_calls == 1

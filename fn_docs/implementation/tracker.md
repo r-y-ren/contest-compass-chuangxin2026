@@ -3142,14 +3142,14 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 ### drive_nrf24_link
 - [x] drive_nrf24_link · implemented — 证据: bash -c grep -q "start_serial_line_reader(config)" fn_work/src/drive_nrf24_link/drive_nrf24_link.py && grep -q "_QUEUE_GET_TIMEOUT_S" fn_work/src/drive_nrf24_link/drive_nrf24_link.py && echo IMPL_OK_226消费_134队列取_229注入 → IMPL_OK_226消费_134队列取_229注入 (11-15)
 - [x] drive_nrf24_link · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/drive_nrf24_link -q 2>&1 | tail -1 | grep -q "69 passed" && echo TESTED_OK_69含三新断言 → TESTED_OK_69含三新断言 (11-15)
-- [ ] drive_nrf24_link · wired — 预告: run_demo DUT 回落链既有，预期 grep 命中
+- [x] drive_nrf24_link · wired — 证据: bash -c grep -rln "drive_nrf24_link" fn_work/src/ --include="*.py" | grep -v "src/drive_nrf24_link/" | grep -q . && echo WIRED_OK_DUT回落消费方在 → WIRED_OK_DUT回落消费方在 (11-15)
 - [x] drive_nrf24_link · 清单进位 — 证据: bash -c grep -q "| drive_nrf24_link | B89 | wired 11-15（改造承载 R156" fn_docs/implementation/functions.md && echo L_OK → L_OK (11-15)
-- [ ] drive_nrf24_link · commit — 预告: fn(drive_nrf24_link): wired 含四文档
+- [x] drive_nrf24_link · commit — 证据: bash -c git log --oneline -1 | grep -q "fn(drive_nrf24_link)" && echo C_OK → C_OK (11-15)
 ### drive_esp32_link
-- [ ] drive_esp32_link · implemented — 预告: 同款接入（_sample_from_frame 零变），预期 grep 命中
-- [ ] drive_esp32_link · tested — 预告: 同款三断言绿
-- [ ] drive_esp32_link · wired — 预告: 回落链既有，预期 grep 命中
-- [ ] drive_esp32_link · 清单进位 — 预告: functions.md 行改后读回
+- [x] drive_esp32_link · implemented — 证据: bash -c grep -q "start_serial_line_reader(config)" fn_work/src/drive_esp32_link/drive_esp32_link.py && echo IMPL_OK_167消费_98队列取_170注入 → IMPL_OK_167消费_98队列取_170注入 (11-15)
+- [x] drive_esp32_link · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/drive_esp32_link -q 2>&1 | tail -1 | grep -q "116 passed" && echo TESTED_OK_116含三新+1如实改写 → TESTED_OK_116含三新+1如实改写 (11-15)
+- [x] drive_esp32_link · wired — 证据: bash -c grep -rln "drive_esp32_link" fn_work/src/record_run_streams/ fn_work/src/execute_gb42590_protocol/ | grep -q . && echo WIRED_OK_DUT编排链既有 → WIRED_OK_DUT编排链既有 (11-15)
+- [x] drive_esp32_link · 清单进位 — 证据: bash -c grep -q "| drive_esp32_link | B89 | wired 11-15（改造承载 R156" fn_docs/implementation/functions.md && echo L_OK → L_OK (11-15)
 - [ ] drive_esp32_link · commit — 预告: fn(drive_esp32_link): wired 含四文档
 ### run_baseline_check
 - [ ] run_baseline_check · implemented — 预告: source 分档（真串口链 min_frames=10+insufficient_baseline_frames），预期 grep 命中
