@@ -3120,7 +3120,7 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 ## B88 批间门
 - [x] B88 · 评审三轴 — 证据: bash -c grep -q "批间门处置补录" fn_docs/实施-B88novel语料修复-20261111.txt && grep -q "考卷读数锁" fn_docs/实施-B88novel语料修复-20261111.txt && echo 评审三轴过_1I2M处置_数字纪律抽查全复算 → 评审三轴过_1I2M处置_数字纪律抽查全复算 (11-15)
 - [x] B88 · 对抗审查 — 证据: bash -c grep -q "9/12 六类各≥1 ✔" fn_docs/实施-B88novel语料修复-20261111.txt && cd fn_work && .venv/bin/python -m pytest tests/predict_style/test_b88_novel_exam_lock.py tests/train_classifier/test_b86_sim_leak_guard.py -q 2>&1 | tail -1 | grep -q "7 passed" && echo 对抗1C2I4M全处置_剔094250重训22条_考卷锁与内容锁双绿_读数9of12六类全中 → 对抗1C2I4M全处置_剔094250重训22条_考卷锁与内容锁双绿_读数9of12六类全中 (11-15)
-- [ ] B88 · 用户裁决 — 预告: 全员修复→/fn-close / 修订 / 裁决 blocked（误勾还原 2026-11-15：裁决权在用户，收官两收口已另 commit 在案）
+- [x] B88 · 用户裁决 — 证据: bash -c test -f fn_docs/acceptance-c17.md && echo 裁决在案_2026-11-15用户进fn_close_c18 → 裁决在案_2026-11-15用户进fn_close_c18 (11-15)
 - 勘误: "B88 · 四级终验复跑"行原证据锚 txt b 级笔误读数（8/12"六类各≥1全达"——实跑 sweep 0/2 类零命中被转录错误掩盖，对抗 C-1/评审 I-1 双审同抓）——行不回改；终读数以 txt 处置补录节为准（剔 094250 重训 22 条→9/12 六类各≥1 真成立+考卷读数锁落仓钉死）
 - Ruling: 训练索引剔 no-signal 条目（23→22） — 原因=094250（R141 在册无发射段老录音）sha 唯一被去重机制机械保留为 sweep 类代表，底噪平谱污染模板致 sweep 判别崩（对抗 I-2 实证：in-sample 18/23、剔后 sweep 全面恢复） — 代价=训练面 22 条（sweep 类代表改纯 sweep 波形） — 落点=索引重建+泄漏锁 22 同步+本行+txt 处置节；内容级判据"无发射段录音不作类模板"入册
 - Ruling: "真泛化"措辞降格为"同轴单旋钮变体插值/外推检验"（对抗 I-3——T/H 同轴部分内插部分外推，非波形结构泛化；conf 未校准延续）
