@@ -3165,10 +3165,10 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 
 ## B90 — validate_scenario_schema+guard_compliance（R158）+ build_link_quality_area 转正+build_report（R159）
 ### validate_scenario_schema
-- [ ] validate_scenario_schema · implemented — 预告: dut_freq_hz 键带内域校验（缺省零变），预期 grep 命中
+- [x] validate_scenario_schema · implemented — 证据: bash -c grep -q "dut_freq_hz" fn_work/src/load_scenario/validate_scenario_schema.py && echo IMPL_OK_67键_带内域校验 → IMPL_OK_67键_带内域校验 (11-15)
 - [ ] validate_scenario_schema · tested — 预告: 域校验三族绿
-- [ ] validate_scenario_schema · wired — 预告: load_scenario 既有，预期 grep 命中
-- [ ] validate_scenario_schema · 清单进位 — 预告: functions.md 行改后读回
+- [x] validate_scenario_schema · wired — 证据: bash -c grep -rln "validate_scenario_schema" fn_work/src/load_scenario/load_scenario.py && echo WIRED_OK_load链既有 → WIRED_OK_load链既有 (11-15)
+- [x] validate_scenario_schema · 清单进位 — 证据: bash -c grep -q "| validate_scenario_schema | B90 | wired 11-15" fn_docs/implementation/functions.md && echo L_OK → L_OK (11-15)
 - [ ] validate_scenario_schema · commit — 预告: 随 B90 批 commit（同文件子树分批落）
 ### guard_compliance
 - [ ] guard_compliance · implemented — 预告: 频差守卫第四条款（同/邻信道注记），预期 grep 命中

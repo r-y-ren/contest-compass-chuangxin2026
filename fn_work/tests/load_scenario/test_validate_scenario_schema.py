@@ -450,3 +450,64 @@ def test_record_max_blocks_rejects_non_positive_bool_float():
         raw["record_max_blocks"] = bad
         errs = validate_scenario_schema(raw)
         assert errs and any("record_max_blocks" in e for e in errs), bad
+
+
+# ---- R158（2026-11-15）：dut_freq_hz 键面——缺省零变/出带拒/带内过三族 ----
+
+
+def test_r158_dut_freq_hz_absent_zero_behavior_change():
+    """缺省零变：无 dut_freq_hz 键 → 错误清单与既有完全一致（空），键集
+    len(_KNOWN_KEYS)==67（66→67 对账针，R109 先例注记）。"""
+    from src.load_scenario.validate_scenario_schema import _KNOWN_KEYS
+
+    raw = _legal_scenario("tone")
+    assert validate_scenario_schema(raw) == []
+    assert len(_KNOWN_KEYS) == 67
+    assert "dut_freq_hz" in _KNOWN_KEYS
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        900e6,  # ISM 915 出带
+        2400e6 - 1.0,  # 2.4G 下界外 1 Hz
+        2483.5e6 + 1.0,  # 2.4G 上界外 1 Hz
+        5830e6,  # 5.8G 上界（5829）外 1 MHz
+        -2476000000.0,  # 非正（负值必然出带）
+        0.0,
+    ],
+)
+def test_r158_dut_freq_hz_out_of_band_rejected(bad):
+    """出带/非正 → errors 拒（exit 2 沿既有），消息点名键与白名单口径。"""
+    raw = _legal_scenario("tone")
+    raw["dut_freq_hz"] = bad
+    errors = validate_scenario_schema(raw)
+    assert errors and any("dut_freq_hz" in e for e in errors), bad
+    assert any("白名单" in e for e in errors)
+
+
+@pytest.mark.parametrize(
+    "ok",
+    [
+        2476000000.0,  # NRF24 信道 76（R158 场景族锚值）
+        2400e6,  # 2.4G 下界（闭区间边界合法）
+        2483.5e6,  # 2.4G 上界
+        5725e6,  # 5.8G 下界
+        5829e6,  # 5.8G 上界
+        "2450000000",  # 数字 str 宽容（B17 中#4 PyYAML 口径同款）
+    ],
+)
+def test_r158_dut_freq_hz_in_band_passes(ok):
+    """带内（含闭区间边界、数字 str 宽容）→ 错误清单为空。"""
+    raw = _legal_scenario("tone")
+    raw["dut_freq_hz"] = ok
+    assert validate_scenario_schema(raw) == []
+
+
+def test_r158_dut_freq_hz_band_whitelist_same_source_as_guard():
+    """同源口径断言：本层带内判定的白名单与 guard_compliance/
+    check_band_whitelist.BAND_WHITELIST 单一真值（非第二套频段表）。"""
+    from src.guard_compliance.check_band_whitelist import BAND_WHITELIST
+    from src.load_scenario.validate_scenario_schema import BAND_WHITELIST as LOCAL
+
+    assert LOCAL is BAND_WHITELIST

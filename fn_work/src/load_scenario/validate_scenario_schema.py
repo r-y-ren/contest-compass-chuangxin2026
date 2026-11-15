@@ -5,6 +5,8 @@ import math
 import re
 from numbers import Integral
 
+from src.guard_compliance.check_band_whitelist import BAND_WHITELIST
+
 __all__ = [
     "BANDWIDTH_HZ_MAX",
     "BANDWIDTH_REQUIRED_STYLES",
@@ -93,6 +95,14 @@ _KNOWN_KEYS = frozenset(
         # 阶梯/距离衰减请求；域 0–50 在本层校验（越界→校验错误→exit 2，
         # 与 tx_gain_db 域归工厂的先例不同——本键无下游工厂二道防线）。
         "atten_db",
+        # R158 快速通道（dut 频率键）：场景平铺顶层可选键——DUT 工作频率
+        # （Hz，如 NRF24 信道 76=2476MHz）；guard_compliance 频差守卫第四
+        # 条款（同/邻信道注记）消费。域校验在本层：正有限数且落在频段白
+        # 名单带内（BAND_WHITELIST 同源口径——与 guard_compliance/
+        # check_band_whitelist 单一真值）；出带/非正→errors 拒（exit 2 沿
+        # 既有）；缺省无键零行为变（对账针 len(_KNOWN_KEYS) 66→67 注记沿
+        # R109 先例）。
+        "dut_freq_hz",
     }
     | {
         # 样式生成器参数（synthesize_style 各样式 required/defaults 键集）
@@ -330,6 +340,10 @@ def validate_scenario_schema(raw: dict) -> list:
       - atten_db: 可选数值（R109 固定衰减基线）——数值形状+域 0–50 dB
         （等号通过）均在本层校验，越界即 error（exit 2 路径；无下游工厂
         二道防线，与 tx_gain_db 分工不同）；
+      - dut_freq_hz: 可选数值（R158 DUT 工作频率）——数值形状+白名单带内
+        域均在本层校验：正有限数（Hz）且 Hz→MHz 折算后落在任一法定频段
+        （BAND_WHITELIST 同源闭区间，与 check_band_whitelist 单一真值）；
+        出带/非正即 error（exit 2 路径）；缺省无键零行为变；
       - duration_s: 可选，>0；
       - duty_cycle: 可选，严格落于开区间 (0,1)（pulse 占空比）；
       - repeats: 可选，正 int（拒 bool 与 float；整数 str 如 '3' 可宽容）；
@@ -382,6 +396,21 @@ def validate_scenario_schema(raw: dict) -> list:
     # ---- 可选数值键域检查（只判形状与数值，不判红线） ----
     # freq_hz：仅数值形状（负值=基带频偏合法；|freq|≤fs/2 提示归 synthesize 侧）。
     _number_field(raw, "freq_hz", errors)
+
+    # dut_freq_hz（R158）：数值形状 + 白名单带内域都在本层把关（与 atten_db
+    # 同款"无下游二道防线"分工）——正有限数且 Hz→MHz 折算后完全落在任一
+    # 法定频段内（BAND_WHITELIST 同源口径，闭区间边界合法；频点与频段交集
+    # 非空即带内）。出带/非正（负值/0 必然出带）→ errors 拒（exit 2 沿既有
+    # 路径）；缺省无键零行为变；数字 str 宽容同款（normalize 数值化）。
+    dut_freq = _number_field(raw, "dut_freq_hz", errors)
+    if dut_freq is not None and not any(
+        lo <= dut_freq / 1e6 <= hi for lo, hi in BAND_WHITELIST
+    ):
+        errors.append(
+            f"dut_freq_hz 须为正且落在法定频段白名单内（Hz；2.4G: "
+            f"2400–2483.5 MHz、5.8G: 5725–5829 MHz，闭区间，与 "
+            f"guard_compliance/check_band_whitelist 同源口径），实际值 {dut_freq!r}"
+        )
 
     bandwidth_hz = _number_field(raw, "bandwidth_hz", errors)
     if bandwidth_hz is not None and not 0 < bandwidth_hz <= BANDWIDTH_HZ_MAX:
