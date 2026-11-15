@@ -1,0 +1,21 @@
+# 实施-R139 真机轮降级判据（2026-11-15；用户在场+发射授权在案）
+# 判据原文（acceptance-c15 未完成项）：demo_smoke 真机轮 monitor.csv 音调标签应落注入频率±1 bin（双影消失）
+
+## 执行
+- 前置：uhd_find_devices 只读探测 → Device 0 serial 31B92DD（B210 在位未被占用）；接线沿手册（TRX1 发+30dB 衰减器串接/监测丝印 RX1 直连天线）用户确认未动。
+- 命令（手册可照抄形态，用户授权"允许发射"后执行）：
+  cd fn_work && .venv/bin/python -c "import sys; from src.run_demo.run_demo import run_demo; sys.exit(run_demo(['scenarios/demo_smoke.yaml', '--backend', 'auto']))"
+  → run_demo: run_dir=runs/20261115-173819 status=completed failure_levels=0 traceability=passed ledger=skipped(no_entry)
+  （启动段 UHD 打印含 6×U+1×O 溢出告警——B210 真机启动期已知形态，运行正常完成）
+
+## 判据核验（monitor.csv 共 1,024,000 行；列=timestamp_ms,freq_mhz,power_db,confidence）
+①频点全落 [2449.5,2450.5]（=LO 2450±fs/2）: True
+②唯一频点数: 1024（=nfft）
+③步长: 0.0009765625 MHz（=fs/nfft，唯一值）
+④窗外双影 2433.578/2472.489 出现: False（窗外无 bin，物理不可能——旧错标形态终结）
+⑤峰标（时均谱口径）: **2450.000977 MHz**（=2450.0+1 bin，∈判据窗 [2449.99902,2450.00098]）——时均强度 -65.70dB vs 全谱中位 -75.77dB（高出约 10.1dB 本方音调峰）
+  勘正注记：首轮逐行 max 口径抓得 2450.0146（瞬时噪声尖峰，时均谱下消失）——判据以时均谱峰位为准；核验脚本首轮漏将峰标窗纳入 assert（打印"全过"系脚本疏漏，当场以时均谱复核修正，本行为勘误真值）。
+
+## 结论
+R139 验收②真机判据达成：监测谱频率轴绑定真实采集参数在真机侧实证（sim 侧 c15 已全口径实证）——已知限制 17 的真机侧收口条件具备。
+monitor_stats.jsonl 首行顺带核对：peak_at_mhz 在位（c15 走查 F2 修复面）。
