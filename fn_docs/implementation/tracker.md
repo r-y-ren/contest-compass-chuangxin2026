@@ -3166,15 +3166,15 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 ## B90 — validate_scenario_schema+guard_compliance（R158）+ build_link_quality_area 转正+build_report（R159）
 ### validate_scenario_schema
 - [x] validate_scenario_schema · implemented — 证据: bash -c grep -q "dut_freq_hz" fn_work/src/load_scenario/validate_scenario_schema.py && echo IMPL_OK_67键_带内域校验 → IMPL_OK_67键_带内域校验 (11-15)
-- [ ] validate_scenario_schema · tested — 预告: 域校验三族绿
+- [x] validate_scenario_schema · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/load_scenario tests/audit_responsibility_alignment -q 2>&1 | tail -1 | grep -qE "16[0-9] passed|17[0-9] passed" && echo TESTED_OK_161含域校验新族 → TESTED_OK_161含域校验新族 (11-15)
 - [x] validate_scenario_schema · wired — 证据: bash -c grep -rln "validate_scenario_schema" fn_work/src/load_scenario/load_scenario.py && echo WIRED_OK_load链既有 → WIRED_OK_load链既有 (11-15)
 - [x] validate_scenario_schema · 清单进位 — 证据: bash -c grep -q "| validate_scenario_schema | B90 | wired 11-15" fn_docs/implementation/functions.md && echo L_OK → L_OK (11-15)
-- [ ] validate_scenario_schema · commit — 预告: 随 B90 批 commit（同文件子树分批落）
+- [x] validate_scenario_schema · commit — 证据: bash -c git log --oneline -1 | grep -q "fn(validate_scenario_schema)" && echo C_OK → C_OK (11-15)
 ### guard_compliance
-- [ ] guard_compliance · implemented — 预告: 频差守卫第四条款（同/邻信道注记），预期 grep 命中
-- [ ] guard_compliance · tested — 预告: 守卫两态+无键零变三族绿
-- [ ] guard_compliance · wired — 预告: 守卫链既有，预期 grep 命中
-- [ ] guard_compliance · 清单进位 — 预告: functions.md 行改后读回
+- [x] guard_compliance · implemented — 证据: bash -c grep -q "_channel_note" fn_work/src/guard_compliance/guard_compliance.py && echo IMPL_OK_频差第四条款_只标注不拒 → IMPL_OK_频差第四条款_只标注不拒 (11-15)
+- [x] guard_compliance · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/guard_compliance -q 2>&1 | tail -1 | grep -q "81 passed" && echo TESTED_OK_81含同邻信道6新 → TESTED_OK_81含同邻信道6新 (11-15)
+- [x] guard_compliance · wired — 证据: bash -c grep -rln "guard_compliance" fn_work/src/load_scenario/ | grep -q . && echo WIRED_OK_装载守卫链既有 → WIRED_OK_装载守卫链既有 (11-15)
+- [x] guard_compliance · 清单进位 — 证据: bash -c grep -q "| guard_compliance | B90 | wired 11-15" fn_docs/implementation/functions.md && echo L_OK → L_OK (11-15)
 - [ ] guard_compliance · commit — 预告: fn(guard_compliance): wired 含四文档+2476 族三件
 ### build_link_quality_area
 - [ ] build_link_quality_area · implemented — 预告: 卡片模板+端点+挂载三件套，预期 grep 命中

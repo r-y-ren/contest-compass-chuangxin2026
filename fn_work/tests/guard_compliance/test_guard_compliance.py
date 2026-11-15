@@ -186,3 +186,90 @@ def test_defect_6_inf_power_with_valid_waiver_still_rejected_end_to_end():
     assert any(
         v.startswith("[power]") and "功率值非法" in v for v in result["violations"]
     )
+
+
+# ---------------------------------------------------------------------------
+# R158（2026-11-15）：频差守卫第四条款——同信道/邻信道/无键零变三族
+# ---------------------------------------------------------------------------
+
+
+def test_r158_same_channel_note_when_freq_diff_within_1mhz():
+    """同信道：|freq_hz−dut_freq_hz| ≤ 1e6 → channel_note 注「同信道」，
+    status/violations 三条款口径零变（频差只标注不拒绝）。"""
+    cfg = _legal_config()
+    cfg["freq_hz"] = 2476000000.0
+    cfg["dut_freq_hz"] = 2476000000.0
+    result = guard_compliance(cfg)
+    assert result["status"] == "pass"
+    assert result["violations"] == []
+    assert result["channel_note"] == "同信道"
+
+
+def test_r158_same_channel_at_exactly_1mhz_boundary():
+    """边界（频差恰 1e6 Hz）→ 「同信道」（≤ 阈值，等号归同信道）。"""
+    cfg = _legal_config()
+    cfg["freq_hz"] = 2477000000.0
+    cfg["dut_freq_hz"] = 2476000000.0
+    result = guard_compliance(cfg)
+    assert result["channel_note"] == "同信道"
+    assert result["status"] == "pass"
+
+
+def test_r158_adjacent_channel_note_when_freq_diff_over_1mhz():
+    """邻信道：频差 >1e6 → channel_note 注「邻信道干扰（频差 N MHz）」且
+    N 按实测频差呈现（2450 vs 2476 → 26 MHz）；仍不拒绝。"""
+    cfg = _legal_config()
+    cfg["freq_hz"] = 2450000000.0
+    cfg["dut_freq_hz"] = 2476000000.0
+    result = guard_compliance(cfg)
+    assert result["status"] == "pass"
+    assert result["violations"] == []
+    assert result["channel_note"] == "邻信道干扰（频差 26 MHz）"
+
+
+def test_r158_adjacent_channel_note_fractional_mhz():
+    """频差非整兆赫（4.5 MHz）→ N 呈现 4.5（%g 不虚构精度）。"""
+    cfg = _legal_config()
+    cfg["freq_hz"] = 2471500000.0
+    cfg["dut_freq_hz"] = 2476000000.0
+    assert guard_compliance(cfg)["channel_note"] == "邻信道干扰（频差 4.5 MHz）"
+
+
+def test_r158_no_dut_freq_key_zero_behavior_change():
+    """无键零变：不含 dut_freq_hz 的既有 config → channel_note 为 None，
+    其余输出键与 R158 前逐位一致（拒绝路径同样只注不拒不扩违例）。"""
+    baseline = guard_compliance(_legal_config())
+    assert baseline["channel_note"] is None
+    assert baseline == {
+        "status": "pass",
+        "checks": baseline["checks"],
+        "violations": [],
+        "waiver_audits": [],
+        "declarations_echo": ["shielded_box", "dut_scope"],
+        "channel_note": None,
+    }
+    # 拒绝形态：带 dut_freq_hz 也不改变拒绝结论与三条款前缀（频差非红线）。
+    cfg = _legal_config()
+    cfg["power"] = {"power_dbm": 3.0}
+    cfg["freq_hz"] = 2450000000.0
+    cfg["dut_freq_hz"] = 2476000000.0
+    rejected = guard_compliance(cfg)
+    assert rejected["status"] == "rejected"
+    assert [v.split(" ", 1)[0] for v in rejected["violations"]] == ["[power]"]
+    assert rejected["channel_note"] == "邻信道干扰（频差 26 MHz）"
+
+
+def test_r158_malformed_freq_values_skip_note_not_reject():
+    """形状防御：dut_freq_hz 在册但任一频率非有限数值（bool/NaN/str）→
+    不注（形状域归 validate_scenario_schema 层），不新增违例。"""
+    for bad_pair in (
+        {"freq_hz": "2476e6", "dut_freq_hz": 2476000000.0},
+        {"freq_hz": 2476000000.0, "dut_freq_hz": True},
+        {"freq_hz": float("nan"), "dut_freq_hz": 2476000000.0},
+        {"dut_freq_hz": 2476000000.0},  # freq_hz 缺失
+    ):
+        cfg = _legal_config()
+        cfg.update(bad_pair)
+        result = guard_compliance(cfg)
+        assert result["channel_note"] is None, bad_pair
+        assert result["status"] == "pass"
