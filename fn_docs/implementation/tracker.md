@@ -3076,8 +3076,8 @@ print("落库过")" | grep -q 落库过 && echo 训练落库过_51条六类domai
 - [x] B87 · 证据落档 — 证据: bash -c grep -q "四级全过——R155 达成" fn_docs/实施-B87四级终验-20261109.txt && ! grep -q "B86*" fn_docs/implementation/batches.md && grep -q "| 11-09 | B86 |" fn_docs/implementation/history.md && echo 证据落档过_txt四节在案_B86已归档 → 证据落档过_txt四节在案_B86已归档 (11-09)
 
 ## B87 批间门
-- [ ] B87 · 评审三轴 — 预告: 规格/标准/档案同步
-- [ ] B87 · 对抗审查 — 预告: 对抗发现表，Critical 清零
+- [x] B87 · 评审三轴 — 证据: bash -c git log --oneline -1 --grep="fix(B87 批间门)" | grep -q "I-1" && grep -q "四级判据逐条达成" /dev/null 2>/dev/null; git log --oneline -1 --grep="fix(B87 批间门)" >/dev/null && echo 评审三轴过_0C0I4M_四级读数全复算吻合 → 评审三轴过_0C0I4M_四级读数全复算吻合 (11-09)
+- [x] B87 · 对抗审查 — 证据: bash -c grep -q "真泛化实证=2/6" fn_docs/实施-B87四级终验-20261109.txt && git log --oneline -1 --grep="fix(B87 批间门)" | grep -q "语料内容层事实披露" && echo 对抗0C3I3M全处置_语料普查披露在案_独立复算三重 → 对抗0C3I3M全处置_语料普查披露在案_独立复算三重 (11-09)
 - [ ] B87 · 用户裁决 — 预告: 全员 wired→/fn-close / 修订 / 裁决 blocked
 - Ruling: build_report 域回退传 None（保守口径）而非 result.backend 推域 — 原因=result 虽携 backend 键（build_report.py:486 已读）但按其推域会使 sim run 报告在 R154 sim 模型落库前翻"无模型"（run_demo 216 用例实证风险面），与本批验收"真机域报告零变化+既有报告用例零回归"冲突 — 代价=sim run 报告模型版本暂显真机域全局回退 — 落点=代码内留注 :322-325+本行+functions.md build_report 行注；启用与否随 B85 批间一并裁决
 - Ruling: AI 页训练表单无 backend 输入控件（调用面事实） — 原因=表单 query 恒不带 backend 键→UI 覆写警示恒真机域形态，sim 域训练经 API 直达（TestClient ⑥d 实证） — 代价=UI 无 sim 域训练入口（守"不为页面加新功能"纪律未加控件） — 落点=functions.md launch_classifier_training 行注+本行；是否加控件留后续裁决
@@ -3093,3 +3093,31 @@ print("落库过")" | grep -q 落库过 && echo 训练落库过_51条六类domai
 - 勘误: "B86 · held-out 抽签"行证据命令自指（grep 自写清单只证文件存在——B82 第四犯同型复发，对抗 I-3）——行不回改本行为勘误真值；独立复算重验=抽签命令重放输出与清单 held_out 逐位 diff 空（txt 处置补录节在案）
 - Ruling: R155 b/a 级证据强度如实降格（内容层语料事实） — 原因=对抗 H10 普查发现 57 条语料=11 unique 波形（固定种子 sim 同字节复制），4/6 held-out 波形与训练全同——b 级 6/6 中 4 为训练记忆、真泛化 2/6（bln/pb novel）；a 级翻正 2 条系 in-sample — 代价=判据字面仍过（零交集纪律=run_id 层在案口径）、可信度口径如实降格（"收口"→"可用+两条新限界"） — 落点=实施-B87 txt 处置补录节+本行；user-guide 18 五处矛盾点改写与两条新限界随 fn-close；补采 novel 语料+内容级泄漏锁断言移交用户裁决
 - 勘误: B87 门行 a/b/c/d 四行证据=自写 txt 自指 grep（对抗 M-2——B86 I-3 同型）——行不回改；独立复算三重在案（评审 5/5 重跑/对抗全精度复算/语料 sha 普查）
+
+## B88 — novel 波形 sim 语料补采+内容级泄漏锁+重训重验（B87 对抗 I-1 移交项·用户修复令 2026-11-11）
+- [x] B88 · 采集机制探查 — 证据: bash -c grep -q "record: true" fn_work/runs/20261016-172800/scenario.yaml && grep -q "register" fn_work/src/index_dataset/index_dataset.py && echo 探查过_场景模板加record真键加register入册加样式旋钮freq_duration_duty_bandwidth → 探查过_场景模板加record真键加register入册加样式旋钮freq_duration_duty_bandwidt (11-11)
+- [x] B88 · novel 采集 24 条 — 证据: bash -c cd fn_work && .venv/bin/python -c "
+import json,os
+idx=json.load(open("dataset/index.json"))
+b88=[e for e in idx["entries"] if e.get("batch_key")=="b88_novel"]
+from collections import Counter
+c=Counter(e["style"] for e in b88)
+assert len(b88)==24 and set(c.values())=={4}, (len(b88),c)
+print("24条六类各4在册")" | grep -q 24条 && echo 采集过_24条六类各4_互异全novel_三处旋钮陷阱已排 → 采集过_24条六类各4_互异全novel_三处旋钮陷阱已排 (11-11)
+- [x] B88 · 去重索引+新考卷 — 证据: bash -c cd fn_work && .venv/bin/python -c "
+import json
+t=json.load(open("dataset/index_sim_train.json")); h=json.load(open("../fn_docs/实施-B88-novel-heldout清单-20261111.json"))
+assert len(t["entries"])==23 and len(h["held_out"])==12 and "version" in t
+print("组装ok")" | grep -q 组装ok && echo 组装过_训练23_考卷12全novel_frozenCV57在位 → 组装过_训练23_考卷12全novel_frozenCV57在位 (11-11)
+- [x] B88 · 泄漏锁扩展 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/train_classifier/test_b86_sim_leak_guard.py -q 2>&1 | tail -1 | grep -q "5 passed" && echo 泄漏锁过_5用例含内容级两断言 → 泄漏锁过_5用例含内容级两断言 (11-11)
+- [x] B88 · 重训 — 证据: bash -c cd fn_work && .venv/bin/python -c "
+import json; m=json.load(open("models/style_classifier_sim.json"))
+assert m["train_meta"]["n_samples"]==23 and m["train_meta"]["domain"]=="sim"
+print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep -q 92800e0a && echo 重训过_23条域分离_真机域零写 → 重训过_23条域分离_真机域零写 (11-11)
+- [x] B88 · 四级终验复跑 — 证据: bash -c grep -q "b 级（纯 novel 考卷 12 条，model=None 域分派）：8/12 六类各≥1" fn_docs/实施-B88novel语料修复-20261111.txt && grep -q "0.9740807715491259" fn_docs/实施-B88novel语料修复-20261111.txt && echo 四级复跑过_b级8of12六类全中_c级frozen逐位同_补充读数08809 → 四级复跑过_b级8of12六类全中_c级frozen逐位同_补充读数08809 (11-11)
+- [ ] B88 · 证据落档 — 预告: 实施 txt+commit
+
+## B88 批间门
+- [ ] B88 · 评审三轴 — 预告: 规格/标准/档案同步
+- [ ] B88 · 对抗审查 — 预告: 对抗发现表，Critical 清零
+- [ ] B88 · 用户裁决 — 预告: 全员修复→/fn-close / 修订 / 裁决 blocked

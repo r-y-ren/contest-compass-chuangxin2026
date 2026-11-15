@@ -1,0 +1,25 @@
+# 实施-B88 novel 波形语料补采+内容级泄漏锁+重训重验（2026-11-11；B87 对抗 I-1 移交项·用户修复令）
+
+## 采集（24 条 novel：6 类×4=2 训 2 验；sim 后端零硬件）
+- 旋钮真相（三处陷阱如实）：①tone 的 freq_hz 同挪发射与接收（环回对消恒中心音）——真旋钮=freq_offset_hz（3e4/1.2e5 训，8e4/2e5 验）；②pulse 的 duty_cycle 不进配方（四条同字节实锤）——真旋钮=pulse_width_s（7e-5/2e-4 训，1.2e-4/4e-4 验）；③带限类 bandwidth_hz 须 ≤fs/2=500k（语料顶格 500k）——取 200k-470k；sweep/chirp 用 duration_s（0.005-0.03 改扫率）。另：YAML 1.1 科学计数无小数点被解析为字符串（域错暴露后修）。
+- 场景 b88_<style>_<tag>.yaml 24 件入 scenarios/；run 经 run_demo sim record:true；注册 batch_key=b88_novel（path 带 /recordings 后缀——首注册漏后缀致跳段，已修 24 条）。
+- **终验：24 条互异 + 对语料 11 unique 全 novel（sigmf-data sha256 逐条比对零交）**；噪声类（bln/pb）逐 run 新字节实证（重跑同场景不同 sha）。
+- 过程修剪如实：pulse 首采 4 条同字节（duty 旋钮失效）+tone 首采 4 条同字节（freq_hz 对消）+二轮误重采 11 条（同变体保首条修剪 7+重复 4）——终态恰 24。
+
+## 组装（去重承诺）
+- 训练索引 dataset/index_sim_train.json 重建：**旧 57 条活语料去重=11 unique 代表**（排除旧 held 6 偏好）**+新 T12=23 条**（per_class：sweep4/tone3/chirp3/pulse3/pb5/bln5；索引内 sha 全 unique——sweep 39 拷贝时代终结）。
+- 新考卷 fn_docs/实施-B88-novel-heldout清单-20261111.json：12 条全 novel（六类各 2；supersedes B86 六条旧考卷——其波形经去重代表入训练面）。
+- frozen CV 快照 dataset/index_b88_cv.json=原 57 活条目（c 级对照口径冻结）。
+
+## 泄漏锁升级（test_b86_sim_leak_guard.py 3→5 用例）
+新增内容级两断言（B87 对抗 I-1 盲区堵口）：train×held sigmf-data sha256 零交+训练索引内 sha 全 unique；run_id 层/考卷形态/version 键三断言随 B88 终态改写（23 条/12 条六类各 2）。
+
+## 重训+四级复跑（读数原文）
+- 重训：train_classifier({'backend':'SimBackend'}, index_sim_train) → models/style_classifier_sim.json：n_samples=23/domain='sim'/六类；真机域哈希 92800e0a…零变。
+- **b 级（纯 novel 考卷 12 条，model=None 域分派）：8/12 六类各≥1 ✔（判据过）**——truth→pred 逐条：sweep H1 HIT/sweep H2(0.03)→pulse MISS/chirp H1 HIT/chirp H2(0.025)→pulse MISS/pulse 2/2 HIT/bln H1(200k)→pulse MISS/bln H2 HIT/pb 2/2 HIT/tone 2/2 HIT。**误判模式如实：3 MISS 全→pulse（慢扫频/慢 chirp 时均谱+轨迹联合域偏 pulse 模板——真泛化水平首次可见，此前 6/6 为记忆假象）**。
+- c 级：frozen CV（57 快照）= 0.9740807715491259 **逐位同基线 ✔**；补充读数（81 条含 novel 语料 CV）= **0.8809144818976279**——去膨胀后的真实泛化对照读数（0.9741 系同波形既训又评的重复膨胀值，此前已在案披露）。
+- d 级：b82 皇冠锁+双泄漏锁 9 passed；全量见下行（本 txt 落档时后台在跑，读数随后补一行——如实不预写）。
+
+## 结论
+B87 移交项修复闭环：sim 域考卷从"记忆命中 6/6"升级为"真泛化 8/12 六类全中+误判模式可见"；内容级泄漏锁落仓；语料资产+24 novel 波形（主索引 sim 活条目 57→81）。c 级判据经 frozen 口径保持可比；补充读数 0.8809 为 sim 域当前真实泛化水平的诚实基线。
+- d 级全量补行（2026-11-15 实跑）：**4558 passed, 3 warnings in 345.16s**（0 failed/0 skipped；首跑 1 红=57 族对照测试钉死活条目 57 计数被 B88 24 条触发漂移——对照域收窄为基线 57 族（b88 cohort 无改前基线不在对照范围）后复跑全绿；改写属如实非放松，注释在案）。

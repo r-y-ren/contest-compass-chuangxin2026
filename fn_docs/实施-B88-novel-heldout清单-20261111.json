@@ -1,0 +1,58 @@
+{
+  "held_out": [
+    [
+      "sweep",
+      "20261111-150405"
+    ],
+    [
+      "sweep",
+      "20261111-150410"
+    ],
+    [
+      "chirp",
+      "20261111-150423"
+    ],
+    [
+      "chirp",
+      "20261111-150428"
+    ],
+    [
+      "pulse",
+      "20261111-150820"
+    ],
+    [
+      "pulse",
+      "20261111-150825"
+    ],
+    [
+      "bandlimited_noise",
+      "20261111-150834"
+    ],
+    [
+      "bandlimited_noise",
+      "20261111-150839"
+    ],
+    [
+      "partial_band",
+      "20261111-150852"
+    ],
+    [
+      "partial_band",
+      "20261111-150857"
+    ],
+    [
+      "tone",
+      "20261111-151054"
+    ],
+    [
+      "tone",
+      "20261111-151058"
+    ]
+  ],
+  "method": "B88 novel 考卷：24 条 novel 变体（6 类×4：2 训 2 验——确定性样式换真旋钮 freq_offset_hz/duration_s/pulse_width_s，带限类 bandwidth_hz<fs/2；采集经 run_demo sim record:true 场景 b88_*.yaml，run 注册 batch_key=b88_novel）；每条 sigmf-data sha256 与训练集及语料 11 unique 全异（内容级 novel 断言在 test_b86_sim_leak_guard）",
+  "quota": "每类 2 共 12（全 novel）",
+  "seed": null,
+  "drawn_at": "2026-11-11",
+  "train": "dataset/index_sim_train.json（旧 unique 代表 11+新 T12=23 条，去重承诺=索引内 sha 全 unique）",
+  "supersedes": "实施-B86 清单（6 条旧考卷——其波形现经去重代表进入训练面，使命完成退役；本清单为 R155 b 级唯一考卷）"
+}

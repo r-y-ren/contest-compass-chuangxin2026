@@ -1,0 +1,18 @@
+fs: 1000000.0
+freq_hz: 2450000000.0
+power_dbm: -15.0
+duration_s: 0.01
+duty_cycle: 0.5
+repeats: 1
+backend: sim
+judge_per_threshold: 0.1
+record: true
+dwell_s: 0.5
+baseline_samples: 10
+bands:
+- - 2400
+  - 2483.5
+shielded_box: true
+dut_scope: self_built
+style: bandlimited_noise
+bandwidth_hz: 450000.0

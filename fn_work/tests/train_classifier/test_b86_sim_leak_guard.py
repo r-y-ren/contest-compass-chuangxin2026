@@ -1,35 +1,62 @@
-"""B86 sim 域防泄漏回归锁（R154——B82 test_b82_leak_guard 纪律同构落仓）：
-sim 域训练索引 index_sim_train.json 与 held-out 清单（实施-B86-sim-heldout）
-零交集；held-out 永不入训练集（R155 b 级考卷完整性防线）。"""
+"""sim 域防泄漏回归锁（B86 落仓·B88 升级内容级）：
+run_id 层（考卷∩训练=∅）+ **内容层**（train×held sigmf-data sha256 零交、训练索引
+内 sha 全 unique=去重承诺）——B87 对抗 I-1 移交项（B82 纪律在 sim 同字节复制语料
+上的盲区堵口）。B88 起 sim 域 R155 b 级考卷=实施-B88-novel 清单（12 条全 novel，
+supersedes B86 清单）。"""
 from __future__ import annotations
 
+import hashlib
 import json
+from collections import Counter
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 _TRAIN_INDEX = _REPO_ROOT / "fn_work" / "dataset" / "index_sim_train.json"
-_HELD_MANIFEST = _REPO_ROOT / "fn_docs" / "实施-B86-sim-heldout清单-20261109.json"
+_HELD_MANIFEST = _REPO_ROOT / "fn_docs" / "实施-B88-novel-heldout清单-20261111.json"
+_RUNS = _REPO_ROOT / "fn_work" / "runs"
 
 
-def test_sim_train_index_excludes_held_out():
-    """索引 SimBackend 51 条不含 held-out 6 条 run_id。"""
+def _data_sha(run_id: str) -> str:
+    recs = _RUNS / run_id / "recordings"
+    meta = sorted(recs.glob("*.sigmf-meta"))[0]
+    data = meta.parent / (meta.stem.replace(".sigmf-meta", "") + ".sigmf-data")
+    return hashlib.sha256(data.read_bytes()).hexdigest()
+
+
+def test_train_index_shape_and_run_id_disjoint():
+    """训练索引 23 条（旧 unique 代表 11+新 T12）六类全 SimBackend；考卷 run_id 零交。"""
     idx = json.loads(_TRAIN_INDEX.read_text(encoding="utf-8"))
     held = {r for _, r in json.loads(_HELD_MANIFEST.read_text(encoding="utf-8"))["held_out"]}
     ids = {e["run_id"] for e in idx["entries"]}
+    styles = {e["style"] for e in idx["entries"]}
+    assert len(ids) == 23  # B88 终态（旧 unique 11+新 T12）
     assert all(e["backend"] == "SimBackend" for e in idx["entries"])
-    assert len(ids) == 51 and not (ids & held)
+    assert styles == {"sweep", "tone", "chirp", "pulse", "partial_band", "bandlimited_noise"}
+    assert not (ids & held)  # run_id 层零交（B86 原断言延续）
 
 
-def test_held_out_manifest_six_styles_one_each():
-    """清单 6 条=每类恰 1（六类齐）。"""
+def test_held_out_manifest_novel_only_six_styles_two_each():
+    """考卷 12 条=六类各 2（全 novel——supersedes B86 六条清单）。"""
     held = json.loads(_HELD_MANIFEST.read_text(encoding="utf-8"))["held_out"]
-    styles = sorted(s for s, _ in held)
-    assert styles == sorted(
-        ["sweep", "tone", "chirp", "pulse", "partial_band", "bandlimited_noise"]
-    )
+    assert len(held) == 12 and set(Counter(s for s, _ in held).values()) == {2}
 
 
 def test_train_index_has_version_key():
     """索引带 version 键（防 schema 判损坏→自动重建扫全量泄漏——B82 事故锁同构）。"""
+    assert "version" in json.loads(_TRAIN_INDEX.read_text(encoding="utf-8"))
+
+
+def test_content_level_train_held_zero_overlap():
+    """内容层：train×held sigmf-data sha256 零交（B87 对抗 I-1 堵口）。"""
     idx = json.loads(_TRAIN_INDEX.read_text(encoding="utf-8"))
-    assert "version" in idx
+    held = [r for _, r in json.loads(_HELD_MANIFEST.read_text(encoding="utf-8"))["held_out"]]
+    train_shas = {_data_sha(e["run_id"]) for e in idx["entries"]}
+    held_shas = {_data_sha(r) for r in held}
+    assert not (train_shas & held_shas)
+
+
+def test_train_index_dedup_all_unique_waveforms():
+    """去重承诺：训练索引内 sigmf-data sha 全 unique（sweep 39 拷贝时代终结）。"""
+    idx = json.loads(_TRAIN_INDEX.read_text(encoding="utf-8"))
+    shas = [_data_sha(e["run_id"]) for e in idx["entries"]]
+    assert len(shas) == len(set(shas)) == 23

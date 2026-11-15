@@ -121,6 +121,11 @@ def _live_sim_runs():
     for entry in entries:
         if entry.get("backend") != "SimBackend":
             continue
+        if entry.get("batch_key") == "b88_novel":
+            # B88 novel cohort（24 条）不在本对照域——改前基线只覆盖原 57 族，
+            # 且 novel 变体（慢扫频/窄带等）规则路行为本就无基线可比（B88 收尾
+            # 勘正 2026-11-15：主索引 sim 活条目 57→81 触发计数漂移断言）。
+            continue
         rec = os.path.join(_FN_WORK, entry["path"])
         if not os.path.isdir(rec):
             continue
