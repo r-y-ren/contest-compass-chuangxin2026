@@ -53,6 +53,6 @@
   "quota": "每类 2 共 12（全 novel）",
   "seed": null,
   "drawn_at": "2026-11-11",
-  "train": "dataset/index_sim_train.json（旧 unique 代表 11+新 T12=23 条，去重承诺=索引内 sha 全 unique）",
+  "train": "dataset/index_sim_train.json（旧 unique 代表 10+新 T12=22 条〔门勘正 2026-11-15：原 23 条剔 20261015-094250 no-signal 条目——内容级判据『无发射段录音不作类模板』，Ruling 在 tracker〕，去重承诺=索引内 sha 全 unique）",
   "supersedes": "实施-B86 清单（6 条旧考卷——其波形现经去重代表进入训练面，使命完成退役；本清单为 R155 b 级唯一考卷）"
 }
