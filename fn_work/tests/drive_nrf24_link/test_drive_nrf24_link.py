@@ -1,10 +1,14 @@
 """drive_nrf24_link 对抗测试：正常帧流增量口径、坏帧处置（阈下清零/超阈先停发射再抛）、
 断开处置（源异常先停发射）、行流耗尽自然结束、样本形状（键集/无 rssi/rpd bool/时间戳
 单调）、config/ctx 即刻校验（Ruling⑰①③ 新形状：source='serial'|'lines'+lines 收迭代
-器+bad_frame_limit 键）、运行级 run_token 贯通停发射、delta 溢出如实标注。"""
+器+bad_frame_limit 键）、运行级 run_token 贯通停发射、delta 溢出如实标注；
+R156 serial 源读线程接入（mock 句柄注入——真线程行为经 shared 单测承载）。"""
 from __future__ import annotations
 
+import queue
 import sys
+import threading
+import time
 import types
 
 import pytest
@@ -332,3 +336,117 @@ def test_dut_nrf24_auto_run_token_two_rounds_both_actually_stop():
         list(_drive(["x"] * 5, ctx=ctx))
     assert ctx["run_token"] != token_first and ctx["run_token"].startswith("_auto:")
     assert be.journal == ["stop_tx", ("set_tx_gain", 0)] * 2  # 两轮各实停一次
+
+
+# ---------------------------------------------------------------------------
+# R156：serial 源改经 start_serial_line_reader——mock 句柄注入三断言
+# ---------------------------------------------------------------------------
+class _FakeReaderHandle:
+    """start_serial_line_reader 假句柄：后台线程按延迟表喂行，耗尽即收尾
+    （alive→False=行流耗尽自然结束）；error 注入读线程留档异常语义。"""
+
+    def __init__(self, plan, error=None):
+        # plan: list[(delay_s, line)]——逐行延迟入队（帧间隔可编排）；error: 流末留档
+        self.queue = queue.Queue()
+        self.stop_event = threading.Event()
+        self.join_calls = 0
+        self._error = error
+        self._thread = threading.Thread(target=self._produce, args=(list(plan),), daemon=True)
+        self._thread.start()
+
+    def _produce(self, plan):
+        for delay, line in plan:
+            if self.stop_event.wait(delay):
+                return  # 停止请求即止（不再入队）
+            self.queue.put(line)
+
+    def __getitem__(self, key):  # 真句柄为 dict：订阅访问契约由本垫片承载
+        return getattr(self, key)
+
+    def dropped(self):
+        return 0
+
+    def error(self):
+        return self._error
+
+    def alive(self):
+        return self._thread.is_alive()
+
+    def join(self, timeout=None):
+        self.join_calls += 1
+        self.stop_event.set()
+        self._thread.join(timeout)
+
+
+def _patch_reader(monkeypatch, handle):
+    monkeypatch.setattr(
+        "src.drive_nrf24_link.drive_nrf24_link.start_serial_line_reader",
+        lambda serial_config, max_queue=1000: handle,
+    )
+
+
+def test_dut_nrf24_serial_queue_consumes_slow_frames_without_blocking(monkeypatch):
+    """① serial 源消费路径：帧间隔 0.7s>queue.get tick 0.5s——空窗轮次
+    Empty→continue 不阻塞编排，慢帧照常产出且样本口径零变；耗尽自然结束
+    （不停发射）；finally 恰一次 stop→join。"""
+    be = _RecordingBackend()
+    handle = _FakeReaderHandle([
+        (0.0, _line(1, 100, 5, 3, 1)),
+        (0.7, _line(2, 200, 12, 8, 0)),  # 帧间隔>tick：必经 Empty 续轮
+    ])
+    _patch_reader(monkeypatch, handle)
+    start = time.monotonic()
+    samples = list(drive_nrf24_link(
+        {"source": "serial", "port": "/dev/ttyUSB0"}, ctx={"backend": be}
+    ))
+    elapsed = time.monotonic() - start
+    assert len(samples) == 2  # 慢帧未丢：空窗不终止流
+    assert samples[0]["per_raw"] == pytest.approx(5 / 100)
+    assert samples[1]["per_raw"] == pytest.approx(7 / 100)
+    assert set(samples[0]) == {"timestamp_ms", "link", "per_raw", "retries", "rpd"}
+    assert 1.0 <= elapsed < 4.0  # 等到慢帧（0.7s+尾轮空窗）且不挂死
+    assert be.journal == []  # 自然耗尽不停发射（刻意口径）
+    assert handle.join_calls == 1  # finally：置 stop→join 恰一次
+    assert handle.stop_event.is_set()
+
+
+def test_dut_nrf24_serial_queue_bad_streak_stops_tx_then_link_error(monkeypatch):
+    """② serial 源坏帧超阈：经行队列路径语义零变——先停发射再抛 LinkError。"""
+    be = _RecordingBackend()
+    handle = _FakeReaderHandle(
+        [(0.0, _line(1, 50, 2, 1, 0))] + [(0.0, "garbage")] * 3
+    )
+    _patch_reader(monkeypatch, handle)
+    collected = []
+    with pytest.raises(LinkError) as ei:
+        for sample in drive_nrf24_link(
+            {"source": "serial", "port": "/dev/ttyUSB0", "bad_frame_limit": 3},
+            ctx={"backend": be},
+        ):
+            collected.append(sample)
+    assert len(collected) == 1
+    assert be.journal == ["stop_tx", ("set_tx_gain", 0)]  # 异常传出即证停发射已先发生
+    assert "帧损坏超阈" in str(ei.value)
+    assert handle.join_calls == 1
+
+
+def test_dut_nrf24_serial_queue_reader_error_stops_tx_then_link_error(monkeypatch):
+    """③ 读线程留档异常（串口断开语境）：已产出样本保留，先停发射再抛
+    LinkError（链上原始异常）。"""
+    be = _RecordingBackend()
+    handle = _FakeReaderHandle(
+        [(0.0, _line(1, 50, 2, 1, 0)), (0.0, _line(2, 80, 5, 2, 0))],
+        error=RuntimeError("serial disconnect"),
+    )
+    _patch_reader(monkeypatch, handle)
+    collected = []
+    with pytest.raises(LinkError) as ei:
+        for sample in drive_nrf24_link(
+            {"source": "serial", "port": "/dev/ttyUSB0"}, ctx={"backend": be}
+        ):
+            collected.append(sample)
+    assert len(collected) == 2  # 断开前好帧已产出
+    assert isinstance(ei.value.__cause__, RuntimeError)
+    assert "serial disconnect" in str(ei.value.__cause__)
+    assert be.journal == ["stop_tx", ("set_tx_gain", 0)]
+    assert handle.join_calls == 1

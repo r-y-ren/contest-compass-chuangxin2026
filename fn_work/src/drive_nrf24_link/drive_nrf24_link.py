@@ -1,11 +1,13 @@
 """NRF24 链路驱动：计数帧流（丢包/重传，无 RSSI 口径）——重写规约与签名意图详见 fn_docs/responsibility.md。
 
 编排口径（单帧解析归 parse_nrf24_frame、安全停发射归 stop_transmit_safely，本函数
-只做流驱动）：串口行流 → 逐帧解析 → 增量 KPI 样本生成器。与 drive_esp32_link 同构
-（serial_config 同形：source='serial'|'lines'/port/baud/lines/bad_frame_limit——
-Ruling⑰①③ config 统一，旧「source 直收迭代器」形态不再兼容），差异仅在样本口径——
-link='nrf24'、无 rssi 字段（NRF24 无 RSSI 读数，指标口径固定丢包/重传）、多 rpd
-1bit 门限位：
+只做流驱动）：串口行流 → 逐帧解析 → 增量 KPI 样本生成器。serial 源经 shared
+start_serial_line_reader（R156 读线程接入：probe 非侵入配方开串口+后台分块读+行
+队列——生成器从句柄 queue 消费，queue.get 短超时空转不阻塞编排）。与
+drive_esp32_link 同构（serial_config 同形：source='serial'|'lines'/port/baud/
+lines/bad_frame_limit/read_timeout_s——Ruling⑰①③ config 统一，旧「source 直收
+迭代器」形态不再兼容），差异仅在样本口径——link='nrf24'、无 rssi 字段（NRF24
+无 RSSI 读数，指标口径固定丢包/重传）、多 rpd 1bit 门限位：
 - 增量口径：帧内 sent/lost/retries 为固件累计计数寄存器读数（PLOS_CNT/ARC_CNT），
   驱动逐帧求窗增量——per_raw = lost 增量 / sent 增量、retries 为窗重传增量、
   rpd 为当帧门限位（bool 透传）；流首基线取 0（首帧增量即其绝对读数）。
@@ -25,11 +27,14 @@ link='nrf24'、无 rssi 字段（NRF24 无 RSSI 读数，指标口径固定丢�
 """
 from __future__ import annotations
 
+import queue
 import time
 from typing import Iterator
 from uuid import uuid4
 
 from .parse_nrf24_frame import FrameError, parse_nrf24_frame
+from src.shared.start_serial_line_reader import LinkError as _ReaderLinkError
+from src.shared.start_serial_line_reader import start_serial_line_reader
 from src.shared.stop_transmit_safely import stop_transmit_safely
 
 #: 错误契约随本函数透传不捕获，FrameError 重导出供调用方就地导入。
@@ -39,8 +44,8 @@ _LINK_NAME = "nrf24"
 _DEFAULT_BAUD = 115200
 _DEFAULT_BAD_FRAME_LIMIT = 5
 _VALID_SOURCES = ("serial", "lines")
-# source='serial' 且 pyserial 缺失时随 LinkError 给出的安装提示
-_INSTALL_HINT = "pip install pyserial"
+# serial 源行队列消费节拍（秒）：queue.get 短超时——无帧不阻塞编排（R156）
+_QUEUE_GET_TIMEOUT_S = 0.5
 
 #: 自生成 run_token 前缀（同 run_power_ladder）：ctx 未提供 token 时自生成并写回
 #: ctx——同 backend 跨调用各配独立 token，停发射按 (backend, token) 运行级幂等，
@@ -110,36 +115,43 @@ def _validate_config(serial_config: dict) -> dict:
         "baud": baud,
         "lines": lines,
         "bad_frame_limit": bad_frame_limit,
+        # read_timeout_s 透传（serial 源逐块读超时，start_serial_line_reader 校验；
+        # lines 源不消费此键）
+        "read_timeout_s": serial_config.get("read_timeout_s"),
     }
 
 
-def _open_serial(config: dict):
-    """打开真实串口（与 drive_esp32_link 同款）；pyserial 缺失/port 缺失→LinkError
-    （含提示，链路从未建立故不停发射），打开失败→原异常上抛（由驱动统一先停发射再包）。"""
-    try:
-        import serial  # 延迟导入：无 pyserial 的环境走到 serial 源才报 LinkError
-    except ImportError as exc:
-        raise LinkError(
-            f"pyserial 未安装或不可用（{exc}）：source='serial' 需先安装（{_INSTALL_HINT}）"
-        ) from exc
-    port = config["port"]
-    if not port:
-        raise LinkError(
-            f"serial 源缺少可用 port（serial_config['port']={port!r}）："
-            "请提供如 '/dev/ttyUSB0' 的串口名，或改用 source='lines' 注入帧行"
-        )
-    return serial.Serial(port, config["baud"])
+def _serial_queue_lines(handle: dict) -> Iterator[object]:
+    """serial 源句柄行队列→行迭代（R156：读线程接入后的消费侧）。
+
+    queue.get 短超时（_QUEUE_GET_TIMEOUT_S）——queue.Empty 续轮不阻塞编排
+    （无帧时生成器不 yield 不卡死）；读线程无错收尾=行流耗尽自然结束
+    （不停发射），读线程留档异常原样上抛（交上层「先停发射再包 LinkError」）。
+    """
+    line_queue: queue.Queue = handle["queue"]
+    while True:
+        try:
+            yield line_queue.get(timeout=_QUEUE_GET_TIMEOUT_S)
+        except queue.Empty:
+            if not handle["alive"]() and line_queue.empty():
+                error = handle["error"]()
+                if error is not None:
+                    raise error
+                return
 
 
 def drive_nrf24_link(serial_config: dict, ctx: dict | None = None) -> Iterator[dict]:
     """NRF24 被测链路驱动：串口计数帧流 → 增量 KPI 样本生成器（无 RSSI 口径）。
 
     输入: serial_config（与 drive_esp32_link 同形，Ruling⑰①③ 统一）:
-          'source'='serial'（缺省，真实串口 serial.Serial(port, baud)）| 'lines'
-          （注入 Iterable[bytes|str] 帧行，测试经此注入行序列；耗尽=正常结束；
-          lines 模式 port 可缺）、'port'=串口名（str|None，serial 源缺 port 在
-          迭代时 LinkError）、'baud'=波特率（正 int，缺省 115200）、
-          'bad_frame_limit'=连续坏帧阈（正 int，缺省 5，与 drive_esp32_link 同键名）；
+          'source'='serial'（缺省，真实串口经 shared start_serial_line_reader
+          读线程行队列——probe 非侵入配方开串口+rts/dtr=False 防板卡复位，行
+          队列消费不阻塞编排）| 'lines'（注入 Iterable[bytes|str] 帧行，测试经此
+          注入行序列；耗尽=正常结束；lines 模式 port 可缺）、'port'=串口名
+          （str|None，serial 源缺 port 在迭代时 LinkError）、'baud'=波特率
+          （正 int，缺省 115200）、'read_timeout_s'=逐块读超时秒（可选，透传
+          读线程基建）、'bad_frame_limit'=连续坏帧阈（正 int，缺省 5，与
+          drive_esp32_link 同键名）；
           ctx=运行上下文 dict|None（'backend'=停发射后端、'run_token'=运行级幂等
           token，未提供时自生成 '_auto:' 前缀写回 ctx）。
     输出: 生成器逐好帧产出 KPI 样本（键集恰为 5 项，永不携带 rssi 字段）:
@@ -193,7 +205,7 @@ def _iter_nrf24_samples(
 ) -> Iterator[dict]:
     """实际驱动循环：入口校验已就绪，此处纯流式解析+增量产出+错误处置。"""
     port = config["port"]
-    serial_port = None
+    reader_handle: dict | None = None
     prev_sent = prev_lost = prev_retries = 0  # 流首基线取 0：首帧增量即绝对读数
     bad_streak = 0
     bad_total = 0
@@ -208,8 +220,13 @@ def _iter_nrf24_samples(
 
     try:
         if config["source"] == "serial":
-            serial_port = _open_serial(config)  # 缺库/缺 port→LinkError（未建链不停发射）
-            line_stream = serial_port
+            try:
+                # 读线程接入（R156）：非侵入开串口+行队列；缺库/缺 port→基建
+                # LinkError（链路从未建立）重导为本模块 LinkError 口径——不停发射。
+                reader_handle = start_serial_line_reader(config)
+            except _ReaderLinkError as exc:
+                raise LinkError(str(exc)) from exc
+            line_stream = _serial_queue_lines(reader_handle)
         else:
             line_stream = iter(config["lines"])
         for line in line_stream:
@@ -278,10 +295,8 @@ def _iter_nrf24_samples(
             stop_result=stop_result,
         ) from exc
     finally:
-        if serial_port is not None:
-            close = getattr(serial_port, "close", None)
-            if close is not None:
-                try:
-                    close()
-                except Exception:  # noqa: BLE001 - 关闭失败不得掩盖主结果/主错误
-                    pass
+        if reader_handle is not None:
+            # 收尾次序（R156）：置 stop_event→join 读线程→关串口（关串口责任归
+            # 句柄 join 流程，关失败吞错不掩盖主结果/主错误）。
+            reader_handle["stop_event"].set()
+            reader_handle["join"]()

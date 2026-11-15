@@ -3138,12 +3138,12 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [x] start_serial_line_reader · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/shared/test_start_serial_line_reader.py -q 2>&1 | tail -1 | grep -q "10 passed" && echo TESTED_OK_10 → TESTED_OK_10 (11-15)
 - [x] start_serial_line_reader · wired — 证据: bash -c test $(grep -c "start_serial_line_reader(" fn_work/src/drive_nrf24_link/drive_nrf24_link.py fn_work/src/drive_esp32_link/drive_esp32_link.py | grep -v ":0" | wc -l) -ge 2 && echo WIRED_OK_双drive消费226_167 → WIRED_OK_双drive消费226_167 (11-15)
 - [x] start_serial_line_reader · 清单进位 — 证据: bash -c grep -q "| start_serial_line_reader | B89 | wired 11-15" fn_docs/implementation/functions.md && echo L_OK → L_OK (11-15)
-- [ ] start_serial_line_reader · commit — 预告: fn(start_serial_line_reader): wired 含四文档
+- [x] start_serial_line_reader · commit — 证据: bash -c git log --oneline -1 | grep -q "fn(start_serial_line_reader)" && echo C_OK → C_OK (11-15)
 ### drive_nrf24_link
-- [ ] drive_nrf24_link · implemented — 预告: serial 源改经读线程行队列（语义零变），预期 grep start_serial_line_reader 命中
-- [ ] drive_nrf24_link · tested — 预告: 慢帧不阻塞+坏帧停发射+join 次序三断言绿
+- [x] drive_nrf24_link · implemented — 证据: bash -c grep -q "start_serial_line_reader(config)" fn_work/src/drive_nrf24_link/drive_nrf24_link.py && grep -q "_QUEUE_GET_TIMEOUT_S" fn_work/src/drive_nrf24_link/drive_nrf24_link.py && echo IMPL_OK_226消费_134队列取_229注入 → IMPL_OK_226消费_134队列取_229注入 (11-15)
+- [x] drive_nrf24_link · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/drive_nrf24_link -q 2>&1 | tail -1 | grep -q "69 passed" && echo TESTED_OK_69含三新断言 → TESTED_OK_69含三新断言 (11-15)
 - [ ] drive_nrf24_link · wired — 预告: run_demo DUT 回落链既有，预期 grep 命中
-- [ ] drive_nrf24_link · 清单进位 — 预告: functions.md 行改后读回
+- [x] drive_nrf24_link · 清单进位 — 证据: bash -c grep -q "| drive_nrf24_link | B89 | wired 11-15（改造承载 R156" fn_docs/implementation/functions.md && echo L_OK → L_OK (11-15)
 - [ ] drive_nrf24_link · commit — 预告: fn(drive_nrf24_link): wired 含四文档
 ### drive_esp32_link
 - [ ] drive_esp32_link · implemented — 预告: 同款接入（_sample_from_frame 零变），预期 grep 命中
