@@ -14,14 +14,18 @@ _RESULT_KEYS = {
     "violations",
     "stop_reason",
     "advice",
+    "dut_source",
+    "window_basis",
 }
 
 
-def _rows(per_values, rssi_values=None, source="esp32"):
+def _rows(per_values, rssi_values=None, source="sim"):
     """经 normalize_kpi 归一构造基线行流（判据口径依赖 B11 归一产出）。
 
     per_values: per_raw 序列（None 表示不可比窗→judge_per=None）；
-    rssi_values: 与 per_values 等长的 RSSI 序列（None=该样本无 RSSI）；缺省整段不带。
+    rssi_values: 与 per_values 等长的 RSSI 序列（None=该样本无 RSSI）；缺省整段不带；
+    source: 分档键——缺省 'sim'（样本数口径；R157 起 esp32/nrf24 属帧数口径，
+    样本数口径用例语义经 sim 源保持）。
     """
     rows = []
     for i, per_raw in enumerate(per_values):
@@ -171,3 +175,56 @@ def test_baseline_guard_ten_rows_exact_threshold_rejected_fsum():
     assert result["passed"] is False
     assert result["stop_reason"] == "baseline_per_exceeded"
     assert "baseline_per_exceeded" in result["violations"]
+
+
+# ---------------------------------------------------------------------------
+# R157：窗口径分档三族（真串口链帧数口径 / sim 样本数口径零回归）
+# ---------------------------------------------------------------------------
+def test_baseline_frame_tier_serial_ten_frames_passes_with_few_judged():
+    """① 真串口链 10 帧过（B71 拒收先例修复靶）：nrf24 500ms/帧语境，10 帧窗
+    内仅 3 判据样本（首帧基线窗+no_delta 等不可比窗计帧不计判据）——帧数口径
+    放行（旧样本数口径将误拒）；判据均值超阈仍拒（帧数口径只换窗下限口径）。"""
+    rows = _rows(
+        [0.01, None, None, 0.02, None, None, None, 0.0, None, None], source="nrf24"
+    )
+    result = run_baseline_check(rows)
+    assert result["dut_source"] == "nrf24" and result["window_basis"] == "frames"
+    assert result["n_samples"] == 10 and result["n_judged"] == 3
+    assert result["passed"] is True and result["violations"] == []
+    assert result["per_mean"] == pytest.approx(0.01)  # 窗内聚合既有增量 PER 样本
+    exceeded = run_baseline_check(_rows([0.2] * 10, source="nrf24"))
+    assert exceeded["window_basis"] == "frames"
+    assert exceeded["stop_reason"] == "baseline_per_exceeded"  # 均值判据沿既有
+
+
+def test_baseline_frame_tier_insufficient_frames_rejected():
+    """② 帧数不足拒：9 帧<min_frames=10（全判据好帧亦拒）；min_frames 覆盖松绑；
+    帧数足而判据全缺（全窗不可比）→保守拒绝沿样本不足口径。"""
+    result = run_baseline_check(_rows([0.01] * 9, source="esp32"))
+    assert result["dut_source"] == "esp32" and result["window_basis"] == "frames"
+    assert result["passed"] is False
+    assert result["stop_reason"] == "insufficient_baseline_frames"
+    assert "insufficient_baseline_frames" in result["violations"]
+    assert result["advice"] == "延长基线采集窗口"  # 与样本不足拒收形态同态
+    loosened = run_baseline_check(_rows([0.01] * 9, source="esp32"), {"min_frames": 5})
+    assert loosened["passed"] is True and loosened["stop_reason"] is None
+    all_incomparable = run_baseline_check(_rows([None] * 10, source="esp32"))
+    assert all_incomparable["passed"] is False
+    assert all_incomparable["stop_reason"] == "insufficient_baseline_samples"
+
+
+def test_baseline_sample_tier_sim_and_sourceless_rows_zero_regression():
+    """③ sim 源沿样本数口径逐位零变（帧数已足仍按判据样本拒）；不带 source 的
+    CSV 回读形态行：样本数口径+输出形状零变（分档注记键缺省不出现）。"""
+    rows = _rows([0.01] * 3 + [None] * 7, source="sim")  # 10 行仅 3 判据
+    result = run_baseline_check(rows)
+    assert result["dut_source"] == "sim" and result["window_basis"] == "samples"
+    assert result["n_samples"] == 10 and result["n_judged"] == 3
+    assert result["passed"] is False
+    assert result["stop_reason"] == "insufficient_baseline_samples"
+    # CSV 回读形态（execute_gb42590_protocol._baseline_rows 产出：仅判据两键）
+    csv_rows = [{"judge_per": 0.01, "rssi_dbm": None} for _ in range(3)]
+    legacy = run_baseline_check(csv_rows)
+    assert legacy["passed"] is False
+    assert legacy["stop_reason"] == "insufficient_baseline_samples"
+    assert "dut_source" not in legacy and "window_basis" not in legacy  # 形状零变

@@ -5,8 +5,15 @@
 - 输入为**收归一行流**的 ``samples``：normalize_kpi（B11）已归一的统一 KPI 行
   ——判据口径 ``judge_per``、``rssi_dbm`` 等字段沿用归一产出，本函数不收原始
   样本、不做二次归一；
-- 聚合窗口健康判据（``min_samples`` 默认 10，按 ``judge_per`` 非 None 的判据
-  样本计）：
+- 窗口径按 dut source 分档（R157/B71 拒收先例：真串口 500ms/帧攒不满判据样本窗）：
+  - 真串口链（行 ``source`` 恒为 ``'esp32'``/``'nrf24'``）→ **帧数口径**
+    ``min_frames``（默认 10）：帧数=消费行总数（逐行=逐帧），窗内聚合既有
+    增量 PER 样本（均值仍按 ``judge_per`` 非 None 判据样本）；帧数不足 →
+    ``insufficient_baseline_frames``（与样本不足拒收形态同态）；帧数足而判据
+    全缺（全窗不可比）仍按 ``insufficient_baseline_samples`` 保守拒绝；
+  - sim/replay（及不带 ``source`` 键的行——CSV 回读形态）→ 沿**样本数口径**
+    ``min_samples``（默认 10，按判据样本计）逐位零变；
+- 聚合窗口健康判据：
   - PER 均值 < ``baseline_per_threshold``（默认 0.05——基线比 EN 300 328 判据
     0.10 更严：无干扰段对环境噪声敏感）→ 基线健康放行；健康要求**严格低于**
     阈值，均值恰等于阈值按超阈处理；
@@ -32,6 +39,12 @@ DEFAULT_BASELINE_PER_THRESHOLD = 0.05
 #: 判基线健康所需最小判据样本数（``judge_per`` 非 None 的样本数下限）。
 DEFAULT_MIN_SAMPLES = 10
 
+#: 真串口链（esp32/nrf24）帧数口径窗下限（帧=消费行，B71 拒收先例分档键）。
+DEFAULT_MIN_FRAMES = 10
+
+#: 真串口链源（帧数口径分档键）；行 source 不属此集即沿样本数口径。
+_SERIAL_LINK_SOURCES = frozenset({"esp32", "nrf24"})
+
 #: RSSI 稳定性极差阈（dB）。
 DEFAULT_RSSI_RANGE_DB = 20.0
 
@@ -41,13 +54,14 @@ _ADVICE_PER_EXCEEDED = "排查环境噪声或链路自身故障后再测"
 _ADVICE_INSUFFICIENT = "延长基线采集窗口"
 
 
-def _resolve_threshold(threshold: dict | None) -> tuple[float, int, float]:
-    """解析阈值覆盖，返回 (baseline_per_threshold, min_samples, rssi_range_db)。"""
+def _resolve_threshold(threshold: dict | None) -> tuple[float, int, float, int]:
+    """解析阈值覆盖，返回 (baseline_per_threshold, min_samples, rssi_range_db, min_frames)。"""
     if threshold is None:
         return (
             DEFAULT_BASELINE_PER_THRESHOLD,
             DEFAULT_MIN_SAMPLES,
             DEFAULT_RSSI_RANGE_DB,
+            DEFAULT_MIN_FRAMES,
         )
     if not isinstance(threshold, dict):
         raise ValueError(
@@ -57,6 +71,7 @@ def _resolve_threshold(threshold: dict | None) -> tuple[float, int, float]:
         threshold.get("baseline_per_threshold", DEFAULT_BASELINE_PER_THRESHOLD),
         threshold.get("min_samples", DEFAULT_MIN_SAMPLES),
         threshold.get("rssi_range_db", DEFAULT_RSSI_RANGE_DB),
+        threshold.get("min_frames", DEFAULT_MIN_FRAMES),
     )
 
 
@@ -66,29 +81,37 @@ def run_baseline_check(samples: Iterable[dict], threshold: dict | None = None) -
     Args:
         samples: normalize_kpi 已归一的基线 KPI 行流（单遍消费，迭代器亦可）；
             逐行读取 ``judge_per``（判据 PER，None=不可比窗不计入判据）与
-            ``rssi_dbm``（None=该样本无 RSSI，跳过稳定性统计）。
+            ``rssi_dbm``（None=该样本无 RSSI，跳过稳定性统计）。行携带的
+            ``source`` 键（归一产出恒有）即窗口径分档键：全流恒为真串口链
+            （esp32/nrf24）→帧数口径；sim/replay/不带 source（CSV 回读形态）
+            →样本数口径。
         threshold: 阈值覆盖 dict，可选项 ``baseline_per_threshold``（默认 0.05）、
-            ``min_samples``（默认 10）、``rssi_range_db``（默认 20.0）；
-            None 用全默认。
+            ``min_samples``（默认 10，样本数口径）、``rssi_range_db``（默认 20.0）、
+            ``min_frames``（默认 10，真串口链帧数口径）；None 用全默认。
 
     Returns:
         基线报告 dict::
 
             {'passed': bool,                # 放行与否（RSSI 警告不影响）
              'per_mean': float | None,      # 判据样本 PER 均值（无可判样本时 None）
-             'n_samples': int,              # 消费行总数（含不可判行）
+             'n_samples': int,              # 消费行总数（含不可判行；帧数口径下即帧数）
              'n_judged': int,               # judge_per 非 None 的判据样本数
              'violations': [str],           # 拒绝原因 + 'warning:rssi_unstable' 等警告条目
              'stop_reason': str | None,     # 'baseline_per_exceeded' |
-                                           # 'insufficient_baseline_samples' | None
-             'advice': str}                 # 排查提示（超阈→查环境噪声/链路；
-                                           # 样本不足→延长采集窗口；健康→放行）
+                                           # 'insufficient_baseline_samples' |
+                                           # 'insufficient_baseline_frames' | None
+             'advice': str,                 # 排查提示（超阈→查环境噪声/链路；
+                                           # 样本/帧数不足→延长采集窗口；健康→放行）
+             'dut_source': str,             # 〔条件键〕观察到的行 source（无 source 行不附）
+             'window_basis': str}           # 〔条件键〕窗口径注记 'frames'|'samples'
+                                           # （与 dut_source 同现同缺；无 source 行沿
+                                           # 既有输出形状零变——CSV 回读路径兼容）
 
     Raises:
         ValueError: samples 非可迭代对象；或流中行非 dict（指明行号与类型，消费
             即中止）；或 threshold 非 dict 且非 None。
     """
-    per_threshold, min_samples, rssi_range_db = _resolve_threshold(threshold)
+    per_threshold, min_samples, rssi_range_db, min_frames = _resolve_threshold(threshold)
 
     try:
         rows = iter(samples)
@@ -102,6 +125,7 @@ def run_baseline_check(samples: Iterable[dict], threshold: dict | None = None) -
     n_judged = 0
     judged_per_values: list[float] = []  # 判据样本收集后 math.fsum（恰等阈不漂移）
     rssi_values: list[float] = []
+    sources_seen: list[str] = []  # 分档键观察（首见序去重；None=行不带 source）
 
     for index, row in enumerate(rows):
         if not isinstance(row, dict):
@@ -110,6 +134,9 @@ def run_baseline_check(samples: Iterable[dict], threshold: dict | None = None) -
                 f"got {type(row).__name__}: {row!r}"
             )
         n_samples += 1
+        source = row.get("source")
+        if source is not None and source not in sources_seen:
+            sources_seen.append(source)
         judge_per = row.get("judge_per")
         if judge_per is not None:
             n_judged += 1
@@ -124,8 +151,36 @@ def run_baseline_check(samples: Iterable[dict], threshold: dict | None = None) -
         math.fsum(judged_per_values) / n_judged if n_judged else None
     )
 
+    # 窗口径分档（R157）：全流恒真串口链（esp32/nrf24，B71 500ms/帧语境）→
+    # 帧数口径 min_frames（帧=消费行，窗内聚合既有增量 PER 样本）；sim/replay/
+    # 不带 source 的行（CSV 回读形态）→样本数口径逐位零变。
+    use_frames = bool(sources_seen) and set(sources_seen) <= _SERIAL_LINK_SOURCES
+
     violations: list[str] = []
-    if per_mean is None or n_judged < min_samples:
+    if use_frames:
+        # 帧数口径：帧数不足拒收（与样本不足拒收形态同态）；帧数足后均值判据
+        # 沿用（判据样本可少于帧数——不可比窗不计判据但计帧）。
+        if n_samples < min_frames:
+            passed = False
+            stop_reason = "insufficient_baseline_frames"
+            advice = _ADVICE_INSUFFICIENT
+            violations.append(stop_reason)
+        elif per_mean is None:
+            # 帧数足而判据全缺（全窗不可比）：无法判健康即不放行（保守口径沿）
+            passed = False
+            stop_reason = "insufficient_baseline_samples"
+            advice = _ADVICE_INSUFFICIENT
+            violations.append(stop_reason)
+        elif per_mean >= per_threshold:
+            passed = False
+            stop_reason = "baseline_per_exceeded"
+            advice = _ADVICE_PER_EXCEEDED
+            violations.append(stop_reason)
+        else:
+            passed = True
+            stop_reason = None
+            advice = _ADVICE_PASS
+    elif per_mean is None or n_judged < min_samples:
         # 保守拒绝：判据样本不足（含 judge_per 全 None 的不可比窗）——无法判健康
         # 即不放行；已可判的少数样本均值仍随报告透出供对照。
         passed = False
@@ -151,7 +206,7 @@ def run_baseline_check(samples: Iterable[dict], threshold: dict | None = None) -
         if passed:
             advice = _ADVICE_PASS_RSSI_UNSTABLE
 
-    return {
+    report = {
         "passed": passed,
         "per_mean": per_mean,
         "n_samples": n_samples,
@@ -160,3 +215,9 @@ def run_baseline_check(samples: Iterable[dict], threshold: dict | None = None) -
         "stop_reason": stop_reason,
         "advice": advice,
     }
+    if sources_seen:
+        # 口径分档注记（source 分档键+窗口径）：行不带 source（CSV 回读形态）
+        # 不附——既有输出形状与消费方逐位零变。
+        report["dut_source"] = sources_seen[0]
+        report["window_basis"] = "frames" if use_frames else "samples"
+    return report

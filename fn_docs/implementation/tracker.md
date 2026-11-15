@@ -3150,12 +3150,12 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [x] drive_esp32_link · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/drive_esp32_link -q 2>&1 | tail -1 | grep -q "116 passed" && echo TESTED_OK_116含三新+1如实改写 → TESTED_OK_116含三新+1如实改写 (11-15)
 - [x] drive_esp32_link · wired — 证据: bash -c grep -rln "drive_esp32_link" fn_work/src/record_run_streams/ fn_work/src/execute_gb42590_protocol/ | grep -q . && echo WIRED_OK_DUT编排链既有 → WIRED_OK_DUT编排链既有 (11-15)
 - [x] drive_esp32_link · 清单进位 — 证据: bash -c grep -q "| drive_esp32_link | B89 | wired 11-15（改造承载 R156" fn_docs/implementation/functions.md && echo L_OK → L_OK (11-15)
-- [ ] drive_esp32_link · commit — 预告: fn(drive_esp32_link): wired 含四文档
+- [x] drive_esp32_link · commit — 证据: bash -c git log --oneline -1 | grep -q "fn(drive_esp32_link)" && echo C_OK → C_OK (11-15)
 ### run_baseline_check
-- [ ] run_baseline_check · implemented — 预告: source 分档（真串口链 min_frames=10+insufficient_baseline_frames），预期 grep 命中
-- [ ] run_baseline_check · tested — 预告: 分档三族绿（真串口 10 帧过/帧不足拒/sim 零回归）
-- [ ] run_baseline_check · wired — 预告: 编排既有，预期 grep 命中
-- [ ] run_baseline_check · 清单进位 — 预告: functions.md 行改后读回
+- [x] run_baseline_check · implemented — 证据: bash -c grep -q "_SERIAL_LINK_SOURCES" fn_work/src/run_baseline_check/run_baseline_check.py && grep -q "insufficient_baseline_frames" fn_work/src/run_baseline_check/run_baseline_check.py && echo IMPL_OK_46分档集_163min_frames_221注记键 → IMPL_OK_46分档集_163min_frames_221注记键 (11-15)
+- [x] run_baseline_check · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/run_baseline_check -q 2>&1 | tail -1 | grep -q "20 passed" && echo TESTED_OK_20含分档三族 → TESTED_OK_20含分档三族 (11-15)
+- [x] run_baseline_check · wired — 证据: bash -c grep -rln "run_baseline_check" fn_work/src/ --include="*.py" | grep -v "src/run_baseline_check/" | grep -q . && echo WIRED_OK_编排消费方在 → WIRED_OK_编排消费方在 (11-15)
+- [x] run_baseline_check · 清单进位 — 证据: bash -c grep -q "| run_baseline_check | B89 | wired 11-15（改造承载 R157" fn_docs/implementation/functions.md && echo L_OK → L_OK (11-15)
 - [ ] run_baseline_check · commit — 预告: fn(run_baseline_check): wired 含四文档
 
 ## B89 批间门
