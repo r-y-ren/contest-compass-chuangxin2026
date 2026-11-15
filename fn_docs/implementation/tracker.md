@@ -3187,7 +3187,7 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [x] build_report · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/build_report -q 2>&1 | tail -1 | grep -q "73 passed" && echo TESTED_OK_73含两形态4新 → TESTED_OK_73含两形态4新 (11-15)
 - [x] build_report · wired — 证据: bash -c grep -rln "build_report(" fn_work/src/ --include="*.py" | grep -v "src/build_report/" | grep -q . && echo WIRED_OK_报告链既有 → WIRED_OK_报告链既有 (11-15)
 - [x] build_report · 清单进位 — 证据: bash -c grep -q "| build_report | B90 | wired 11-15" fn_docs/implementation/functions.md && echo L_OK → L_OK (11-15)
-- [ ] build_report · commit — 预告: 随 B90 批 commit
+- [x] build_report · commit — 证据: bash -c git log --oneline -1 | grep -q "fn(build_report)" && echo C_OK → C_OK (11-15)
 ## B90 批间门
 - [ ] B90 · 评审三轴 — 预告: 规格/标准/档案同步
 - [ ] B90 · 对抗审查 — 预告: 对抗发现表，Critical 清零
@@ -3269,3 +3269,6 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - 新增改动: execute_gb42590_protocol._baseline_rows 透传 source 列（一行）并入 B92 批 — 原因=B89 发现 GB 协议 CSV 回读路径丢 kpi.csv 的 source 列→真串口链经 GB 路径帧数分档不生效（R157 验收② B71 拒收形态翻正需此段；execute_gb42590_protocol 正在 B92 改造=自然落点） — 落点=本行+batches 变更记录；批间门随批处置
 - Ruling: B89 门 A1 修复（serial_queue_lines 自定义迭代器类+record_run_streams 树外一处） — 原因=长寿命生成器无"本 tick 无帧"中性返回，静默口 next() 无限阻塞致停检查饿死（对抗 A1 实证 3s 零停检查） — 代价=drive 返回对象增 per_tick_idle 属性与 close()（send/throw 无人用）；GB 判据路 _make_failure_cb 需 B92 补续轮（新行为严格优于旧挂死） — 落点=responsibility R156 块快速通道注记+本行+fix(B89 批间门) commit；A6/A8/MUT2 随批修复（GB 路分档生效+B71 翻正落地）
 - 勘误: ca48d0e commit message"两桩未跟踪件"实为三桩（build_link_quality_area/calibrate_confidence/run_relative_gain_calibration 三桩+占位测试均随该 commit 入库——scoped 复审点名的计数口径出入，行不回改本行为勘正真值）
+- Ruling: R159 实测曲线为独立 ## 节紧随失效对比节（非内嵌） — 原因=R105-B" 验证器对失效电平对比节整节重生成逐字比对——任何并入内容即溯源假红全量必炸 — 代价=毗邻非内嵌（节序锁定测试承载） — 落点=本行+functions build_report 行注记
+- Ruling: 真串口判源=link 与 source 双列均非 sim（单列 link 会把旧夹具 link=downlink,source=sim 形状误判实测） — 原因=防冒充收紧（生产形状两口径判别结果一致） — 代价=无 — 落点=本行+端点/报告两侧同口径注释互指
+- 新增改动: load_scenario/run_demo 的 guard_config 透传 freq_hz/dut_freq_hz 两键+channel_note 注入 events（R158 真流程守卫接线——B90 子代理纪律正确未越批面） — 待批间门用户批准后处置
