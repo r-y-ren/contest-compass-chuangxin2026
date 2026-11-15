@@ -3272,3 +3272,5 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - Ruling: R159 实测曲线为独立 ## 节紧随失效对比节（非内嵌） — 原因=R105-B" 验证器对失效电平对比节整节重生成逐字比对——任何并入内容即溯源假红全量必炸 — 代价=毗邻非内嵌（节序锁定测试承载） — 落点=本行+functions build_report 行注记
 - Ruling: 真串口判源=link 与 source 双列均非 sim（单列 link 会把旧夹具 link=downlink,source=sim 形状误判实测） — 原因=防冒充收紧（生产形状两口径判别结果一致） — 代价=无 — 落点=本行+端点/报告两侧同口径注释互指
 - 新增改动: load_scenario/run_demo 的 guard_config 透传 freq_hz/dut_freq_hz 两键+channel_note 注入 events（R158 真流程守卫接线——B90 子代理纪律正确未越批面） — 待批间门用户批准后处置
+- 勘误: B90①读数"161 passed"三处（commit 37b88b2 message/functions.md 行/tracker tested 回显）实为 169 passed（load_scenario 单目录）/175（与 audit 合跑）——"161"系加新用例前旧读数（161+14=175 自洽），弱正则放行为 TESTED_OK 属工具层失真（对抗 C3/评审 I-1 同抓）；三处不回改本行为勘正真值，"14 新"实为 15 用例一并勘正
+- 勘误: responsibility R159 核验命令 tests/view_link_quality 系笔误——实载 tests/build_link_quality_area（当场勘正）；audit 对账针只查键数不查命令路径的拦截缺口随行登记

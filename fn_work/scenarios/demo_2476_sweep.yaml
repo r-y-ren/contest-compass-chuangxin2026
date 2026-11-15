@@ -1,0 +1,17 @@
+# 2476MHz 同信道注入（R158 场景族·扫频）：dut_freq_hz 与注入 freq_hz 同值
+# （NRF24 信道 76=2476MHz 固件常量）——频差 0 → 守卫口径注「同信道」；
+# 带内 2.4G 法定频段（2400–2483.5 MHz），band 白名单核对通过。
+style: sweep
+fs: 1000000.0
+freq_hz: 2476000000.0
+dut_freq_hz: 2476000000.0
+power_dbm: -15.0
+duration_s: 0.01
+judge_per_threshold: 0.1
+dwell_s: 0.5
+baseline_samples: 10
+backend: sim
+record: true
+bands: [[2400, 2483.5]]
+shielded_box: true
+dut_scope: self_built
