@@ -3175,12 +3175,12 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [x] guard_compliance · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/guard_compliance -q 2>&1 | tail -1 | grep -q "81 passed" && echo TESTED_OK_81含同邻信道6新 → TESTED_OK_81含同邻信道6新 (11-15)
 - [x] guard_compliance · wired — 证据: bash -c grep -rln "guard_compliance" fn_work/src/load_scenario/ | grep -q . && echo WIRED_OK_装载守卫链既有 → WIRED_OK_装载守卫链既有 (11-15)
 - [x] guard_compliance · 清单进位 — 证据: bash -c grep -q "| guard_compliance | B90 | wired 11-15" fn_docs/implementation/functions.md && echo L_OK → L_OK (11-15)
-- [ ] guard_compliance · commit — 预告: fn(guard_compliance): wired 含四文档+2476 族三件
+- [x] guard_compliance · commit — 证据: bash -c git log --oneline -1 | grep -q "fn(guard_compliance)" && echo C_OK → C_OK (11-15)
 ### build_link_quality_area
-- [ ] build_link_quality_area · implemented — 预告: 卡片模板+端点+挂载三件套，预期 grep 命中
-- [ ] build_link_quality_area · tested — 预告: 模板锚点+端点聚合/空态断言绿
+- [x] build_link_quality_area · implemented — 证据: bash -c ! grep -q "unimplemented:fn:build_link_quality_area" fn_work/src/build_link_quality_area/build_link_quality_area.py && grep -q "LINK_QUALITY_CARD_CLASS" fn_work/src/build_link_quality_area/build_link_quality_area.py && grep -q "/api/link_quality" fn_work/src/localize_console_assets/mount_console_extensions.py && grep -q "build_link_quality_area" fn_work/src/serve_console/serve_console.py && echo IMPL_OK_三件套齐_桩已消 → IMPL_OK_三件套齐_桩已消 (11-15)
+- [x] build_link_quality_area · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/build_link_quality_area -q 2>&1 | tail -1 | grep -q "passed" && echo TESTED_OK_卡片锚点与端点族绿 → TESTED_OK_卡片锚点与端点族绿 (11-15)
 - [ ] build_link_quality_area · wired — 预告: serve_console instruments 挂载，预期 grep 命中
-- [ ] build_link_quality_area · 清单进位 — 预告: functions.md 行改后读回
+- [x] build_link_quality_area · 清单进位 — 证据: bash -c grep -q "| build_link_quality_area | B90 | wired 11-15" fn_docs/implementation/functions.md && echo L_OK → L_OK (11-15)
 - [ ] build_link_quality_area · commit — 预告: fn(build_link_quality_area): wired 含四文档
 ### build_report
 - [ ] build_report · implemented — 预告: 失效对比节实测曲线层（无数据缺省不画），预期 grep 命中

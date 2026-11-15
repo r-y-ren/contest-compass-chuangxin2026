@@ -76,6 +76,12 @@ R125 追加在册：报告页「重新校验」端点——POST /api/runs/{run_i
 任何产物；生成时快照默认行为不变——打开页面仍读 result.json，仅报告页按钮
 点击才走本端点即时刷新徽标；NotFound 标记→404、校验自身异常→unverifiable
 六键形状 200 返回，不 500）。
+R159 追加在册：仪表页链路质量端点——GET /api/link_quality（query
+run_id→读 report_root/<run_id>/kpi.csv 真串口源样本（link 列非 sim 判别）
++events.jsonl power_step 档位→collect_link_quality 聚合 JSON
+{samples/steps/by_step/note}；run 不存在/无实测数据→空态结构 200 不 500，
+run_id 缺失/穿越形态→400——语义核心在
+src.build_link_quality_area.build_link_quality_area）。
 
 注意：本模块同 create_console_app，**不可**使用 `from __future__ import
 annotations`——路由处理器签名注解须在 def 时求值为真实类（FileResponse 是本函数
@@ -144,7 +150,10 @@ def mount_console_extensions(app, deps: dict):
     口径，无设备或未记录 unavailable，不假绿不冒充实时；时钟端点不注入在途
     后端，状态查询不重新驯服时钟）；R125 报告页「重新校验」端点（POST
     /api/runs/{run_id}/reverify——只读复调 verify_report_traceability，
-    不写产物，生成时快照默认行为不变）。
+    不写产物，生成时快照默认行为不变）；R159 仪表页链路质量端点（GET
+    /api/link_quality——query run_id 读 report_root/<run_id> kpi.csv 真串口
+    源样本+events.jsonl power_step 档位→collect_link_quality 聚合 JSON；
+    run 不存在/无实测→空态 200 不 500）。
 
     Args:
         app: FastAPI 应用（须具备路由注册能力——get 装饰器+routes 路由表；
@@ -1267,6 +1276,46 @@ def mount_console_extensions(app, deps: dict):
                 detail=str(outcome.get("detail")),
             )
         return outcome
+
+    # ---- R159 build_link_quality_area：仪表页链路质量端点 ----
+    # 语义核心在 src.build_link_quality_area.build_link_quality_area
+    # .collect_link_quality（纯函数只读聚合——run 目录 kpi.csv 真串口源样本
+    # （link 列非 sim 判别）+events.jsonl power_step 档位→{samples/steps/
+    # by_step/note} JSON）；本路由层薄转接：query run_id 必填（空白→400
+    # field='run_id'）+report_root 请求期取 deps（与 R60-R62/R125 同口径）
+    # +run_id 穿越形态拒收（_has_traversal 复用 R125 口径）；run 不存在/
+    # 无实测数据→空态结构 200 不 500（数据面错误如实 JSON，不反杀）。
+    # GET /api/link_quality 独立命名空间，与既有路由无冲突，无需路由序手术。
+
+    @app.get("/api/link_quality")
+    async def link_quality(run_id: str = "") -> dict:
+        # 延迟 import：与 R60-R125 块同口径（请求期才 import 服务模块）。
+        import os as _os
+
+        from src.build_link_quality_area.build_link_quality_area import (
+            collect_link_quality,
+        )
+        from src.serve_run_artifacts.serve_run_artifacts import _has_traversal
+
+        root = deps.get("report_root")
+        if not isinstance(root, str) or not root:
+            raise AppError(
+                f"deps['report_root'] 未注入或非非空 str（R159 链路质量端点依赖），"
+                f"实际: {root!r}",
+                field="report_root",
+            )
+        target = (run_id or "").strip()
+        if not target:
+            raise AppError(
+                "run_id 必填（query 参数——要查询的运行标识），实际为空",
+                field="run_id",
+            )
+        if _has_traversal(target):
+            raise AppError(
+                f"run_id 非法（须为纯目录名，禁穿越形态）: {target!r}",
+                field="run_id",
+            )
+        return collect_link_quality(_os.path.join(root, target))
 
     # ---- R75+ 后续批次注册块：到货批次按 R 号顺序在此逐批追加 ----
 

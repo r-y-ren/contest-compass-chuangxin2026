@@ -1,7 +1,296 @@
-"""test_build_link_quality_area 占位（演进轮⑫）——实现期用例承载（各自验收①族）。"""
+"""build_link_quality_area 对抗测试（R159·演进轮⑫）：模板锚点+空态不冒充+
+collect_link_quality 聚合（真串口判别/档位窗对齐/两空态族）+端点 TestClient
+（/api/link_quality 聚合/空态 200/缺参·穿越 400）+serve_console 仪表页挂载。
+
+用例名统一 test_link_quality_ 前缀（slug 可发现性——B19 三轴中#4 先例）。
+"""
+from __future__ import annotations
+
 import pytest
 
+from src.build_link_quality_area.build_link_quality_area import (
+    EMPTY_NOTE,
+    LINK_QUALITY_CARD_CLASS,
+    build_link_quality_area,
+    collect_link_quality,
+)
 
-@pytest.mark.skip(reason="unimplemented:fn:对应函数——演进轮⑫ 桩占位")
-def test_test_build_link_quality_area_placeholder() -> None:
-    pass
+try:  # TestClient 同源依赖 fastapi+httpx——任一缺失即整族 skip
+    from fastapi.testclient import TestClient
+
+    _HAS_TESTCLIENT = True
+except ImportError:  # pragma: no cover - 环境相关
+    _HAS_TESTCLIENT = False
+
+needs_fastapi = pytest.mark.skipif(
+    not _HAS_TESTCLIENT, reason="环境缺 fastapi/httpx——TestClient 不可用"
+)
+
+#: kpi.csv 表头（record_run_streams KPI_HEADER 口径）。
+_KPI_HEADER = "timestamp_ms,link,source,per,judge_per,rssi_dbm,retries,per_note\n"
+
+
+def _write_run(
+    tmp_path, name: str, kpi_rows: "list[str] | None", events: "list[str] | None"
+) -> str:
+    """合成 run 目录：kpi.csv/events.jsonl 按行写入（None=不落该文件）。"""
+    run_dir = tmp_path / "runs" / name
+    run_dir.mkdir(parents=True)
+    if kpi_rows is not None:
+        (run_dir / "kpi.csv").write_text(
+            _KPI_HEADER + "".join(row + "\n" for row in kpi_rows), encoding="utf-8"
+        )
+    if events is not None:
+        (run_dir / "events.jsonl").write_text(
+            "".join(line + "\n" for line in events), encoding="utf-8"
+        )
+    return str(run_dir)
+
+
+# ---------------------------------------------------------------------------
+# 模板锚点（静态区块）
+# ---------------------------------------------------------------------------
+
+
+def test_link_quality_template_anchors_and_card_class():
+    """模板锚点：section id/卡片 class 常量同值引用/fetch 接线/空态文案字面/
+    时间线 SVG+档位表挂点；纯静态（两次调用逐位一致）且零外链。"""
+    block = build_link_quality_area()
+    assert 'id="link-quality-area"' in block
+    assert LINK_QUALITY_CARD_CLASS == "link-quality-card"
+    assert block.count(f'class="{LINK_QUALITY_CARD_CLASS}"') >= 2  # 时间线卡+档位卡
+    assert "'/api/link_quality?run_id='" in block  # 原生 fetch 接线（query 直拼）
+    assert "encodeURIComponent" in block  # run_id 编码防注入
+    assert EMPTY_NOTE in block  # 空态固定文案上屏（不冒充）
+    assert "实测 PER 时间线" in block and "档位-PER" in block
+    assert "polyline" in block and "circle" in block  # 散点/折线绘制
+    assert "lqa-step-table" in block  # 档位-PER 表挂点
+    assert "http://" not in block and "https://" not in block  # 零外链（R56 口径）
+    assert build_link_quality_area() == block  # 纯静态模板
+
+
+# ---------------------------------------------------------------------------
+# collect_link_quality 聚合（模块单测）
+# ---------------------------------------------------------------------------
+
+
+def test_link_quality_collect_aggregates_real_serial_samples_by_step(tmp_path):
+    """聚合主形态：kpi 真串口行（link 非 sim）入样、sim 行剔除；power_step
+    档位升序；样本按 [ts_i, ts_{i+1}) 窗对齐（首档前归 step=None 基线窗）；
+    per_mean/n 口径=参与均值的实测 PER 样本。"""
+    run_dir = _write_run(
+        tmp_path,
+        "run-aggr",
+        [
+            "100.0,sim,sim,0.0,0.0,,0,",  # sim 行剔除
+            "900.0,nrf24,nrf24,0.0,,,2,",  # 首档前 → 基线窗 step=None
+            "1100.0,nrf24,nrf24,0.1,,,3,",
+            "1200.0,nrf24,nrf24,0.3,,,4,",  # 档 1 窗 [1000,2000)
+            "2500.0,nrf24,nrf24,0.5,,,5,",  # 档 2 窗 [2000,+inf)
+            "2600.0,esp32,esp32,0.7,,,1,",  # 多链路来源并计
+        ],
+        [
+            '{"type": "protocol_start", "style": "tone"}',
+            '{"type": "power_step", "step": 1, "target_db": -10.0, "ts": 1000}',
+            '{"type": "power_step", "step": 2, "target_db": -5.0, "ts": 2000}',
+            "not-json-line",  # 坏行跳过
+            '{"type": "baseline", "passed": true}',  # 非 power_step 跳过
+        ],
+    )
+    result = collect_link_quality(run_dir)
+    assert result["run_id"] == "run-aggr"
+    assert [s["link"] for s in result["samples"]] == [
+        "nrf24",
+        "nrf24",
+        "nrf24",
+        "nrf24",
+        "esp32",
+    ]
+    assert result["samples"][0] == {
+        "ts": 900.0,
+        "per": 0.0,
+        "link": "nrf24",
+        "retries": 2,
+    }
+    assert result["steps"] == [
+        {"ts": 1000.0, "target_db": -10.0, "step": 1},
+        {"ts": 2000.0, "target_db": -5.0, "step": 2},
+    ]
+    assert result["by_step"] == [
+        {"step": None, "target_db": None, "per_mean": 0.0, "n": 1},
+        {"step": 1, "target_db": -10.0, "per_mean": 0.2, "n": 2},
+        {"step": 2, "target_db": -5.0, "per_mean": 0.6, "n": 2},
+    ]
+    assert "5 条" in result["note"] and "2 档" in result["note"]
+
+
+def test_link_quality_collect_step_ordinal_fallback_and_ts_skips(tmp_path):
+    """power_step 事件缺 step 档序号 → 升序位次回退；缺 target_db → None
+    如实；ts 非法事件跳过。"""
+    run_dir = _write_run(
+        tmp_path,
+        "run-ordinal",
+        ["10.0,nrf24,nrf24,0.2,,,0,"],
+        [
+            '{"type": "power_step", "ts": "bad", "target_db": -1.0}',  # ts 非法跳过
+            '{"type": "power_step", "ts": 5.0}',  # 无 step/target_db
+        ],
+    )
+    result = collect_link_quality(run_dir)
+    assert result["steps"] == [{"ts": 5.0, "target_db": None, "step": 0}]
+    assert result["by_step"] == [
+        {"step": 0, "target_db": None, "per_mean": 0.2, "n": 1}
+    ]
+
+
+def test_link_quality_collect_real_samples_without_steps_single_window(tmp_path):
+    """实测样本在位但无 power_step 事件 → 聚合为单条 step=None 窗，note 注明
+    未做档位对齐（不虚构档位）。"""
+    run_dir = _write_run(
+        tmp_path, "run-nostep", ["1.0,nrf24,nrf24,0.1,,,0,", "2.0,nrf24,nrf24,0.3,,,0,"], []
+    )
+    result = collect_link_quality(run_dir)
+    assert len(result["samples"]) == 2
+    assert result["steps"] == []
+    assert result["by_step"] == [
+        {"step": None, "target_db": None, "per_mean": 0.2, "n": 2}
+    ]
+    assert "无 power_step" in result["note"]
+
+
+@pytest.mark.parametrize(
+    "kpi_rows,events",
+    [
+        (None, None),  # run 目录在但两文件全缺
+        (["1.0,sim,sim,0.0,0.0,,0,"], None),  # 仅 sim 行 → 无实测
+        ([], []),  # 空文件两枚
+    ],
+    ids=["no-files", "sim-only", "empty-files"],
+)
+def test_link_quality_collect_empty_states(tmp_path, kpi_rows, events):
+    """空态族：无文件/仅 sim 源/空文件 → samples/by_step 空 + 固定空态文案
+    （不冒充），不抛。"""
+    run_dir = _write_run(tmp_path, "run-empty", kpi_rows, events)
+    result = collect_link_quality(run_dir)
+    assert result["samples"] == []
+    assert result["by_step"] == []
+    assert result["note"] == EMPTY_NOTE
+
+
+def test_link_quality_collect_missing_run_dir_empty_state(tmp_path):
+    """run 不存在 → 空态结构（端点 200 承载的同一口径），不抛。"""
+    result = collect_link_quality(str(tmp_path / "runs" / "no-such-run"))
+    assert result["samples"] == []
+    assert result["steps"] == []
+    assert result["by_step"] == []
+    assert result["note"] == EMPTY_NOTE
+
+
+# ---------------------------------------------------------------------------
+# 端点（TestClient——合成 run 目录两形态）
+# ---------------------------------------------------------------------------
+
+
+def _client_config(tmp_path) -> dict:
+    """serve_console dry_run 最小 config（report_root=合成 runs 根）。"""
+    rroot = tmp_path / "runs"
+    rroot.mkdir(parents=True, exist_ok=True)
+    return {
+        "scenario_dir": str(tmp_path / "scenarios"),
+        "report_root": str(rroot),
+        "port": 8642,
+        "host": "127.0.0.1",
+        "dry_run": True,
+        "stop_flag": {"flag": False},
+    }
+
+
+@needs_fastapi
+def test_link_quality_endpoint_aggregates_synthetic_run(tmp_path):
+    """端点主形态：合成 run（kpi 真串口+sim 混行+events power_step）→ 200
+    聚合 JSON（samples/steps/by_step 形状与 collect_link_quality 同源）。"""
+    from src.serve_console.serve_console import serve_console
+
+    _write_run(
+        tmp_path,
+        "run-ep",
+        [
+            "500.0,sim,sim,0.0,0.0,,0,",
+            "1050.0,nrf24,nrf24,0.1,,,2,",
+            "1060.0,nrf24,nrf24,0.3,,,2,",
+        ],
+        ['{"type": "power_step", "step": 3, "target_db": -15.0, "ts": 1000}'],
+    )
+    result = serve_console(_client_config(tmp_path))
+    with TestClient(result["app"]) as client:
+        resp = client.get("/api/link_quality", params={"run_id": "run-ep"})
+    assert resp.status_code == 200
+    payload = resp.json()
+    assert payload["run_id"] == "run-ep"
+    assert [s["link"] for s in payload["samples"]] == ["nrf24", "nrf24"]
+    assert payload["steps"] == [{"ts": 1000.0, "target_db": -15.0, "step": 3}]
+    assert payload["by_step"] == [
+        {"step": 3, "target_db": -15.0, "per_mean": 0.2, "n": 2}
+    ]
+
+
+@needs_fastapi
+def test_link_quality_endpoint_empty_state_200_never_500(tmp_path):
+    """端点空态：run 不存在/仅 sim 数据 → 200 空态 JSON（不 500 不冒充）。"""
+    from src.serve_console.serve_console import serve_console
+
+    _write_run(
+        tmp_path, "run-simonly", ["1.0,sim,sim,0.0,0.0,,0,"], None
+    )
+    result = serve_console(_client_config(tmp_path))
+    with TestClient(result["app"]) as client:
+        missing = client.get("/api/link_quality", params={"run_id": "no-such"})
+        simonly = client.get("/api/link_quality", params={"run_id": "run-simonly"})
+    assert missing.status_code == 200
+    assert missing.json()["samples"] == []
+    assert missing.json()["note"] == EMPTY_NOTE
+    assert simonly.status_code == 200
+    assert simonly.json()["samples"] == []
+    assert simonly.json()["note"] == EMPTY_NOTE
+
+
+@needs_fastapi
+def test_link_quality_endpoint_rejects_missing_and_traversal_run_id(tmp_path):
+    """端点输入防御：run_id 缺失/空白 → 400 field='run_id'；穿越形态
+    （../）→ 400（_has_traversal 复用 R125 口径）。"""
+    from src.serve_console.serve_console import serve_console
+
+    result = serve_console(_client_config(tmp_path))
+    with TestClient(result["app"]) as client:
+        absent = client.get("/api/link_quality")
+        blank = client.get("/api/link_quality", params={"run_id": "  "})
+        traversal = client.get("/api/link_quality", params={"run_id": "../../etc"})
+    assert absent.status_code == 400 and "run_id" in absent.text
+    assert blank.status_code == 400
+    assert traversal.status_code == 400
+
+
+@needs_fastapi
+def test_link_quality_area_mounted_on_instruments_page(tmp_path):
+    """挂载：缺省装配 instruments 页注入 link-quality 区块（锚 id+fetch 接线
+    +空态文案在模板）；显式 static_pages 直通不注入（R57/R60 同口径）。"""
+    from src.serve_console.serve_console import serve_console
+
+    cfg = _client_config(tmp_path)
+    cfg["scenario_dir"] = str(tmp_path / "scenarios")  # 缺省装配路径
+    result = serve_console(cfg)
+    with TestClient(result["app"]) as client:
+        page = client.get("/pages/instruments").text
+        overview = client.get("/pages/overview").text
+    assert 'id="link-quality-area"' in page
+    assert "'/api/link_quality?run_id='" in page
+    assert EMPTY_NOTE in page
+    assert "http://" not in page and "https://" not in page
+    assert "link-quality-area" not in overview  # 其余骨架页不受注入影响
+
+    cfg2 = _client_config(tmp_path)
+    cfg2["static_pages"] = {"instruments.html": "<html><body>x</body></html>"}
+    result2 = serve_console(cfg2)
+    with TestClient(result2["app"]) as client2:
+        page2 = client2.get("/pages/instruments").text
+    assert "link-quality-area" not in page2  # 显式直通：不注入

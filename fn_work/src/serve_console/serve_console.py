@@ -67,6 +67,7 @@ import struct
 import threading
 
 from src.browse_dataset_library.dataset_area import build_dataset_area
+from src.build_link_quality_area.build_link_quality_area import build_link_quality_area
 from src.build_overview_area.build_overview_area import build_overview_area
 from src.demo_emc_flows.emc_area import build_emc_area
 from src.demo_instrument_panels.panels_area import build_instrument_panels_area
@@ -689,6 +690,18 @@ def serve_console(config: dict) -> dict:
         static_pages["overview.html"] = static_pages["overview.html"].replace(
             "</body>",
             build_overview_area() + "\n</body>",
+            1,
+        )
+        # R159 快速通道（演进轮⑫）：仪表页区注入 instruments 页
+        # （link-quality 区块——run_id 输入→GET /api/link_quality 出实测 PER
+        # 时间线（真串口源样本散点/折线）+按 power_step 档位窗对齐聚合的
+        # 档位-PER 表；无实测数据如实空态文案「该运行无实测链路数据」上屏，
+        # 不冒充不报错）——端点经 mount_console_extensions R159 块注册。
+        # 同 R57/R60/R68-R74 口径：仅缺省装配路径注入，显式 static_pages
+        # 直通不注入。
+        static_pages["instruments.html"] = static_pages["instruments.html"].replace(
+            "</body>",
+            build_link_quality_area() + "\n</body>",
             1,
         )
 
