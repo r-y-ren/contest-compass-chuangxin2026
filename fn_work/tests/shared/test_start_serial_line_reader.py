@@ -1,0 +1,254 @@
+"""start_serial_line_reader 单测（R156 验收①读线程族）——非侵入开串口配方/
+慢生产者不阻塞/stop→join 次序/队列满丢旧+drop 计数/读期异常留档/错误契约。
+
+无真串口环境（B89 纯代码批纪律）：serial 设备层全 mock（假 Serial 按
+时刻表吐字节块/注异常），真机 smoke 归 B91 授权轮。
+"""
+from __future__ import annotations
+
+import queue
+import sys
+import threading
+import time
+import types
+
+import pytest
+
+from src.shared.start_serial_line_reader import LinkError, start_serial_line_reader
+
+
+class _FakeSerial:
+    """模拟串口设备层：按相对时刻表吐字节块（Exception 项=read 时上抛）。
+
+    逐块超时语义与真 pyserial 对齐：无到期块时最多睡到 self.timeout 即返回
+    b""——读线程的 deadline 由逐块 read 承载这一契约由此可测。
+    """
+
+    instances: list["_FakeSerial"] = []
+
+    def __init__(self, **kwargs) -> None:
+        self.constructor_kwargs = dict(kwargs)
+        self.timeout = kwargs.get("timeout")
+        self.port = None
+        self.rts = None
+        self.dtr = None
+        self.open_count = 0
+        self.close_count = 0
+        self.rts_at_open = None
+        self.dtr_at_open = None
+        self._lock = threading.Lock()
+        self._base = time.monotonic()
+        self._schedule: list[tuple[float, object]] = []
+        self._idx = 0
+        _FakeSerial.instances.append(self)
+
+    def set_schedule(self, entries: list[tuple[float, object]]) -> None:
+        """时刻表（相对当下秒，升序）：到期块逐次 read 返回/上抛。"""
+        with self._lock:
+            self._schedule = sorted(entries, key=lambda e: e[0])
+            self._idx = 0
+            self._base = time.monotonic()
+
+    def open(self) -> None:
+        self.open_count += 1
+        self.rts_at_open = self.rts
+        self.dtr_at_open = self.dtr
+
+    def close(self) -> None:
+        self.close_count += 1
+
+    def in_waiting(self) -> int:
+        now = time.monotonic() - self._base
+        with self._lock:
+            return sum(
+                len(c)
+                for t, c in self._schedule[self._idx:]
+                if t <= now and isinstance(c, (bytes, bytearray))
+            )
+
+    def read(self, size: int = 1) -> bytes:
+        deadline = time.monotonic() + (self.timeout or 0.0)
+        while True:
+            now = time.monotonic() - self._base
+            with self._lock:
+                if self._idx < len(self._schedule) and self._schedule[self._idx][0] <= now:
+                    _, chunk = self._schedule[self._idx]
+                    self._idx += 1
+                    if isinstance(chunk, BaseException):
+                        raise chunk
+                    return bytes(chunk)
+            if time.monotonic() >= deadline:
+                return b""
+            time.sleep(0.005)
+
+
+@pytest.fixture()
+def fake_serial(monkeypatch):
+    """把假 serial 模块塞进 sys.modules，返回实例登记表（每测清零）。"""
+    _FakeSerial.instances = []
+    module = types.ModuleType("serial")
+    module.Serial = _FakeSerial
+    monkeypatch.setitem(sys.modules, "serial", module)
+    return _FakeSerial.instances
+
+
+def _last_serial() -> _FakeSerial:
+    return _FakeSerial.instances[-1]
+
+
+def _wait_until(predicate, timeout_s: float = 2.0) -> None:
+    deadline = time.monotonic() + timeout_s
+    while time.monotonic() < deadline:
+        if predicate():
+            return
+        time.sleep(0.005)
+    raise AssertionError("条件在时限内未成立（读线程未按预期推进）")
+
+
+# ---------------------------------------------------------------------------
+# ① 慢生产者：帧间隔 > 消费 tick——消费者 get(timeout=短) 不阻塞
+# ---------------------------------------------------------------------------
+def test_reader_slow_producer_consumer_get_times_out_then_receives(fake_serial):
+    handle = start_serial_line_reader({"port": "/dev/ttyFAKE0"})
+    ser = _last_serial()
+    assert handle["port"] == "/dev/ttyFAKE0"
+    # 时刻表：首帧 0.2s、次帧 0.6s（帧间隔 0.4s > 消费 tick 0.1s）
+    ser.set_schedule([
+        (0.2, b"NRF,1,10,0,0,0\n"),
+        (0.6, b"NRF,2,20,1,1,1\n"),
+    ])
+    start = time.monotonic()
+    with pytest.raises(queue.Empty):  # 无帧期：get(timeout=0.1) 按时超时，不挂死
+        handle["queue"].get(timeout=0.1)
+    assert time.monotonic() - start < 0.18
+    line1 = handle["queue"].get(timeout=1.0)  # 首帧到达即取到（≤0.2s+缓冲）
+    assert line1 == "NRF,1,10,0,0,0\n"
+    line2 = handle["queue"].get(timeout=1.5)  # 帧间隔 0.4s 期再度空窗循环后取到
+    assert line2 == "NRF,2,20,1,1,1\n"
+    # 非侵入配方（B69）：rts/dtr 在 open 时均为 False（防板卡自动复位清计数）
+    assert ser.rts_at_open is False and ser.dtr_at_open is False
+    assert ser.open_count == 1 and ser.port == "/dev/ttyFAKE0"
+    handle["stop_event"].set()
+    handle["join"]()
+    assert handle["alive"]() is False
+
+
+# ---------------------------------------------------------------------------
+# ② stop→join：线程退出、不再入队、串口恰关（关失败吞错另证）
+# ---------------------------------------------------------------------------
+def test_reader_stop_join_thread_exits_and_no_further_enqueue(fake_serial):
+    handle = start_serial_line_reader({"port": "/dev/ttyFAKE0"}, max_queue=10)
+    ser = _last_serial()
+    ser.set_schedule([
+        (0.05, b"first,1\n"),
+        (30.0, b"never,2\n"),  # 远期块：stop 后不得再入队
+    ])
+    assert handle["queue"].get(timeout=1.0) == "first,1\n"
+    handle["stop_event"].set()
+    join_start = time.monotonic()
+    handle["join"](timeout=3.0)  # 逐块超时 0.1s：收尾远快于远期块
+    join_elapsed = time.monotonic() - join_start
+    assert handle["alive"]() is False
+    assert join_elapsed < 1.5
+    with pytest.raises(queue.Empty):  # stop→join 后不再入队
+        handle["queue"].get(timeout=0.3)
+    assert ser.close_count >= 1  # 关串口责任归句柄 join 流程
+    handle["join"]()  # 幂等：重复 join 不抛
+    with pytest.raises(queue.Empty):
+        handle["queue"].get(timeout=0.1)
+
+
+def test_reader_join_swallows_close_failure_not_masking(fake_serial):
+    handle = start_serial_line_reader({"port": "/dev/ttyFAKE0"})
+    ser = _last_serial()
+    ser.close_count = 0
+    original_close = ser.close
+
+    def _boom_close():
+        original_close()
+        raise OSError("close failed")
+
+    ser.close = _boom_close
+    handle["join"](timeout=2.0)  # 关失败吞错：join 正常返回不掩盖主流程
+    assert handle["alive"]() is False
+
+
+# ---------------------------------------------------------------------------
+# ③ 队列界内丢最旧行 + dropped 计数
+# ---------------------------------------------------------------------------
+def test_reader_queue_full_drops_oldest_and_counts(fake_serial):
+    handle = start_serial_line_reader({"port": "/dev/ttyFAKE0"}, max_queue=3)
+    ser = _last_serial()
+    ser.set_schedule([(0.0, b"l1\nl2\nl3\nl4\nl5\nl6\n")])  # 单块 6 行洪泛
+    _wait_until(lambda: handle["queue"].qsize() == 3 and handle["dropped"]() == 3)
+    kept = [handle["queue"].get_nowait() for _ in range(3)]
+    assert kept == ["l4\n", "l5\n", "l6\n"]  # 丢最旧：界内保留最新 3 行
+    assert handle["dropped"]() == 3
+    handle["join"](timeout=2.0)
+
+
+# ---------------------------------------------------------------------------
+# 补充契约：窗尾残行跨块缓冲/读期异常留档/错误族/形状校验
+# ---------------------------------------------------------------------------
+def test_reader_partial_line_buffered_across_chunks(fake_serial):
+    handle = start_serial_line_reader({"port": "/dev/ttyFAKE0"})
+    ser = _last_serial()
+    ser.set_schedule([(0.0, b"NRF,1,"), (0.15, b"2,3,4,0\n")])
+    assert handle["queue"].get(timeout=1.0) == "NRF,1,2,3,4,0\n"  # 残行拼成完整行
+    with pytest.raises(queue.Empty):
+        handle["queue"].get(timeout=0.2)  # 不产半行
+    handle["join"](timeout=2.0)
+
+
+def test_reader_read_error_recorded_and_thread_ends(fake_serial):
+    handle = start_serial_line_reader({"port": "/dev/ttyFAKE0"})
+    ser = _last_serial()
+    ser.set_schedule([
+        (0.0, b"ok,1\n"),
+        (0.1, OSError("device disconnected")),
+    ])
+    assert handle["queue"].get(timeout=1.0) == "ok,1\n"
+    _wait_until(lambda: not handle["alive"]())
+    assert isinstance(handle["error"](), OSError)  # 首个读期异常留档供消费方处置
+    with pytest.raises(queue.Empty):
+        handle["queue"].get(timeout=0.1)
+    handle["join"](timeout=2.0)
+
+
+def test_reader_missing_pyserial_link_error(monkeypatch):
+    monkeypatch.setitem(sys.modules, "serial", None)
+    with pytest.raises(LinkError) as excinfo:
+        start_serial_line_reader({"port": "/dev/ttyUSB0"})
+    assert "pyserial" in str(excinfo.value) and "pip install" in str(excinfo.value)
+
+
+def test_reader_missing_port_link_error_without_touching_serial(fake_serial):
+    before = list(_FakeSerial.instances)
+    with pytest.raises(LinkError, match="port"):
+        start_serial_line_reader({})  # port 缺省 None
+    assert _FakeSerial.instances == before  # 缺 port 不触达串口构造/打开
+
+
+def test_reader_open_failure_reraises_raw_exception(monkeypatch):
+    class _OpenBoom(_FakeSerial):
+        def open(self) -> None:
+            raise RuntimeError("could not open port")
+
+    _FakeSerial.instances = []
+    module = types.ModuleType("serial")
+    module.Serial = _OpenBoom
+    monkeypatch.setitem(sys.modules, "serial", module)
+    with pytest.raises(RuntimeError) as excinfo:
+        start_serial_line_reader({"port": "/dev/ttyFAKE0"})
+    assert not isinstance(excinfo.value, LinkError)  # 打开失败原异常（非基建 LinkError）
+    assert "could not open port" in str(excinfo.value)
+
+
+def test_reader_invalid_shapes_value_error(fake_serial):
+    for bad_config in (None, "/dev/ttyUSB0", [], {"baud": 0}, {"baud": "115200"},
+                       {"port": "/dev/x", "read_timeout_s": 0},
+                       {"port": "/dev/x", "read_timeout_s": float("nan")}):
+        with pytest.raises(ValueError):
+            start_serial_line_reader(bad_config)
+    with pytest.raises(ValueError):
+        start_serial_line_reader({"port": "/dev/x"}, max_queue=0)

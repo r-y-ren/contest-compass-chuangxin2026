@@ -3124,3 +3124,146 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - 勘误: "B88 · 四级终验复跑"行原证据锚 txt b 级笔误读数（8/12"六类各≥1全达"——实跑 sweep 0/2 类零命中被转录错误掩盖，对抗 C-1/评审 I-1 双审同抓）——行不回改；终读数以 txt 处置补录节为准（剔 094250 重训 22 条→9/12 六类各≥1 真成立+考卷读数锁落仓钉死）
 - Ruling: 训练索引剔 no-signal 条目（23→22） — 原因=094250（R141 在册无发射段老录音）sha 唯一被去重机制机械保留为 sweep 类代表，底噪平谱污染模板致 sweep 判别崩（对抗 I-2 实证：in-sample 18/23、剔后 sweep 全面恢复） — 代价=训练面 22 条（sweep 类代表改纯 sweep 波形） — 落点=索引重建+泄漏锁 22 同步+本行+txt 处置节；内容级判据"无发射段录音不作类模板"入册
 - Ruling: "真泛化"措辞降格为"同轴单旋钮变体插值/外推检验"（对抗 I-3——T/H 同轴部分内插部分外推，非波形结构泛化；conf 未校准延续）
+
+## 进入五步（演进轮⑫·四域连立，2026-11-15）
+- [x] 1 前置检查 — 证据: bash -c grep -q "域三十六" fn_docs/responsibility.md && test $(grep -rh "unimplemented:fn:" fn_work/src --include="*.py" | wc -l) -eq 4 && test -x fn_work/.venv/bin/python && echo PRE_OK → PRE_OK (11-15)
+- [x] 2 轻量对账 — 证据: bash -c grep -q "4560 passed, 4 skipped" /tmp/zcode-bash-DUVbfS/sess_7c9c286b-3961-46b4-943f-d5de2be79e7c/call_98cf916ca8bd490baef4fe77-stdout.log && echo RECON_OK_scaffold态零漂移 → RECON_OK_scaffold态零漂移 (11-15)
+- [x] 3 批次计划 — 证据: bash -c grep -q "▶ B89" fn_docs/implementation/batches.md && test $(grep -c "| B9[0-4] |" fn_docs/implementation/batches.md) -ge 5 && grep -q "| start_serial_line_reader | B89 | stub" fn_docs/implementation/functions.md && echo PLAN_OK → PLAN_OK (11-15)
+- [x] 4 中断恢复检查 — 证据: bash -c ! grep -qE "^| (▶ )?B([0-9]|[1-7][0-9]|8[0-8]) |" fn_docs/implementation/batches.md && grep -q "| 11-11~15 | B88 |" fn_docs/implementation/history.md && echo NO_STRANDED_B88已归档_批表仅B89起 → NO_STRANDED_B88已归档_批表仅B89起 (11-15)
+- [x] 5 功能演进判定 — 证据: bash -c test -f fn_docs/acceptance.md && grep -q "R156" fn_docs/requirements.md && echo EVOLVE_B续89 → EVOLVE_B续89 (11-15)
+
+## B89 — start_serial_line_reader（shared 转正）+ drive_nrf24_link/drive_esp32_link（读线程接入）+ run_baseline_check（帧数口径）R156+R157
+### start_serial_line_reader
+- [x] start_serial_line_reader · implemented — 证据: bash -c ! grep -q "unimplemented:fn:start_serial_line_reader" fn_work/src/shared/start_serial_line_reader.py && echo IMPL_OK_桩已消 → IMPL_OK_桩已消 (11-15)
+- [x] start_serial_line_reader · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/shared/test_start_serial_line_reader.py -q 2>&1 | tail -1 | grep -q "10 passed" && echo TESTED_OK_10 → TESTED_OK_10 (11-15)
+- [x] start_serial_line_reader · wired — 证据: bash -c test $(grep -c "start_serial_line_reader(" fn_work/src/drive_nrf24_link/drive_nrf24_link.py fn_work/src/drive_esp32_link/drive_esp32_link.py | grep -v ":0" | wc -l) -ge 2 && echo WIRED_OK_双drive消费226_167 → WIRED_OK_双drive消费226_167 (11-15)
+- [x] start_serial_line_reader · 清单进位 — 证据: bash -c grep -q "| start_serial_line_reader | B89 | wired 11-15" fn_docs/implementation/functions.md && echo L_OK → L_OK (11-15)
+- [ ] start_serial_line_reader · commit — 预告: fn(start_serial_line_reader): wired 含四文档
+### drive_nrf24_link
+- [ ] drive_nrf24_link · implemented — 预告: serial 源改经读线程行队列（语义零变），预期 grep start_serial_line_reader 命中
+- [ ] drive_nrf24_link · tested — 预告: 慢帧不阻塞+坏帧停发射+join 次序三断言绿
+- [ ] drive_nrf24_link · wired — 预告: run_demo DUT 回落链既有，预期 grep 命中
+- [ ] drive_nrf24_link · 清单进位 — 预告: functions.md 行改后读回
+- [ ] drive_nrf24_link · commit — 预告: fn(drive_nrf24_link): wired 含四文档
+### drive_esp32_link
+- [ ] drive_esp32_link · implemented — 预告: 同款接入（_sample_from_frame 零变），预期 grep 命中
+- [ ] drive_esp32_link · tested — 预告: 同款三断言绿
+- [ ] drive_esp32_link · wired — 预告: 回落链既有，预期 grep 命中
+- [ ] drive_esp32_link · 清单进位 — 预告: functions.md 行改后读回
+- [ ] drive_esp32_link · commit — 预告: fn(drive_esp32_link): wired 含四文档
+### run_baseline_check
+- [ ] run_baseline_check · implemented — 预告: source 分档（真串口链 min_frames=10+insufficient_baseline_frames），预期 grep 命中
+- [ ] run_baseline_check · tested — 预告: 分档三族绿（真串口 10 帧过/帧不足拒/sim 零回归）
+- [ ] run_baseline_check · wired — 预告: 编排既有，预期 grep 命中
+- [ ] run_baseline_check · 清单进位 — 预告: functions.md 行改后读回
+- [ ] run_baseline_check · commit — 预告: fn(run_baseline_check): wired 含四文档
+
+## B89 批间门
+- [ ] B89 · 评审三轴 — 预告: 规格/标准/档案同步
+- [ ] B89 · 对抗审查 — 预告: 对抗发现表，Critical 清零
+- [ ] B89 · 用户裁决 — 预告: 继续 B90 / 修订 / 裁决 blocked
+
+## B90 — validate_scenario_schema+guard_compliance（R158）+ build_link_quality_area 转正+build_report（R159）
+### validate_scenario_schema
+- [ ] validate_scenario_schema · implemented — 预告: dut_freq_hz 键带内域校验（缺省零变），预期 grep 命中
+- [ ] validate_scenario_schema · tested — 预告: 域校验三族绿
+- [ ] validate_scenario_schema · wired — 预告: load_scenario 既有，预期 grep 命中
+- [ ] validate_scenario_schema · 清单进位 — 预告: functions.md 行改后读回
+- [ ] validate_scenario_schema · commit — 预告: 随 B90 批 commit（同文件子树分批落）
+### guard_compliance
+- [ ] guard_compliance · implemented — 预告: 频差守卫第四条款（同/邻信道注记），预期 grep 命中
+- [ ] guard_compliance · tested — 预告: 守卫两态+无键零变三族绿
+- [ ] guard_compliance · wired — 预告: 守卫链既有，预期 grep 命中
+- [ ] guard_compliance · 清单进位 — 预告: functions.md 行改后读回
+- [ ] guard_compliance · commit — 预告: fn(guard_compliance): wired 含四文档+2476 族三件
+### build_link_quality_area
+- [ ] build_link_quality_area · implemented — 预告: 卡片模板+端点+挂载三件套，预期 grep 命中
+- [ ] build_link_quality_area · tested — 预告: 模板锚点+端点聚合/空态断言绿
+- [ ] build_link_quality_area · wired — 预告: serve_console instruments 挂载，预期 grep 命中
+- [ ] build_link_quality_area · 清单进位 — 预告: functions.md 行改后读回
+- [ ] build_link_quality_area · commit — 预告: fn(build_link_quality_area): wired 含四文档
+### build_report
+- [ ] build_report · implemented — 预告: 失效对比节实测曲线层（无数据缺省不画），预期 grep 命中
+- [ ] build_report · tested — 预告: 含/不含实测两形态断言绿
+- [ ] build_report · wired — 预告: 报告链既有，预期 grep 命中
+- [ ] build_report · 清单进位 — 预告: functions.md 行改后读回
+- [ ] build_report · commit — 预告: 随 B90 批 commit
+## B90 批间门
+- [ ] B90 · 评审三轴 — 预告: 规格/标准/档案同步
+- [ ] B90 · 对抗审查 — 预告: 对抗发现表，Critical 清零
+- [ ] B90 · 用户裁决 — 预告: 继续 B91（真机轮·授权节点）/ 修订 / 裁决 blocked
+
+## B91 — R160 真机验证轮（交付物；发射逐次授权）
+- [ ] B91 · 双链实测 — 预告: NRF24 同信道+邻信道+ESP32 各一轮（B 组纪律），预期 曲线读数原文落 txt
+- [ ] B91 · 证据落档 — 预告: 实施 txt+commit
+## B91 批间门
+- [ ] B91 · 评审三轴 — 预告: 规格/标准/档案同步
+- [ ] B91 · 对抗审查 — 预告: 对抗发现表，Critical 清零
+- [ ] B91 · 用户裁决 — 预告: 继续 B92 / 修订 / 裁决 blocked
+
+## B92 — execute_gb42590_protocol（R162 判据改写）+ calibrate_confidence 转正+predict_style（R164 cal_conf）
+### execute_gb42590_protocol
+- [ ] execute_gb42590_protocol · implemented — 预告: _check_bandwidth 部分带合法+事件键，预期 grep 命中
+- [ ] execute_gb42590_protocol · tested — 预告: fraction 三族绿（0.5 过/1.0 零变/其他样式零回归）
+- [ ] execute_gb42590_protocol · wired — 预告: gb 编排既有，预期 grep 命中
+- [ ] execute_gb42590_protocol · 清单进位 — 预告: functions.md 行改后读回
+- [ ] execute_gb42590_protocol · commit — 预告: fn(execute_gb42590_protocol): wired 含四文档
+### calibrate_confidence
+- [ ] calibrate_confidence · implemented — 预告: 桩替换真值（校准集+NLL 求T+写 calibration 节），预期桩 grep 减至 1
+- [ ] calibrate_confidence · tested — 预告: T=1 退化锚+零交断言+合成 logits 最优解绿
+- [ ] calibrate_confidence · wired — 预告: CLI 实跑一次（-m src.calibrate_confidence）有可观察输出
+- [ ] calibrate_confidence · 清单进位 — 预告: functions.md 行改后读回
+- [ ] calibrate_confidence · commit — 预告: fn(calibrate_confidence): wired 含四文档
+### predict_style
+- [ ] predict_style · implemented — 预告: cal_conf 键读 T 应用（无节不落键），预期 grep 命中
+- [ ] predict_style · tested — 预告: 有/无 calibration 节两态+T=1 退化断言绿
+- [ ] predict_style · wired — 预告: 识别链既有，预期 grep 命中
+- [ ] predict_style · 清单进位 — 预告: functions.md 行改后读回
+- [ ] predict_style · commit — 预告: fn(predict_style): wired 含四文档
+## B92 批间门
+- [ ] B92 · 评审三轴 — 预告: 规格/标准/档案同步
+- [ ] B92 · 对抗审查 — 预告: 对抗发现表，Critical 清零
+- [ ] B92 · 用户裁决 — 预告: 继续 B93 / 修订 / 裁决 blocked
+
+## B93 — open_b210_backend+capture_monitor_spectrum（R165）+ run_relative_gain_calibration 转正+view_calibration_status（R166）
+### open_b210_backend
+- [ ] open_b210_backend · implemented — 预告: set_rx_freq 方法+注册表（mock 下发+回读校验），预期 grep 命中
+- [ ] open_b210_backend · tested — 预告: 换频/超差拒/注册表一致三族绿
+- [ ] open_b210_backend · wired — 预告: capture 段轮转消费（B93 内接线），预期 grep 命中
+- [ ] open_b210_backend · 清单进位 — 预告: functions.md 行改后读回
+- [ ] open_b210_backend · commit — 预告: fn(open_b210_backend): wired 含四文档
+### capture_monitor_spectrum
+- [ ] capture_monitor_spectrum · implemented — 预告: subscan 段轮转+段标注+预算分配，预期 grep 命中
+- [ ] capture_monitor_spectrum · tested — 预告: sim 子扫四族绿（每段窗/标注/声明/单窗零回归）
+- [ ] capture_monitor_spectrum · wired — 预告: record_run_streams 既有，预期 grep 命中
+- [ ] capture_monitor_spectrum · 清单进位 — 预告: functions.md 行改后读回
+- [ ] capture_monitor_spectrum · commit — 预告: 随 B93 批 commit
+### run_relative_gain_calibration
+- [ ] run_relative_gain_calibration · implemented — 预告: 桩替换真值（六档差值表+finally 兜底），预期桩 grep 归零
+- [ ] run_relative_gain_calibration · tested — 预告: 合成序列差值表/格式/异常拒绿
+- [ ] run_relative_gain_calibration · wired — 预告: CLI --backend sim 演练实跑一次
+- [ ] run_relative_gain_calibration · 清单进位 — 预告: functions.md 行改后读回
+- [ ] run_relative_gain_calibration · commit — 预告: fn(run_relative_gain_calibration): wired 含四文档
+### view_calibration_status
+- [ ] view_calibration_status · implemented — 预告: relative_gain 表状态三分支，预期 grep 命中
+- [ ] view_calibration_status · tested — 预告: 无表/空表/在位三分支绿
+- [ ] view_calibration_status · wired — 预告: 标定看板既有，预期 grep 命中
+- [ ] view_calibration_status · 清单进位 — 预告: functions.md 行改后读回
+- [ ] view_calibration_status · commit — 预告: 随 B93 批 commit
+## B93 批间门
+- [ ] B93 · 评审三轴 — 预告: 规格/标准/档案同步
+- [ ] B93 · 对抗审查 — 预告: 对抗发现表，Critical 清零
+- [ ] B93 · 用户裁决 — 预告: 继续 B94 / 修订 / 裁决 blocked
+
+## B94 — R161+R163+R169 语料三合一 + R167+R168 清理二合一（交付物）
+- [ ] B94 · ladder 采集与重训 — 预告: 每类 2–3 条 ladder 变体+考卷扩 ladder+重训+翻正读数，预期 锁同步绿
+- [ ] B94 · 组合变体与扩充 — 预告: 每类 4–6 组合（2 观察+余训练）+训练库→约 50+观察考卷读数，预期 锁同步+读数落档
+- [ ] B94 · demo 族重采 — 预告: 手册引用集清单+每场景 1 轮+轴断言，预期 新轮轴断言过
+- [ ] B94 · 空壳清理 — 预告: 111 条 B80 四断言同构清理，预期 对账断言过+全量零副作用
+- [ ] B94 · 证据落档 — 预告: 实施 txt+commit
+## B94 批间门
+- [ ] B94 · 评审三轴 — 预告: 规格/标准/档案同步
+- [ ] B94 · 对抗审查 — 预告: 对抗发现表，Critical 清零
+- [ ] B94 · 用户裁决 — 预告: 全员 wired→/fn-close / 修订 / 裁决 blocked
+- Ruling: start_serial_line_reader 句柄增 error/alive 两键（责任文档五键之外） — 原因=drive"源异常先停发射再包 LinkError"与"线程无错收尾=自然耗尽"两语义零变需要异常/存活读数通道（异常对象入队方案在队列满时丢异常） — 代价=无（增键不破坏既有消费） — 落点=本行+batches 变更记录；responsibility 签名意图级描述不动（漂移三则之签名微调）
+- 新增改动: execute_gb42590_protocol._baseline_rows 透传 source 列（一行）并入 B92 批 — 原因=B89 发现 GB 协议 CSV 回读路径丢 kpi.csv 的 source 列→真串口链经 GB 路径帧数分档不生效（R157 验收② B71 拒收形态翻正需此段；execute_gb42590_protocol 正在 B92 改造=自然落点） — 落点=本行+batches 变更记录；批间门随批处置
