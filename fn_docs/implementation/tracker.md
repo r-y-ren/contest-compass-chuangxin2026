@@ -3156,7 +3156,7 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [x] run_baseline_check · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/run_baseline_check -q 2>&1 | tail -1 | grep -q "20 passed" && echo TESTED_OK_20含分档三族 → TESTED_OK_20含分档三族 (11-15)
 - [x] run_baseline_check · wired — 证据: bash -c grep -rln "run_baseline_check" fn_work/src/ --include="*.py" | grep -v "src/run_baseline_check/" | grep -q . && echo WIRED_OK_编排消费方在 → WIRED_OK_编排消费方在 (11-15)
 - [x] run_baseline_check · 清单进位 — 证据: bash -c grep -q "| run_baseline_check | B89 | wired 11-15（改造承载 R157" fn_docs/implementation/functions.md && echo L_OK → L_OK (11-15)
-- [ ] run_baseline_check · commit — 预告: fn(run_baseline_check): wired 含四文档
+- [x] run_baseline_check · commit — 证据: bash -c git log --oneline -1 | grep -q "fn(run_baseline_check)" && echo C_OK → C_OK (11-15)
 
 ## B89 批间门
 - [ ] B89 · 评审三轴 — 预告: 规格/标准/档案同步
@@ -3267,3 +3267,4 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [ ] B94 · 用户裁决 — 预告: 全员 wired→/fn-close / 修订 / 裁决 blocked
 - Ruling: start_serial_line_reader 句柄增 error/alive 两键（责任文档五键之外） — 原因=drive"源异常先停发射再包 LinkError"与"线程无错收尾=自然耗尽"两语义零变需要异常/存活读数通道（异常对象入队方案在队列满时丢异常） — 代价=无（增键不破坏既有消费） — 落点=本行+batches 变更记录；responsibility 签名意图级描述不动（漂移三则之签名微调）
 - 新增改动: execute_gb42590_protocol._baseline_rows 透传 source 列（一行）并入 B92 批 — 原因=B89 发现 GB 协议 CSV 回读路径丢 kpi.csv 的 source 列→真串口链经 GB 路径帧数分档不生效（R157 验收② B71 拒收形态翻正需此段；execute_gb42590_protocol 正在 B92 改造=自然落点） — 落点=本行+batches 变更记录；批间门随批处置
+- Ruling: B89 门 A1 修复（serial_queue_lines 自定义迭代器类+record_run_streams 树外一处） — 原因=长寿命生成器无"本 tick 无帧"中性返回，静默口 next() 无限阻塞致停检查饿死（对抗 A1 实证 3s 零停检查） — 代价=drive 返回对象增 per_tick_idle 属性与 close()（send/throw 无人用）；GB 判据路 _make_failure_cb 需 B92 补续轮（新行为严格优于旧挂死） — 落点=responsibility R156 块快速通道注记+本行+fix(B89 批间门) commit；A6/A8/MUT2 随批修复（GB 路分档生效+B71 翻正落地）

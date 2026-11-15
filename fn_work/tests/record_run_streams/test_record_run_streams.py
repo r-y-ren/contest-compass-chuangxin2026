@@ -21,6 +21,8 @@ DUT 路以 sim 事件流或 esp32 lines 行流注入，run_dir 用 pytest tmp_pa
 import json
 import math
 import os
+import queue
+import threading
 import time
 
 import pytest
@@ -409,6 +411,89 @@ def test_align_streams_dut_sim_exhausted_notes_and_continues(tmp_path):
     assert result["kpi_rows"] == 2 * 2
     assert result["monitor_blocks"] == 2  # 耗尽后监测路继续收完
     assert result["stats_rows"] == 2
+
+
+# ---------------------------------------------------------------------------
+# ⑥b A1/R158：serial 源静默口不卡死编排——监测路照常收块、协作停逐 tick 生效
+# ---------------------------------------------------------------------------
+class _SilentReaderHandle:
+    """静默口假句柄：读线程长驻不出帧（队列入队即「迟到帧」复活注入点）。"""
+
+    def __init__(self):
+        self.queue = queue.Queue()
+        self.stop_event = threading.Event()
+        self.join_calls = 0
+        self._thread = threading.Thread(target=self._hold, daemon=True)
+        self._thread.start()
+
+    def _hold(self):
+        self.stop_event.wait(60.0)  # 长驻：静默但开着的口
+
+    def __getitem__(self, key):  # 真句柄为 dict：订阅访问契约由本垫片承载
+        return getattr(self, key)
+
+    def dropped(self):
+        return 0
+
+    def error(self):
+        return None
+
+    def alive(self):
+        return self._thread.is_alive()
+
+    def join(self, timeout=None):
+        self.join_calls += 1
+        self.stop_event.set()
+        self._thread.join(timeout)
+
+
+def test_align_streams_serial_silent_port_keeps_monitor_and_cooperative_stop(
+    monkeypatch, tmp_path
+):
+    """A1 回归锁（编排层）：serial 源静默口下 _advance 逐 tick 推进——监测路
+    照常收块、协作停标志逐 tick 检查生效（旧 while-True 消费生成器在首个
+    next(dut_gen) 内无限阻塞：停检/监测路均饿死）；静默 tick 不记
+    dut_source_exhausted（本 tick 无帧≠真耗尽）；入队迟到帧被复活消费；
+    收尾 close→stop→join。"""
+    handle = _SilentReaderHandle()
+    monkeypatch.setattr(
+        "src.drive_esp32_link.drive_esp32_link.start_serial_line_reader",
+        lambda serial_config, max_queue=1000: handle,
+    )
+    stop = {"flag": False}
+
+    def on_read(backend):
+        if backend.read_calls == 2:  # 第 2 块读出后置协作停：下一 tick 顶检查收束
+            stop["flag"] = True
+
+    backend = FakeMonitorBackend(
+        [iq_block(60), iq_block(160, seed=1)], on_read=on_read
+    )
+    # 迟到帧在开跑前入队：首 tick 即消费（复活消费路径的 kpi 落盘见证）
+    handle.queue.put("ESP,1,100,1,0,-55")
+    ctx = make_ctx(
+        tmp_path,
+        backend,
+        dut={
+            "source": "esp32",
+            "serial_config": {"source": "serial", "port": "/dev/ttyUSB0"},
+        },
+        stop=stop,
+    )
+    start = time.monotonic()
+    result = record_run_streams(ctx)
+    elapsed = time.monotonic() - start
+
+    assert result["streams_note"] == ["cooperative_stop"]  # 静默≠耗尽（A1 判据）
+    assert result["kpi_rows"] == 1  # 迟到帧被消费（kpi.csv 落盘）
+    assert result["monitor_blocks"] == 2  # 静默期监测路照常收完两块
+    assert backend.read_calls == 2  # 协作停生效：不多读
+    assert elapsed < 5.0  # tick 推进而非单点阻塞（含 1 静默 tick ≈0.5s）
+    assert handle.stop_event.is_set()  # 收尾：close→stop→join 恰一次
+    assert handle.join_calls == 1
+    kpi_lines = read_lines(os.path.join(str(tmp_path), "kpi.csv"))
+    assert len(kpi_lines) == 2  # 表头+1 行
+    assert kpi_lines[1].split(",")[2] == "esp32"
 
 
 # ---------------------------------------------------------------------------

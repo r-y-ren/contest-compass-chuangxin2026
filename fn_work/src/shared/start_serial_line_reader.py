@@ -5,6 +5,12 @@ probe 非侵入配方开串口（timeout 构造+rts/dtr=False 后 open，防板�
 复位清计数=B69 实证）+后台读线程分块读（timeout 逐块+手工切行，防
 readline 无换行挂死=probe 先例）+线程安全行队列（界内丢旧+drop 计数）
 +停止句柄（stop 事件→join→close，关失败吞错不掩盖主错）。〕
+
+〔A1·演进轮⑫ 2026-11-15（R158）：serial_queue_lines 按 tick 行迭代器——
+旧消费侧（双 drive 本地 while-True 生成器）在 queue.Empty 后内部续轮 get，
+读线程存活期内单次 next() 永不归还（静默但开着的口=消费方停检/其余路全
+卡死）；本类为自定义迭代器（非生成器，StopIteration 后可复活），消费形态
+锁定手动 next。〕
 """
 from __future__ import annotations
 
@@ -12,7 +18,7 @@ import math
 import queue
 import threading
 
-__all__ = ["LinkError", "start_serial_line_reader"]
+__all__ = ["LinkError", "serial_queue_lines", "start_serial_line_reader"]
 
 #: 缺省波特率（与两固件 Serial.begin(115200) 一致，probe 同款）。
 _DEFAULT_BAUD = 115200
@@ -179,3 +185,46 @@ def start_serial_line_reader(serial_config: dict, max_queue: int = 1000) -> dict
         "join": _join,
         "port": port,
     }
+
+
+class serial_queue_lines:
+    """读线程句柄行队列→按 tick 消费的行迭代器（A1/R158：静默口不卡死编排）。
+
+    自定义迭代器类（非生成器）：__next__ 单次 queue.get(timeout_s)——行到达
+    即返回；本 tick 无帧 raise StopIteration 且 per_tick_idle 在位（True），
+    消费方手动 next 凭该属性区分「本 tick 空（跨 tick 复活续流）」与「真
+    耗尽」。生成器 StopIteration 后不可复活、自定义类可以——消费形态锁定
+    手动 next（for 循环会把本 tick 空当流终，不得使用）。
+
+    读线程留档异常与退出语义沿旧消费侧生成器逐位不变：Empty 时读线程已收尾
+    且队列排空→留档异常原样上抛（交上层「先停发射再包 LinkError」；此后恒
+    StopIteration）；无错则真耗尽（per_tick_idle 翻 False，此后恒
+    StopIteration）。stop_event 置位→读线程自然收尾→join 后即走真耗尽支。
+    """
+
+    #: 分档键：True=活跃流（StopIteration 意为本 tick 无帧，可复活续流）；
+    #: 真耗尽/留档异常后实例翻 False（消费方据此走终态处置）。
+    per_tick_idle = True
+
+    def __init__(self, handle: dict, timeout_s: float = 0.5) -> None:
+        self._handle = handle
+        self._queue: queue.Queue = handle["queue"]
+        self._timeout_s = timeout_s
+        self._exhausted = False
+
+    def __iter__(self) -> "serial_queue_lines":
+        return self
+
+    def __next__(self) -> object:
+        if self._exhausted:
+            raise StopIteration
+        try:
+            return self._queue.get(timeout=self._timeout_s)
+        except queue.Empty:
+            if not self._handle["alive"]() and self._queue.empty():
+                self._exhausted = True
+                self.per_tick_idle = False
+                error = self._handle["error"]()
+                if error is not None:
+                    raise error
+            raise StopIteration

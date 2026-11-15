@@ -11,6 +11,7 @@
 > **审查收口轮（2026-11-01）**：域二十八 R131–R132——纯文档/台账交付物（无代码单元、无新函数、旧块零改动）：R131 手册与外围文档口径收口（九处锚点更正/丰富，手册面经 check_demo_manual 既有结构自检承载+grep 锚点验收，prepare_demo_assets 仅注释勘正、职责不变）；R132 台账两族格式对账（batches.md 删 B68–B71 四行+tracker.md 双段行改证据首段，验收=fn-doc-lint 错误数 675→618〔勘正：批前基线实测 678→批末 621，Ruling 在 tracker B72 节〕+grep 归零）。承载方式同 R124/R112 先例（矩阵括注交付物），不新开功能块。
 > **台账加固轮（2026-11-01）**：域二十九 R133–R134（B72 对抗 F5+F6 裁决"立即立项"兑现）——R133 新功能块 replay_ledger_evidence（台账证据重放工具，一顶一叶）见文末；R134 历史证据行全量回改为数据交付物（矩阵括注+文末交付物节条目，同 R126 先例；验收经 R133 工具承载，环境依赖行豁免标注）。
 > **演进轮⑪（2026-11-08）**：域三十五 R151–R155（sim 域识别域分离部署）——识别链功能块+交付物节见文末；新 shared resolve_domain_model（域解析单一真值，七处消费）；旧块不动（predict_style/train_classifier 既有块的改造以域三十五新块承载——演进模式只增不改）。
+> **演进轮⑫（2026-11-15）**：域三十六至三十九 R156–R169（协议级评估链+识别语料深化+监测深化+数据清理）——功能块与交付物节见文末；新 shared start_serial_line_reader（串口行流读取基建，两 drive 共用）+新顶层 build_link_quality_area/calibrate_confidence/run_relative_gain_calibration；旧块不动（drive_*/run_baseline_check/guard_compliance/validate_scenario_schema/build_report/execute_gb42590_protocol/predict_style/open_b210_backend/capture_monitor_spectrum/view_calibration_status 的改造以⑫新块承载）。
 
 ## 结构概览（纯结构，不带职责）
 
@@ -221,6 +222,16 @@
   - _signal_features（改造：轨迹段计算上提 shared）
 - create_console_app + render_console_pages + report_view_area + dataset_area + comparison_area（改造承载：列表分页与搜索） ← R146, R147, R148, R149, R150（域三十四：/api/runs 服务端分页+四页区消费）
 - predict_style + train_classifier（改造承载：域感知分派与域隔离训练） ← R151, R152, R153（域三十五：sim 域识别域分离——识别链按 backend 选域模型+训练域隔离+规则路 bln 护栏）〔概览勘正 2026-11-08：上三条目子行原错挂本位置之下的域三十四条目，已归位 R142 条目下〕
+- drive_nrf24_link + drive_esp32_link（改造承载：帧流读线程接入）← R156（域三十六：协议级评估——串口行流读线程不阻塞编排）
+  - start_serial_line_reader（新增 shared：非侵入开串口+读线程+行队列）
+- run_baseline_check（改造承载：判据窗帧数口径）← R157（真串口链 min_frames 分档）
+- guard_compliance + validate_scenario_schema（改造承载：dut 频率键与频差守卫）← R158（dut_freq_hz+同/邻信道注记+2476 族）
+- build_link_quality_area（新增）+ build_report（改造承载：档位-PER 关联呈现）← R159（仪表卡片+报告实测曲线）
+- execute_gb42590_protocol（改造承载：pb 部分带合法）← R162（_check_bandwidth 判据改写+补采）
+- calibrate_confidence（新增）+ predict_style（改造承载：置信度校准）← R164（temperature scaling+cal_conf）
+- open_b210_backend + capture_monitor_spectrum（改造承载：子扫段间真调谐）← R165（set_rx_freq+段轮转+轴标注）
+- run_relative_gain_calibration（新增）+ view_calibration_status（改造承载：相对增益标定）← R166
+- 交付物批：R160（真机验证轮）/R161·R163·R169（语料三合一）/R167·R168（清理二合一）——无代码单元
   - resolve_domain_model（新增 shared：backend→domain+域模型路径+跨域校验）
   - _from_sigmf（改造：补读 SigMF global jam:backend 透出）
   - _from_dataset_query（改造：entry backend 直取透出）
@@ -387,6 +398,20 @@
 | R153 | predict_style（改造承载·私有叶 _rule_decision：pulse 首判据加谱平坦护栏——门控占空+周期命中且 ripple20 表明谱平坦时不判 pulse 落 bln 判据；其余四类判定序零动；双守断言=bln 翻正+真 pulse 不误伤）——无独立顶层（判定逻辑内嵌识别链，先例同 R141 挂 predict_style 块） |
 | R154 | （数据/过程交付物：sim 域模板训练落库 style_classifier_sim.json——无代码单元，同 R126/R145 先例；经 train_classifier 既有面（R152 改造后）承载；确定性抽签 held-out 每类≥1+零交集断言） |
 | R155 | （数据/过程交付物：四级终验证据落档——无代码单元，同 R145 先例；a 存量翻正/b held-out 六类各≥1/c CV 对照 0.9740807715491259/d 真机 9/10 锁+全量绿，经 predict_style/view_cv_evaluation/test_b82_heldout_regression/fn-check 既有面承载） |
+| R156 | drive_nrf24_link+drive_esp32_link（改造承载：serial 源改经 shared start_serial_line_reader 读线程行队列——非侵入开串口/无帧不阻塞/急停 join 次序/语义零变） |
+| R157 | run_baseline_check（改造承载：真串口链帧数口径 min_frames=10 分档+insufficient_baseline_frames——sim/replay 逐位零变） |
+| R158 | guard_compliance（改造承载：频差守卫第四条款——同/邻信道注记不拒）+validate_scenario_schema（dut_freq_hz 键带内域校验，缺省零变）+2476 场景族三件随块 |
+| R159 | build_link_quality_area（新增：仪表页链路质量卡片——R70 先例三件套）+build_report（改造承载：失效对比节实测 vs sim 模型对照曲线，无数据缺省不画） |
+| R160 | （数据/过程交付物：双链真机验证轮——无代码单元，同 R129 先例；同信道+邻信道实测 PER 曲线落档，发射逐次授权） |
+| R161 | （数据/过程交付物：sim ladder 语料——无代码单元；采集/重训/锁同步经既有面，B88 playbook） |
+| R162 | execute_gb42590_protocol（改造承载：_check_bandwidth 部分带合法——fraction<1 不拒+partial_band_occupied 事件键+口径脚注；补采交付物随块待授权轮） |
+| R163 | （数据/过程交付物：组合变体观察考卷——无代码单元披露层，不设门槛不动锁） |
+| R164 | calibrate_confidence（新增：temperature scaling 校准入口——独立校准集/NLL 求T/写模型 calibration 节）+predict_style（改造承载：cal_conf 键读 T 应用，T=1 退化锚） |
+| R165 | open_b210_backend（改造承载：新增 set_rx_freq 换频方法+注册表；SimBackend 有意不补——鸭子判据沿 R96）+capture_monitor_spectrum（改造承载：subscan 段轮转编排+段标注+轴绑定；sim 轴标注轮转语义如实） |
+| R166 | run_relative_gain_calibration（新增：相对增益标定入口——run_leakage_calibration 三同构）+view_calibration_status（改造承载：relative_gain 表状态呈现） |
+| R167 | （数据/过程交付物：demo 场景族轴口径重采——无代码单元，新增非改旧；清单=手册演示章引用集） |
+| R168 | （数据/过程交付物：111 条无录音空壳清理——无代码单元，B80 四断言同构） |
+| R169 | （数据/过程交付物：语料库组合变体扩充 22→约 50——无代码单元，与 R163 同批） |
 
 ## 共享函数（shared/：多顶层共用；矩阵挂全部受益需求）
 
@@ -453,6 +478,11 @@
   - 签名意图：输入: profile（一维 dB 时均谱向量，B79 批间门 F6 后强校验：ndim=1+与 spec 行数一致）+spec（scope 谱矩阵）/ 输出: 一维有限 float 向量（长度谱长+2）/ 错误: 非一维/空/NaN/inf/谱段与 spec bins 不一致/谱形状非法→ValueError。〔axis 精化同上 Ruling〕
   - tested 策略：自有单测（拼接次序确定+归一化域+NaN/inf 拒收）+上游覆盖: train_classifier/predict_style（模板维度与部署特征维度同构断言）
   - 核验命令：测试: pytest tests/shared（自有单测）+上游覆盖: train_classifier
+- **start_serial_line_reader**（调用方：drive_nrf24_link, drive_esp32_link）〔新增·演进轮⑫ 2026-11-15；受益需求 R156〕
+  - 职责：串口行流读取基建——probe 非侵入配方开串口（timeout 构造+rts/dtr=False 后 open）+后台读线程分块读（timeout 逐块+手工切行）+线程安全行队列（界内丢旧+drop 计数）+停止句柄（stop 事件→join→close，关失败吞错）。详见域三十六功能块。
+  - 签名意图：输入: serial_config+max_queue / 输出: 句柄（queue/stop_event/dropped/join/port+**error/alive 两键**——B89 Ruling：drive 双语义零变的异常/存活读数通道；模块另导出 `serial_queue_lines(handle, timeout_s=0.5)` tick 排空迭代器类） / 错误: LinkError（缺库/缺 port 不停发射）/serial_config 形状错 ValueError（M-3 括注）/打开失败原异常。
+  - tested 策略：自有单测（合成行源三断言：不阻塞/join 次序/drop 计数）
+  - 核验命令：测试: pytest tests/shared（继承 R156 验收①）
 - **resolve_domain_model**（调用方：predict_style, train_classifier, launch_classifier_training, infer_style_entry, view_cv_evaluation, build_report；serve_console 经 B84 实施勘正**无运行期消费**——:607 系装配注释非硬编码，三端点路径物理承载于 launch/infer/view 三语义函数）〔新增·演进轮⑪ 2026-11-08；受益需求 R151, R152〕
   - 职责：域解析单一真值纯函数（backend→域+域模型文件路径+跨域校验）：输入 backend 字符串（索引条目类名形 SimBackend/B210Backend 或 SigMF global jam:backend 小写形 sim/b210；None/未知值→undetermined），映射 domain（sim/b210/undetermined）与该域模型文件名（sim→fn_work/models/style_classifier_sim.json、b210→fn_work/models/style_classifier.json——路径经 shared resolve_models_dir 锚定仓库根，cwd 无关，R107 口径沿用；undetermined→缺省真机域文件+note 语义由调用方承载）；域文件名为本函数单一真值（改造前五处硬编码收编于此）；跨域校验形态（**窄口径**——B84 实施定桩，护存量 tmp 训练用例）：仅当 target_path 解析后恰为**另一域正典模型文件**（按传入 models_dir 或缺省锚比对目录+文件名）→ValueError 指名（防跨域覆写，train_classifier 消费；其余调用方只读不校验）；无关路径（tmp 测试产物/合法相对路径）一律放行。
   - 签名意图：输入: backend（str|None）+models_dir 可选注入（测试隔离用，缺省 resolve_models_dir）+target_path 可选（仅跨域校验时传）/ 输出: (domain: str, model_path: Path)——domain∈{'sim','b210','undetermined'}，undetermined 时 model_path=真机域缺省 / 错误: target_path 与 domain 推出的域不一致→ValueError（消息含两域名与路径）；backend 未知不抛（undetermined 如实）。
@@ -2833,3 +2863,148 @@
 
 - **R154**：sim 域模板训练交付物——确定性抽签 held-out：57 条活 sim 语料（dataset/index.json 口径：sweep 40/tone 4/chirp 4/pulse 3/pb 3/bln 3）按固定种子每类抽 1 共 6 条留出（held-out 清单 JSON 落档 fn_docs/实施-*sim-heldout*，B82 清单先例形态）；训练 51 条经 train_classifier 既有面（R152 改造后：query {'backend':'SimBackend'}+排除 held-out run_id——排除机制沿 B82 index_b82_train.json 构造先例或 query 过滤，实施期按既有面取）；产物落库 fn_work/models/style_classifier_sim.json（labels 六类/n_samples=51/train_meta.domain='sim'）；验收=训练命令实跑+模型文件在位断言+held-out 与训练集零交集断言（B82 test_b82_leak_guard 纪律同构）。同 R126/R145 数据交付物先例。
 - **R155**：四级终验证据落档——a 级=sim 存量抽测复核（含 c16 走查 sim sweep→chirp 误判样本翻正——predict_style 逐条对照）；b 级=held-out 6 条逐条识别对照（六类各≥1 命中）；c 级=view_cv_evaluation backend=SimBackend 口径复跑 Macro-F1 不低于 0.9740807715491259；d 级=test_b82_heldout_regression 9/10 回归锁绿+fn-check 全量绿（真机域零回归）。证据落档 fn_docs/实施-*sim域分离*.txt（命令+读数原文，禁转述）；任级不过如实登记不硬凑（域三十三纪律沿用）。同 R145 先例。
+
+### 域三十六：协议级评估链（2026-11-15 fn-divide·演进轮⑫；R156–R160 五条 P0）
+
+（域三十六：落点决策——①读线程基建上提 shared `start_serial_line_reader`（开串口非侵入配方+后台分块读+行队列+停止句柄，两 drive 共用——probe 配方合并；B210 监测线程先例）；②drive 两函数改"生成器消费行队列"（即刻校验/错误先停发射/finally join+close 语义零变——自然耗尽不停发射是刻意口径不得顺手补停）；③R157 分档只开真串口链（sim/replay 口径逐位零变）；④pb 判据面与仪表卡片面各自收敛单函数；⑤R160 真机轮=交付物批。）
+
+## 功能块 drive_nrf24_link + drive_esp32_link（改造承载：帧流读线程接入）+ shared start_serial_line_reader ← R156
+
+- **start_serial_line_reader** [shared|新增]（调用方：drive_nrf24_link, drive_esp32_link）
+  - 职责：串口行流读取基建纯函数（单一真值）：按 probe 非侵入配方开串口（先构造 serial.Serial(baudrate=115200,8N1,timeout=…) 不连口→rts=False/dtr=False→open——防板卡自动复位清计数）→起后台读线程分块读（timeout 逐块+手工切行——readline 无换行挂死防线沿 probe）→行入线程安全队列（界内丢弃策略：队列满丢最旧行+计 drop 计数如实）；返回读取句柄（queue/stop 事件/drop 计数/join）。停止语义=置 stop 事件→线程收尾→join→关串口（关失败吞错不掩盖主错）。sim/合成源（source='lines'）不经过本函数零变。
+  - 签名意图：输入: serial_config（port/baud 缺省 115200/read_timeout_s 可选）+max_queue 缺省 / 输出: 句柄 dict（queue, stop_event, dropped, join, port） / 错误: pyserial 缺失/缺 port→LinkError（不停发射沿既有口径）；打开失败原异常上抛。
+  - tested 策略：自有单测（合成行源注入线程——帧间隔>消费 tick 不阻塞断言+stop/join 次序+drop 计数；无真串口环境 mock serial 设备层）
+  - 核验命令：测试: pytest tests/shared（继承 R156 验收①读线程族）
+- **drive_nrf24_link** [L0|改造]
+  - 职责（改造后目标态）：serial 源改经 start_serial_line_reader——生成器从行队列消费（queue.get(timeout=tick 级) 无帧不阻塞），帧解析/增量三分类/样本键集（timestamp_ms/link/per_raw/retries/rpd 恰 5 键）/坏帧限停发射/自然耗尽不停发射/finally（join 读线程+关串口）全部语义零变；lines 源路径逐位不变。
+  - 签名意图：沿既有（serial_config, ctx）→Iterator[样本 dict] / 错误: 沿既有 LinkError 链。
+  - 调用方：run_demo DUT 源两级回落（既有）
+  - tested 策略：自有单测扩展（合成串口流：慢帧不阻塞+坏帧停发射+join 次序）
+  - 核验命令：测试: pytest tests/drive_nrf24_link（继承 R156 验收①+②sim 零回归）
+- **drive_esp32_link** [L0|改造]
+  - 职责（改造后目标态）：同款改经 start_serial_line_reader——_sample_from_frame 双口径样本构造/rssi NA 透传/counter_reset_err 词表/finally join+close 语义零变；lines 源逐位不变。
+  - 签名意图：沿既有 / 错误: 沿既有。
+  - 调用方：run_demo DUT 源回落（既有）
+  - tested 策略：自有单测扩展（同款三断言）
+  - 核验命令：测试: pytest tests/drive_esp32_link（继承 R156 验收）
+
+## 功能块 run_baseline_check（改造承载：判据窗帧数口径）← R157
+
+- **run_baseline_check** [L0|改造]
+  - 职责（改造后目标态）：基线/判据窗按 dut.source 分档——真串口链（nrf24/esp24 语境=nrf24/esp32）帧数口径 min_frames=10（窗内聚合既有增量 PER 样本；帧数不足→insufficient_baseline_frames 新 note，与既有样本不足并列不拒发射沿语义层次——按现状：样本不足即 baseline_rejected，帧数不足同态）；sim/replay 沿样本数口径（min_samples 缺省 10）逐位零变；口径分档注记入事件。
+  - 签名意图：沿既有 / 输出: 判定+窗口径注记（source 分档键） / 错误: 沿既有。
+  - 调用方：run_demo 编排（既有）
+  - tested 策略：自有单测扩展（真串口链 10 帧过/帧数不足拒/sim 源 10 样本零回归三族）
+  - 核验命令：测试: pytest tests/run_baseline_check（继承 R157 验收①）
+
+## 功能块 guard_compliance + validate_scenario_schema（改造承载：dut 频率键与频差守卫）+ 2476 场景族 ← R158
+
+- **validate_scenario_schema** [L1|改造]
+  - 职责（改造后目标态）：_KNOWN_KEYS 增顶层可选键 dut_freq_hz（float Hz 域校验=白名单带内——bands 交集非空；出带 errors 拒 exit 2 沿既有）；缺省无键零行为变（对账针 len 同步+1 注记沿 R109 先例）。
+  - 签名意图：沿既有 / 错误: dut_freq_hz 出带/非正→errors 沿既有。
+  - 调用方：load_scenario（既有）
+  - tested 策略：上游覆盖+域校验单测（缺省零变/出带拒/带内过三族）
+  - 核验命令：测试: pytest tests/load_scenario（继承 R158 验收①）
+- **guard_compliance** [L0|改造]
+  - 职责（改造后目标态）：增频差守卫第四条款——场景含 dut_freq_hz 时：|freq_hz−dut_freq_hz|>1e6 →事件/守卫输出注明"邻信道干扰（频差 N MHz）"；≤1e6 注"同信道"；无键零行为变（既有三条款前缀逐位不变）。
+  - 签名意图：沿既有（合规事件流）/ 输出: 守卫结果+信道口径注记 / 错误: 沿既有（频差不拒只标注）。
+  - 调用方：load_scenario/编排守卫链（既有）
+  - tested 策略：自有单测扩展（同信道/邻信道/无键零变三族）
+  - 核验命令：测试: pytest tests/guard_compliance（继承 R158 验收①）
+- **2476 场景族**〔交付物随块〕：demo 级 yaml 三件（tone/sweep/bandlimited_noise@2476MHz，dut_freq_hz=2476000000，band 白名单内）入 scenarios/——R158 验收② load 实跑承载。
+  - 〔快速通道·B89 门 2026-11-15（用户批准"按推荐进行"）：A1 静默口阻塞修复——`_serial_queue_lines` 本地 while-True 生成器改 shared `serial_queue_lines` **自定义迭代器类**（每 `__next__` 单次 get(timeout)，Empty→StopIteration=本 tick 无帧；`per_tick_idle=True` 类属性区分"tick 空"与"真耗尽"；手动 next 跨 tick 可复活——生成器不可）；**树外改动一处经批准**：record_run_streams `_advance` StopIteration 分支按 `per_tick_idle` 分流（serial tick 空则续 tick 不置 dut_done；生成器源耗尽终态零变）。配套：双 drive 增 read_timeout_s 形状预校验（A8，打开串口前 LinkError 不停发射）；B89 门 A6 提前修=execute_gb42590_protocol._baseline_rows 透传 source 列（GB 路帧数分档生效段）。限界登记：GB 判据路 _make_failure_cb 的 per_tick_idle 续轮并入 B92（新行为严格优于旧无限挂死）〕
+
+## 功能块 build_link_quality_area + build_report（改造承载：档位-PER 关联呈现）← R159
+
+- **build_link_quality_area** [L0|新增]
+  - 职责：仪表页"链路质量"卡片静态区块（R70 calibration_area 先例三件套）：模板含实测 PER 时间线+按 power_step 档位分段曲线（fetch /api/link_quality?run_id=…——数据=该 run kpi.csv 真串口源样本+events power_step 对齐聚合）；无实测数据如实空态文案（不冒充）；装配=serve_console instruments.html 追加 replace 挂载+mount_console_extensions 端点注册（请求期延迟 import 先例沿）。
+  - 签名意图：输入: 无（静态区块）/ 输出: str（HTML 区块） / 错误: 无（纯模板；数据面错误归端点如实 JSON）。
+  - 调用方：serve_console 仪表页装配
+  - tested 策略：自有单测（模板锚点+空态）+端点单测（合成 run 数据聚合/空态两族）
+  - 核验命令：测试: pytest tests/view_link_quality（继承 R159 验收①）
+- **build_report** [L1|改造]
+  - 职责（改造后目标态）：失效对比节增实测曲线层——run 含真串口 KPI 样本时画"实测 PER vs sim 模型 PER"对照线（分层图例标注 source，不混同）；无实测数据缺省不画（既有节零变）。
+  - 签名意图：沿既有 / 错误: 沿既有。
+  - 调用方：finalize_run 报告链（既有）
+  - tested 策略：上游覆盖（含/不含实测数据两 run 形态断言）
+  - 核验命令：上游覆盖: pytest tests/build_report（继承 R159 验收①）
+
+## 功能块 R160 真机验证轮（交付物）← R160
+
+- **R160**〔无代码单元交付物〕：NRF24 双轮（同信道 2476 族+邻信道对照）+ESP32 一轮——发射逐次授权+在场守急停；kpi.csv 帧样本行+档位-PER 曲线读数原文落实施 txt；验收=可观察判据（requirements R160 原文）。同 R129/R160 先例。
+
+### 域三十七：识别与语料深化（2026-11-15 fn-divide·演进轮⑫；R161–R164 四条 P0）
+
+（域三十七：落点决策——R161/R163 交付物批（采集/重训/锁同步经 train_classifier+predict_style 既有面，B88 playbook 复制）；R162 判据改造收敛 execute_gb42590_protocol._check_bandwidth 单点（:348 jam_bw<victim 拒→fraction<1 部分带合法：改判为如实标注口径——protocol_start 事件增 partial_band_occupied 百分比注记+协议口径脚注，不再拒；schema/gen 层 (0,1] 域沿——事实查证：唯一卡点即协议比较）；R164 校准入口新顶层+predict_style 消费面改造（calibration.T 存模型文件，predict 读 T 应用 cal_conf，T 缺省 1 退化）。）
+
+## 功能块 execute_gb42590_protocol（改造承载：pb 部分带合法）+补采交付物 ← R162
+
+- **execute_gb42590_protocol** [L0|改造]
+  - 职责（改造后目标态）：_check_bandwidth 判据改写——partial_band 且 fraction<1 时**不再拒**（jam_bw<victim 如实放行），protocol_start 事件增 partial_band_occupied 键（占带/链路带宽百分比+原两值）+报告协议口径脚注"部分带占用 N%"；fraction=1.0 整带与既有等号路径零变；其余样式判据零变；victim_bw_hz 缺失跳过口径零变。
+  - 签名意图：沿既有 / 输出: protocol_start 事件增键 / 错误: 沿既有（部分带不再入错误路径）。
+  - 调用方：run_demo gb 编排（既有）
+  - tested 策略：自有单测扩展（fraction 0.5 过+事件键/fraction 1.0 等号零变/其他样式零回归三族）
+  - 核验命令：测试: pytest tests/execute_gb42590_protocol（继承 R162 验收①）
+- **补采交付物**〔随块〕：真机授权轮部分带样本（每 fraction 档 2–3 条）+真机域重训+held-out 重判——发射逐次授权节点停等。
+
+## 功能块 calibrate_confidence + predict_style（改造承载：置信度校准）← R164
+
+- **calibrate_confidence** [L0|新增]
+  - 职责：置信度校准入口——从 sim/真机域 novel 语料拆独立校准集（与训练/考卷三方 run_id+sha 双层零交，抽签纪律沿 B86）；校准集逐条 predict 取各类距离 logits→最小化 NLL 求温度 T（标量凸优化，numpy 实现）；T+校准元数据（校准集清单/前后 ECE 简表）写模型文件 calibration 节（不入 weights 哈希——train_meta 旁路先例沿）；读数原文落 txt。输入=模型路径+语料索引+domain；输出=模型文件 calibration 节+读数；错误=校准集不足→TrainError 如实拒。
+  - 签名意图：输入: request（model_path/index_path/domain/cal_size 缺省） / 输出: {'T': float, 'ece_before': …, 'ece_after': …, 'cal_ids': …} / 错误: 校准集不足/模型缺→TrainError。
+  - 调用方：CLI（python -m src.calibrate_confidence）/AI 页后续候选（本期 CLI 先）
+  - tested 策略：自有单测（T=1 退化锚/合成 logits NLL 最优解/校准集零交断言）
+  - 核验命令：测试: pytest tests/calibrate_confidence（继承 R164 验收①）
+- **predict_style** [L0|改造]
+  - 职责（改造后目标态）：模板路结果行增 cal_conf 键——读模型 calibration 节的 T（缺省 1）应用于 softmax(logits/T)（T=1 时 cal_conf==conf 逐位）；无 calibration 节不落键（存量模型零变）；user-guide 限界②收口随批。
+  - 签名意图：沿既有 / 输出: 结果行可选增 cal_conf / 错误: 沿既有。
+  - 调用方：识别链既有
+  - tested 策略：自有单测扩展（有/无 calibration 节两态+T=1 退化断言）
+  - 核验命令：测试: pytest tests/predict_style（继承 R164 验收①）
+
+## 功能块 R161/R163/R169 语料三合一（交付物）← R161, R163, R169
+
+- **R161**〔无代码单元交付物〕：ladder 型 sim 变体采集（每类 2–3 条六档阶梯节奏，dwell/duration 变体）+训练索引扩充+考卷增 ladder 条目（每类≥1）+重训+ladder 误判翻正读数——泄漏锁/考卷锁口径随批同步（测试改造随交付物批）。B88 playbook。
+- **R163**〔无代码单元交付物〕：跨旋钮组合变体（每类 2 条）观察考卷读数披露（逐条 truth→pred+conf 落 txt+user-guide 限界①口径更新）——不设门槛不动锁。
+- **R169**〔无代码单元交付物〕：与 R163 同批组合变体每类 4–6 条（2 入观察考卷，余入训练）——训练库 22→约 50+重训+锁同步+类分布注记。
+
+### 域三十八：监测能力深化（2026-11-15 fn-divide·演进轮⑫；R165–R166 两条 P0）
+
+（域三十八：落点决策——R165 换频基建=B210Backend 新增 set_rx_freq（复用 configure_b210_channels 回读校验+注册表同步；事实：现无运行期换频 API）；sim 侧 set_rx_freq=capabilities 元数据更新 no-op（环回谱基带直通——sim 子扫语义=轴标注按段轮转+段声明如实，谱不变；真机侧=物理换频。两域语义差异写入职责防误读）；子扫编排收敛 capture_monitor_spectrum 段轮转（与 record_run_streams 注入面配合）；R166 新标定入口 run_leakage_calibration 先例三同构。）
+
+## 功能块 open_b210_backend + capture_monitor_spectrum（改造承载：子扫段间真调谐）← R165
+
+- **open_b210_backend** [L0|改造]
+  - 职责（改造后目标态）：B210Backend 新增 set_rx_freq(hz)——经 configure_b210_channels(device,{'ch2_rx':{'freq_hz':…}}) 下发+get_rx_freq 回读校验（1Hz 容差沿）+BackendError 契约透传；_METHOD_NAMES 注册表同步（契约词汇表）；SimBackend **不补**（鸭子判据=set_rx_freq 保障 sim 逐字节不变——R96 纪律沿；sim 子扫经编排层轴标注轮转承载）。
+  - 签名意图：输入: hz(float) / 输出: 实达频率回读 / 错误: 换频失败/回读超差→BackendError。
+  - 调用方：capture_monitor_spectrum 段轮转
+  - tested 策略：自有单测（mock device 下发+回读校验+超差拒；注册表一致）
+  - 核验命令：测试: pytest tests/open_b210_backend（继承 R165 验收①的基建面）
+- **capture_monitor_spectrum** [L0|改造]
+  - 职责（改造后目标态）：子扫段轮转编排——场景键 subscan_span_mhz（缺省 0=现状单窗零变）：目标带按段宽（缺省段宽=fs）切 N 段（如 ±2MHz=4 段），每段块预算分配（沿 1000 块护栏均分）+段内采集；有 set_rx_freq 鸭子的后端（B210）段间物理换频，无鸭子（sim）轴标注按段中心轮转（谱不变如实——段声明 subscan 附段号+段中心键）；monitor.csv 每行带段标注（段号键）；plan 首块声明 subscan 形态；段数×块预算超护栏→收窄段数如实声明（不静默截断）。sim/replay 单窗路径逐位零变。
+  - 签名意图：沿既有（增 subscan 键消费）/ 输出: 多段监测流（段标注） / 错误: 预算超→收窄声明沿 R139 语义。
+  - 调用方：record_run_streams（既有）
+  - tested 策略：自有单测扩展（sim 子扫：每段轴窗内/段标注/subscan 声明/单窗零回归四族）
+  - 核验命令：测试: pytest tests/capture_monitor_spectrum（继承 R165 验收①）
+
+## 功能块 run_relative_gain_calibration + view_calibration_status（改造承载：相对增益标定）← R166
+
+- **run_relative_gain_calibration** [L0|新增]
+  - 职责：相对增益标定入口（run_leakage_calibration 三同构：入口/表格式/看板）——B210 自自发收逐档（六档阶梯）各采接收功率，档间差值落 calibrations/relative_gain.json（kind='relative_gain'，meta 如实标"非绝对 dBm——档间差值口径"+档位数/序列/时间戳）；CLI 入口（发射逐次授权——缺省 b210 真发射，--backend sim 演练形态沿 R100 安全提示口径）。
+  - 签名意图：输入: request（dwell/档位序列沿阶梯缺省）/ 输出: 相对表文件+汇总 / 错误: 标定轮异常→如实拒（finally 停发射沿 R100 兜底）。
+  - 调用方：CLI（python -m src.run_relative_gain_calibration）
+  - tested 策略：自有单测（合成 IQ 六档序列→差值表/表格式/异常拒）
+  - 核验命令：测试: pytest tests/run_relative_gain_calibration（继承 R166 验收①）
+- **view_calibration_status** [L1|改造]
+  - 职责（改造后目标态）：看板标定段增 relative_gain 表状态（present/entry_count=档间差值数/placeholder 口径——文件不存在【待实测】/在位显示+口径注记"相对口径"）；既有三表呈现零变。
+  - 签名意图：沿既有 / 输出: coverage 增 relative_gain 键 / 错误: 沿既有。
+  - 调用方：仪表页标定看板（既有）
+  - tested 策略：自有单测扩展（无表/空表/在位三分支）
+  - 核验命令：测试: pytest tests/view_calibration_status（继承 R166 验收①）
+
+### 域三十九：数据资产清理（2026-11-15 fn-divide·演进轮⑫；R167–R169 三条 P0；R169 并入域三十七语料三合一）
+
+## 功能块 R167/R168 清理二合一（交付物）← R167, R168
+
+- **R167**〔无代码单元交付物〕：demo 演示场景族重采（清单=手册演示章引用集，divide 定桩：demo_smoke/demo_failure/demo_record+手册 26 章引用的演示场景——实施时按手册索引清点落清单）每场景 1 轮，新轮轴断言+手册引用核对。
+- **R168**〔无代码单元交付物〕：主索引 111 条无录音空壳清理——B80 四断言同构（前后条数对账/零活录音删除/B210 条目不动核验/删后训练 query 零空壳）；runs 录音目录核（result/events 证据保留）。

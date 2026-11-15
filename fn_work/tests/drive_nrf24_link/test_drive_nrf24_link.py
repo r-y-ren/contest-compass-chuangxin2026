@@ -2,7 +2,9 @@
 断开处置（源异常先停发射）、行流耗尽自然结束、样本形状（键集/无 rssi/rpd bool/时间戳
 单调）、config/ctx 即刻校验（Ruling⑰①③ 新形状：source='serial'|'lines'+lines 收迭代
 器+bad_frame_limit 键）、运行级 run_token 贯通停发射、delta 溢出如实标注；
-R156 serial 源读线程接入（mock 句柄注入——真线程行为经 shared 单测承载）。"""
+R156 serial 源读线程接入（mock 句柄注入——真线程行为经 shared 单测承载）；
+A1/R158 per-tick 消费（静默口多 tick 停检照常/复活续流）+A8 read_timeout_s
+形状错调用即 LinkError 不停发射+MUT2 停发射先于 join 交错断言。"""
 from __future__ import annotations
 
 import queue
@@ -340,16 +342,20 @@ def test_dut_nrf24_auto_run_token_two_rounds_both_actually_stop():
 
 # ---------------------------------------------------------------------------
 # R156：serial 源改经 start_serial_line_reader——mock 句柄注入三断言
+# A1/R158：消费形态锁定手动 next（per_tick_idle StopIteration=本 tick 无帧续轮）
+# A8/MUT2：read_timeout_s 形状错即拒 + 停发射先于 join 交错断言
 # ---------------------------------------------------------------------------
 class _FakeReaderHandle:
     """start_serial_line_reader 假句柄：后台线程按延迟表喂行，耗尽即收尾
-    （alive→False=行流耗尽自然结束）；error 注入读线程留档异常语义。"""
+    （alive→False=行流耗尽自然结束）；error 注入读线程留档异常语义；
+    journal 在位时 join 追记 'join' 行（MUT2 停发射/收尾交错断言素材）。"""
 
-    def __init__(self, plan, error=None):
+    def __init__(self, plan, error=None, journal=None):
         # plan: list[(delay_s, line)]——逐行延迟入队（帧间隔可编排）；error: 流末留档
         self.queue = queue.Queue()
         self.stop_event = threading.Event()
         self.join_calls = 0
+        self._journal = journal
         self._error = error
         self._thread = threading.Thread(target=self._produce, args=(list(plan),), daemon=True)
         self._thread.start()
@@ -376,6 +382,8 @@ class _FakeReaderHandle:
         self.join_calls += 1
         self.stop_event.set()
         self._thread.join(timeout)
+        if self._journal is not None:
+            self._journal.append("join")
 
 
 def _patch_reader(monkeypatch, handle):
@@ -385,49 +393,74 @@ def _patch_reader(monkeypatch, handle):
     )
 
 
+def _drain(gen):
+    """手动 next 消费（A1/R158 消费形态锁定——非 for 循环）：per_tick_idle
+    StopIteration=本 tick 无帧续轮（静默口不终止流）；终态 StopIteration/异常止。"""
+    out = []
+    while True:
+        try:
+            out.append(next(gen))
+        except StopIteration:
+            if getattr(gen, "per_tick_idle", False):
+                continue
+            return out
+
+
 def test_dut_nrf24_serial_queue_consumes_slow_frames_without_blocking(monkeypatch):
-    """① serial 源消费路径：帧间隔 0.7s>queue.get tick 0.5s——空窗轮次
-    Empty→continue 不阻塞编排，慢帧照常产出且样本口径零变；耗尽自然结束
-    （不停发射）；finally 恰一次 stop→join。"""
+    """① serial 源消费路径：帧间隔 0.7s>queue.get tick 0.5s——空窗 tick 以
+    StopIteration+per_tick_idle 归还（手动 next 续轮不阻塞编排），慢帧照常
+    产出且样本口径零变；耗尽自然结束（不停发射）；收尾恰一次 stop→join。"""
     be = _RecordingBackend()
     handle = _FakeReaderHandle([
         (0.0, _line(1, 100, 5, 3, 1)),
-        (0.7, _line(2, 200, 12, 8, 0)),  # 帧间隔>tick：必经 Empty 续轮
+        (0.7, _line(2, 200, 12, 8, 0)),  # 帧间隔>tick：必经本 tick 空轮
     ])
     _patch_reader(monkeypatch, handle)
-    start = time.monotonic()
-    samples = list(drive_nrf24_link(
+    gen = drive_nrf24_link(
         {"source": "serial", "port": "/dev/ttyUSB0"}, ctx={"backend": be}
-    ))
+    )
+    start = time.monotonic()
+    samples = _drain(gen)
     elapsed = time.monotonic() - start
-    assert len(samples) == 2  # 慢帧未丢：空窗不终止流
+    assert len(samples) == 2  # 慢帧未丢：本 tick 空不终止流
     assert samples[0]["per_raw"] == pytest.approx(5 / 100)
     assert samples[1]["per_raw"] == pytest.approx(7 / 100)
     assert set(samples[0]) == {"timestamp_ms", "link", "per_raw", "retries", "rpd"}
     assert 1.0 <= elapsed < 4.0  # 等到慢帧（0.7s+尾轮空窗）且不挂死
     assert be.journal == []  # 自然耗尽不停发射（刻意口径）
-    assert handle.join_calls == 1  # finally：置 stop→join 恰一次
+    assert gen.per_tick_idle is False  # 终态翻 False（真耗尽）
+    with pytest.raises(StopIteration):
+        next(gen)  # 终态恒 StopIteration
+    assert handle.join_calls == 1  # 收尾：置 stop→join 恰一次
     assert handle.stop_event.is_set()
 
 
 def test_dut_nrf24_serial_queue_bad_streak_stops_tx_then_link_error(monkeypatch):
-    """② serial 源坏帧超阈：经行队列路径语义零变——先停发射再抛 LinkError。"""
+    """② serial 源坏帧超阈：经行队列路径语义零变——先停发射再抛 LinkError；
+    MUT2 交错断言：journal 时序锁死停发射（stop_tx→set_tx_gain(0)）先于
+    handle join 完成。"""
     be = _RecordingBackend()
     handle = _FakeReaderHandle(
-        [(0.0, _line(1, 50, 2, 1, 0))] + [(0.0, "garbage")] * 3
+        [(0.0, _line(1, 50, 2, 1, 0))] + [(0.0, "garbage")] * 3,
+        journal=be.journal,
     )
     _patch_reader(monkeypatch, handle)
+    gen = drive_nrf24_link(
+        {"source": "serial", "port": "/dev/ttyUSB0", "bad_frame_limit": 3},
+        ctx={"backend": be},
+    )
     collected = []
     with pytest.raises(LinkError) as ei:
-        for sample in drive_nrf24_link(
-            {"source": "serial", "port": "/dev/ttyUSB0", "bad_frame_limit": 3},
-            ctx={"backend": be},
-        ):
-            collected.append(sample)
+        while True:
+            collected.append(next(gen))
     assert len(collected) == 1
-    assert be.journal == ["stop_tx", ("set_tx_gain", 0)]  # 异常传出即证停发射已先发生
-    assert "帧损坏超阈" in str(ei.value)
+    # MUT2：停发射两步先于 join 完成（同 journal 调用序比对——次序可变异即红）
+    assert be.journal[:2] == ["stop_tx", ("set_tx_gain", 0)]
+    assert be.journal.index("stop_tx") < be.journal.index("join")
+    assert be.journal[-1] == "join"
     assert handle.join_calls == 1
+    assert "帧损坏超阈" in str(ei.value)
+    assert gen.per_tick_idle is False  # 错误终态：不再续流
 
 
 def test_dut_nrf24_serial_queue_reader_error_stops_tx_then_link_error(monkeypatch):
@@ -439,14 +472,82 @@ def test_dut_nrf24_serial_queue_reader_error_stops_tx_then_link_error(monkeypatc
         error=RuntimeError("serial disconnect"),
     )
     _patch_reader(monkeypatch, handle)
+    gen = drive_nrf24_link(
+        {"source": "serial", "port": "/dev/ttyUSB0"}, ctx={"backend": be}
+    )
     collected = []
     with pytest.raises(LinkError) as ei:
-        for sample in drive_nrf24_link(
-            {"source": "serial", "port": "/dev/ttyUSB0"}, ctx={"backend": be}
-        ):
-            collected.append(sample)
+        while True:
+            collected.append(next(gen))
     assert len(collected) == 2  # 断开前好帧已产出
     assert isinstance(ei.value.__cause__, RuntimeError)
     assert "serial disconnect" in str(ei.value.__cause__)
     assert be.journal == ["stop_tx", ("set_tx_gain", 0)]
     assert handle.join_calls == 1
+
+
+def test_dut_nrf24_serial_silent_port_ticks_keep_stop_checks_alive(monkeypatch):
+    """A1 回归锁（电池场景正式化）：静默口（队列空、读线程存活）下 next()
+    每 tick 至多等一个 get 窗即归还 StopIteration——外部停标志检查逐 tick 照常
+    执行（N 次/约 2s < 3s 窗，旧 while-True 生成器此处即无限阻塞）；帧到达后
+    复活消费；close() 收尾 stop→join 自然收尾。"""
+    be = _RecordingBackend()
+    # 远期帧（60s 后）保读线程存活=静默但开着的口
+    handle = _FakeReaderHandle([(60.0, _line(9, 90, 9, 9, 1))])
+    _patch_reader(monkeypatch, handle)
+    gen = drive_nrf24_link(
+        {"source": "serial", "port": "/dev/ttyUSB0"}, ctx={"backend": be}
+    )
+    stop_flag = {"flag": False}
+    stop_checks = 0
+    start = time.monotonic()
+    for _ in range(4):  # 4 tick × 0.5s get 窗：静默期停检逐 tick 可执行
+        with pytest.raises(StopIteration):
+            next(gen)
+        assert gen.per_tick_idle is True  # 本 tick 无帧≠真耗尽
+        _ = bool(stop_flag["flag"])  # 外部停标志检查（消费方语义）照常执行
+        stop_checks += 1
+    elapsed = time.monotonic() - start
+    assert stop_checks == 4
+    assert 1.5 <= elapsed < 3.0  # 每 tick 归还（≤0.5s/tick）：静默口不挂死编排
+    assert be.journal == []  # 无帧无错：不触发停发射
+    assert not handle.stop_event.is_set()  # 流未收尾：口保持开
+    # 复活语义：StopIteration 后 next() 再取到帧（迟到帧照常消费）
+    handle.queue.put(_line(1, 100, 5, 3, 1))
+    sample = next(gen)
+    assert sample["per_raw"] == pytest.approx(5 / 100)
+    assert sample["link"] == "nrf24"
+    # 协作停收尾：close() → stop_event 置位 → join 恰一次（serial 迭代器自然收尾）
+    gen.close()
+    assert handle.stop_event.is_set()
+    assert handle.join_calls == 1
+    with pytest.raises(StopIteration):
+        next(gen)  # close 后终态恒 StopIteration
+
+
+def test_dut_nrf24_read_timeout_shape_rejected_before_open_link_error(monkeypatch):
+    """A8：serial 源 read_timeout_s 形状错（非正有限数）调用时即 LinkError——
+    打开串口前拒（链路未建立不停发射：stop journal 空），文案不含「疑似断开」；
+    lines 源不消费此键零变。"""
+    def _never_open(port, baud):
+        raise AssertionError("形状错不得触达串口打开")
+
+    fake = types.ModuleType("serial")
+    fake.SerialException = type("SerialException", (Exception,), {})
+    fake.Serial = _never_open
+    monkeypatch.setitem(sys.modules, "serial", fake)
+    for bad in (0, -0.5, float("nan"), float("inf"), "0.5", True):
+        be = _RecordingBackend()
+        with pytest.raises(LinkError) as ei:
+            drive_nrf24_link(
+                {"source": "serial", "port": "/dev/ttyUSB0", "read_timeout_s": bad},
+                ctx={"backend": be},
+            )
+        msg = str(ei.value)
+        assert "read_timeout_s" in msg and "疑似断开" not in msg
+        assert be.journal == []  # 链路未建立：未停发射
+    # lines 源不消费该键（沿既有口径）：坏值不拒、驱动照常出样本
+    samples = list(_drive(
+        [_line(1, 10, 1, 0, 0)], read_timeout_s=0
+    ))
+    assert len(samples) == 1

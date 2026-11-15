@@ -381,7 +381,13 @@ def _opt_float(text: object) -> float | None:
 
 
 def _baseline_rows(run_dir: str) -> list[dict]:
-    """基线窗口 KPI 行读回：kpi.csv → run_baseline_check 输入行（judge_per/rssi_dbm）。"""
+    """基线窗口 KPI 行读回：kpi.csv → run_baseline_check 输入行（judge_per/rssi_dbm/source）。
+
+    A6/R158：source 列随行透传——run_baseline_check 凭行 source 分档窗口径：
+    真串口链行（'esp32'/'nrf24'，B71 500ms/帧攒不满判据样本窗语境）走帧数口径
+    min_frames，sim/replay 行沿样本数口径；空列归 None（无 source 的 CSV 回读
+    形态沿样本数口径，既有输出形状兼容）。
+    """
     path = os.path.join(run_dir, "kpi.csv")
     rows: list[dict] = []
     if not os.path.isfile(path):
@@ -392,6 +398,7 @@ def _baseline_rows(run_dir: str) -> list[dict]:
                 {
                     "judge_per": _opt_float(record.get("judge_per")),
                     "rssi_dbm": _opt_float(record.get("rssi_dbm")),
+                    "source": record.get("source") or None,
                 }
             )
     return rows

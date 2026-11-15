@@ -196,3 +196,4 @@
 | 2026-11-11 | B88 立批（新增改动·用户修复令） | B87 门移交项裁决：补采 novel 波形 sim 语料+内容级泄漏锁（train×held sha256 零交+训练索引去重）+重训+四级终验复跑（b 级升级纯 novel 考卷）——修复"57 条=11 unique 波形、真泛化 2/6 无从检验"问题 | 漂移三则之"新任务加入批次表"；批行见下 |
 | 2026-11-15 | B88 门收官两收口 | ①清单 JSON train 字段 23→22 勘正（scoped 复审瑕疵 2——泄漏锁/考卷锁读索引实数不受影响）；②fn_docs/方案-R139真机判据-20261108.md 搭车入库认领（42d4cb8 git add -A 带入，双审三次点名件——A1 runbook 正文在册，非 B88 产物） | scoped 复审两条非阻断瑕疵随批收口 |
 | 2026-11-15 | B89 两登记 | ①Ruling：shared 句柄增 error/alive 键（drive 双语义零变的必要通道——签名微调）；②新增改动：_baseline_rows 透传 source 列一行并入 B92（GB 路径帧数分档生效段+B71 翻正关联，随 execute_gb42590_protocol 改造批） | 漂移三则通道 |
+| 2026-11-15 | B89 门处置补登 | A1 修复含树外一处（record_run_streams per_tick_idle 分流——用户批准）；B92 增补：_make_failure_cb per_tick_idle 续轮（GB 判据路 idle 适配，随 execute_gb42590_protocol 改造批） | 漂移三则+快速通道 |

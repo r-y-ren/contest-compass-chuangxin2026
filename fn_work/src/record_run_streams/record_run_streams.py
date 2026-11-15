@@ -297,9 +297,16 @@ def _advance(state: dict) -> None:
         try:
             raw_sample = next(state["dut_gen"])
         except StopIteration:
-            # 单路耗尽（sim 事件尽 / lines 行流尽）：正常收尾记注，继续其余路。
-            state["dut_done"] = True
-            _note(state, NOTE_DUT_EXHAUSTED)
+            if getattr(state["dut_gen"], "per_tick_idle", False):
+                # A1/R158：serial 源本 tick 无帧（静默口）——per-tick 空≠真耗尽：
+                # 不置 dut_done、不记耗尽注，tick 继续监测路/停检（静默口不卡死
+                # 编排；帧到达后下一 tick 照常消费）。
+                pass
+            else:
+                # 单路耗尽（sim 事件尽 / lines 行流尽 / serial 读线程无错收尾）：
+                # 正常收尾记注，继续其余路。
+                state["dut_done"] = True
+                _note(state, NOTE_DUT_EXHAUSTED)
         else:
             row = normalize_kpi(raw_sample, state["dut_source"])
             if state["dut_source"] == "sim":

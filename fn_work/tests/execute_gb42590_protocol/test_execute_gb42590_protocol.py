@@ -18,6 +18,7 @@ import pytest
 
 from src.execute_gb42590_protocol.execute_gb42590_protocol import (
     ProtocolError,
+    _baseline_rows,
     _build_style_params,
     execute_gb42590_protocol,
 )
@@ -39,6 +40,11 @@ BASELINE_KEYS = {
     "violations",
     "stop_reason",
     "advice",
+    # A6/R158 增键（如实更新）：_baseline_rows 透传 kpi.csv source 列后，
+    # run_baseline_check 行带 source → 报告恒附观察键 dut_source/window_basis
+    # （判据语义零变——sim 沿样本数口径；真串口链行翻帧数口径，见 A6 用例族）。
+    "dut_source",
+    "window_basis",
 }
 PLAN_KEYS = {"steps", "truncated_at", "redline_hit", "note"}
 MONITOR_PARAMS = {"target_band": (2400.0, 2440.0), "nfft": 64, "max_bins": 4}
@@ -369,6 +375,75 @@ def test_gb42590_executor_baseline_insufficient_rejected(tmp_path):
     assert result["status"] == "baseline_rejected"
     assert result["baseline"]["stop_reason"] == "insufficient_baseline_samples"
     assert result["baseline"]["n_judged"] == 3
+    assert backend.start_tx_calls == 0
+
+
+# ---------------------------------------------------------------------------
+# ⑪b A6/R158：_baseline_rows 透传 kpi.csv source 列——真串口链行（esp32/nrf24）
+# 帧数口径翻正（B71 拒收形态在 GB 路径翻正）+ sim 行样本数口径零回归
+# ---------------------------------------------------------------------------
+def test_gb42590_executor_baseline_rows_carry_source_column(tmp_path):
+    """_baseline_rows 直测：source 列随行透传（judge_per/rssi_dbm 沿旧口径；
+    空列归 None=CSV 回读形态沿样本数口径，兼容既有输出形状）。"""
+    with open(
+        os.path.join(str(tmp_path), "kpi.csv"), "w", newline="", encoding="utf-8"
+    ) as handle:
+        handle.write(
+            "timestamp_ms,link,source,per,judge_per,rssi_dbm,retries,per_note\n"
+        )
+        handle.write("1.0,esp32,esp32,0.0,0.0,-55,0,\n")
+        handle.write("2.0,nrf24,nrf24,,,-60,,no_delta\n")
+        handle.write("3.0,sim,sim,0.1,0.1,,0,\n")
+        handle.write("4.0,sim,sim,0.2,0.2,,0,\n")
+    rows = _baseline_rows(str(tmp_path))
+    assert [row["source"] for row in rows] == ["esp32", "nrf24", "sim", "sim"]
+    assert rows[0]["judge_per"] == 0.0 and rows[0]["rssi_dbm"] == -55.0
+    assert rows[1]["judge_per"] is None  # 空列→None（不可比窗不计判据）
+    assert rows[2]["rssi_dbm"] is None
+    assert _baseline_rows(str(tmp_path / "nonexistent")) == []
+
+
+def test_gb42590_executor_baseline_serial_rows_flip_to_frames_basis(tmp_path):
+    """A6 翻正判据：真串口链行（esp32 样本 source 恒 'esp32'——lines 注入与真
+    串口同源值）基线帧数 < min_frames=10 → insufficient_baseline_frames
+    （旧行读回丢 source 列，恒落样本数口径 insufficient_baseline_samples——
+    B71 拒收形态在该路径翻正）。"""
+    backend = make_backend()
+    result = execute_gb42590_protocol(
+        esp32_ctx(
+            tmp_path,
+            backend=backend,
+            lines=esp32_lines(healthy=3, high=3, tail=3),
+            scenario=sim_scenario(baseline_samples=3),
+        )
+    )
+    assert result["status"] == "baseline_rejected"
+    base = result["baseline"]
+    assert base["stop_reason"] == "insufficient_baseline_frames"
+    assert base["dut_source"] == "esp32"
+    assert base["window_basis"] == "frames"
+    assert base["n_samples"] == 3  # 帧数=消费行总数
+    assert backend.start_tx_calls == 0  # 不进阶梯
+
+
+def test_gb42590_executor_baseline_sim_rows_sample_basis_unchanged(tmp_path):
+    """A6 回归锁：sim 行零回归——样本数口径逐位不变（dut_source/window_basis
+    为新透出的观察键，判据语义零变）。"""
+    backend = make_backend()
+    result = execute_gb42590_protocol(
+        sim_ctx(
+            tmp_path,
+            backend=backend,
+            scenario=sim_scenario(baseline_samples=3),
+            n_events=3,
+        )
+    )
+    assert result["status"] == "baseline_rejected"
+    base = result["baseline"]
+    assert base["stop_reason"] == "insufficient_baseline_samples"
+    assert base["n_judged"] == 3
+    assert base["dut_source"] == "sim"
+    assert base["window_basis"] == "samples"
     assert backend.start_tx_calls == 0
 
 

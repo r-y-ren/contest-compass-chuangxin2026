@@ -1,5 +1,7 @@
 """start_serial_line_reader 单测（R156 验收①读线程族）——非侵入开串口配方/
-慢生产者不阻塞/stop→join 次序/队列满丢旧+drop 计数/读期异常留档/错误契约。
+慢生产者不阻塞/stop→join 次序/队列满丢旧+drop 计数/读期异常留档/错误契约；
+A1/R158 serial_queue_lines 按 tick 行迭代器（本 tick 空 StopIteration 可复活/
+stop_event 置位自然收尾真耗尽/留档异常原样上抛）。
 
 无真串口环境（B89 纯代码批纪律）：serial 设备层全 mock（假 Serial 按
 时刻表吐字节块/注异常），真机 smoke 归 B91 授权轮。
@@ -14,7 +16,11 @@ import types
 
 import pytest
 
-from src.shared.start_serial_line_reader import LinkError, start_serial_line_reader
+from src.shared.start_serial_line_reader import (
+    LinkError,
+    serial_queue_lines,
+    start_serial_line_reader,
+)
 
 
 class _FakeSerial:
@@ -252,3 +258,74 @@ def test_reader_invalid_shapes_value_error(fake_serial):
             start_serial_line_reader(bad_config)
     with pytest.raises(ValueError):
         start_serial_line_reader({"port": "/dev/x"}, max_queue=0)
+
+
+# ---------------------------------------------------------------------------
+# A1/R158：serial_queue_lines 按 tick 行迭代器——手动 next 消费形态锁定
+# ---------------------------------------------------------------------------
+def test_serial_queue_lines_idle_tick_stop_iteration_then_frame_revival(fake_serial):
+    """A1 判据①：本 tick 无帧 raise StopIteration（per_tick_idle=True 在位），
+    帧到达后 next() 再取到行（自定义类可复活——生成器不可）；消费形态=手动
+    next 非 for 循环（for 会把本 tick 空当流终）。"""
+    handle = start_serial_line_reader({"port": "/dev/ttyFAKE0"})
+    ser = _last_serial()
+    # 帧 0.25s 后到（>消费 tick 0.05s）：首 tick 必空
+    ser.set_schedule([(0.25, b"NRF,1,10,0,0,0\n")])
+    it = serial_queue_lines(handle, timeout_s=0.05)
+    assert it.per_tick_idle is True
+    with pytest.raises(StopIteration):
+        next(it)  # 本 tick 无帧：按时归还，不内部续轮挂死
+    assert it.per_tick_idle is True  # 空 tick≠真耗尽（分档键在位）
+    # 多个空 tick 后帧到达：迭代器照常复活消费（手动 next 跨 tick 续轮）
+    line = None
+    deadline = time.monotonic() + 2.0
+    while time.monotonic() < deadline:
+        try:
+            line = next(it)
+            break
+        except StopIteration:
+            assert it.per_tick_idle is True  # 每个空 tick 分档键均在位
+    assert line == "NRF,1,10,0,0,0\n"
+    with pytest.raises(StopIteration):
+        next(it)  # 消费后再空 tick：仍可复活
+    assert it.per_tick_idle is True
+    handle["join"](timeout=2.0)
+
+
+def test_serial_queue_lines_stop_event_natural_winddown_terminal(fake_serial):
+    """A1 判据②：stop_event 置位→读线程自然收尾→join 后队列排空无错=真耗尽
+    （per_tick_idle 翻 False，此后恒 StopIteration——终态与空 tick 可区分）。"""
+    handle = start_serial_line_reader({"port": "/dev/ttyFAKE0"})
+    ser = _last_serial()
+    ser.set_schedule([(0.0, b"one,1\n")])
+    it = serial_queue_lines(handle, timeout_s=0.05)
+    assert next(it) == "one,1\n"
+    handle["stop_event"].set()
+    handle["join"](timeout=2.0)
+    assert handle["alive"]() is False
+    with pytest.raises(StopIteration):
+        next(it)
+    assert it.per_tick_idle is False  # 真耗尽：分档键翻 False
+    with pytest.raises(StopIteration):
+        next(it)  # 终态恒 StopIteration
+    assert it.per_tick_idle is False
+
+
+def test_serial_queue_lines_reader_error_reraised_then_terminal(fake_serial):
+    """A1 判据③：读线程留档异常在队列排空后原样上抛（交上层先停发射再包
+    LinkError——沿旧消费侧语义）；此后恒 StopIteration（终态）。"""
+    handle = start_serial_line_reader({"port": "/dev/ttyFAKE0"})
+    ser = _last_serial()
+    ser.set_schedule([
+        (0.0, b"ok,1\n"),
+        (0.05, OSError("device disconnected")),
+    ])
+    it = serial_queue_lines(handle, timeout_s=0.05)
+    assert next(it) == "ok,1\n"
+    _wait_until(lambda: not handle["alive"]())
+    with pytest.raises(OSError, match="device disconnected"):
+        next(it)
+    assert it.per_tick_idle is False  # 异常终态
+    with pytest.raises(StopIteration):
+        next(it)  # 镜像旧生成器「异常后流亡」语义
+    handle["join"](timeout=2.0)
