@@ -22,6 +22,10 @@
   自带模型时用全局模型）；任一在位即载入 predict_style
   （两处皆无→段标「未识别（无模型）」，R32 口径不阻塞；IQ 取 result
   ['iq_source']，缺则 recordings/ 首个 .sigmf-meta，再缺→no_iq 如实标注）；
+- ④b 实测链路质量对照（R159 实测曲线层）：run 含真串口 KPI 样本
+  （kpi.csv link/source 列非 sim 判别）→ 失效对比节后紧随独立对照节
+  （实测 PER 按 power_step 档位窗聚合 vs 同档位 apply_cliff_model 名义
+  模型推算——分层标注不混同）；无实测样本缺省不画（既有报告零变）；
 - ⑤ EMC 段：result 含 'emc' 键才嵌入，经 render_emc_flow_section 按段内
   'flow' 标签三流程分节（conduction 传导摸底/radiation 辐射摸底/sweep 步进
   扫频；标签缺省按形状回推：readings 列表→传导、spectrum dict→辐射、其余→
@@ -55,6 +59,7 @@ from src.predict_style.predict_style import predict_style
 from src.render_emc_flow_section.render_emc_flow_section import (
     render_emc_flow_section,
 )
+from src.simulate_link_degradation.apply_cliff_model import apply_cliff_model
 from src.shared.render_failure_section import (
     FAILURE_SECTION_TITLE,
     failure_section_body,
@@ -133,7 +138,11 @@ def _opt_float(text: object) -> float | None:
 
 
 def _read_kpi_rows(path: str) -> list[dict] | None:
-    """kpi.csv 读回（表头按 record_run_streams 口径）；文件不存在 → None。"""
+    """kpi.csv 读回（表头按 record_run_streams 口径）；文件不存在 → None。
+
+    R159 增携 link/source/per 列（实测曲线层判源与聚合消费；既有消费方
+    按键取用，多列零影响）。
+    """
     if not os.path.isfile(path):
         return None
     rows: list[dict] = []
@@ -143,9 +152,25 @@ def _read_kpi_rows(path: str) -> list[dict] | None:
                 {
                     "timestamp_ms": _opt_float(record.get("timestamp_ms")),
                     "judge_per": _opt_float(record.get("judge_per")),
+                    "link": (record.get("link") or "").strip(),
+                    "source": (record.get("source") or "").strip(),
+                    "per": _opt_float(record.get("per")),
                 }
             )
     return rows
+
+
+def _is_real_serial_row(row: dict) -> bool:
+    """真串口源样本判别（R159）：link 列非 sim 且 source 列非 sim。
+
+    生产口径 sim 行 link='sim'（simulate_link_degradation 直写）/source='sim'；
+    真串口行 link='nrf24'/'esp32'、source='nrf24'/'esp32'。旧形状行（link 为
+    非 sim 名而 source=sim）按 source 列归 sim 不冒充实测。
+    """
+    if not row.get("link") or str(row["link"]).lower() == "sim":
+        return False
+    source = row.get("source")
+    return not (source and str(source).lower() == "sim")
 
 
 def _read_events(path: str) -> list[dict] | None:
@@ -306,6 +331,152 @@ def _failure_md(failure_levels: list, missing: list[str]) -> str:
     except (ValueError, TypeError, OverflowError) as exc:
         missing.append(f"失效电平对比（输入形状错：{exc}）")
         lines.append(f"缺项：失效电平对比输入形状错（{exc}）——不虚构对比表。")
+    return "\n".join(lines)
+
+
+#: 实测链路质量对照节标题（R159 实测曲线层——独立 ## 节：失效电平对比节
+#: 由 R105-B″ 验证器整节重生成逐字比对，实测层并入该节正文即破坏整节一致
+#: 性，故按节序紧随其后独立成节）。
+_MEASURED_SECTION_TITLE = "## 实测链路质量对照（实测 PER vs sim 模型 PER）"
+
+
+def _scenario_model_inputs(run_dir: str) -> "tuple[float | None, dict | None]":
+    """run 场景副本（scenario.yaml）→ (signal_power_db, model_params)。
+
+    供 sim 模型层推算（JSR=档位电平−信号电平，apply_cliff_model 同链）；
+    副本缺失/缺键/不可解析 → (None, None)——按绝对电平口径推算并如实注记
+    （不隐式代换常见信号电平假设）。
+    """
+    path = os.path.join(run_dir, "scenario.yaml")
+    if not os.path.isfile(path):
+        return None, None
+    try:
+        import yaml
+
+        with open(path, encoding="utf-8") as handle:
+            scenario = yaml.safe_load(handle)
+    except (OSError, ValueError, ImportError):
+        return None, None
+    if not isinstance(scenario, dict):
+        return None, None
+    signal_power_db = _opt_float(scenario.get("signal_power_db"))
+    model_params = scenario.get("model_params")
+    if not isinstance(model_params, dict):
+        model_params = None
+    return signal_power_db, model_params
+
+
+def _measured_link_md(
+    kpi_rows: "list[dict] | None", events: "list[dict] | None", run_dir: str
+) -> "str | None":
+    """实测曲线层（R159）：run 含真串口 KPI 样本时紧随失效对比节呈现
+    「实测 PER vs sim 模型 PER」对照表；无实测样本 → None 不画（既有零变）。
+
+    分层口径：实测列=本 run kpi.csv 真串口样本（link/source 列非 sim 判别）
+    按 events.jsonl power_step 档位窗对齐聚合；sim 列=同档位名义悬崖模型
+    （apply_cliff_model——与 sim 注入路同链）推算，非实测——两层分列标注
+    source 不混同。独立 ## 节（失效对比节正文受 R105-B″ 整节重生成逐字比对
+    锁死，实测层并入即假红）；档位电平（dBm 单位）逐字取自 events 原文
+    （数字纪律：可回查数据文件），PER/样本数为无单位数值不入回查抽取面。
+    """
+    real_rows = [row for row in (kpi_rows or []) if _is_real_serial_row(row)]
+    if not real_rows:
+        return None
+
+    steps: list[dict] = []
+    for item in events or []:
+        if not isinstance(item, dict) or item.get("type") != "power_step":
+            continue
+        target_db = _opt_float(
+            item.get("target_db")
+            if item.get("target_db") is not None
+            else item.get("achieved_db")
+        )
+        steps.append(
+            {
+                "ts": _opt_float(item.get("ts")),
+                "target_db": target_db,
+                "step": item.get("step") if isinstance(item.get("step"), int) else None,
+            }
+        )
+    steps = [item for item in steps if item["ts"] is not None]
+    steps.sort(key=lambda item: item["ts"])
+
+    # 档位窗对齐（[ts_i, ts_{i+1})，末档延伸；首档前样本归基线窗——与
+    # build_link_quality_area.collect_link_quality 同口径，报告侧自持实现）。
+    per_by_label: "dict[object, list[float]]" = {}
+    for row in real_rows:
+        ts = row.get("timestamp_ms")
+        per = row.get("per")
+        if ts is None or per is None:
+            continue
+        if not steps or ts >= steps[0]["ts"]:
+            label = None
+            for index, item in enumerate(steps):
+                window_end = steps[index + 1]["ts"] if index + 1 < len(steps) else None
+                if ts >= item["ts"] and (window_end is None or ts < window_end):
+                    label = item["step"] if item["step"] is not None else index
+                    break
+        else:
+            label = "baseline"
+        per_by_label.setdefault(label, []).append(per)
+
+    signal_power_db, model_params = _scenario_model_inputs(run_dir)
+
+    lines = [_MEASURED_SECTION_TITLE, ""]
+    links = "、".join(sorted({row["link"] for row in real_rows}))
+    lines.append(
+        f"口径：实测层=本 run kpi.csv 真串口样本（link={_sanitize_cell(links)}），"
+        "按 events.jsonl 的 power_step 档位窗对齐聚合；sim 模型层=同档位名义"
+        "悬崖模型推算（apply_cliff_model，非实测）——两层分列呈现，source 不混同。"
+    )
+    if steps and signal_power_db is None:
+        lines.append(
+            "sim 模型层推算口径：run 场景副本未记录 signal_power_db，按绝对电平"
+            "口径推算（未做信号电平差换算，如实注记）。"
+        )
+    lines.append("")
+    lines.append("| 档位 | sim 模型 PER | 实测 PER 均值 | 样本数 |")
+    lines.append("| --- | --- | --- | --- |")
+
+    def _fmt_per(value: "float | None") -> str:
+        return "—" if value is None else f"{value:.4f}"
+
+    baseline_per = per_by_label.get("baseline", [])
+    if baseline_per:
+        lines.append(
+            f"| 基线（首档前） | — | {_fmt_per(sum(baseline_per) / len(baseline_per))} "
+            f"| {len(baseline_per)} |"
+        )
+    if not steps:
+        per_values = [row["per"] for row in real_rows if row["per"] is not None]
+        mean_text = _fmt_per(
+            sum(per_values) / len(per_values) if per_values else None
+        )
+        lines.append(f"| —（无 power_step 档位事件） | — | {mean_text} | {len(per_values)} |")
+    for index, item in enumerate(steps):
+        label = item["step"] if item["step"] is not None else index
+        per_values = per_by_label.get(label, [])
+        level_text = (
+            f"{item['target_db']} dBm" if item["target_db"] is not None else "未记录"
+        )
+        # sim 模型层：JSR 推导梯次 jsr_db 直给 > achieved_db > target_db（与
+        # simulate_link_degradation._derive_jsr 同口径的电平分支），信号电平
+        # 在场则做差换算。
+        sim_per_text = "—"
+        if item["target_db"] is not None:
+            jsr = item["target_db"]
+            if signal_power_db is not None:
+                jsr = item["target_db"] - signal_power_db
+            try:
+                sim_per_text = _fmt_per(apply_cliff_model({"jsr_db": jsr}, model_params)["per"])
+            except (ValueError, OverflowError):
+                sim_per_text = "未推算"
+        mean_text = (
+            _fmt_per(sum(per_values) / len(per_values)) if per_values else "无样本"
+        )
+        n_text = str(len(per_values)) if per_values else "0"
+        lines.append(f"| {level_text} | {sim_per_text} | {mean_text} | {n_text} |")
     return "\n".join(lines)
 
 
@@ -521,6 +692,12 @@ def build_report(run_dir: str, result: dict) -> str:
         _curves_md(run_dir, kpi_rows, events, failure_levels, run_id, missing)
     )
     sections.append(_failure_md(failure_levels, missing))
+    # R159 实测曲线层：run 含真串口 KPI 样本 → 失效对比节后紧随实测 PER vs
+    # sim 模型 PER 对照节（独立 ## 节——失效对比节正文受 R105-B″ 整节重生成
+    # 逐字比对锁死）；无实测样本 → None 不画（既有报告逐位零变）。
+    measured_section = _measured_link_md(kpi_rows, events, run_dir)
+    if measured_section is not None:
+        sections.append(measured_section)
     sections.append(_style_md(result, run_dir, missing))
     emc_section = render_emc_flow_section(result, missing)
     # 仅 dict 形状的 emc 才算真有模拟读数段（非 dict → 缺项段，不算模拟段——

@@ -3179,14 +3179,14 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 ### build_link_quality_area
 - [x] build_link_quality_area · implemented — 证据: bash -c ! grep -q "unimplemented:fn:build_link_quality_area" fn_work/src/build_link_quality_area/build_link_quality_area.py && grep -q "LINK_QUALITY_CARD_CLASS" fn_work/src/build_link_quality_area/build_link_quality_area.py && grep -q "/api/link_quality" fn_work/src/localize_console_assets/mount_console_extensions.py && grep -q "build_link_quality_area" fn_work/src/serve_console/serve_console.py && echo IMPL_OK_三件套齐_桩已消 → IMPL_OK_三件套齐_桩已消 (11-15)
 - [x] build_link_quality_area · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/build_link_quality_area -q 2>&1 | tail -1 | grep -q "passed" && echo TESTED_OK_卡片锚点与端点族绿 → TESTED_OK_卡片锚点与端点族绿 (11-15)
-- [ ] build_link_quality_area · wired — 预告: serve_console instruments 挂载，预期 grep 命中
+- [x] build_link_quality_area · wired — 证据: bash -c grep -q "build_link_quality_area" fn_work/src/serve_console/serve_console.py && echo WIRED_OK_仪表页挂载在案 → WIRED_OK_仪表页挂载在案 (11-15)
 - [x] build_link_quality_area · 清单进位 — 证据: bash -c grep -q "| build_link_quality_area | B90 | wired 11-15" fn_docs/implementation/functions.md && echo L_OK → L_OK (11-15)
-- [ ] build_link_quality_area · commit — 预告: fn(build_link_quality_area): wired 含四文档
+- [x] build_link_quality_area · commit — 证据: bash -c git log --oneline -1 | grep -q "fn(build_link_quality_area)" && echo C_OK → C_OK (11-15)
 ### build_report
-- [ ] build_report · implemented — 预告: 失效对比节实测曲线层（无数据缺省不画），预期 grep 命中
-- [ ] build_report · tested — 预告: 含/不含实测两形态断言绿
-- [ ] build_report · wired — 预告: 报告链既有，预期 grep 命中
-- [ ] build_report · 清单进位 — 预告: functions.md 行改后读回
+- [x] build_report · implemented — 证据: bash -c grep -q "_measured_link_md" fn_work/src/build_report/build_report.py && grep -q "_is_real_serial_row" fn_work/src/build_report/build_report.py && echo IMPL_OK_实测对照节独立成节_双列判源 → IMPL_OK_实测对照节独立成节_双列判源 (11-15)
+- [x] build_report · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/build_report -q 2>&1 | tail -1 | grep -q "73 passed" && echo TESTED_OK_73含两形态4新 → TESTED_OK_73含两形态4新 (11-15)
+- [x] build_report · wired — 证据: bash -c grep -rln "build_report(" fn_work/src/ --include="*.py" | grep -v "src/build_report/" | grep -q . && echo WIRED_OK_报告链既有 → WIRED_OK_报告链既有 (11-15)
+- [x] build_report · 清单进位 — 证据: bash -c grep -q "| build_report | B90 | wired 11-15" fn_docs/implementation/functions.md && echo L_OK → L_OK (11-15)
 - [ ] build_report · commit — 预告: 随 B90 批 commit
 ## B90 批间门
 - [ ] B90 · 评审三轴 — 预告: 规格/标准/档案同步

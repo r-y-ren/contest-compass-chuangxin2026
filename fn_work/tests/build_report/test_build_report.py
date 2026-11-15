@@ -736,3 +736,143 @@ def test_report_builder_failure_section_unrenderable_shape_marks_missing(tmp_pat
     text = Path(report).read_text(encoding="utf-8")
 
     assert "缺项：失效电平对比输入形状错" in text
+
+
+# ---------------------------------------------------------------------------
+# R159（2026-11-15）：实测曲线层——含/不含实测数据两 run 形态
+# ---------------------------------------------------------------------------
+
+_MEASURED_TITLE = "## 实测链路质量对照（实测 PER vs sim 模型 PER）"
+
+
+def _write_real_serial_run(run_dir: Path, *, with_scenario: bool = True) -> dict:
+    """真串口 KPI 样本合成 run：kpi 两档窗样本+基线窗样本、events 两档
+    power_step（append_event 口径 ts 键）+一失效条目、场景副本携信号电平。"""
+    (run_dir / "kpi.csv").write_text(
+        KPI_HEADER
+        + "\n900,nrf24,nrf24,0.00,0.00,,2,"
+        + "\n1100,nrf24,nrf24,0.10,0.10,,2,"
+        + "\n1200,nrf24,nrf24,0.30,0.30,,3,"
+        + "\n2500,nrf24,nrf24,0.50,0.50,,4,"
+        + "\n500,sim,sim,0.00,0.00,,0,\n",
+        encoding="utf-8",
+    )
+    events = [
+        {"type": "power_step", "ts": 1000, "step": 1, "target_db": -15.0},
+        {"type": "power_step", "ts": 2000, "step": 2, "target_db": -10.0},
+        {
+            "type": "failure_level",
+            "ts": 3200,
+            "step": 2,
+            "style": "tone",
+            "failure_level_db": -10.0,
+            "freq_mhz": 2476.0,
+        },
+    ]
+    (run_dir / "events.jsonl").write_text(
+        "\n".join(json.dumps(event, ensure_ascii=False) for event in events) + "\n",
+        encoding="utf-8",
+    )
+    if with_scenario:
+        (run_dir / "scenario.yaml").write_text(
+            "style: tone\nfs: 1000000.0\nfreq_hz: 2476000000.0\n"
+            "signal_power_db: -20.0\nbackend: sim\n",
+            encoding="utf-8",
+        )
+    return {
+        "run_id": "RUN-NRF24",
+        "backend": "sim",
+        "failure_levels": [dict(events[2], type=None) | {"type": "failure_level"}][0:0]
+        or [
+            {
+                "step": 2,
+                "ts": 3200,
+                "style": "tone",
+                "failure_level_db": -10.0,
+                "freq_mhz": 2476.0,
+            }
+        ],
+    }
+
+
+def test_report_builder_measured_layer_with_real_serial_samples(tmp_path, monkeypatch):
+    """含实测数据形态：真串口 kpi 样本 → 失效对比节后紧随实测对照节——
+    基线行+按档窗聚合行（实测均值/样本数）+sim 模型层推算列（信号电平差
+    换算），分层口径注记不混同。"""
+    _no_global_model(monkeypatch, tmp_path)
+    run_dir = tmp_path / "run-real"
+    run_dir.mkdir()
+    result = _write_real_serial_run(run_dir)
+    report = Path(build_report(str(run_dir), result))
+    text = report.read_text(encoding="utf-8")
+    assert _MEASURED_TITLE in text
+    assert text.index("## 失效电平对比") < text.index(_MEASURED_TITLE) < text.index(
+        "## 样式识别"
+    )  # 节序：紧随失效对比节
+    assert "link=nrf24" in text and "不混同" in text  # 分层 source 标注
+    assert "| 基线（首档前） | — | 0.0000 | 1 |" in text
+    assert "| -15.0 dBm |" in text and "| -10.0 dBm |" in text  # 档位列取 events 原文
+    assert "| -15.0 dBm | 0.0851 | 0.2000 | 2 |" in text  # sim 层=悬崖模型(jsr=+5)
+    assert "| -10.0 dBm | 0.5050 | 0.5000 | 1 |" in text  # jsr=+10 → 悬崖阈值半高
+    assert "无 power_step" not in text
+
+
+def test_report_builder_measured_layer_absolute_level_caliber_note(
+    tmp_path, monkeypatch
+):
+    """场景副本缺 signal_power_db → 绝对电平口径注记行 + sim 层按 JSR=档位
+    电平推算（-10 dBm 档 → jsr=-10 → 近底 PER）。"""
+    _no_global_model(monkeypatch, tmp_path)
+    run_dir = tmp_path / "run-abs"
+    run_dir.mkdir()
+    result = _write_real_serial_run(run_dir, with_scenario=False)
+    build_report(str(run_dir), result)
+    text = (run_dir / "report.md").read_text(encoding="utf-8")
+    assert _MEASURED_TITLE in text
+    assert "绝对电平口径" in text
+    assert "| -10.0 dBm | 0.0100 | 0.5000 | 1 |" in text
+
+
+def test_report_builder_measured_layer_absent_without_real_samples(
+    tmp_path, monkeypatch
+):
+    """不含实测数据形态：仅 sim 源（link=sim 与旧形状 link=非 sim 名而
+    source=sim 均判 sim）→ 对照节缺省不画（既有报告零变）。"""
+    _no_global_model(monkeypatch, tmp_path)
+    for name, link, source in (
+        ("run-sim", "sim", "sim"),
+        ("run-legacy", "downlink", "sim"),  # 旧形状行按 source 列归 sim 不冒充
+    ):
+        run_dir = tmp_path / name
+        run_dir.mkdir()
+        (run_dir / "kpi.csv").write_text(
+            KPI_HEADER + f"\n150,{link},{source},0.08,0.10,-62.5,0,\n",
+            encoding="utf-8",
+        )
+        (run_dir / "events.jsonl").write_text(
+            json.dumps({"type": "power_step", "ts": 100, "step": 0, "target_db": -10.0})
+            + "\n",
+            encoding="utf-8",
+        )
+        build_report(str(run_dir), {"run_id": name})
+        text = (run_dir / "report.md").read_text(encoding="utf-8")
+        assert _MEASURED_TITLE not in text, name
+
+
+def test_report_builder_measured_layer_traceability_stays_green(tmp_path, monkeypatch):
+    """溯源锁定：实测对照节并入后 verify_report_traceability 仍全绿——
+    档位 dBm 数值逐字回查 events 命中、PER/样本数无单位不入抽取面、
+    失效对比节整节重生成比对不受新节影响。"""
+    from src.verify_report_traceability.verify_report_traceability import (
+        verify_report_traceability,
+    )
+
+    _no_global_model(monkeypatch, tmp_path)
+    run_dir = tmp_path / "run-trace"
+    run_dir.mkdir()
+    result = _write_real_serial_run(run_dir)
+    report_path = build_report(str(run_dir), result)
+    verdict = verify_report_traceability(report_path, str(run_dir))
+    assert verdict["status"] == "ok", verdict["mismatches"]
+    assert verdict["passed"] is True
+    assert verdict["mismatches"] == []
