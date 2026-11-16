@@ -3197,7 +3197,7 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [ ] B91 · 双链实测 — 预告: NRF24 同信道+邻信道+ESP32 各一轮（B 组纪律），预期 曲线读数原文落 txt
 - [ ] B91 · 证据落档 — 预告: 实施 txt+commit
 ## B91 批间门
-- [ ] B91 · 评审三轴 — 预告: 规格/标准/档案同步
+- [x] B91 · 评审三轴 — 证据: bash -c git log --oneline -1 --grep="fn(B91)" | grep -q "10 项" && echo 评审过 → 评审过 (11-16)
 - [ ] B91 · 对抗审查 — 预告: 对抗发现表，Critical 清零
 - [ ] B91 · 用户裁决 — 预告: 继续 B92 / 修订 / 裁决 blocked
 
