@@ -1,12 +1,16 @@
 """识别推理入口：模型加载（缺失→未识别标注不阻塞；model=None 缺省路径经
 resolve_domain_model 域分派——R151·域三十五）→IQ 取数→make_spectrogram→
-七类 dummy 规则分类（pulse 首判据带宽护栏——R153）——重写规约与签名意图
-详见 fn_docs/responsibility.md（B14 顶层/R32；调用方 build_report/serve_console）。"""
+七类 dummy 规则分类（pulse 首判据带宽护栏——R153）→模板路校准置信度
+cal_conf（R164·域三十七：读模型 calibration 节 T，softmax(logits/T)）——
+重写规约与签名意图详见 fn_docs/responsibility.md（B14 顶层/R32；调用方
+build_report/serve_console）。"""
 from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
+from numbers import Real
 from typing import Any
 
 import numpy as np
@@ -106,6 +110,9 @@ def _load_model(model: Any) -> tuple[dict | None, dict | None]:
     但 weights 非 dict 而 raw 顶层 'class_mean_spectra' 为非空 dict
     （train_classifier(local) 产物形态）时顶层模板保留进 weights——train_meta
     等其余顶层键不入 weights 不入哈希}。
+    R164·域三十七：raw 顶层 'calibration' 为 dict 时随规范 dict 透出
+    （loaded['calibration']——calibrate_confidence 写回的校准节，不入 weights
+    不入哈希，_predict_one 模板路读 T 应用 cal_conf）；无该键不落（存量零变）。
     model 为 dict → 直用；为 str → json 读 {'kind','labels','weights'}；其他类型 →
     unsupported_model（模型存在但形态不受支持）。
     """
@@ -159,14 +166,15 @@ def _load_model(model: Any) -> tuple[dict | None, dict | None]:
         top_templates = raw.get("class_mean_spectra")
         if isinstance(top_templates, dict) and top_templates:
             weights = {"class_mean_spectra": top_templates}
-    return (
-        {
-            "kind": kind,
-            "labels": _normalize_labels(raw.get("labels")),
-            "weights": weights,
-        },
-        None,
-    )
+    normalized = {
+        "kind": kind,
+        "labels": _normalize_labels(raw.get("labels")),
+        "weights": weights,
+    }
+    calibration = raw.get("calibration")
+    if isinstance(calibration, dict):
+        normalized["calibration"] = calibration  # R164：校准节透出（不入哈希）
+    return normalized, None
 
 
 def _model_version(kind: str, weights: Any) -> str:
@@ -472,7 +480,12 @@ def _predict_one(
     非 dict/空 dict——无模板数据）→ 规则路 _classify_dummy 且 features 附
     'note': '无模板数据（裸模型缺 weights/class_mean_spectra），回退规则路'
     （R113：与模板缺失同口径，不静默冒充模板路）。model_version 恒
-    kind-sha256(weights)（有模板自然带指纹）；结果行结构不变。
+    kind-sha256(weights)（有模板自然带指纹；calibration 节不入 weights 不入
+    哈希——train_meta 旁路先例沿）；结果行结构不变（R164 唯一扩键：模板路+
+    模型带 calibration 节时结果行增 'cal_conf'=softmax(logits/T)——
+    _template_softmax 与部署 conf 同式温度缩放，T 缺省 1.0（此时 cal_conf==
+    conf 逐位），无节不落键（存量模型零变）；conf 钳序（[0,1]+零能量退化钳）
+    同步应用于 cal_conf）。
     """
     # R151 分派哨兵：(loaded, model_err)==(None, None) 仅由 predict_style 的
     # model=None+带 backend 语境源路径传入（显式 model 路恒有其一非 None）。
@@ -560,8 +573,11 @@ def _predict_one(
     # 但 class_mean_spectra 不合规（缺键/非 dict/空 dict——B47 双审 I-2：原静默
     # 走规则路，现归回退路径带 note，与 ValueError 回退同口径）；裸模型
     # （weights 缺/None/非 dict/空 dict——无模板数据）规则路补 note（R113）。
+    # R164·域三十七：cal_conf 仅模板路在模型带 calibration 节时计算落键
+    # （softmax(logits/T)——规则路/回退路不落键；无节零变）。
     weights = loaded.get("weights")
     templates = weights.get("class_mean_spectra") if isinstance(weights, dict) else None
+    cal_conf = None
     if isinstance(templates, dict) and templates:
         spec = spec_res["spec"].astype(np.float64)
         nfft_seg = int(spec_res["params"]["nfft"])
@@ -613,13 +629,33 @@ def _predict_one(
                 features["on_ratio"] = float(feats["duty_on"])
                 features["on_segments"] = len(segments)
             # 零能量退化钳（同规则路：scope 谱全平坦+总能量双低不冒充高置信）。
-            if (
+            degenerate = (
                 feats_scope["spec_span"] < _DEGENERATE_SPEC_SPAN
                 and feats_scope["pwr_sum"] < _DEGENERATE_ENERGY
-            ):
+            )
+            if degenerate:
                 confidence = min(confidence, 0.1)
                 features["degenerate"] = "zero_energy"
             confidence = float(min(max(confidence, 0.0), 1.0))
+            # R164·域三十七：模型带 calibration 节 → cal_conf=softmax(logits/T)
+            # 附加结果行（同一 softmax 的温度缩放读数——置信度钳序与 conf 同步，
+            # T=1 时逐位相等）；节缺省 T=1.0；confidence_note 改写为已校准口径
+            # （原 conf 保留并注）。
+            temperature = _calibration_temperature(loaded)
+            if temperature is not None:
+                features["confidence_note"] = (
+                    f"已校准（temperature scaling T={temperature:g}；"
+                    f"conf 为未校准原始分数，cal_conf 为校准后置信度）"
+                )
+                softmax_out = _template_softmax(
+                    profile, weights, loaded["labels"], temperature
+                )
+                if softmax_out is not None:
+                    _cand, probs = softmax_out
+                    cal_conf = float(probs[int(np.argmax(probs))])
+                    if degenerate:  # 零能量退化钳与 conf 同步（防矛盾读数）
+                        cal_conf = min(cal_conf, 0.1)
+                    cal_conf = float(min(max(cal_conf, 0.0), 1.0))
     elif isinstance(weights, dict) and weights:
         # B47 双审 I-2：非空 dict weights 但 class_mean_spectra 不合规（缺键/
         # 非 dict/空 dict）→ 回退规则路+note（原静默走规则路，现如实标注——
@@ -631,18 +667,18 @@ def _predict_one(
         # 与模板缺失同口径，不静默冒充模板路。
         label, confidence, features = _classify_dummy(iq, spec_res)
         features["note"] = "无模板数据（裸模型缺 weights/class_mean_spectra），回退规则路"
-    return _with_domain(
-        {
-            "status": "ok",
-            "recognized": True,
-            "label": label,
-            "confidence": confidence,
-            "model_version": _model_version(kind, loaded.get("weights")),
-            "features": features,
-            "iq_source": summary,
-        },
-        domain,
-    )
+    row = {
+        "status": "ok",
+        "recognized": True,
+        "label": label,
+        "confidence": confidence,
+        "model_version": _model_version(kind, loaded.get("weights")),
+        "features": features,
+        "iq_source": summary,
+    }
+    if cal_conf is not None:  # R164：模板路+模型带 calibration 节才落键
+        row["cal_conf"] = cal_conf
+    return _with_domain(row, domain)
 
 
 def _is_batch(iq_source: Any) -> bool:
@@ -695,7 +731,9 @@ def predict_style(iq_source, model=None, nfft: int = 256) -> dict | list[dict]:
         单源 dict / 批量 list[dict]。成功行：{'status':'ok', 'recognized':True,
         'label': 七类名 str, 'confidence': 0–1 float, 'model_version':
         kind+'-'+sha256(weights)[:8]（无 weights → kind+'-dummy'）, 'features':
-        dict（键集随分类路扩键，见下）, 'iq_source': 来源摘要}。失败行：no_model/
+        dict（键集随分类路扩键，见下）, 'iq_source': 来源摘要,
+        'cal_conf': 0–1 float（可选——R164·域三十七：模板路且模型带 calibration
+        节时附，softmax(logits/T) 校准后置信度；无节不落键）}。失败行：no_model/
         unsupported_model/no_iq/bad_iq/short_iq + recognized=False + note。
         〔R151〕分派路（model=None+str/dict 源）且域可判时结果行增 'domain':
         'sim'|'b210'（ok 与失败行同附——setdefault 不覆写既有值）；undetermined
@@ -721,8 +759,13 @@ def predict_style(iq_source, model=None, nfft: int = 256) -> dict | list[dict]:
           同型（scope=全段谱或长 on 段拼接谱，切换判据同为最长单段 ≥3×nfft），
           scope 的 dB 时间平均谱（与 class_mean_spectra 训练口径一致）→
           spectral_template_match 最近质心出标签；confidence 为 softmax over
-          negative distances 的**未校准**分数（校准需独立校准集，留远期）——
-          features 扩 'confidence_note'（未校准标注）与 'template_path': True
+          negative distances 的**未校准**分数——R164·域三十七兑现校准：模型带
+          calibration 节（calibrate_confidence 写回，T+校准元数据）时结果行另
+          附 'cal_conf'=softmax(logits/T)（同一 softmax 的温度缩放读数，T=1 时
+          与 conf 逐位相等；节在而 T 缺/非法缺省 1.0），features 的
+          'confidence_note' 改写为已校准口径（原 conf 保留并注）；
+          无 calibration 节不落 cal_conf 键（存量模型零变）。features 扩
+          'confidence_note'（未校准标注）与 'template_path': True
           两键；门控三键（gated/on_ratio/on_segments）两路口径**有意不同**——
           模板路仅 scope 实际切换（gated）时扩三键，规则路 duty_on<0.9 恒扩
           三键（模板路 note 键承载回退信息）；模板形状非法（维度不一致等
@@ -924,6 +967,9 @@ def _template_classify(
     (label, confidence)；未校准标注与模板路特征键随第三项 dict 返回（口径见
     requirements R92）。形状非法不在本层拒（交 _predict_one 回退规则路）。
 
+    R164·域三十七：confidence_note 的「校准留远期」措辞由 _predict_one 在
+    模型带 calibration 节时改写（已校准 T 读数）——本层缺省注记为零变口径。
+
     - profile：dB 时间平均谱一维向量（调用方算好谱并均值化——本函数不重新算谱；
       与模板向量维度一致性由 spectral_template_match 校验，ValueError 原样透传）；
     - weights：模型 dict，取 weights['class_mean_spectra']（{label: 模板向量}，
@@ -940,9 +986,51 @@ def _template_classify(
     )
     return label, confidence, {
         # 约束：置信度为 softmax over negative distances 未校准分数——校准需
-        # 独立校准集，留远期。
+        # 独立校准集，留远期（R164 兑现：calibrate_confidence 校准后本注记由
+        # _predict_one 按模型 calibration 节改写）。
         "confidence_note": (
             "未校准分数（softmax over negative distances；校准需独立校准集，留远期）"
         ),
         "template_path": True,
     }
+
+
+def _calibration_temperature(loaded: dict) -> "float | None":
+    """R164 校准温度读取：loaded['calibration']（dict）节内 T——有限正实数
+    取值；节在而 T 缺/非法→缺省 1.0（退化=conf）；无 calibration 节→None
+    （调用方不落 cal_conf 键——存量模型零变）。"""
+    calibration = loaded.get("calibration")
+    if not isinstance(calibration, dict):
+        return None
+    t = calibration.get("T")
+    if (
+        isinstance(t, bool)
+        or not isinstance(t, Real)
+        or not math.isfinite(float(t))
+        or float(t) <= 0.0
+    ):
+        return 1.0
+    return float(t)
+
+
+def _template_softmax(
+    profile: np.ndarray, weights: dict, labels: list[str], temperature: float
+) -> "tuple[list[str], np.ndarray] | None":
+    """模板路 softmax 复算（R164 cal_conf 用）：与 shared/spectral_template_match
+    逐位同构——候选序 sorted(set(labels))∩模板键、距离欧氏、logits=−distance/
+    √维度（RMS 归一）后除温度 T、稳定展开 max-shift；T=1 时与部署 conf 逐位
+    相等（同式同输入）。形状与部署不一致（维度不齐/无候选）→None（不落键）。"""
+    templates = weights["class_mean_spectra"]
+    vector = np.asarray(profile, dtype=np.float64)
+    candidates = [lab for lab in sorted(set(labels)) if lab in templates]
+    if not candidates:
+        return None
+    means = [np.asarray(templates[lab], dtype=np.float64) for lab in candidates]
+    stack = np.stack(means)
+    if stack.ndim != 2 or stack.shape[1] != vector.size:
+        return None
+    distances = np.linalg.norm(stack - vector, axis=1)
+    logits = -distances / math.sqrt(float(vector.size)) / temperature
+    exp = np.exp(logits - logits.max())
+    probs = exp / exp.sum()
+    return candidates, probs

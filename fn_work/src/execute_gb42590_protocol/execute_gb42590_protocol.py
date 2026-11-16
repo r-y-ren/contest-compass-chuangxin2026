@@ -23,7 +23,10 @@
   ProtocolError；三源全无→回落配方缺省）注入 params['n_samples']；带宽类样式
   （bandlimited_noise/partial_band/
   chirp/sweep/composite）对 scenario['victim_bw_hz'] 校验干扰带宽≥链路带宽，
-  不足→ProtocolError（附 jam_bw_hz/victim_bw_hz 两值）；单音（tone）/脉冲
+  不足→ProtocolError（附 jam_bw_hz/victim_bw_hz 两值）——R162（域三十七）
+  例外：partial_band 声明 fraction<1 部分带占用合法不拒，protocol_start
+  事件增 partial_band_occupied 键（jam_bw_hz/victim_bw_hz/占比%——报告口径
+  脚注"部分频带占用 N%"数据源）；单音（tone）/脉冲
   （pulse）窄带/时域样式不适用该校验（口径豁免）；victim_bw_hz 缺失→校验跳过
   并在汇总 note 如实注记；StyleError（合成域错）包装为 ProtocolError（发射前）。
 ② 基线：record_run_streams 采无干扰窗口→run_baseline_check；不放行→中止返回
@@ -105,6 +108,9 @@ class ProtocolError(RuntimeError):
 _DEFAULT_FS_HZ = 1e6
 #: 判据路每档窗口最小样本数（拉取 DUT 样本数，聚合一个 PER 窗口）。
 _DEFAULT_JUDGE_MIN_SAMPLES = 10
+#: B92 判据帧消费修复：每档拉帧前排空串口队列保留的最近帧数（真串口 2fps
+#: 口径≈2.5 秒——对应 dwell 期间产生的帧；sim/lines 源无队列积压概念不排空）。
+_DRAIN_KEEP_FRAMES = 5
 #: 基线窗口行数（record_run_streams max_kpi_rows 钳位）。
 #: 基线段墙钟护栏（秒）——真串口 10 帧口径≈5s 的 4 倍余量（B91 现场快通道）。
 _BASELINE_MAX_SECONDS = 20.0
@@ -332,11 +338,24 @@ def _jam_bandwidth_hz(canonical: str, meta: dict) -> float | None:
     return None  # tone / pulse：窄带/时域样式，带宽校验口径豁免
 
 
+def _partial_band_fraction(meta: dict) -> "float | None":
+    """partial_band 声明占带比（meta 顶层 fraction——gen_partial_band 实测元
+    数据键；缺/非有限数→None）。"""
+    fraction = meta.get("fraction")
+    return float(fraction) if _finite_number(fraction) else None
+
+
 def _check_bandwidth(canonical: str, meta: dict, scenario: dict) -> float | None:
     """干扰带宽≥链路带宽校验（GB 42590 §5.11）：不足抛 ProtocolError 附两值。
 
     victim_bw_hz 缺失→跳过（返回 None，由调用方 note 注记）；非正有限数→
     ProtocolError（无法诚实校验）；非带宽类样式（jam_bw=None）→豁免返回 None。
+
+    R162（域三十七）partial_band 部分带合法：canonical='partial_band' 且声明
+    fraction<1 时 jam_bw<victim **不再拒**——按「如实标注」口径放行采集（占带
+    注记键由调用方 _partial_band_occupied 组装进 protocol_start 事件承载——
+    报告口径脚注数据源）；fraction=1.0 整带与其余样式的比较判据零变（fraction
+    缺失/非法的 partial_band 不享受放宽——按既有路径拒绝，防御归旧口径）。
     """
     victim = scenario.get("victim_bw_hz")
     if victim is None:
@@ -349,6 +368,13 @@ def _check_bandwidth(canonical: str, meta: dict, scenario: dict) -> float | None
     if jam_bw is None:
         return None
     if jam_bw < float(victim):
+        fraction = _partial_band_fraction(meta)
+        if (
+            canonical == "partial_band"
+            and fraction is not None
+            and fraction < 1.0
+        ):
+            return jam_bw  # R162 部分带占用合法：放行采集（注记归 protocol_start）
         raise ProtocolError(
             f"干扰带宽 {jam_bw:g} Hz 低于链路带宽 {float(victim):g} Hz"
             "（GB 42590 §5.11：干扰带宽须不低于链路带宽）",
@@ -356,6 +382,32 @@ def _check_bandwidth(canonical: str, meta: dict, scenario: dict) -> float | None
             victim_bw_hz=float(victim),
         )
     return jam_bw
+
+
+def _partial_band_occupied(
+    canonical: str, meta: dict, scenario: dict, jam_bw: "float | None"
+) -> "dict | None":
+    """R162 部分带占用注记（protocol_start 事件承载——报告口径脚注数据源）。
+
+    canonical='partial_band' 且声明 fraction<1 且带宽口径可算（jam_bw/victim
+    均有限正数——victim 缺失时 _check_bandwidth 恒返 None，此处自然不落键，
+    跳过口径零变）→ {'jam_bw_hz', 'victim_bw_hz', 'occupancy_pct'}（占比=
+    实测 jam_bw/链路带宽×100%——bin 实测值可略偏声明 fraction，如实上报）；
+    整带（fraction≥1）/其余样式→None（存量事件形状零变，不落键）。
+    """
+    if canonical != "partial_band":
+        return None
+    fraction = _partial_band_fraction(meta)
+    if fraction is None or fraction >= 1.0:
+        return None
+    victim = scenario.get("victim_bw_hz")
+    if jam_bw is None or not _finite_number(victim) or float(victim) <= 0.0:
+        return None
+    return {
+        "jam_bw_hz": float(jam_bw),
+        "victim_bw_hz": float(victim),
+        "occupancy_pct": float(jam_bw) / float(victim) * 100.0,
+    }
 
 
 def _baseline_sim_events(dut: dict, scenario: dict, n_rows: int) -> list[dict]:
@@ -490,6 +542,43 @@ def _aggregate_window(samples: list[dict], source: str) -> tuple[int, int]:
     return n_error_exact + int(round(ratio_sum)), n_total
 
 
+def _drain_queue(stream, keep: int = _DRAIN_KEEP_FRAMES) -> list[dict]:
+    """排空串口队列只保留最近 keep 帧（B92：消除基线积压旧帧对判据窗的污染）。
+
+    根因（B91 遗留现场）：ctx['dut_serial_stream'] 单例的串口行队列
+    （max_queue=1000）在基线段（20s×2帧/s≈40 帧）积压 PER=0 旧帧——判据路
+    每档拉 min_samples 帧时消费的是基线期旧帧而非当前档位新帧（编排场景
+    kpi 全 PER=0 而同时刻直测 PER>0）。修复口径：每档拉帧前经 next(stream)
+    排空队列只留最近 keep 帧（帧值本身按流内 prev 基线口径逐帧更新——排空
+    期间拉到的旧帧对 sent/lost 累计基线仍有贡献，非纯丢弃）；队列持续有帧
+    （活跃串口洪泛）时以 keep×3 为安全上限防排空不收敛；per-tick 空帧
+    （serial 源 StopIteration）即「排空至当下」的自然终点。
+    """
+    drained = []
+    while True:
+        try:
+            drained.append(next(stream))
+        except StopIteration:
+            break
+        if len(drained) > keep * 3:  # 安全上限
+            break
+    return drained[-keep:] if drained else []
+
+
+def _serial_backlog_source(ctx: dict, source: str) -> bool:
+    """B92 判据排空适用判定：esp32/nrf24 真串口源（serial_config source='serial'
+    缺省）——其行队列由读线程后台填充存在积压概念；lines/sim 源为静态注入流
+    （耗尽即终态，无积压），排空会吞掉后续档位的注入帧——不适用（语义零变）。"""
+    if source not in ("esp32", "nrf24"):
+        return False
+    dut = ctx.get("dut")
+    serial_cfg = dut.get("serial_config") if isinstance(dut, dict) else None
+    return (
+        isinstance(serial_cfg, dict)
+        and serial_cfg.get("source", "serial") == "serial"
+    )
+
+
 def _make_failure_cb(state: dict):
     """判据回调工厂：每档拉 state['min_samples'] 个 DUT 样本→聚合→check_failure。
 
@@ -500,10 +589,20 @@ def _make_failure_cb(state: dict):
     单调钟毫秒盖戳——与 append_event 事件同域）并镜像 ctx['judge_kpi_sink']
     （在位时）——run_demo 采集阶段重写 kpi.csv 后按 sink 重追加，判据样本回到
     各 power_step 窗内（三元曲线开窗有样本；未接线方（直调/测试）行为不变）。
+
+    B92 判据帧消费修复（2026-11-16）：state['drain_backlog'] 在位（真串口源）
+    时每档拉帧前先 _drain_queue 排空基线/上档积压旧帧只留最近 keep 帧——
+    排空保留的帧计入本档判据窗（与排空后拉到的新帧一起聚合），sim/lines
+    源无该键（语义零变）。
     """
 
     def failure_cb(step_record: dict) -> dict:
         pulled: list[dict] = []
+        # B92 排空队列：真串口源（state['drain_backlog']）每档拉帧前排空
+        # 积压旧帧只留最近 keep 帧（口径见 _drain_queue docstring）；保留帧
+        # 计入下方 min_samples 判据窗。
+        if state.get("drain_backlog"):
+            pulled.extend(_drain_queue(state["dut_iter"], keep=_DRAIN_KEEP_FRAMES))
         # B91 现场快通道（2026-11-16）：真串口源帧节奏 2fps——per-tick
         # StopIteration（本 tick 无帧）在旧"瞬时连拉"下必 break→每档 0 帧
         # （B89/B92 反复登记的 _make_failure_cb 限界的实战形态）。修复=idle
@@ -721,17 +820,21 @@ def execute_gb42590_protocol(ctx: dict, scenario: dict | None = None) -> dict:
     bandwidth_skip_note = (
         None if scenario.get("victim_bw_hz") is not None else "victim_bw_hz 缺失，带宽校验跳过"
     )
-    append_event(
-        run_dir,
-        {
-            "type": "protocol_start",
-            "style": meta.get("style", canonical),
-            "victim_bw_hz": scenario.get("victim_bw_hz"),
-            "jam_bw_hz": jam_bw_hz,
-            "link_power_db": float(link_power_db),
-            "n_samples": meta.get("n_samples"),
-        },
-    )
+    # R162 部分带占用注记：partial_band fraction<1 时 protocol_start 事件增
+    # partial_band_occupied 键（jam_bw_hz/victim_bw_hz/占比%——报告口径脚注
+    # "部分频带占用 N%"由该事件承载）；其余情形不落键（事件形状零变）。
+    partial_occupied = _partial_band_occupied(canonical, meta, scenario, jam_bw_hz)
+    protocol_start_event = {
+        "type": "protocol_start",
+        "style": meta.get("style", canonical),
+        "victim_bw_hz": scenario.get("victim_bw_hz"),
+        "jam_bw_hz": jam_bw_hz,
+        "link_power_db": float(link_power_db),
+        "n_samples": meta.get("n_samples"),
+    }
+    if partial_occupied is not None:
+        protocol_start_event["partial_band_occupied"] = partial_occupied
+    append_event(run_dir, protocol_start_event)
 
     # ---------- ② 基线窗口：record_run_streams 无干扰采集→run_baseline_check ----------
     baseline_samples = _positive_int(
@@ -860,6 +963,9 @@ def execute_gb42590_protocol(ctx: dict, scenario: dict | None = None) -> dict:
             "min_samples": min_samples,
             "threshold": threshold,
             "failure": None,
+            # B92 判据帧消费修复：真串口源（serial_config source='serial'）判据路
+            # 每档拉帧前排空队列积压（口径见 _drain_queue/_serial_backlog_source）。
+            "drain_backlog": _serial_backlog_source(ctx, source),
             # 走查环 F2：判据窗样本归一留痕（sink 在位时镜像给 run_demo 采集后重追加）。
             "kpi_rows": [],
             "kpi_sink": ctx.get("judge_kpi_sink"),

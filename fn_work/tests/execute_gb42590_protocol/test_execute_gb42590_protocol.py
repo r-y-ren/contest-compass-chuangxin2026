@@ -20,6 +20,10 @@ from src.execute_gb42590_protocol.execute_gb42590_protocol import (
     ProtocolError,
     _baseline_rows,
     _build_style_params,
+    _check_bandwidth,
+    _drain_queue,
+    _make_failure_cb,
+    _serial_backlog_source,
     execute_gb42590_protocol,
 )
 
@@ -758,3 +762,230 @@ def test_build_style_params_explicit_n_samples_bad_shape_rejected_pre_tx():
     for bad in (4096.5, True, 0, -64):
         with pytest.raises(ProtocolError, match="n_samples"):
             _build_style_params({"style": "tone", "fs": 1e6, "n_samples": bad})
+
+
+# ---------------------------------------------------------------------------
+# ⑳ B92 判据帧消费修复（B91 遗留）：真串口队列基线积压旧帧排空——
+#     failure_cb 消费 dwell 期新帧而非基线期旧帧
+# ---------------------------------------------------------------------------
+class SerialLikeFrameStream:
+    """模拟真串口帧流（B92 合成场景）：内置帧缓冲按序产出，缓冲空即
+    StopIteration（per_tick_idle=False——排空/拉取立即终止，不引入重试等待；
+    drain 判据走 state['drain_backlog']，与该属性无关）。"""
+
+    per_tick_idle = False
+
+    def __init__(self, frames):
+        self._frames = list(frames)
+        self.pulled = 0
+
+    def __iter__(self):
+        return self
+
+    def __next__(self):
+        if not self._frames:
+            raise StopIteration
+        self.pulled += 1
+        return self._frames.pop(0)
+
+
+def _frame(per_raw, seq):
+    """esp32 口径判据样本（per_raw 直给——ratio 路聚合）。"""
+    return {
+        "timestamp_ms": 1000.0 * seq,
+        "link": "esp32",
+        "seq": seq,
+        "per_raw": per_raw,
+        "per_cum": per_raw,
+        "retries": 0,
+        "rssi_dbm": -55.0,
+        "source": "esp32",
+    }
+
+
+def _serial_state(stream, drain=True):
+    return {
+        "dut_iter": stream,
+        "source": "esp32",
+        "min_samples": 10,
+        "threshold": 0.10,
+        "failure": None,
+        "drain_backlog": drain,
+        "kpi_rows": [],
+        "kpi_sink": None,
+    }
+
+
+def test_drain_queue_keeps_only_last_frames():
+    """_drain_queue 直测：7 帧缓冲排空只留最近 5 帧（前 2 帧弃置）。"""
+    frames = [_frame(0.1 * i, i) for i in range(7)]
+    stream = SerialLikeFrameStream(frames)
+    kept = _drain_queue(stream, keep=5)
+    assert [f["seq"] for f in kept] == [2, 3, 4, 5, 6]  # 最近 5 帧
+
+
+def test_drain_queue_empty_buffer_returns_empty():
+    """空缓冲 → []（无帧可留），不抛。"""
+    assert _drain_queue(SerialLikeFrameStream([]), keep=5) == []
+
+
+def test_drain_queue_cap_on_flood_stream():
+    """持续有帧（不枯竭）→ keep×3 安全上限防排空不收敛（恒终止、只留最近 keep）。"""
+    class FloodStream(SerialLikeFrameStream):
+        def __next__(self):
+            self.pulled += 1
+            return _frame(0.0, self.pulled)  # 永不 StopIteration
+
+    stream = FloodStream([])
+    kept = _drain_queue(stream, keep=5)
+    assert len(kept) == 5
+    assert stream.pulled == 16  # 1 + keep×3：第 16 帧后触发上限 break
+
+
+def test_failure_cb_drains_backlog_and_consumes_fresh_frames():
+    """B92 主判据（合成场景）：前 20 帧 PER=0（基线积压）+ 后 10 帧 PER=0.5
+    （干扰期）——排空启用时第 1 档判据窗仍是积压尾段（保守不失效），第 2 档
+    判据窗全为干扰期新帧 → 失效触发（PER=0.5 帧）；消费的是后段新帧非前 20
+    旧帧。"""
+    stream = SerialLikeFrameStream(
+        [_frame(0.0, i) for i in range(20)] + [_frame(0.5, 100 + i) for i in range(10)]
+    )
+    state = _serial_state(stream, drain=True)
+    cb = _make_failure_cb(state)
+
+    verdict0 = cb({"step": 0, "target_db": -25.0})
+    assert verdict0["failed"] is False  # 窗=积压尾段 9 帧+首帧新帧：PER 未达阈
+    verdict1 = cb({"step": 1, "target_db": -20.0})
+    assert verdict1["failed"] is True  # 窗=最近 5 帧全为干扰期 PER=0.5 帧
+
+    # 判据窗消费见证：第 2 档窗（kpi_rows 后 5 行）全为新帧（seq≥100）——
+    # 非 0-19 的基线积压旧帧。
+    rung1_rows = state["kpi_rows"][10:]
+    assert len(rung1_rows) == 5
+    assert all(row["per"] == pytest.approx(0.5) for row in rung1_rows)
+
+
+def test_failure_cb_without_drain_stale_backlog_symptom_reproduced():
+    """反事实锁（B91 症状复现）：同帧序列不排空 → 两档判据窗全为基线积压
+    旧帧（PER=0 恒不失效），干扰期 10 帧 PER=0.5 永不被消费——编排场景
+    kpi 全 0 的根因形态。"""
+    stream = SerialLikeFrameStream(
+        [_frame(0.0, i) for i in range(20)] + [_frame(0.5, 100 + i) for i in range(10)]
+    )
+    state = _serial_state(stream, drain=False)
+    cb = _make_failure_cb(state)
+
+    assert cb({"step": 0, "target_db": -25.0})["failed"] is False
+    assert cb({"step": 1, "target_db": -20.0})["failed"] is False
+    assert state["failure"] is None
+    # 消费见证：两窗 20 行全为旧帧（seq<20），新帧（seq≥100）零消费。
+    assert all(row["per"] == pytest.approx(0.0) for row in state["kpi_rows"])
+    assert stream.pulled == 20
+
+
+def test_serial_backlog_source_gate():
+    """排空适用闸门：真串口（esp32/nrf24 serial_config source='serial' 缺省）
+    True；lines 注入流与 sim 源 False（无队列积压概念，语义零变）。"""
+    assert _serial_backlog_source(
+        {"dut": {"source": "esp32", "serial_config": {"port": "/dev/ttyUSB0"}}},
+        "esp32",
+    )
+    assert _serial_backlog_source(
+        {"dut": {"source": "nrf24", "serial_config": {"source": "serial"}}}, "nrf24"
+    )
+    assert not _serial_backlog_source(
+        {
+            "dut": {
+                "source": "esp32",
+                "serial_config": {"source": "lines", "lines": ["NRF,1,10,0,0"]},
+            }
+        },
+        "esp32",
+    )
+    assert not _serial_backlog_source(
+        {"dut": {"source": "sim", "samples_per_event": 3}}, "sim"
+    )
+
+
+def test_make_failure_cb_state_without_drain_key_zero_change():
+    """sim/lines 路无 drain_backlog 键 → 排空不触发（旧语义逐位——生成器耗尽
+    即 break，判据窗=连拉 min_samples 帧）。"""
+    stream = SerialLikeFrameStream([_frame(0.0, i) for i in range(12)])
+    state = _serial_state(stream, drain=False)
+    state.pop("drain_backlog")
+    verdict = _make_failure_cb(state)({"step": 0, "target_db": -25.0})
+    assert verdict["failed"] is False
+    assert stream.pulled == 10  # 精确 min_samples 帧，无排空消费
+
+
+# ---------------------------------------------------------------------------
+# ㉑ R162（域三十七）partial_band 部分带合法：fraction<1 不再拒 +
+#     protocol_start 事件 partial_band_occupied 键；fraction=1.0/其他样式零变
+# ---------------------------------------------------------------------------
+def test_gb42590_executor_partial_band_half_fraction_passes_with_occupied_key(tmp_path):
+    """三族①：fraction=0.5（干扰带宽 500<链路带宽 1000，旧口径 ProtocolError）
+    → R162 放行采集，protocol_start 增 partial_band_occupied 键（两值+占比%）。"""
+    backend = make_backend()
+    scenario = sim_scenario(style="partial_band", fraction=0.5)
+    result = execute_gb42590_protocol(
+        sim_ctx(tmp_path, backend=backend, scenario=scenario, n_events=3)
+    )
+    assert result["status"] == "completed"  # 不再拒：采集放行走完阶梯
+    assert backend.start_tx_calls == 3
+    start = read_events(tmp_path)[0]
+    assert start["type"] == "protocol_start"
+    occupied = start["partial_band_occupied"]
+    assert occupied["victim_bw_hz"] == pytest.approx(1e3)
+    assert occupied["jam_bw_hz"] == pytest.approx(500.0)
+    assert occupied["occupancy_pct"] == pytest.approx(50.0)
+    assert start["jam_bw_hz"] == pytest.approx(500.0)  # 实测占带如实上报
+
+
+def test_gb42590_executor_partial_band_full_fraction_equality_zero_change(tmp_path):
+    """三族②：fraction=1.0 整带——占带=链路带宽恰等号过（既有等号路径零变），
+    不落 partial_band_occupied 键。"""
+    scenario = sim_scenario(style="partial_band", fraction=1.0)
+    result = execute_gb42590_protocol(
+        sim_ctx(tmp_path, scenario=scenario, n_events=2)
+    )
+    assert result["status"] == "completed"
+    start = read_events(tmp_path)[0]
+    assert "partial_band_occupied" not in start
+    assert start["jam_bw_hz"] == pytest.approx(1e3)
+
+
+def test_check_bandwidth_full_fraction_below_victim_still_rejects():
+    """三族②直测：fraction=1.0（或缺 fraction）的 partial_band jam<victim →
+    仍 ProtocolError（放宽仅限声明 fraction<1 的部分带——整带缺宽沿旧拒）。"""
+    meta_full = {"fraction": 1.0, "occupied_bw_hz": 500.0, "params": {}}
+    with pytest.raises(ProtocolError) as excinfo:
+        _check_bandwidth("partial_band", meta_full, {"victim_bw_hz": 1000.0})
+    assert excinfo.value.jam_bw_hz == pytest.approx(500.0)
+    assert excinfo.value.victim_bw_hz == pytest.approx(1000.0)
+    meta_missing = {"occupied_bw_hz": 500.0, "params": {}}
+    with pytest.raises(ProtocolError):
+        _check_bandwidth("partial_band", meta_missing, {"victim_bw_hz": 1000.0})
+
+
+def test_gb42590_executor_non_partial_band_style_no_occupied_key(tmp_path):
+    """三族③：非 pb 样式零变——noise（带宽缺省回落 victim 等号过）完成流，
+    protocol_start 不落 partial_band_occupied 键。"""
+    result = execute_gb42590_protocol(sim_ctx(tmp_path, n_events=2))
+    assert result["status"] == "completed"
+    start = read_events(tmp_path)[0]
+    assert start["style"] == "bandlimited_noise"
+    assert "partial_band_occupied" not in start
+
+
+def test_gb42590_executor_partial_band_victim_missing_skip_no_key(tmp_path):
+    """victim_bw_hz 缺失跳过口径零变：partial_band fraction<1 亦不落注记键
+    （占比无从算——不虚构），汇总 note 沿带宽校验跳过注记。"""
+    scenario = sim_scenario(style="partial_band", fraction=0.5)
+    scenario.pop("victim_bw_hz")
+    result = execute_gb42590_protocol(
+        sim_ctx(tmp_path, scenario=scenario, n_events=2)
+    )
+    assert result["status"] == "completed"
+    start = read_events(tmp_path)[0]
+    assert "partial_band_occupied" not in start
+    assert "带宽校验跳过" in result["note"]
