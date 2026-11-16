@@ -904,3 +904,86 @@ def test_run_scenario_mid_ladder_stop_real_sim_terminates_early(tmp_path):
     event_ts = [e["ts"] for e in events if isinstance(e.get("ts"), int)]
     assert isinstance(result.get("stopped_at"), int)
     assert result["stopped_at"] == max(event_ts)
+
+
+# ---------- R158 事件注明收口（B90 处置①）：guard 两键透传+channel_note 开场事件 ----------
+
+
+def _spy_rd_guard_configs(monkeypatch):
+    """捕获 _normalize_scenario_object 传给 guard_compliance 的 config。"""
+    configs: list = []
+    real = rd.guard_compliance
+
+    def _spy(config):
+        configs.append(config)
+        return real(config)
+
+    monkeypatch.setattr(rd, "guard_compliance", _spy)
+    return configs
+
+
+def test_normalize_object_r158_guard_freq_keys_and_channel_note(monkeypatch):
+    """dict 入口同构：guard_config 透传 freq_hz/dut_freq_hz；含 dut 场景守卫
+    注记随顶层落位（channel_note 键）。"""
+    configs = _spy_rd_guard_configs(monkeypatch)
+    prepared = rd._normalize_scenario_object(
+        headless_scenario(freq_hz=2476000000.0, dut_freq_hz=2476000000.0)
+    )
+    assert configs[-1]["freq_hz"] == 2476000000.0
+    assert configs[-1]["dut_freq_hz"] == 2476000000.0
+    assert prepared["channel_note"] == "同信道"
+
+
+def test_normalize_object_r158_no_dut_key_zero_change(monkeypatch):
+    """无键场景零变：guard_config dut_freq_hz=None；规范化输出无 channel_note 键。"""
+    configs = _spy_rd_guard_configs(monkeypatch)
+    prepared = rd._normalize_scenario_object(headless_scenario())
+    assert configs[-1]["freq_hz"] == 2.4e9
+    assert configs[-1]["dut_freq_hz"] is None
+    assert "channel_note" not in prepared
+
+
+def test_normalize_object_r158_load_output_refeed_idempotent():
+    """装载输出回灌幂等（serve_console 薄载荷路径：load_scenario 输出原样交
+    run_scenario）：顶层 channel_note 按信封键摘出重算——不落未知键拒绝，
+    注记原样回位。"""
+    from src.load_scenario.load_scenario import load_scenario
+
+    repo = Path(__file__).resolve().parents[3]
+    loaded = load_scenario(str(repo / "fn_work" / "scenarios" / "demo_2476_tone.yaml"))
+    assert loaded["channel_note"] == "同信道"
+    prepared = rd._normalize_scenario_object(loaded)
+    assert prepared["channel_note"] == "同信道"
+
+
+def test_run_scenario_r158_channel_note_in_events(tmp_path, monkeypatch):
+    """端到端：含 dut_freq_hz 场景真跑——channel_guard 开场事件入 events.jsonl
+    （channel_note='同信道'+两频真值可查，先于一切编排事件）；无键场景真跑
+    零 channel_guard 事件（事件流零变）。"""
+    monkeypatch.chdir(tmp_path)
+
+    def _events(run_dir):
+        return [
+            json.loads(line)
+            for line in (Path(run_dir) / "events.jsonl")
+            .read_text(encoding="utf-8")
+            .splitlines()
+            if line.strip()
+        ]
+
+    noted = run_scenario(
+        headless_scenario(freq_hz=2476000000.0, dut_freq_hz=2476000000.0),
+        out_root=str(tmp_path / "runs"),
+    )
+    assert noted["status"] == "completed"
+    events = _events(noted["run_dir"])
+    guard_events = [e for e in events if e.get("type") == "channel_guard"]
+    assert len(guard_events) == 1
+    assert guard_events[0]["channel_note"] == "同信道"
+    assert guard_events[0]["freq_hz"] == 2476000000.0
+    assert guard_events[0]["dut_freq_hz"] == 2476000000.0
+    assert events[0] is guard_events[0]  # 开场事件：先于一切编排事件
+
+    plain = run_scenario(headless_scenario(), out_root=str(tmp_path / "runs2"))
+    assert plain["status"] == "completed"
+    assert not [e for e in _events(plain["run_dir"]) if e.get("type") == "channel_guard"]

@@ -3274,3 +3274,6 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - 新增改动: load_scenario/run_demo 的 guard_config 透传 freq_hz/dut_freq_hz 两键+channel_note 注入 events（R158 真流程守卫接线——B90 子代理纪律正确未越批面） — 待批间门用户批准后处置
 - 勘误: B90①读数"161 passed"三处（commit 37b88b2 message/functions.md 行/tracker tested 回显）实为 169 passed（load_scenario 单目录）/175（与 audit 合跑）——"161"系加新用例前旧读数（161+14=175 自洽），弱正则放行为 TESTED_OK 属工具层失真（对抗 C3/评审 I-1 同抓）；三处不回改本行为勘正真值，"14 新"实为 15 用例一并勘正
 - 勘误: responsibility R159 核验命令 tests/view_link_quality 系笔误——实载 tests/build_link_quality_area（当场勘正）；audit 对账针只查键数不查命令路径的拦截缺口随行登记
+- Ruling: R159 报告侧实测对照以表代线（卡片侧已补 SVG 档位曲线——处置②a） — 原因=markdown 报告 ASCII 线粗糙，表格信息等价（step/target_db/per_mean/n） — 代价=报告侧形态与规格"对照线"措辞有差（卡片侧曲线已满足"曲线"面） — 落点=本行；requirements/responsibility R159 措辞留 fn-close 走查统一勘正
+- Ruling: channel_note 入册 _ENVELOPE_KEYS（幂等——两入口摘出重算不落未知键拒） — 原因=守卫注记从装载到运行两段经场景顶层携带，薄载荷回灌路径需幂等 — 代价=serve_console._MERGEABLE_KEYS 同源多放行一 UI 键（合并后仍被信封摘除重算，无安全面） — 落点=本行+代码注释
+- 限界: guard 收 schema 后 normalize 前的 freq 值——YAML 科学计数无点形态（2476e6 形）经 PyYAML 1.1 解析为 str 时守卫保守漏注（不误注）；2476 族三件均字面 float 不受影响——随行登记

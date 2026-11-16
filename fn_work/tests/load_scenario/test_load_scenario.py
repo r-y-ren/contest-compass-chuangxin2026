@@ -206,3 +206,55 @@ def test_scenario_fs_scientific_notation_str_both_paths_agree(tmp_path, monkeypa
 def test_scenario_validate_real_repo_guard_wiring_sanity():
     # 真仓库结构不变量：红线模块在位（load_scenario 的 guard_compliance 落点）。
     assert (REPO_ROOT / "fn_work" / "src" / "guard_compliance" / "guard_compliance.py").is_file()
+
+
+# ---- R158 事件注明收口（B90 处置①）：freq_hz/dut_freq_hz 透传守卫+channel_note 落位 ----
+
+
+def _spy_guard_configs(monkeypatch):
+    """捕获 load_scenario 传给 guard_compliance 的 config（透传锚见证）。"""
+    configs: list = []
+    real = load_mod.guard_compliance
+
+    def _spy(config):
+        configs.append(config)
+        return real(config)
+
+    monkeypatch.setattr(load_mod, "guard_compliance", _spy)
+    return configs
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["demo_2476_tone.yaml", "demo_2476_sweep.yaml", "demo_2476_bln.yaml"],
+)
+def test_r158_2476_family_guard_freq_keys_and_channel_note_lands(monkeypatch, name):
+    """2476 族三件 load：guard_config 透传 freq_hz/dut_freq_hz 两键；守卫注记
+    「同信道」随装载输出顶层落位（channel_note 键——运行事件流注明输入）。"""
+    configs = _spy_guard_configs(monkeypatch)
+    path = REPO_ROOT / "fn_work" / "scenarios" / name
+    res = load_scenario(str(path))
+    assert len(configs) == 1
+    assert configs[0]["freq_hz"] == 2476000000.0
+    assert configs[0]["dut_freq_hz"] == 2476000000.0
+    assert res["channel_note"] == "同信道"
+
+
+def test_r158_no_dut_freq_key_guard_none_and_no_channel_note(tmp_path, monkeypatch):
+    """无键场景零变：guard_config dut_freq_hz=None（guard 无键语义零变）+
+    freq_hz 原值透传；装载输出无 channel_note 键（顶层形状零新增）。"""
+    configs = _spy_guard_configs(monkeypatch)
+    res = load_scenario(_write(tmp_path, VALID_YAML))
+    assert configs[0]["freq_hz"] == 2440000000
+    assert configs[0]["dut_freq_hz"] is None
+    assert "channel_note" not in res
+
+
+def test_r158_adjacent_channel_note_lands(tmp_path):
+    """邻信道形态：|freq−dut|>1e6 → 装载输出 channel_note 注「邻信道干扰（频差
+    N MHz）」（第四条款只标注不拒绝——装载照常通过，三条款前缀零变）。"""
+    text = VALID_YAML.replace(
+        "power_dbm: -10\n", "power_dbm: -10\ndut_freq_hz: 2450000000\n"
+    )
+    res = load_scenario(_write(tmp_path, text))
+    assert res["channel_note"] == "邻信道干扰（频差 10 MHz）"

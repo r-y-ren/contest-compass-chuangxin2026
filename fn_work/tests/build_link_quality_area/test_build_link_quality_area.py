@@ -294,3 +294,66 @@ def test_link_quality_area_mounted_on_instruments_page(tmp_path):
     with TestClient(result2["app"]) as client2:
         page2 = client2.get("/pages/instruments").text
     assert "link-quality-area" not in page2  # 显式直通：不注入
+
+
+# ---------------------------------------------------------------------------
+# 档位-PER 曲线（B90 处置②a，对抗 A1 收口：文档写曲线——实现不再是只有表）
+# ---------------------------------------------------------------------------
+
+
+def test_link_quality_template_step_curve_anchor_and_wiring():
+    """曲线锚：档位卡内 SVG 曲线元素（lqa-step-svg/lqa-step-curve）与聚合表
+    并存（信息等价双呈现）；drawStepCurve 消费 by_step 行键（per_mean/step/n/
+    target_db）、折线 polyline+逐点 circle/text 标注、title 悬停明细；load
+    接线 data.by_step 同源（既有聚合零变）；零外链+纯静态。"""
+    import re
+
+    block = build_link_quality_area()
+    assert 'id="lqa-step-svg"' in block  # 曲线 SVG 挂点（档位卡内）
+    assert 'class="lqa-step-curve"' in block
+    assert 'id="lqa-step-table"' in block  # 表格保留——曲线与表并存
+    assert "drawStepCurve(data.by_step || [])" in block  # 接线：同源 by_step 数据
+    body = re.search(
+        r"var drawStepCurve = (.*?);\n  var renderStepTable", block, re.S
+    )
+    assert body, "drawStepCurve 函数体缺失"
+    curve = body.group(1)
+    assert "per_mean" in curve and "p.step" in curve  # 横轴=档位序、纵轴=per_mean
+    assert "p.n" in curve and "target_db" in curve  # title 悬停明细键
+    assert "polyline" in curve  # 折线
+    assert "circle" in curve and "<text" in curve  # 点+逐点数值标注
+    assert "innerHTML" in curve  # 与时间线同款零外链绘制口径
+    assert "http://" not in block and "https://" not in block
+    assert build_link_quality_area() == block  # 纯静态模板
+
+
+@needs_fastapi
+def test_link_quality_endpoint_two_step_by_step_feeds_curve_and_table(tmp_path):
+    """端点数据渲染（曲线与表同源数据面）：合成 run 两档 power_step+窗内真串口
+    样本 → by_step 恰两档（per_mean 按窗对齐均值）——档位-PER 曲线（横轴=档位
+    序、纵轴=per_mean）与聚合表消费的同一份数据。"""
+    from src.serve_console.serve_console import serve_console
+
+    _write_run(
+        tmp_path,
+        "run-curve2",
+        [
+            "1100.0,nrf24,nrf24,0.1,,,1,",
+            "1300.0,nrf24,nrf24,0.3,,,1,",  # 档 1 窗 [1000,2000) → per_mean 0.2
+            "2500.0,nrf24,nrf24,0.5,,,1,",
+            "2700.0,nrf24,nrf24,0.7,,,1,",  # 档 2 窗 [2000,+inf) → per_mean 0.6
+        ],
+        [
+            '{"type": "power_step", "step": 1, "target_db": -10.0, "ts": 1000}',
+            '{"type": "power_step", "step": 2, "target_db": -5.0, "ts": 2000}',
+        ],
+    )
+    result = serve_console(_client_config(tmp_path))
+    with TestClient(result["app"]) as client:
+        resp = client.get("/api/link_quality", params={"run_id": "run-curve2"})
+    assert resp.status_code == 200
+    payload = resp.json()
+    assert payload["by_step"] == [
+        {"step": 1, "target_db": -10.0, "per_mean": 0.2, "n": 2},
+        {"step": 2, "target_db": -5.0, "per_mean": 0.6, "n": 2},
+    ]

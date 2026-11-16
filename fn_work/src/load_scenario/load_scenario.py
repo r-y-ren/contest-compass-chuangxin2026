@@ -32,7 +32,12 @@ _YAML_INSTALL_HINT = "复杂结构须安装 PyYAML（pip install pyyaml）后重
 #: declarations 为单层嵌套声明块的替代形态（两种形态取先者）。信封键不进
 #: validate_scenario_schema（不在册），经 guard_compliance 红线把关后原样落位
 #: 到规范化输出的顶层（下游唯一依赖的形状）。
-_ENVELOPE_KEYS = frozenset({"bands", "shielded_box", "dut_scope", "declarations"})
+#: channel_note（R158 事件注明收口）：守卫第四条款注记的落位键——装载后随
+#: 场景顶层携带（仅含 dut_freq_hz 且注记非 None 时）；入册信封是为幂等：装载
+#: 输出再经 run_scenario dict 入口回灌时按信封摘出重算，不落未知键拒绝。
+_ENVELOPE_KEYS = frozenset(
+    {"bands", "shielded_box", "dut_scope", "declarations", "channel_note"}
+)
 
 
 def _fallback_scalar(text: str, lineno: int, *, allow_pair: bool = False) -> object:
@@ -159,8 +164,10 @@ def load_scenario(path: str) -> dict:
       ③ guard_compliance 红线三查（不可跳）：power（power_dbm 缺省 -10 填充，
       超 0dBm→拒）、bands（缺省/越白名单→拒）、declarations（场景须含
       shielded_box/dut_scope 声明键，缺→ScenarioError 提示补声明）——
-      status='rejected' 即 ScenarioError 携带条款清单；
-      ④ normalize_scenario 规范化（默认值填充+归一）+信封键落位→返回。
+      status='rejected' 即 ScenarioError 携带条款清单；R158 收口：freq_hz/
+      dut_freq_hz 一并透传守卫（第四条款频差注记——只标注不拒绝，无键零变）；
+      ④ normalize_scenario 规范化（默认值填充+归一）+信封键落位→返回（含
+      dut_freq_hz 场景附 channel_note 顶层键=守卫注记，供运行事件流注明）。
 
     Args:
         path: 场景 YAML 文件路径。
@@ -208,10 +215,14 @@ def load_scenario(path: str) -> dict:
         )
 
     # ---- 红线总闸（不可跳：缺节即该节违例，bands/声明须显式携带） ----
+    # R158 事件注明收口：freq_hz/dut_freq_hz 透传守卫（第四条款频差注记输入；
+    # 场景无 dut_freq_hz 键时透传 None——guard 无键语义零变，三条款拒绝零扰）。
     guard_config = {
         "power": {"power_dbm": scenario_fields.get("power_dbm", DEFAULT_POWER_DBM)},
         "bands": bands,
         "declarations": {"shielded_box": shielded_box, "dut_scope": dut_scope},
+        "freq_hz": scenario_fields.get("freq_hz"),
+        "dut_freq_hz": scenario_fields.get("dut_freq_hz"),
     }
     verdict = guard_compliance(guard_config)
     if verdict["status"] == "rejected":
@@ -231,4 +242,9 @@ def load_scenario(path: str) -> dict:
     scenario["bands"] = bands
     scenario["shielded_box"] = shielded_box
     scenario["dut_scope"] = dut_scope
+    # R158 事件注明收口：守卫第四条款注记（含 dut_freq_hz 场景时非 None）随
+    # 场景顶层落位——运行编排开场事件消费（run_demo._execute_stage 落
+    # events.jsonl）；无 dut_freq_hz 键场景注记为 None 不落键（零变）。
+    if verdict.get("channel_note") is not None:
+        scenario["channel_note"] = verdict["channel_note"]
     return scenario

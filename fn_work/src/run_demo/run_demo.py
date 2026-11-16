@@ -545,11 +545,29 @@ def _execute_stage(
     baseline 一次（scenario['atten_db'] 缺省 0；程控衰减器形态物理下发，其余
     形态记账叠加），基线写 ctx['fixed_atten_db'] 供 set_channel_attenuation
     叠加进后续每次阶梯/距离衰减请求；>0 落 attenuation_baseline 事件。
+
+    R158 事件注明收口：含 dut_freq_hz 场景的守卫信道口径注记
+    （scenario['channel_note']，装载/校验期落位）在运行启动边界后落一条
+    type='channel_guard' 开场事件（events.jsonl 可查）；无键场景零事件。
     """
     run_dir = ctx["run_dir"]
     state["run_dir"] = run_dir
     ctx["set_state"]("running")
     _raise_if_stopped(stop, "运行启动边界（running 置位后）")
+    # R158 事件注明收口：含 dut_freq_hz 场景的守卫信道口径注记（装载/校验期
+    # 落 scenario['channel_note']）在运行开场注入事件流——events.jsonl 可查
+    # （报告侧不强制消费，档位表格已有口径）；无键场景无注记零事件（零变）。
+    channel_note = scenario.get("channel_note")
+    if isinstance(channel_note, str) and channel_note:
+        append_event(
+            run_dir,
+            {
+                "type": "channel_guard",
+                "channel_note": channel_note,
+                "freq_hz": scenario.get("freq_hz"),
+                "dut_freq_hz": scenario.get("dut_freq_hz"),
+            },
+        )
     ctx["clock_ref"] = clock_ref  # result.json 口径贯通（finalize 拷贝该键）
     # R106：录制 facts 的后端真值取实际选择记录（streams_ctx 继承）；场景仅声明
     # backend 时可能因探测/降级与实际打开结果不同，不能拿场景键冒充实际后端。
@@ -834,6 +852,8 @@ def _normalize_scenario_object(scenario: dict) -> dict:
     场景进入系统的唯一形状纪律不因入口放宽。走查环 F1：scenario_type='emc'
     的场景另摘 _EMC_PARAM_KEYS 信封键（emc_flow 等 schema 不在册的 EMC 流程
     键，与 replay 专用键同款口径——校验/规范化后原样落位顶层，非 emc 不摘）。
+    R158 事件注明收口：freq_hz/dut_freq_hz 透传守卫，含 dut_freq_hz 场景的
+    信道口径注记（channel_note）随顶层落位（信封幂等：装载输出回灌重算）。
     """
     if not isinstance(scenario, dict):
         raise LoadScenarioError(
@@ -887,6 +907,10 @@ def _normalize_scenario_object(scenario: dict) -> dict:
         "power": {"power_dbm": scenario_fields.get("power_dbm", DEFAULT_POWER_DBM)},
         "bands": bands,
         "declarations": {"shielded_box": shielded_box, "dut_scope": dut_scope},
+        # R158 事件注明收口：freq_hz/dut_freq_hz 透传守卫（第四条款频差注记
+        # 输入；无 dut_freq_hz 键时透传 None——guard 无键语义零变）。
+        "freq_hz": scenario_fields.get("freq_hz"),
+        "dut_freq_hz": scenario_fields.get("dut_freq_hz"),
     }
     verdict = guard_compliance(guard_config)
     if verdict["status"] == "rejected":
@@ -899,6 +923,11 @@ def _normalize_scenario_object(scenario: dict) -> dict:
     normalized["bands"] = bands
     normalized["shielded_box"] = shielded_box
     normalized["dut_scope"] = dut_scope
+    # R158 事件注明收口：守卫第四条款注记（含 dut_freq_hz 场景时非 None）随
+    # 场景顶层落位（channel_note 已入册信封键——装载输出回灌本入口幂等重算）；
+    # 无 dut_freq_hz 键场景注记 None 不落键（零变）。
+    if verdict.get("channel_note") is not None:
+        normalized["channel_note"] = verdict["channel_note"]
     normalized.update(replay_params)  # R64：replay 专用键信封式落位（schema 不在册）
     normalized.update(emc_params)  # 走查环 F1：EMC 专用键信封式落位（schema 不在册）
     return normalized

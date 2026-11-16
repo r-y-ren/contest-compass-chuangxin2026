@@ -10,6 +10,11 @@ power_step 档位分段曲线；无实测数据如实空态不冒充。〕
 - 卡片区块：run_id 输入 → GET ``/api/link_quality?run_id=…`` → 实测 PER
   时间线（散点/折线，SVG 原生绘制）+ 按 power_step 档位分段的档位-PER
   聚合表（events 的 power_step 事件对齐聚合）；
+- 档位-PER 双呈现（B90 处置②a，对抗 A1 收口：文档写曲线——实现不再是
+  只有表）：档位卡内 SVG 档位-PER 曲线（横轴=档位序/step、纵轴=per_mean
+  折线+逐点数值标注）与聚合表并存——信息等价双呈现，数据同源端点
+  by_step 既有聚合零变，曲线绘制沿时间线 SVG 既有基建同款 innerHTML
+  零外链口径；
 - 空态如实：无实测数据（kpi.csv 无真串口源样本/文件缺失/run 不存在）
   → 固定文案「该运行无实测链路数据」上屏，不冒充、不报错；
 - 零外链：仅同源相对路径 fetch（/api/link_quality），无任何 http(s)
@@ -262,6 +267,8 @@ _BLOCK_TEMPLATE = r"""<section id="link-quality-area" aria-label="链路质量�
 #link-quality-area table { border-collapse: collapse; margin: 4px 0; }
 #link-quality-area th, #link-quality-area td { border: 1px solid #e3e9f2; padding: 2px 8px; font-size: 12px; }
 #link-quality-area svg.lqa-timeline { width: 100%; height: 120px; background: #f6f8fb; border: 1px solid #e3e9f2; border-radius: 4px; }
+#link-quality-area svg.lqa-step-curve { width: 100%; height: 120px; background: #f6f8fb; border: 1px solid #e3e9f2; border-radius: 4px; margin-bottom: 4px; }
+#link-quality-area svg.lqa-step-curve text { font-size: 9px; }
 </style>
 <h2>链路质量（实测 PER 时间线 / 档位-PER）</h2>
 <p class="lqa-status" id="lqa-status">输入运行标识（run_id）查看该运行的实测链路数据（GET /api/link_quality，只读）。</p>
@@ -275,7 +282,8 @@ _BLOCK_TEMPLATE = r"""<section id="link-quality-area" aria-label="链路质量�
     <svg class="lqa-timeline" id="lqa-timeline-svg" viewBox="0 0 600 120" preserveAspectRatio="none"></svg>
   </div>
   <div class="link-quality-card" id="lqa-step-card" hidden>
-    <h3>档位-PER（按 power_step 档位窗对齐聚合）</h3>
+    <h3>档位-PER 曲线/表（按 power_step 档位窗对齐聚合）</h3>
+    <svg class="lqa-step-curve" id="lqa-step-svg" viewBox="0 0 600 120" preserveAspectRatio="none"></svg>
     <table id="lqa-step-table"></table>
   </div>
 </div>
@@ -287,6 +295,7 @@ _BLOCK_TEMPLATE = r"""<section id="link-quality-area" aria-label="链路质量�
   var timelineCard = document.getElementById('lqa-timeline-card');
   var timelineSvg = document.getElementById('lqa-timeline-svg');
   var stepCard = document.getElementById('lqa-step-card');
+  var stepSvg = document.getElementById('lqa-step-svg');
   var stepTable = document.getElementById('lqa-step-table');
   if (!statusLine || !loadBtn) { return; }
   var say = function (text, isError) {
@@ -295,6 +304,11 @@ _BLOCK_TEMPLATE = r"""<section id="link-quality-area" aria-label="链路质量�
   };
   var fmt = function (value) {
     return (typeof value === 'number' && isFinite(value)) ? String(value) : '—';
+  };
+  var esc = function (text) {
+    return String(text).replace(/[<>&"']/g, function (ch) {
+      return { '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&#39;' }[ch];
+    });
   };
   var drawTimeline = function (samples) {
     var pts = samples.filter(function (s) { return typeof s.ts === 'number' && typeof s.per === 'number'; });
@@ -307,11 +321,6 @@ _BLOCK_TEMPLATE = r"""<section id="link-quality-area" aria-label="链路质量�
     var W = 600, H = 120, PAD = 6;
     var toX = function (t) { return PAD + ((t - minX) / spanX) * (W - 2 * PAD); };
     var toY = function (per) { return H - PAD - per * (H - 2 * PAD); };
-    var esc = function (text) {
-      return String(text).replace(/[<>&"']/g, function (ch) {
-        return { '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&#39;' }[ch];
-      });
-    };
     pts.sort(function (a, b) { return a.ts - b.ts; });
     var markup = '<polyline fill="none" stroke="#2c5aa0" stroke-width="1.5" points="' +
       pts.map(function (p) { return toX(p.ts).toFixed(1) + ',' + toY(p.per).toFixed(1); }).join(' ') + '" />';
@@ -320,6 +329,36 @@ _BLOCK_TEMPLATE = r"""<section id="link-quality-area" aria-label="链路质量�
         '" r="3" fill="#1e7a35"><title>ts=' + esc(p.ts) + ' per=' + esc(p.per) + ' link=' + esc(p.link) + '</title></circle>';
     });
     timelineSvg.innerHTML = markup;  // SVG 元素 innerHTML 同源解析（零外链、无命名空间字面量）
+  };
+  var drawStepCurve = function (byStep) {
+    // 档位-PER 曲线（B90 处置②a）：横轴=档位序（by_step 行序）、纵轴=per_mean
+    // 折线+逐点标注（per_mean 数值+step 档签+title 悬停明细）；与下方案位表
+    // 信息等价双呈现——数据同源端点 by_step 既有聚合（零变），空 by_step 不画。
+    if (!stepSvg) { return; }
+    stepSvg.textContent = '';
+    var pts = byStep.filter(function (r) {
+      return r && typeof r.per_mean === 'number' && isFinite(r.per_mean);
+    });
+    if (!pts.length) { return; }
+    var W = 600, H = 120, PAD = 14, BASE = H - 16;
+    var spanX = (pts.length - 1) || 1;
+    var toX = function (i) { return pts.length === 1 ? W / 2 : PAD + (i / spanX) * (W - 2 * PAD); };
+    var toY = function (per) { return BASE - per * (BASE - PAD); };
+    var markup = '';
+    if (pts.length > 1) {
+      markup += '<polyline fill="none" stroke="#2c5aa0" stroke-width="1.5" points="' +
+        pts.map(function (p, i) { return toX(i).toFixed(1) + ',' + toY(p.per_mean).toFixed(1); }).join(' ') + '" />';
+    }
+    pts.forEach(function (p, i) {
+      var x = toX(i), y = toY(p.per_mean);
+      markup += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="3" fill="#1e7a35"><title>step=' +
+        esc(p.step) + ' per_mean=' + esc(p.per_mean) + ' n=' + esc(p.n) + ' target_db=' + esc(p.target_db) + '</title></circle>';
+      markup += '<text x="' + x.toFixed(1) + '" y="' + (y - 5).toFixed(1) + '" text-anchor="middle" fill="#1e7a35">' +
+        esc(p.per_mean) + '</text>';
+      markup += '<text x="' + x.toFixed(1) + '" y="' + (BASE + 10) + '" text-anchor="middle" fill="#6b7486">step=' +
+        esc(p.step) + '</text>';
+    });
+    stepSvg.innerHTML = markup;  // 与时间线同款 innerHTML 同源解析（零外链）
   };
   var renderStepTable = function (byStep) {
     if (!stepTable) { return; }
@@ -350,6 +389,7 @@ _BLOCK_TEMPLATE = r"""<section id="link-quality-area" aria-label="链路质量�
       if (stepCard) { stepCard.hidden = false; }
       drawTimeline(samples);
       renderStepTable(data.by_step || []);
+      drawStepCurve(data.by_step || []);  // 档位-PER 曲线与表并存（同源 by_step 数据）
       if (!samples.length) {
         say('该运行无实测链路数据');
         return;
