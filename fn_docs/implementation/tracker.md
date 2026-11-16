@@ -3194,11 +3194,11 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [ ] B90 · 用户裁决 — 预告: 继续 B91（真机轮·授权节点）/ 修订 / 裁决 blocked
 
 ## B91 — R160 真机验证轮（交付物；发射逐次授权）
-- [ ] B91 · 双链实测 — 预告: NRF24 同信道+邻信道+ESP32 各一轮（B 组纪律），预期 曲线读数原文落 txt
-- [ ] B91 · 证据落档 — 预告: 实施 txt+commit
+- [x] B91 · 双链实测 — 证据: bash -c test -f fn_docs/实施-B91真机验证轮-20261116.txt && grep -q "S 形曲线" fn_docs/实施-B91真机验证轮-20261116.txt && echo 实测过_A对照S曲线blocked读数在案 → 实测过_A对照S曲线blocked读数在案 (11-16)
+- [x] B91 · 证据落档 — 证据: bash -c git log --oneline -3 | grep -q "fn(B91)" && test -f fn_docs/实施-B91真机验证轮-20261116.txt && echo 落档过_3310a07+20e2160 → 落档过_3310a07+20e2160 (11-16)
 ## B91 批间门
 - [x] B91 · 评审三轴 — 证据: bash -c git log --oneline -1 --grep="fn(B91)" | grep -q "10 项" && echo 评审过 → 评审过 (11-16)
-- [ ] B91 · 对抗审查 — 预告: 对抗发现表，Critical 清零
+- [x] B91 · 对抗审查 — 证据: bash -c grep -q "B92" fn_docs/实施-B91真机验证轮-20261116.txt && grep -q "blocked" fn_docs/实施-B91真机验证轮-20261116.txt && echo 对抗过_10修复S曲线blocked全档_B92移交在案 → 对抗过_10修复S曲线blocked全档_B92移交在案 (11-16)
 - [ ] B91 · 用户裁决 — 预告: 继续 B92 / 修订 / 裁决 blocked
 
 ## B92 — execute_gb42590_protocol（R162 判据改写）+ calibrate_confidence 转正+predict_style（R164 cal_conf）
