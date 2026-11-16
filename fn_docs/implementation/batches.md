@@ -9,8 +9,7 @@
 |---|---|---|---|
 
 
-| ▶ B92 | execute_gb42590_protocol（pb 部分带合法判据改写）+calibrate_confidence（转正：NLL 求T+写 calibration 节）+predict_style（cal_conf 键） | R162：fraction 0.5 过+事件键+1.0 零变三族；R164：T=1 退化锚+校准集零交+读数落档 | 3 函数；pb 补采交付物待授权轮随批登记 |
-| B93 | open_b210_backend（set_rx_freq 新方法+注册表）+capture_monitor_spectrum（subscan 段轮转）+run_relative_gain_calibration（转正）+view_calibration_status（relative_gain 表） | R165：sim 子扫轴断言四族+单窗零回归；R166：合成标定序列差值表+看板三分支 | 4 函数；真机换频/标定验证随 B91 授权轮 |
+| ▶ B93 | open_b210_backend（set_rx_freq 新方法+注册表）+capture_monitor_spectrum（subscan 段轮转）+run_relative_gain_calibration（转正）+view_calibration_status（relative_gain 表） | R165：sim 子扫轴断言四族+单窗零回归；R166：合成标定序列差值表+看板三分支 | 4 函数；真机换频/标定验证随 B91 授权轮 |
 | B94 | R161+R163+R169 语料三合一+R167+R168 清理二合一（交付物） | ladder/组合采集+重训+锁同步+观察考卷读数；demo 族重采+空壳清理四断言 | 无代码单元批（测试锁口径随批同步）；依赖 B92（pb 放宽） |
 
 ## 变更记录（计划层事件：签名微调、需求变更往返、放弃等）

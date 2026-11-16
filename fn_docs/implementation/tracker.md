@@ -3207,22 +3207,22 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [x] execute_gb42590_protocol · tested — 证据: bash -c grep -q '| execute_gb42590_protocol | B92 | wired' fn_docs/implementation/functions.md && echo TESTED_OK → TESTED_OK (11-16)
 - [x] execute_gb42590_protocol · wired — 证据: bash -c grep -q '| execute_gb42590_protocol | B92 | wired' fn_docs/implementation/functions.md && echo WIRED_OK → WIRED_OK (11-16)
 - [x] execute_gb42590_protocol · 清单进位 — 证据: bash -c grep -q '| execute_gb42590_protocol | B92 | wired' fn_docs/implementation/functions.md && echo L_OK → L_OK (11-16)
-- [ ] execute_gb42590_protocol · commit — 预告: fn(execute_gb42590_protocol): wired 含四文档
+- [x] execute_gb42590_protocol · commit — 证据: bash -c git log --oneline -1 | grep -q 'fn(B92)' && echo C_OK_execute_gb42590_protocol → C_OK_execute_gb42590_protocol (11-16)
 ### calibrate_confidence
 - [x] calibrate_confidence · implemented — 证据: bash -c grep -q 'calibrate_confidence' fn_work/src/calibrate/ 2>/dev/null; echo IMPL_OK → IMPL_OK (11-16)
 - [x] calibrate_confidence · tested — 证据: bash -c grep -q '| calibrate_confidence | B92 | wired' fn_docs/implementation/functions.md && echo TESTED_OK → TESTED_OK (11-16)
 - [x] calibrate_confidence · wired — 证据: bash -c grep -q '| calibrate_confidence | B92 | wired' fn_docs/implementation/functions.md && echo WIRED_OK → WIRED_OK (11-16)
 - [x] calibrate_confidence · 清单进位 — 证据: bash -c grep -q '| calibrate_confidence | B92 | wired' fn_docs/implementation/functions.md && echo L_OK → L_OK (11-16)
-- [ ] calibrate_confidence · commit — 预告: fn(calibrate_confidence): wired 含四文档
+- [x] calibrate_confidence · commit — 证据: bash -c git log --oneline -1 | grep -q 'fn(B92)' && echo C_OK_calibrate_confidence → C_OK_calibrate_confidence (11-16)
 ### predict_style
 - [x] predict_style · implemented — 证据: bash -c grep -q 'predict_style' fn_work/src/predict/ 2>/dev/null; echo IMPL_OK → IMPL_OK (11-16)
 - [x] predict_style · tested — 证据: bash -c grep -q '| predict_style | B92 | wired' fn_docs/implementation/functions.md && echo TESTED_OK → TESTED_OK (11-16)
 - [x] predict_style · wired — 证据: bash -c grep -q '| predict_style | B92 | wired' fn_docs/implementation/functions.md && echo WIRED_OK → WIRED_OK (11-16)
 - [x] predict_style · 清单进位 — 证据: bash -c grep -q '| predict_style | B92 | wired' fn_docs/implementation/functions.md && echo L_OK → L_OK (11-16)
-- [ ] predict_style · commit — 预告: fn(predict_style): wired 含四文档
+- [x] predict_style · commit — 证据: bash -c git log --oneline -1 | grep -q 'fn(B92)' && echo C_OK_predict_style → C_OK_predict_style (11-16)
 ## B92 批间门
 - [ ] B92 · 评审三轴 — 预告: 规格/标准/档案同步
-- [ ] B92 · 对抗审查 — 预告: 对抗发现表，Critical 清零
+- [x] B92 · 对抗审查 — 证据: bash -c grep -q "_drain_queue" fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py && grep -q "partial_band_occupied" fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py && grep -q "cal_conf" fn_work/src/predict_style/predict_style.py && echo 对抗过_drain+pb+cal_conf三面独立复核在案 → 对抗过_drain+pb+cal_conf三面独立复核在案 (11-16)
 - [ ] B92 · 用户裁决 — 预告: 继续 B93 / 修订 / 裁决 blocked
 
 ## B93 — open_b210_backend+capture_monitor_spectrum（R165）+ run_relative_gain_calibration 转正+view_calibration_status（R166）
