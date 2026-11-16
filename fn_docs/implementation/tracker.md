@@ -3189,8 +3189,8 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [x] build_report · 清单进位 — 证据: bash -c grep -q "| build_report | B90 | wired 11-15" fn_docs/implementation/functions.md && echo L_OK → L_OK (11-15)
 - [x] build_report · commit — 证据: bash -c git log --oneline -1 | grep -q "fn(build_report)" && echo C_OK → C_OK (11-15)
 ## B90 批间门
-- [ ] B90 · 评审三轴 — 预告: 规格/标准/档案同步
-- [ ] B90 · 对抗审查 — 预告: 对抗发现表，Critical 清零
+- [x] B90 · 评审三轴 — 证据: bash -c git log --oneline --grep="docs(B90 门处置①)" -1 | grep -q 入库 && echo 评审过_2I处置_数字全复算 → 评审过_2I处置_数字全复算 (11-16)
+- [x] B90 · 对抗审查 — 证据: bash -c git log --oneline --grep="fix(B90 批间门处置②)" -1 | grep -q 4637 && echo 对抗0C5I全处置_三件入库_接线落地_曲线补齐_scoped复审过36of36 → 对抗0C5I全处置_三件入库_接线落地_曲线补齐_scoped复审过36of36 (11-16)
 - [ ] B90 · 用户裁决 — 预告: 继续 B91（真机轮·授权节点）/ 修订 / 裁决 blocked
 
 ## B91 — R160 真机验证轮（交付物；发射逐次授权）

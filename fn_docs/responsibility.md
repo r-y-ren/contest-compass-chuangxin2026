@@ -2921,7 +2921,7 @@
   - 签名意图：输入: 无（静态区块）/ 输出: str（HTML 区块） / 错误: 无（纯模板；数据面错误归端点如实 JSON）。
   - 调用方：serve_console 仪表页装配
   - tested 策略：自有单测（模板锚点+空态）+端点单测（合成 run 数据聚合/空态两族）
-  - 核验命令：测试: pytest tests/view_link_quality（继承 R159 验收①）
+  - 核验命令：测试: pytest tests/build_link_quality_area〔勘正 2026-11-16：原文 view_link_quality 系笔误〕（继承 R159 验收①）
 - **build_report** [L1|改造]
   - 职责（改造后目标态）：失效对比节增实测曲线层——run 含真串口 KPI 样本时画"实测 PER vs sim 模型 PER"对照线（分层图例标注 source，不混同）；无实测数据缺省不画（既有节零变）。
   - 签名意图：沿既有 / 错误: 沿既有。
