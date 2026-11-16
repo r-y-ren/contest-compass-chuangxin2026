@@ -5,13 +5,19 @@ style: bandlimited_noise
 fs: 1000000.0
 freq_hz: 2476000000.0
 dut_freq_hz: 2476000000.0
-power_dbm: -15.0
+power_dbm: 0.0
 bandwidth_hz: 400000.0
 judge_per_threshold: 0.1
 dwell_s: 0.5
 baseline_samples: 10
 backend: sim
-record: true
+record: false
 bands: [[2400, 2483.5]]
 shielded_box: true
 dut_scope: self_built
+dut:
+  source: nrf24
+  serial_config:
+    port: /dev/ttyUSB1
+    baud: 115200
+rx_channel: 1

@@ -449,7 +449,8 @@ def test_dut_nrf24_serial_queue_bad_streak_stops_tx_then_link_error(monkeypatch)
         {"source": "serial", "port": "/dev/ttyUSB0", "bad_frame_limit": 3},
         ctx={"backend": be},
     )
-    collected = []
+    collected = [next(gen)]  # 首拉：开串口+耗好帧（boot 窗起点建立）
+    gen._serial_opened_at -= 3600.0  # 出 boot 豁免窗（窗内坏帧只计 boot_noise——新语义）
     with pytest.raises(LinkError) as ei:
         while True:
             collected.append(next(gen))

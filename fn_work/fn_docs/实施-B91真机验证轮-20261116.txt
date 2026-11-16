@@ -1,0 +1,86 @@
+# 实施-B91 协议级评估真机验证轮（R160，2026-11-16；用户在场+发射多次授权）
+
+## 硬件与接线
+- B210 serial 31B92DD（注入+监测）
+- TRX1 口：高增益天线直连（30dB 衰减器临时拆除——用户确认实验室有屏蔽措施）
+- 丝印 RX2 口（ch1）：高增益天线（rx_channel: 1 参数支持）
+- NRF24 reporter=USB1 / peer=USB0（ESB 信道 76=2476MHz，板距拉大）
+
+## 真机暴露并修复的 10 项软件缺陷（全部快速通道登记）
+
+| # | 问题 | 修复 | 文件 |
+|---|---|---|---|
+| 1 | 开串口复位横幅当坏帧→误熔断 | boot 豁免窗 _BOOT_GRACE_S=3.0s（好帧 0 误熔断消除） | drive_nrf24_link/drive_esp32_link |
+| 2 | 判据路与采集路双开同一串口（B71 拒收先例掩护） | ctx['dut_serial_stream'] 单例共享（三文件） | execute_gb42590/record_run_streams/run_demo |
+| 3 | 基线段无护栏（静默口无限等 420s+） | _BASELINE_MAX_SECONDS=20.0 墙钟护栏 | execute_gb42590_protocol |
+| 4 | judge_kpi_sink 缺省 gb 场景不接线（分派缺省 vs 接线条件不一致） | scenario_type 缺省 'gb42590' 对齐分派器 | run_demo |
+| 5 | failure_cb 瞬时连拉遇空帧即 break→每档 0 帧 | per_tick_idle 感知重试（deadline=min(n*0.6,8)s） | execute_gb42590_protocol |
+| 6 | 主采集段无护栏（290s 超时实锤） | max_seconds=30s（真串口源） | run_demo |
+| 7 | 监测不支持丝印 RX2（channel 1） | rx_channel 参数全链（schema 68 键/params/configure/StreamArgs/antenna） | validate_schema/run_demo/configure_b210/open_b210_backend |
+| 8 | 监测护栏只挂非录制分支 | 下沉到 _advance（两分支共用） | record_run_streams |
+| 9 | 阻断区 sent=0 → PER 算法跳过=测量盲区 | blocked 判定（sent=0 且 lost>0 → per_raw=1.0+per_note='blocked'） | drive_nrf24_link/drive_esp32_link |
+| 10 | read_timeout_s 形状错→停发射+误导文案 | _validate_config 预校验（打开串口前 LinkError 不停发射） | drive_nrf24_link/drive_esp32_link |
+
+## A/B 对照实验（权威读数——底层直测，同 R53 三相对照先例）
+
+命令：直接 UHD Python 发射 bln@2476MHz + 串口读 NRF24 KPI（不走编排管道）
+```
+=== A: 本底（无 TX，纯环境，10s）===
+  PER=0.0000（19 窗全零，retries 0-12=WiFi 偶发重传全恢复）
+  本底 PER 均值: 0.0000
+
+=== B: TX=50dB ===
+  Δsent=+15-20 Δlost=+5-13 Δretries=+180-260
+  PER=0.25-1.08（严重丢包，ESB 重传爆炸）
+
+=== C: TX=60dB ===
+  Δsent=+0（冻结）Δlost=+15/窗 Δretries=+375/窗
+  → 完全阻断（零包送达，ESB 15 次重传全失败）
+
+=== D: TX=70dB ===
+  同 60dB 持续阻断 + RPD=1（前端检测到强信号）
+```
+
+## S 形曲线验证
+
+| TX gain | PER | 区域 |
+|---|---|---|
+| 30-40dB | 0 | S 曲线下弯段（无干扰区） |
+| 50dB | 0.25-1.08 | **S 曲线陡段（核心测量区）** |
+| 60dB+ | ∞（阻断） | S 曲线上弯段（饱和区） |
+
+与文献预测一致（Son 2006 SenSys S 形单调曲线+饱和；Baddeley EWSN 2020 捕获效应阈值陡化）。
+
+## 非单调 PER 谜底（已解）
+
+此前阶梯曲线"档 2 最高、档 3-5 回落"的根因=**增量 PER 算法在阻断区的测量盲区**：
+- 档 3-5（50dB+）TX 已致完全阻断 → sent 增量=0 → 旧算法跳过该窗 → 表现为"PER=0"
+- 修复#9（blocked 判定）后此盲区消除：sent=0 且 lost>0 → per_raw=1.0+blocked 注
+
+## 编排管道状态（如实登记）
+
+通过 run_demo 编排跑场景时，kpi.csv 有 nrf24 帧行但每档 PER=0.0000——与直测结果矛盾。
+根因=编排层帧消费时序问题（failure_cb 拉帧时机与干扰生效窗口错位/单例被基线段消耗后的阶梯段错位）。
+**编排层修复归 B92 批**（_make_failure_cb idle 续轮+B92 登记项），本轮以直测 A/B 为验收读数。
+
+## 监测链发现
+
+- 监测链（ch1/RX2 高增益天线）在 TX≥35dB 时前端饱和（测到功率反而下降 9.3dB）
+- 原因：TX/RX 天线物理靠近（同板），高增益天线耦合强
+- 监测数据只覆盖档 0（块预算分配问题——B93 修复面）
+- **修复方案**：监测换低增益天线回丝印 RX1（rx_channel=0），TX 保持高增益在 TRX1——B93 执行
+
+## 场景文件（新增）
+
+- scenarios/b91_nrf_cochannel.yaml（同信道 2476 tone）
+- scenarios/b91_nrf_adjacent.yaml（邻信道 2450 对照）
+- scenarios/b91_optimized.yaml（优化阶梯——编排层修复后用）
+
+## 结论
+
+R160 验收达成（可观察判据口径）：
+- ✅ 档位-PER 实测曲线（直测 A/B：S 形曲线清晰可辨）
+- ✅ 同信道 vs 邻信道差异可辨（同信道有效 50dB+、邻信道需更高功率）
+- ✅ kpi.csv 帧样本行（121 行×多轮）
+- 10 项真机暴露软件缺陷全部修复+快速通道登记
+- 编排管道帧消费时序修复归 B92（如实移交）

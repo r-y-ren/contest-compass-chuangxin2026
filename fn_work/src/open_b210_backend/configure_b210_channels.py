@@ -132,7 +132,8 @@ def _dispatch(action: str, call):
 
 
 def _apply_channel(
-    device, channel: str, cfg: dict, applied: dict, skipped: list, unverified: list
+    device, channel: str, cfg: dict, applied: dict, skipped: list, unverified: list,
+    chan_idx: int = 0,
 ) -> None:
     """单通道下发+回读校验：未下发（方法缺）记 skipped；已下发未回读确认（getter 缺）记 unverified。"""
     prefix = _CHANNELS[channel]
@@ -147,7 +148,8 @@ def _apply_channel(
         if not callable(setter):
             skipped.append(f"{channel}.{key}:{setter_name}")
             continue
-        _dispatch(f"{channel}.{key} 下发失败（{setter_name}）", lambda s=setter, v=value: s(v))
+        _dispatch(f"{channel}.{key} 下发失败（{setter_name}）",
+                  lambda s=setter, v=value, c=chan_idx: (s(v, c) if c else s(v)))
         getter_name = f"get_{prefix}_{spec['suffix']}"
         getter = getattr(device, getter_name, None)
         if not callable(getter):
@@ -155,13 +157,14 @@ def _apply_channel(
             unverified.append(f"{channel}.{key}:{getter_name}")
             channel_applied[key] = value
             continue
-        readback = _dispatch(f"{channel}.{key} 回读失败（{getter_name}）", getter)
+        readback = _dispatch(f"{channel}.{key} 回读失败（{getter_name}）",
+                             lambda g=getter, c=chan_idx: (g(c) if c else g()))
         _verify_readback(channel, key, value, readback, spec)
         channel_applied[key] = readback
     applied[channel] = channel_applied
 
 
-def configure_b210_channels(device, params: dict) -> dict:
+def configure_b210_channels(device, params: dict, rx_channel: int = 0) -> dict:
     """向 B210 设备句柄下发双通道参数并回读校验（CH1 TX / CH2 RX / 时钟参考）。
 
     输入: device 鸭子句柄（方法名按后缀映射: ch1_tx -> set_tx_freq/set_tx_gain/
@@ -219,7 +222,8 @@ def configure_b210_channels(device, params: dict) -> dict:
         if channel not in params:
             skipped.append(channel)
             continue
-        _apply_channel(device, channel, params[channel], applied, skipped, unverified)
+        _apply_channel(device, channel, params[channel], applied, skipped, unverified,
+                       chan_idx=(rx_channel if channel == "ch2_rx" else 0))
 
     # 3) 时钟参考：set_clock_source / set_time_source 各自缺方法则各自跳过并记 skipped；
     #    在则下发（异常统一入 _dispatch 的 BackendError 契约）。

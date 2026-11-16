@@ -385,6 +385,11 @@ def _backend_params(scenario: dict) -> dict:
             params["tx_gain_db"] = scenario["tx_gain_db"]
         else:
             params["tx_gain_db"] = resolve_base_tx_gain()
+        # B91 现场快通道：rx_channel 透传（1=丝印 RX2；缺省不传=丝印 RX1）——
+        # 注意必须在 tx_gain if-else 之后独立判（B91 收口修复：原插在 else
+        # 前面把 tx_gain 缺省注入劫持为 rx_channel 的 else 分支→显式 55 被覆写 60）
+        if "rx_channel" in scenario:
+            params["rx_channel"] = int(scenario["rx_channel"])
     return params
 
 
@@ -580,6 +585,13 @@ def _execute_stage(
     if not isinstance(dut, dict) or "source" not in dut:
         dut = {"source": "sim", "samples_per_event": _DEMO_SAMPLES_PER_EVENT}
     ctx["dut"] = dut
+    # B91 真机首跑暴露（快速通道 2026-11-16）：判据路（gb 协议）与采集路
+    # （record_run_streams）曾各自实例化 drive_*_link → 同一 run 双开同一串口
+    # → pyserial "multiple access" 实锤（B71 拒收先例掩护至今，R157 修好拒收
+    # 后首次走到真消费即暴露）。修复=真串口源单例：ctx 缓存共享实例，两路
+    # 手动 next 分食同一帧流（per-tick StopIteration 语义天然兼容多消费方）。
+    if dut.get("source") in ("nrf24", "esp32") and "dut_serial_stream" not in ctx:
+        ctx["dut_serial_stream"] = None  # 惰性占位：首消费方实例化后写回（见下）
     # R108① 分型旗：distance 类型（strip/lower 归一）——判据路 sim 事件池供给
     # 分型与采集阶段空流兜底共用。
     raw_type_for_events = scenario.get("scenario_type")
@@ -631,7 +643,10 @@ def _execute_stage(
     # 走查环 F2：gb 判据窗样本经 ctx['judge_kpi_sink'] 镜像（协议编排 failure_cb
     # 逐档归一落行+主机单调钟盖戳），采集阶段 'w' 重写 kpi.csv 后在下方重追加——
     # 判据样本回到各 power_step 窗内（三元曲线开窗有样本；非 gb 类型不接线）。
-    scenario_type_raw = scenario.get("scenario_type")
+    # B91 现场快通道（2026-11-16）：缺省与 execute_scenario 分派口径对齐——
+    # 分派器 scenario_type 缺省 gb42590（场景没写也走 gb 协议），本接线条件
+    # 原要求显式字符串→缺省场景判据样本被丢（kpi.csv 终态 0 行的断点①）。
+    scenario_type_raw = scenario.get("scenario_type", "gb42590")
     judge_sink: list = []
     if (
         isinstance(scenario_type_raw, str)
@@ -666,12 +681,24 @@ def _execute_stage(
         or record_max_blocks < 1
     ):
         raise ValueError(f"record_max_blocks 须为正整数，得到 {record_max_blocks!r}")
+    # B91 现场快通道（2026-11-16）：主采集段墙钟护栏——真串口 dut 源在阶梯后
+    # 帧流不确定（板卡供电态），per-tick 空转拖到监测 caps 才停（290s 超时实锤）；
+    # 护栏收束后走 judge/distance 追加链（判据样本不丢）。sim/lines 源不受限。
+    _streams_max_seconds = (
+        30.0
+        if isinstance(ctx.get("dut"), dict)
+        and ctx["dut"].get("source") in ("nrf24", "esp32")
+        else None
+    )
     if record_max_blocks is not None:
         state["streams"] = record_run_streams(
-            streams_ctx, max_monitor_blocks=record_max_blocks
+            streams_ctx, max_monitor_blocks=record_max_blocks,
+            max_seconds=_streams_max_seconds,
         )
     else:
-        state["streams"] = record_run_streams(streams_ctx)
+        state["streams"] = record_run_streams(
+            streams_ctx, max_seconds=_streams_max_seconds
+        )
 
     # ---- 走查环 F2：gb 判据窗样本重追加（kpi.csv 被 record_run_streams 以 'w'
     # 重写——判据路行在 ladder 期产生（各 power_step 窗内，主机单调钟），采集后

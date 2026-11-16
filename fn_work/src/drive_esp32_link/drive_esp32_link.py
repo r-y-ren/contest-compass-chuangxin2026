@@ -28,6 +28,9 @@ _VALID_SOURCES = ("serial", "lines")
 # （A1/R158：本 tick 无帧 StopIteration 透传，静默口不卡死编排；R156 同值）
 _QUEUE_GET_TIMEOUT_S = 0.5
 
+#: boot 豁免窗（秒）：开串口复位横幅期坏帧不计熔断（同 drive_nrf24_link）。
+_BOOT_GRACE_S = 3.0
+
 #: 自生成 run_token 前缀（同 drive_nrf24_link/run_power_ladder）：ctx 未提供 token
 #: 时自生成并写回 ctx——同 backend 跨调用各配独立 token，停发射按 (backend, token)
 #: 运行级幂等，每次错误路径均实停（缺省 None 退化为进程级幂等会漏停）；ctx 跨调用
@@ -145,6 +148,11 @@ def _sample_from_frame(frame: dict, prev: dict) -> dict:
         else:
             # 此分支 err_delta>=0（负增量已由上一分支拦截），正常增量口径
             sample["per_raw"] = err_delta / sent_delta
+    elif err_delta > 0:
+        # B91 真机实证（2026-11-16）：完全阻断区——sent 冻结而 err 继续走
+        # → blocked（per_raw=1.0），不再归 no_delta 丢失读数。
+        sample["per_raw"] = 1.0
+        sample["per_note"] = "blocked"
     else:
         # 不可比窗（无新增发包，含 sent 回退）：per_raw=None，不得记 0.0 冒充零丢包
         sample["per_note"] = "no_delta"
@@ -184,6 +192,8 @@ class _LinkSampleStream:
         # 上一好帧累计计数（首帧基线 seq 未知/sent=err=0）——与旧生成器体同源。
         self._prev: dict = {"seq": None, "sent": 0, "err": 0}
         self._consecutive_bad = 0
+        self._boot_noise = 0
+        self._serial_opened_at = None
 
     def __iter__(self) -> "_LinkSampleStream":
         return self
@@ -213,6 +223,7 @@ class _LinkSampleStream:
                     # LinkError（链路从未建立）重导为本模块 LinkError 口径——不停发射。
                     try:
                         self._reader = start_serial_line_reader(self._config)
+                        self._serial_opened_at = time.monotonic()
                     except _ReaderLinkError as exc:
                         raise LinkError(str(exc)) from exc
                     self._line_stream = serial_queue_lines(
@@ -234,6 +245,12 @@ class _LinkSampleStream:
                 try:
                     frame = parse_esp32_frame(raw)
                 except FrameError:
+                    # boot 豁免窗（B91 真机首跑暴露·快速通道 2026-11-16）：同
+                    # drive_nrf24_link——开串口复位横幅期坏帧只计 boot_noise。
+                    if (self._reader is not None and self._serial_opened_at is not None
+                            and time.monotonic() - self._serial_opened_at < _BOOT_GRACE_S):
+                        self._boot_noise += 1
+                        continue
                     self._consecutive_bad += 1
                     if self._consecutive_bad >= self._config["bad_frame_limit"]:
                         # 先停发射，再收尾，再抛链路错误
@@ -242,6 +259,7 @@ class _LinkSampleStream:
                         raise LinkError(
                             f"连续坏帧 {self._consecutive_bad} 达阈值 "
                             f"{self._config['bad_frame_limit']}：链路数据不可用"
+                            f"（boot 豁免横幅 {self._boot_noise}）"
                         ) from None
                     continue
                 self._consecutive_bad = 0  # 好帧清零：阈值只统计连续坏帧

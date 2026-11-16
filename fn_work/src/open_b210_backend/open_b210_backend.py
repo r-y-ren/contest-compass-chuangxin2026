@@ -157,9 +157,9 @@ class UhdPyTransport:
         """CH1 发射流句柄：UHD tx_streamer 适配 send(chunk)->{'sent': n} 鸭子协议。"""
         return _UhdPyTxStream(device, self._uhd)
 
-    def make_rx_stream(self, device):
+    def make_rx_stream(self, device, rx_channel: int = 0):
         """CH2 监测流句柄：UHD rx_streamer 适配 recv(n)->{'samples','overflow','ts'} 鸭子协议。"""
-        return _UhdPyRxStream(device, self._uhd)
+        return _UhdPyRxStream(device, self._uhd, channel=rx_channel)
 
 
 class _UhdPyTxStream:
@@ -208,14 +208,17 @@ class _UhdPyRxStream:
     stop() 发 stop_cont。ts 为设备时间戳按当前 RX 采样率换算的 tick 数。
     """
 
-    def __init__(self, device, uhd_module, timeout_s: float = 1.0) -> None:
+    def __init__(self, device, uhd_module, timeout_s: float = 1.0, channel: int = 0) -> None:
         import numpy as np  # noqa: PLC0415 - 同上，延迟导入
 
         self._np = np
         self._uhd = uhd_module
         self._device = device
         self._timeout = timeout_s
-        self._streamer = device.get_rx_stream(uhd_module.usrp.StreamArgs("fc32", ""))
+        _rx_args = uhd_module.usrp.StreamArgs("fc32", "")
+        if channel:
+            _rx_args.channels = [channel]  # B91：rx_channel=1 → 丝印 RX2
+        self._streamer = device.get_rx_stream(_rx_args)
         self._streaming = False
 
     def _ensure_streaming(self) -> None:
@@ -639,6 +642,7 @@ def open_b210_backend(params: dict) -> B210Backend:
         ) from exc
 
     # 6) 双通道参数下发 + 回读校验（回读不符 BackendError 透传）。
+    rx_channel = int(params.get("rx_channel", 0))
     ch2: dict = {
         "freq_hz": freq_hz,
         "sample_rate": sample_rate,
@@ -659,12 +663,15 @@ def open_b210_backend(params: dict) -> B210Backend:
     }
     if clock_ref is not None:
         channel_params["clock_ref"] = clock_ref
-    report = configure_b210_channels(device, channel_params)
+    report = configure_b210_channels(device, channel_params, rx_channel=rx_channel)
 
     # 7) 流句柄创建（发射/监测各一，失败同口径包装）。
     try:
         tx_stream = transport.make_tx_stream(device)
-        rx_stream = transport.make_rx_stream(device)
+        rx_stream = (
+            transport.make_rx_stream(device, rx_channel=rx_channel)
+            if rx_channel else transport.make_rx_stream(device)
+        )
     except Exception as exc:
         raise BackendError(
             f"B210 流句柄创建失败: {type(exc).__name__}: {exc}"

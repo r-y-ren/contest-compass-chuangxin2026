@@ -1,0 +1,28 @@
+# B91 优化阶梯（S 形曲线精扫）——基于 A/B 对照实验发现：
+# 30-40dB 无效 → 50dB 严重丢包 → 60dB 完全阻断
+# 新阶梯 33-54dB，3dB 步进，2s 驻留
+style: bandlimited_noise
+fs: 1000000.0
+freq_hz: 2476000000.0
+dut_freq_hz: 2476000000.0
+power_dbm: 0.0
+bandwidth_hz: 400000.0
+duration_s: 0.01
+duty_cycle: 0.5
+repeats: 1
+backend: auto
+judge_per_threshold: 0.1
+record: false
+dwell_s: 2.0
+baseline_samples: 10
+rx_channel: 1
+bands:
+- - 2400
+  - 2483.5
+shielded_box: true
+dut_scope: self_built
+dut:
+  source: nrf24
+  serial_config:
+    port: /dev/ttyUSB1
+    baud: 115200

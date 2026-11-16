@@ -53,6 +53,9 @@ _VALID_SOURCES = ("serial", "lines")
 # （A1/R158：本 tick 无帧 StopIteration 透传，静默口不卡死编排；R156 同值）
 _QUEUE_GET_TIMEOUT_S = 0.5
 
+#: boot 豁免窗（秒）：开串口复位横幅期坏帧不计熔断（B69 在册复位现象的配套防线）。
+_BOOT_GRACE_S = 3.0
+
 #: 自生成 run_token 前缀（同 run_power_ladder）：ctx 未提供 token 时自生成并写回
 #: ctx——同 backend 跨调用各配独立 token，停发射按 (backend, token) 运行级幂等，
 #: 每次错误路径均实停（缺省 None 退化为进程级幂等会漏停）；ctx 跨调用复用时
@@ -173,6 +176,8 @@ class _LinkSampleStream:
         self._bad_streak = 0
         self._bad_total = 0
         self._good_total = 0
+        self._boot_noise = 0
+        self._serial_opened_at = None
 
     def __iter__(self) -> "_LinkSampleStream":
         return self
@@ -215,6 +220,7 @@ class _LinkSampleStream:
                         self._reader = start_serial_line_reader(self._config)
                     except _ReaderLinkError as exc:
                         raise LinkError(str(exc)) from exc
+                    self._serial_opened_at = time.monotonic()
                     self._line_stream = serial_queue_lines(
                         self._reader, timeout_s=_QUEUE_GET_TIMEOUT_S
                     )
@@ -234,6 +240,14 @@ class _LinkSampleStream:
                 try:
                     frame = parse_nrf24_frame(line)
                 except FrameError:
+                    # boot 豁免窗（B91 真机首跑暴露·快速通道 2026-11-16）：开串口
+                    # 触发板卡复位（B69 在册"内核 tty 层 open 仍复位"）→启动横幅
+                    # 行非帧。打开后 _BOOT_GRACE_S 内的坏帧只计 boot_noise 不计连
+                    # 续坏帧（洪泛/横幅期不熔断）；窗后正常熔断；好帧照常清 streak。
+                    if (self._reader is not None and self._serial_opened_at is not None
+                            and time.monotonic() - self._serial_opened_at < _BOOT_GRACE_S):
+                        self._boot_noise += 1
+                        continue
                     self._bad_streak += 1
                     self._bad_total += 1
                     if self._bad_streak >= self._config["bad_frame_limit"]:
@@ -243,7 +257,8 @@ class _LinkSampleStream:
                         raise LinkError(
                             f"NRF24 链路帧损坏超阈: 连续坏帧 {self._bad_streak} >= "
                             f"{self._config['bad_frame_limit']}（port={self._port}，"
-                            f"好帧 {self._good_total}，累计坏帧 {self._bad_total}）"
+                            f"好帧 {self._good_total}，累计坏帧 {self._bad_total}，"
+                            f"boot 豁免横幅 {self._boot_noise}）"
                             "——已先停发射",
                             stop_result=stop_result,
                         )
@@ -262,9 +277,17 @@ class _LinkSampleStream:
                     per_raw = None
                     retries_out = 0
                 elif sent_d == 0:
-                    # 本窗无新包：0/0 不可比，交下游按不可用样本处理（retries 增量照实透出）。
-                    per_note = "no_delta"
-                    per_raw = None
+                    if lost_d > 0:
+                        # B91 真机实证（2026-11-16）：完全阻断区——TX 干扰强到 ESB 零包
+                        # 送达，sent 冻结而 lost 继续走——旧口径归 no_delta（不可比）丢失了
+                        # 最有价值的读数。改判 blocked：per_raw=1.0（100% 丢包）+
+                        # per_note=blocked 如实标注。
+                        per_note = "blocked"
+                        per_raw = 1.0
+                    else:
+                        # 真 0/0（无发包活动）：不可比，交下游按不可用样本处理。
+                        per_note = "no_delta"
+                        per_raw = None
                     retries_out = retries_d
                 elif lost_d > sent_d:
                     # lost 增量>sent 增量：物理不可能（丢包不可能多于发包），不杀流、

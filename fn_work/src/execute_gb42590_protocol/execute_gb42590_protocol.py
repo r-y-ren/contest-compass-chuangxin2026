@@ -106,6 +106,9 @@ _DEFAULT_FS_HZ = 1e6
 #: 判据路每档窗口最小样本数（拉取 DUT 样本数，聚合一个 PER 窗口）。
 _DEFAULT_JUDGE_MIN_SAMPLES = 10
 #: 基线窗口行数（record_run_streams max_kpi_rows 钳位）。
+#: 基线段墙钟护栏（秒）——真串口 10 帧口径≈5s 的 4 倍余量（B91 现场快通道）。
+_BASELINE_MAX_SECONDS = 20.0
+
 _DEFAULT_BASELINE_SAMPLES = 10
 #: 失效判据 PER 阈值（EN 300 328 口径，与 check_failure 缺省一致）。
 _DEFAULT_PER_THRESHOLD = 0.10
@@ -439,9 +442,16 @@ def _open_dut_source(ctx: dict, scenario: dict) -> tuple[object, str]:
         )
         return generator, "sim"
     if source in ("esp32", "nrf24"):
+        # B91 单例共享（快速通道）：ctx 缓存的串口流实例优先——判据路与采集路
+        # 共用一实例（防双开同口 multiple access）；首消费方实例化写回 ctx。
+        shared = ctx.get("dut_serial_stream")
+        if isinstance(shared, tuple) and shared[1] == source:
+            return shared[0], source
         driver = drive_esp32_link if source == "esp32" else drive_nrf24_link
         # ctx 整体透传：drive 取 backend/run_token 停发射凭据（错误路径实停）。
-        return driver(dut.get("serial_config"), ctx), source
+        stream = driver(dut.get("serial_config"), ctx)
+        ctx["dut_serial_stream"] = (stream, source)
+        return stream, source
     raise ProtocolError(
         f"ctx['dut']['source'] 须为 {list(_DUT_SOURCES)} 之一，收到 {source!r}"
     )
@@ -494,11 +504,26 @@ def _make_failure_cb(state: dict):
 
     def failure_cb(step_record: dict) -> dict:
         pulled: list[dict] = []
-        for _ in range(state["min_samples"]):
+        # B91 现场快通道（2026-11-16）：真串口源帧节奏 2fps——per-tick
+        # StopIteration（本 tick 无帧）在旧"瞬时连拉"下必 break→每档 0 帧
+        # （B89/B92 反复登记的 _make_failure_cb 限界的实战形态）。修复=idle
+        # 感知重试：流对象带 per_tick_idle（serial 源）时按 deadline 等帧拉满
+        # min_samples（帧间隔 0.5s 的 1.2 倍余量/档，上限 8s）；sim/lines 生成
+        # 源耗尽语义零变（StopIteration 即 break 沿旧）。
+        _idle_aware = getattr(state["dut_iter"], "per_tick_idle", False)
+        _deadline = (
+            time.monotonic() + min(state["min_samples"] * 0.6, 8.0)
+            if _idle_aware else None
+        )
+        while len(pulled) < state["min_samples"]:
             try:
                 pulled.append(next(state["dut_iter"]))
             except StopIteration:
-                break
+                if not _idle_aware:
+                    break
+                if time.monotonic() >= _deadline:
+                    break
+                time.sleep(0.05)
         if state.get("kpi_rows") is not None:
             sink = state.get("kpi_sink")
             for sample in pulled:
@@ -728,7 +753,14 @@ def execute_gb42590_protocol(ctx: dict, scenario: dict | None = None) -> dict:
         if dedicated is None:
             dedicated = _baseline_sim_events(ctx["dut"], scenario, baseline_samples)
         baseline_ctx["sim_events"] = dedicated
-    record_run_streams(baseline_ctx, max_kpi_rows=baseline_samples)
+    # B91 现场快通道：基线段墙钟护栏——真串口静默口（复位未恢复）拉不满
+    # max_kpi_rows 时不无限等（10 帧≈5s 口径×4 余量）；到点收束交
+    # run_baseline_check 判 insufficient（拒收语义不变）。
+    record_run_streams(
+        baseline_ctx,
+        max_kpi_rows=baseline_samples,
+        max_seconds=_BASELINE_MAX_SECONDS,
+    )
     baseline = run_baseline_check(_baseline_rows(run_dir), threshold_cfg)
     append_event(
         run_dir,

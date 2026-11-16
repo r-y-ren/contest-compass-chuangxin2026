@@ -117,7 +117,7 @@ def wire(
             "streams_note": "wiring",
         }
 
-    def fake_record(ctx, max_kpi_rows=10000, max_monitor_blocks=1000):
+    def fake_record(ctx, max_kpi_rows=10000, max_monitor_blocks=1000, max_seconds=None):
         caps["streams"].append(ctx)
         return {
             "kpi_rows": 1,
@@ -834,7 +834,7 @@ def test_run_scenario_stop_between_stages_aborts_before_report(tmp_path, monkeyp
     caps = wire(monkeypatch, tmp_path)
     stop = {"flag": False}
 
-    def _raise_after_streams(ctx, max_kpi_rows=10000, max_monitor_blocks=1000):
+    def _raise_after_streams(ctx, max_kpi_rows=10000, max_monitor_blocks=1000, max_seconds=None):
         caps["streams"].append(ctx)
         stop["flag"] = True  # 采集完成后置旗（下一阶段边界=报告前）
         return {"kpi_rows": 0, "monitor_blocks": 0, "stats_rows": 0,

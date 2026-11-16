@@ -103,6 +103,7 @@ _KNOWN_KEYS = frozenset(
         # 既有）；缺省无键零行为变（对账针 len(_KNOWN_KEYS) 66→67 注记沿
         # R109 先例）。
         "dut_freq_hz",
+        "rx_channel",
     }
     | {
         # 样式生成器参数（synthesize_style 各样式 required/defaults 键集）
@@ -397,6 +398,13 @@ def validate_scenario_schema(raw: dict) -> list:
     # freq_hz：仅数值形状（负值=基带频偏合法；|freq|≤fs/2 提示归 synthesize 侧）。
     _number_field(raw, "freq_hz", errors)
 
+    # rx_channel（B91 现场快通道）：可选 int（0=丝印 RX1 缺省，1=丝印 RX2）
+    rx_chan = raw.get("rx_channel")
+    if rx_chan is not None:
+        if isinstance(rx_chan, bool) or not isinstance(rx_chan, int) or rx_chan not in (0, 1):
+            errors.append(
+                f"rx_channel 须为 0 或 1（0=丝印 RX1 缺省，1=丝印 RX2），得到 {rx_chan!r}"
+            )
     # dut_freq_hz（R158）：数值形状 + 白名单带内域都在本层把关（与 atten_db
     # 同款"无下游二道防线"分工）——正有限数且 Hz→MHz 折算后完全落在任一
     # 法定频段内（BAND_WHITELIST 同源口径，闭区间边界合法；频点与频段交集

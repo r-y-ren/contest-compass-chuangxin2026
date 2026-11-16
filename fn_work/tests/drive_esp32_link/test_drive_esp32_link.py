@@ -101,12 +101,12 @@ def test_dut_esp32_no_sent_delta_per_none_with_note():
     samples = list(drive_esp32_link(_lines_cfg(lines)))
     assert samples[0]["per_raw"] == pytest.approx(2 / 100)
     assert "per_note" not in samples[0]
-    # sent 增量 0：不可比窗 per_raw=None+no_delta 注（即使 err 有跳变也不除零，
-    # 更不得以 0.0 冒充零丢包判据证据——与 drive_nrf24_link 同口径）
+    # sent 增量 0 且 err 跳变→blocked（B91：完全阻断区 per_raw=1.0，旧 no_delta
+    # 随批改写——测量盲区修复：sent 冻结+err 增长=最有价值的干扰读数）
     assert samples[1]["per_raw"] is None
     assert samples[1]["per_note"] == "no_delta"
-    assert samples[2]["per_raw"] is None
-    assert samples[2]["per_note"] == "no_delta"
+    assert samples[2]["per_raw"] == 1.0
+    assert samples[2]["per_note"] == "blocked"
 
 
 def test_dut_esp32_seq_rollback_annotated_not_raised():
@@ -467,7 +467,8 @@ def test_dut_esp32_serial_queue_bad_streak_stops_tx_then_link_error(monkeypatch)
     gen = drive_esp32_link(
         {"source": "serial", "port": "/dev/ttyUSB0"}, {"backend": backend}
     )
-    got = []
+    got = [next(gen)]  # 首拉：开串口+耗好帧（boot 窗起点建立）
+    gen._serial_opened_at -= 3600.0  # 出 boot 豁免窗（同 nrf24 新语义）
     with pytest.raises(LinkError) as excinfo:
         while True:
             got.append(next(gen))

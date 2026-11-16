@@ -288,6 +288,14 @@ def _advance(state: dict) -> None:
     """
     if state["done"]:
         return
+    # B91 现场快通道（护栏下沉）：max_seconds 到点收束——record/非 record 两
+    # 分支共用 _advance（此前护栏只挂非录制分支 while，录制分支卡监测块
+    # 迭代 200s+ 实锤）；到点置 done+记注（防失控上限族：行数/块数/时长）。
+    _dl = state.get("_max_seconds_deadline")
+    if _dl is not None and time.monotonic() > _dl:
+        state["done"] = True
+        _note(state, "max_seconds_reached")
+        return
     if _stop_requested(state["stop"]):
         _note(state, NOTE_COOPERATIVE_STOP)
         state["done"] = True
@@ -579,7 +587,8 @@ def _recording_ctx(ctx: dict, run_dir: str, backend: object) -> dict:
 
 
 def record_run_streams(
-    ctx: dict, max_kpi_rows: int = 10000, max_monitor_blocks: int = 1000
+    ctx: dict, max_kpi_rows: int = 10000, max_monitor_blocks: int = 1000,
+    max_seconds: float | None = None,
 ) -> dict:
     """三路采集编排：DUT-KPI ∥ 监测谱 ∥ 注入事件，统一单调钟盖戳+对齐落盘。
 
@@ -690,12 +699,24 @@ def record_run_streams(
                 f"source={dut_source!r} 需要 ctx['dut']['serial_config']（dict），"
                 f"收到 {serial_config!r}"
             )
-        driver = drive_esp32_link if dut_source == "esp32" else drive_nrf24_link
-        # ctx 整体透传：drive 取 backend/run_token 停发射凭据（token 缺省自生成
-        # 写回 ctx，与本函数错误路径同 token 幂等——不重复实停）。
-        dut_gen = driver(serial_config, ctx)
+        # B91 单例共享（快速通道）：ctx 缓存的串口流实例优先（判据路/采集路
+        # 共用一实例防双开同口；首消费方实例化写回——tuple(实例, source) 形态）。
+        shared = ctx.get("dut_serial_stream")
+        if isinstance(shared, tuple) and shared[1] == dut_source:
+            dut_gen = shared[0]
+        else:
+            driver = drive_esp32_link if dut_source == "esp32" else drive_nrf24_link
+            # ctx 整体透传：drive 取 backend/run_token 停发射凭据（token 缺省自生成
+            # 写回 ctx，与本函数错误路径同 token 幂等——不重复实停）。
+            dut_gen = driver(serial_config, ctx)
+            ctx["dut_serial_stream"] = (dut_gen, dut_source)
 
     state: dict = {
+        "_max_seconds_deadline": (
+            time.monotonic() + max_seconds
+            if isinstance(max_seconds, (int, float)) and max_seconds > 0
+            else None
+        ),
         "backend": backend,
         "read_samples": read_samples,
         "record": bool(ctx.get("record", False)),
