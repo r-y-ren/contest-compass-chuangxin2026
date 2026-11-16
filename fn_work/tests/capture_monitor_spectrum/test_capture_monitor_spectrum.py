@@ -423,3 +423,213 @@ def test_monitor_capture_leakage_table_read_once_per_call(monkeypatch, tmp_path)
         for raw_row, cor_row in zip(raw["bins"], corrected["bins"]):
             assert cor_row["freq_mhz"] == pytest.approx(raw_row["freq_mhz"])
             assert cor_row["power_db"] == pytest.approx(raw_row["power_db"] - 10.0, abs=1e-9)
+
+
+# ------------------- 域三十八 R165（B93）：subscan 段轮转四族 -------------------
+#
+# 形态：target_band (2448,2452)、fs=1MHz、center=2450、span=4MHz → N=ceil(4/1)=4 段
+# （段宽=1MHz，段中心 2448.5/2449.5/2450.5/2451.5 均分窗内、covers 精确铺满），
+# 每段块预算=1000 护栏均分（250/段），总产出=1000 块；sim 无 set_rx_freq 鸭子 →
+# 谱不变如实、轴标注按段中心轮转。
+
+_SUBSCAN_PARAMS = {
+    "target_band": (2448.0, 2452.0),
+    "nfft": 64,
+    "device_bw_mhz": 1.0,
+    "center_mhz": 2450.0,
+    "subscan_span_mhz": 4.0,
+}
+_SUBSCAN_TOTAL = 1000  # 4 段 × 250 块/段（1000 块护栏均分）
+
+
+def test_monitor_capture_subscan_axes_within_each_segment_window():
+    """R165 族①（每段轴窗内+段标注）：子扫 4 段——产出块 subscan_segment 按
+    250 块/段顺序轮转，每块频轴=段中心±段宽/2（=±fs/2，全落本段窗内不越邻段），
+    covers 跨段铺满 [2448,2452]；同一样本逐段功率不变（sim 谱不变如实——只有
+    轴标注轮转）。"""
+    samples = _tone_samples(0.0, 64, 1.0)  # DC 单音：全部 64 bin 功率逐块可复算
+    stream = [_block(samples) for _ in range(_SUBSCAN_TOTAL)]
+    blocks = list(capture_monitor_spectrum(None, stream, dict(_SUBSCAN_PARAMS)))
+    assert len(blocks) == _SUBSCAN_TOTAL  # 预算尽收尾：流余量不再产出
+    for k, blk in enumerate(blocks):
+        expected_seg = k // 250
+        expected_center = 2448.5 + expected_seg
+        assert blk["segment"] == expected_seg
+        assert blk["subscan_segment"] == expected_seg
+        assert isinstance(blk["subscan_segment"], int)
+        assert blk["subscan_center_mhz"] == pytest.approx(expected_center, abs=1e-9)
+        assert isinstance(blk["subscan_center_mhz"], float)
+        assert blk["center_mhz"] == pytest.approx(expected_center, abs=1e-9)
+        freqs = [row["freq_mhz"] for row in blk["bins"]]
+        # 轴=段中心±段宽/2（段宽=fs=1）：全落本段窗内、不越邻段
+        assert all(
+            expected_center - 0.5 - 1e-9 <= f <= expected_center + 0.5 + 1e-9
+            for f in freqs
+        )
+        assert freqs == sorted(freqs)
+    # 段界翻转实证：249→250 块处段 0→1（轴起点 2448.0→2449.0）
+    first_freqs = [r["freq_mhz"] for r in blocks[0]["bins"]]
+    second_freqs = [r["freq_mhz"] for r in blocks[250]["bins"]]
+    assert first_freqs[0] == pytest.approx(2448.0, abs=1e-9)
+    assert second_freqs[0] == pytest.approx(2449.0, abs=1e-9)
+    # sim 谱不变如实：同一样本流每块功率逐 bin 一致（谱不随段标注变）
+    for blk in blocks[1:]:
+        assert [r["power_db"] for r in blk["bins"]] == pytest.approx(
+            [r["power_db"] for r in blocks[0]["bins"]]
+        )
+
+
+def test_monitor_capture_subscan_plan_declared_in_first_block_meta():
+    """R165 族②（subscan 声明）：plan 首块附 'subscan' 形态——subscan_span_mhz
+    +段数+段宽+每段块预算+retuned=False（无鸭子=label_rotation 如实）；segments
+    covers 精确铺满 [2448,2452]；声明只附首块。"""
+    samples = _tone_samples(0.0, 64, 1.0)
+    stream = [_block(samples) for _ in range(2)]
+    blocks = list(capture_monitor_spectrum(None, stream, dict(_SUBSCAN_PARAMS)))
+    plan = blocks[0]["plan"]
+    assert plan["subscan"] == {
+        "subscan_span_mhz": 4.0,
+        "segment_count": 4,
+        "segment_bw_mhz": 1.0,
+        "blocks_per_segment": 250,
+        "retuned": False,
+        "segment_count_narrowed": False,
+    }
+    assert "subscan" in plan["note"] and "label_rotation" in plan["note"]
+    assert plan["limited"] is False  # 未触护栏收窄
+    covers = [tuple(seg["covers"]) for seg in plan["segments"]]
+    assert covers == pytest.approx(
+        [
+            (2448.0, 2449.0),
+            (2449.0, 2450.0),
+            (2450.0, 2451.0),
+            (2451.0, 2452.0),
+        ],
+        abs=1e-9,
+    )
+    assert "plan" not in blocks[1]  # 声明只附首块
+
+
+def test_monitor_capture_subscan_backend_set_rx_freq_duck_retunes_per_segment():
+    """R165 族②b（B210 鸭子换频）：backend 有 set_rx_freq → retuned=True、段切换
+    先物理换频再拉块——调用序=4 段中心×1e6（Hz 口径），BackendError 透传。"""
+    class _RetuneBackend:
+        def __init__(self):
+            self.calls: list[float] = []
+
+        def set_rx_freq(self, hz):
+            self.calls.append(float(hz))
+            return float(hz)
+
+    retuner = _RetuneBackend()
+    samples = _tone_samples(0.0, 64, 1.0)
+    stream = [_block(samples) for _ in range(_SUBSCAN_TOTAL)]
+    blocks = list(
+        capture_monitor_spectrum(
+            None, stream, dict(_SUBSCAN_PARAMS), backend=retuner
+        )
+    )
+    assert len(blocks) == _SUBSCAN_TOTAL
+    assert retuner.calls == pytest.approx(
+        [2448.5e6, 2449.5e6, 2450.5e6, 2451.5e6]
+    )  # 每段恰一次（250 块段内不重调）
+    assert blocks[0]["plan"]["subscan"]["retuned"] is True
+
+    # 换频失败（BackendError 族）→ 生成器原样透传（流错误契约沿）
+    from src.manage_backend_registry.register_backend import BackendError as _BE
+
+    def _boom(hz):
+        raise _BE("tune rejected")
+
+    retuner.set_rx_freq = _boom
+    gen = capture_monitor_spectrum(
+        None,
+        [_block(samples) for _ in range(3)],
+        dict(_SUBSCAN_PARAMS),
+        backend=retuner,
+    )
+    with pytest.raises(_BE):
+        list(gen)
+
+
+def test_monitor_capture_subscan_guardrail_narrows_segment_count():
+    """R165 族②c（护栏收窄如实）：span=1001MHz @ fs=1 → N_raw=1001 超 1000 块
+    护栏 → 收窄段数 1000 如实声明（segment_count_narrowed=True+limited=True+
+    note 声明 1001->1000），段宽=1001/1000=1.001、每段预算=1；产出恰 1000 块
+    （流余量 5 块不再产出）。"""
+    params = {
+        "target_band": (2448.0, 2452.0),
+        "nfft": 64,
+        "device_bw_mhz": 1.0,
+        "center_mhz": 2450.0,
+        "subscan_span_mhz": 1001.0,
+    }
+    samples = _tone_samples(0.0, 64, 1.0)
+    stream = [_block(samples) for _ in range(1005)]
+    blocks = list(capture_monitor_spectrum(None, stream, params))
+    assert len(blocks) == 1000
+    plan = blocks[0]["plan"]
+    assert plan["subscan"]["segment_count"] == 1000
+    assert plan["subscan"]["segment_count_narrowed"] is True
+    assert plan["subscan"]["segment_bw_mhz"] == pytest.approx(1.001, abs=1e-9)
+    assert plan["subscan"]["blocks_per_segment"] == 1
+    assert plan["limited"] is True
+    assert "1001->1000" in plan["note"]
+    # 每段 1 块：段号=块号（0..999 逐段轮转），段窗宽 1.001 铺满 1001MHz 窗
+    assert [b["subscan_segment"] for b in blocks] == list(range(1000))
+
+
+def test_monitor_capture_subscan_default_single_window_zero_regression():
+    """R165 族③（单窗零回归）：subscan_span_mhz 缺省/0/None → 现状单窗路径
+    逐位零变——块上不出现 subscan_segment/subscan_center_mhz 键、plan 无
+    'subscan' 键、段恒 0 中心=带中点（R139 全断言族承载见上）。"""
+    samples = _tone_samples(1.0, 64, 8.0)
+    stream = [_block(samples), _block(samples)]
+    for extra in ({}, {"subscan_span_mhz": 0}, {"subscan_span_mhz": None}):
+        params = {"target_band": BAND_SINGLE, "nfft": 64}
+        params.update(extra)
+        blocks = list(capture_monitor_spectrum(None, stream, params))
+        assert len(blocks) == 2
+        for blk in blocks:
+            assert "subscan_segment" not in blk
+            assert "subscan_center_mhz" not in blk
+            assert blk["segment"] == 0
+        assert "subscan" not in blocks[0]["plan"]
+        assert blocks[0]["plan"]["limited"] is False
+        assert blocks[0]["center_mhz"] == pytest.approx(2404.0)
+
+
+def test_monitor_capture_subscan_domain_errors():
+    """R165 域错：subscan_span_mhz 负/bool/NaN/非数值 → 调用时 ValueError（流
+    零消费）；子扫窗越设备能力域 → MonitorError。"""
+    consumed = []
+
+    def stream():
+        consumed.append("pulled")  # pragma: no cover — 拒收在流消费前
+        yield _block(_tone_samples())
+
+    for bad in (-1.0, True, float("nan"), "4"):
+        with pytest.raises(ValueError, match="subscan_span_mhz"):
+            capture_monitor_spectrum(
+                None,
+                stream(),
+                {
+                    "target_band": (2448.0, 2452.0),
+                    "device_bw_mhz": 1.0,
+                    "center_mhz": 2450.0,
+                    "subscan_span_mhz": bad,
+                },
+            )
+    assert consumed == []  # 域错先于流消费
+    with pytest.raises(MonitorError):
+        capture_monitor_spectrum(
+            None,
+            stream(),
+            {
+                "target_band": (2448.0, 2452.0),
+                "device_bw_mhz": 1.0,
+                "center_mhz": 5998.0,  # 窗 (5993,6003) 越上界 6000
+                "subscan_span_mhz": 10.0,
+            },
+        )
+    assert consumed == []

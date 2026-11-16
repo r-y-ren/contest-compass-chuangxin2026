@@ -270,6 +270,7 @@ class B210Backend:
         clock_ref: str | None,
         transport_name: str,
         configure_report: dict,
+        rx_channel: int = 0,
     ) -> None:
         self.device = device
         self.freq_hz = freq_hz
@@ -282,6 +283,7 @@ class B210Backend:
         self.last_effects_ignored: object = None
         self._tx_stream = tx_stream
         self._rx_stream = rx_stream
+        self._rx_channel = int(rx_channel)  # B91：set_rx_freq 换频走同通道下标
         self._closed = False
 
     def __repr__(self) -> str:  # pragma: no cover - 调试辅助
@@ -395,6 +397,35 @@ class B210Backend:
                 f"{type(applied).__name__}: {applied!r}"
             )
         return self.tx_gain_db
+
+    def set_rx_freq(self, hz: float) -> float:
+        """RX（CH2 监测路）运行期换频（R165 子扫段间真调谐基建）。
+
+        经 configure_b210_channels(self.device, {'ch2_rx': {'freq_hz': hz}}) 下发
+        ——域校验（70MHz–6GHz，越域 ValueError 先于任何设备调用）与回读校验
+        （1Hz 容差，超差 BackendError）均沿 configure 既有契约透传，本方法不
+        包装不改型；返回实达频率（回读值，getter 缺记下发值——configure 口径）。
+        成功后 self.freq_hz 同步为实达值（监测 LO 跟踪口径——record 轴注入面
+        消费）；设备句柄缺 set_rx_freq（该项 skipped、applied 无回读）→
+        BackendError 如实拒（不谎报已换频）。
+        """
+        val = _as_real("hz", hz)
+        report = configure_b210_channels(
+            self.device, {"ch2_rx": {"freq_hz": val}}, rx_channel=self._rx_channel
+        )
+        applied = report.get("applied", {}).get("ch2_rx", {}).get("freq_hz")
+        if (
+            isinstance(applied, bool)
+            or not isinstance(applied, (int, float))
+            or not math.isfinite(applied)
+        ):
+            raise BackendError(
+                f"B210 set_rx_freq 未生效（设备句柄缺 set_rx_freq 或回读缺失）: "
+                f"{self.device!r}"
+            )
+        applied_f = float(applied)
+        self.freq_hz = applied_f
+        return applied_f
 
     def read_samples(self, max_blocks: int = 1) -> list[dict]:
         """CH2 监测读取（经 read_b210_rx_stream）：返回 [{'samples','ts','overflow','device_ts'}, ...]。
@@ -688,14 +719,25 @@ def open_b210_backend(params: dict) -> B210Backend:
         clock_ref=resolved_clock,
         transport_name=transport_name,
         configure_report=report,
+        rx_channel=rx_channel,
     )
 
 
 # 注册名与实例方法清单（caps 声明 tx/rx 为真 → 契约基线方法 import 期即受形式
 # 检查；get_tx_gain 为 R96 起入契约词汇表的可选名——B210 形态鸭子特征，消费方
 # （set_channel_attenuation）经 getattr(backend, "get_tx_gain") 探测，SimBackend
-# 不在册不受扰；override=True：重复 import / importlib.reload 幂等不炸）。
-_METHOD_NAMES = ["start_tx", "stop_tx", "set_tx_gain", "get_tx_gain", "read_samples"]
+# 不在册不受扰；set_rx_freq 为 R165 起入词汇表的可选名——B210 运行期换频鸭子
+# 特征（子扫段间真调谐判据），消费方（capture_monitor_spectrum subscan）经
+# getattr(backend, "set_rx_freq") 探测，SimBackend 有意不补（R96 纪律沿）；
+# override=True：重复 import / importlib.reload 幂等不炸）。
+_METHOD_NAMES = [
+    "start_tx",
+    "stop_tx",
+    "set_tx_gain",
+    "get_tx_gain",
+    "read_samples",
+    "set_rx_freq",
+]
 
 register_backend(
     _BACKEND_NAME,

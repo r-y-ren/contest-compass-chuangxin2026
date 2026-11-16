@@ -17,9 +17,14 @@
   （ok/rejected/message），演示失败亦如实记录不抛出；leakage/compensation 两件
   **仅状态读取、无演示分支**（返回 coverage 标注）；**只读红线**：一切演示
   out_path 均在临时目录（用后即清），绝不触碰真实标定表；
-- section 看板查询过滤：None=三件全量；'gain'/'leakage'/'compensation' 单件
-  （strip().lower() 归一，未知值 ValueError——端点层转 400 上屏）；demo 触发独立
-  于 section；
+- section 看板查询过滤：None=四件全量；'gain'/'leakage'/'compensation'/
+  'relative_gain' 单件（strip().lower() 归一，未知值 ValueError——端点层转
+  400 上屏）；demo 触发独立于 section；
+- 〔R166 增件（2026-11-15）：relative_gain 相对增益标定表（run_relative_gain_calibration
+  自有表格式——kind/status/meta/deltas_db 的 JSON）看板段，B63/R101 leakage 段
+  同构轻解析：文件不存在【待实测】占位；空 deltas_db=[] →ok/0+note"文件存在但
+  entries 为空"；在位→ok/N（N=档间差值条数）+口径注记"相对口径（档间差值，
+  非绝对 dBm）"；既有 gain/leakage/compensation 三段零变。〕
 - 只读：本函数无任何写真实表路径（演示仅写临时目录），输出恒带 read_only=True
   与诚实基注。
 """
@@ -42,8 +47,9 @@ from src.shared.load_calibration_table import (
 
 __all__ = ["CALIBRATION_SECTIONS", "view_calibration_status"]
 
-#: 看板三件 section 取值域（gain 增益标定/leakage 自漏标定/compensation 全链路补偿）。
-CALIBRATION_SECTIONS = ("gain", "leakage", "compensation")
+#: 看板 section 取值域（gain 增益标定/leakage 自漏标定/compensation 全链路补偿/
+#: relative_gain 相对增益标定——R166 增件，前三件既有语义零变）。
+CALIBRATION_SECTIONS = ("gain", "leakage", "compensation", "relative_gain")
 
 #: 标定目录锚定：本文件 fn_work/src/view_calibration_status/*.py 的 parents[2]
 #: 即 fn_work——与 build_gain_calibration 缺省 'fn_work/calibrations' 同落点，
@@ -51,12 +57,13 @@ CALIBRATION_SECTIONS = ("gain", "leakage", "compensation")
 #: 以本模块全局名为解析来源，测试可 monkeypatch 指向 tmp 目录。
 _CALIBRATION_DIR = str(Path(__file__).resolve().parents[2] / "calibrations")
 
-#: 三件看板条目的中文标签（页区渲染锚点）。
+#: 看板条目的中文标签（页区渲染锚点）。
 _SECTION_LABELS = {
     "gain": "增益标定表",
     "leakage": "自漏标定表",
     "link_loss": "链路损耗表（L_link）",
     "antenna": "天线补偿表（C_ant）",
+    "relative_gain": "相对增益标定表",
 }
 
 #: 演示视图的诚实基注（只读红线+模拟口径）。
@@ -65,11 +72,13 @@ _READ_ONLY_NOTE = (
     "演示读数为合成测点非实测"
 )
 
-#: R101 覆盖范围标注：演示只走 gain 三分支；leakage/compensation 仅状态读取。
+#: R101 覆盖范围标注：演示只走 gain 三分支；leakage/compensation/relative_gain
+#: 仅状态读取（R166 增件同 leakage 口径）。
 _DEMO_COVERAGE = {
     "gain": "synthetic_build/non_monotonic_reject/insufficient_reject",
     "leakage": "status_only",
     "compensation": "status_only",
+    "relative_gain": "status_only",
 }
 
 
@@ -170,6 +179,58 @@ def _leakage_table_view(calibration_dir: str) -> dict:
     return {
         "label": _SECTION_LABELS["leakage"],
         "status": status,
+        "present": True,
+        "placeholder": False,
+        "source": path,
+        "entry_count": count,
+        "note": note,
+    }
+
+
+def _relative_gain_table_view(calibration_dir: str) -> dict:
+    """相对增益标定表状态（R166）：run_relative_gain_calibration 表格式轻解析。
+
+    三分支（B63/R101 leakage 段同构）：文件不存在→【待实测】占位（placeholder/0）；
+    空表（deltas_db=[]，单档标定可真实产出）→ok/0+note"文件存在但 entries 为空"；
+    在位→ok/N（N=档间差值条数）；口径注记"相对口径（档间差值，非绝对 dBm）"恒附
+    ——相对表禁止当绝对功率引用。坏 JSON/缺 deltas_db 列表→error 原文如实。"""
+    path = os.path.join(calibration_dir, "relative_gain.json")
+    if not os.path.isfile(path):
+        return {
+            "label": _SECTION_LABELS["relative_gain"],
+            "status": "placeholder",
+            "present": False,
+            "placeholder": True,
+            "source": None,
+            "entry_count": 0,
+            "note": (
+                "【待实测】相对增益标定表缺失（run_relative_gain_calibration 未建表），"
+                f"约定路径 {path}"
+            ),
+        }
+    try:
+        with open(path, "r", encoding="utf-8") as handle:
+            payload = json.load(handle)
+        if not isinstance(payload, dict) or not isinstance(payload.get("deltas_db"), list):
+            raise ValueError("缺少 deltas_db 列表（run_relative_gain_calibration 表格式不符）")
+    except (ValueError, OSError) as exc:  # 坏 JSON/坏格式/不可读→error 如实
+        return {
+            "label": _SECTION_LABELS["relative_gain"],
+            "status": "error",
+            "present": True,
+            "placeholder": False,
+            "source": path,
+            "entry_count": None,
+            "note": f"相对增益标定表加载失败: {exc}",
+        }
+    count = len(payload["deltas_db"])
+    base_note = "在位（0 条档间差值，文件存在但 entries 为空）" if count == 0 else (
+        f"在位（{count} 条档间差值，status={payload.get('status', 'ok')}）"
+    )
+    note = f"{base_note}——相对口径（档间差值，非绝对 dBm）"
+    return {
+        "label": _SECTION_LABELS["relative_gain"],
+        "status": "ok",
         "present": True,
         "placeholder": False,
         "source": path,
@@ -287,8 +348,9 @@ def view_calibration_status(section: str | None = None, demo: bool = False) -> d
     """标定演示与看板：三类标定表当前状态（【待实测】占位如实）+合成数据演示流程；只读不改真实表（详见 fn_docs/responsibility.md 功能块）。
 
     输入:
-        section: 看板查询过滤——None=三件全量（gain 增益标定/leakage 自漏标定/
-            compensation 全链路补偿）；'gain'/'leakage'/'compensation' 单件
+        section: 看板查询过滤——None=四件全量（gain 增益标定/leakage 自漏标定/
+            compensation 全链路补偿/relative_gain 相对增益标定）；
+            'gain'/'leakage'/'compensation'/'relative_gain' 单件
             （strip().lower() 归一；未知值/非 str|None → ValueError，端点层转
             400 错误信息上屏）。
         demo: 合成数据演示触发（bool；True=一键走 build_gain_calibration 合成
@@ -298,12 +360,13 @@ def view_calibration_status(section: str | None = None, demo: bool = False) -> d
     输出:
         看板视图 dict：{'ok': True, 'section': 归一后 section|None,
         'calibration_dir': 看板锚定的标定目录（仓库根锚定，cwd 无关）,
-        'calibrations': {件名: 表状态视图}——gain/leakage/link_loss/antenna
-        条目为 {label, status('ok'|'placeholder'|'error'|'insufficient'),
-        present, placeholder, source, entry_count, note}（【待实测】占位如实、
-        损坏原文如实），compensation 件为 {'link_loss': …, 'antenna': …} 两表
-        嵌套；'coverage' 标注演示覆盖范围（gain 三分支/leakage 与
-        compensation 仅状态读取）；demo=True 时另附 'demo': {ok, kind,
+        'calibrations': {件名: 表状态视图}——gain/leakage/link_loss/antenna/
+        relative_gain 条目为 {label, status('ok'|'placeholder'|'error'|
+        'insufficient'), present, placeholder, source, entry_count, note}
+        （【待实测】占位如实、损坏原文如实；relative_gain 恒附"相对口径"注记），
+        compensation 件为 {'link_loss': …, 'antenna': …} 两表
+        嵌套；'coverage' 标注演示覆盖范围（gain 三分支/leakage、compensation
+        与 relative_gain 仅状态读取）；demo=True 时另附 'demo': {ok, kind,
         wrote_real_table, branches[…], coverage, note}（演示分支结果如实上屏，
         失败不抛）, 'read_only': True, 'note': 诚实基注}。
 
@@ -315,7 +378,7 @@ def view_calibration_status(section: str | None = None, demo: bool = False) -> d
         if not isinstance(section, str) or section.strip().lower() not in CALIBRATION_SECTIONS:
             raise ValueError(
                 f"section 必须为 {'|'.join(CALIBRATION_SECTIONS)} 之一或 None"
-                f"（标定看板三件），实际: {section!r}"
+                f"（标定看板件名），实际: {section!r}"
             )
         section = section.strip().lower()
     if not isinstance(demo, bool):
@@ -331,6 +394,8 @@ def view_calibration_status(section: str | None = None, demo: bool = False) -> d
             calibrations["gain"] = _loader_table_view("gain", config)
         elif piece == "leakage":
             calibrations["leakage"] = _leakage_table_view(_CALIBRATION_DIR)
+        elif piece == "relative_gain":
+            calibrations["relative_gain"] = _relative_gain_table_view(_CALIBRATION_DIR)
         else:
             calibrations["compensation"] = {
                 "link_loss": _loader_table_view("link_loss", config),

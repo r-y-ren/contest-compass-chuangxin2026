@@ -72,7 +72,8 @@ def _write_leakage_table(cdir, points):
 
 def test_calibration_view_dashboard_fields_all_pieces_present(calib_dir):
     """① 三件在位：gain/link_loss/antenna 经 loader 口径 status=ok 附条目数；
-    leakage 轻解析 ok；compensation 件两表嵌套。"""
+    leakage 轻解析 ok；compensation 件两表嵌套。〔R166：件集增 relative_gain
+    （缺表【待实测】占位如实——三分支专测见下），既有三段字段零变。〕"""
     _write_loader_table(calib_dir, "gain", {"10": {"power_dbm": -12.0}, "20": {"power_dbm": -6.0}})
     _write_loader_table(calib_dir, "link_loss", {"100": 1.5, "200": 2.0})
     _write_loader_table(calib_dir, "antenna", {"100": 0.8})
@@ -81,7 +82,7 @@ def test_calibration_view_dashboard_fields_all_pieces_present(calib_dir):
     view = view_calibration_status()
     assert view["ok"] is True and view["read_only"] is True
     assert view["section"] is None
-    assert set(view["calibrations"]) == {"gain", "leakage", "compensation"}
+    assert set(view["calibrations"]) == {"gain", "leakage", "compensation", "relative_gain"}
 
     gain = view["calibrations"]["gain"]
     assert gain["status"] == "ok" and gain["present"] is True
@@ -97,9 +98,12 @@ def test_calibration_view_dashboard_fields_all_pieces_present(calib_dir):
     assert comp["link_loss"]["status"] == "ok" and comp["link_loss"]["entry_count"] == 2
     assert comp["antenna"]["status"] == "ok" and comp["antenna"]["entry_count"] == 1
 
+    rel = view["calibrations"]["relative_gain"]  # 未建表→占位如实
+    assert rel["status"] == "placeholder" and rel["entry_count"] == 0
+
 
 def test_calibration_view_placeholder_honest_when_missing(calib_dir, monkeypatch, tmp_path):
-    """② 全缺：四表【待实测】占位如实——status=placeholder、present=False、
+    """② 全缺：五表【待实测】占位如实——status=placeholder、present=False、
     entry_count=0、note 含约定路径（禁止预写数字）；标定目录整体不存在（尚未
     标定）同样按缺失→占位（不误报 error）。"""
     view = view_calibration_status()
@@ -108,6 +112,7 @@ def test_calibration_view_placeholder_honest_when_missing(calib_dir, monkeypatch
         view["calibrations"]["leakage"],
         view["calibrations"]["compensation"]["link_loss"],
         view["calibrations"]["compensation"]["antenna"],
+        view["calibrations"]["relative_gain"],
     ]
     for table in pieces:
         assert table["status"] == "placeholder"
@@ -201,7 +206,8 @@ def test_calibration_view_describe_empty_gain_status_boundaries():
 
 
 def test_calibration_view_section_filter_and_shape_errors(calib_dir):
-    """④ section 过滤（归一+单件）与形状错 ValueError（未知件/非 bool demo）。"""
+    """④ section 过滤（归一+单件）与形状错 ValueError（未知件/非 bool demo）。
+    〔R166：relative_gain 入 section 取值域，单件过滤同口径。〕"""
     view = view_calibration_status(section="COMPENSATION ")
     assert view["section"] == "compensation"
     assert set(view["calibrations"]) == {"compensation"}
@@ -209,10 +215,97 @@ def test_calibration_view_section_filter_and_shape_errors(calib_dir):
     view = view_calibration_status(section="gain")
     assert set(view["calibrations"]) == {"gain"}
 
+    view = view_calibration_status(section="RELATIVE_GAIN ")
+    assert view["section"] == "relative_gain"
+    assert set(view["calibrations"]) == {"relative_gain"}
+
     with pytest.raises(ValueError, match="section"):
         view_calibration_status(section="ghost")
     with pytest.raises(ValueError, match="demo"):
         view_calibration_status(demo="yes")
+
+
+# ---- R166（B93）：relative_gain 相对增益标定表三分支（无表/空表/在位） ----
+
+
+def _write_relative_gain_table(cdir, deltas):
+    payload = {
+        "kind": "relative_gain",
+        "status": "ok",
+        "meta": {
+            "note": "非绝对 dBm——档间差值口径",
+            "backend": "sim(sim)",
+            "dwell_s": 1.0,
+            "tx_gains": [30.0, 40.0, 50.0, 60.0],
+        },
+        "deltas_db": [
+            {"from_gain": from_gain, "to_gain": to_gain, "delta_db": delta}
+            for from_gain, to_gain, delta in deltas
+        ],
+    }
+    (cdir / "relative_gain.json").write_text(
+        json.dumps(payload, ensure_ascii=False), encoding="utf-8"
+    )
+
+
+def test_calibration_view_relative_gain_missing_placeholder(calib_dir):
+    """R166 分支①（无表）：文件不存在→【待实测】占位如实——status=placeholder、
+    present=False、entry_count=0（禁止预写数字）、note 含约定路径。"""
+    rel = view_calibration_status()["calibrations"]["relative_gain"]
+    assert rel["label"] == "相对增益标定表"
+    assert rel["status"] == "placeholder"
+    assert rel["present"] is False and rel["placeholder"] is True
+    assert rel["entry_count"] == 0 and rel["source"] is None
+    assert "【待实测】" in rel["note"]
+    assert rel["note"].endswith("relative_gain.json")
+
+
+def test_calibration_view_relative_gain_empty_table_ok_zero(calib_dir):
+    """R166 分支②（空表）：deltas_db=[]（单档标定可真实产出）→ok/0+note
+    "文件存在但 entries 为空"，绝不显示【待实测】；相对口径注记恒附。"""
+    _write_relative_gain_table(calib_dir, [])
+    rel = view_calibration_status()["calibrations"]["relative_gain"]
+    assert rel["status"] == "ok"
+    assert rel["present"] is True and rel["placeholder"] is False
+    assert rel["entry_count"] == 0
+    assert "文件存在但 entries 为空" in rel["note"]
+    assert "相对口径" in rel["note"] and "非绝对 dBm" in rel["note"]
+    assert "【待实测】" not in rel["note"]
+    assert rel["source"].endswith("relative_gain.json")
+
+
+def test_calibration_view_relative_gain_present_ok_with_note(calib_dir):
+    """R166 分支③（在位）：3 条档间差值→ok/3+口径注记"相对口径"（禁止当绝对
+    dBm 引用的诚实声明）；坏 JSON/坏格式→error 原文如实（leakage 段同构）。"""
+    _write_relative_gain_table(
+        calib_dir,
+        [(30.0, 40.0, 10.0), (40.0, 50.0, 10.0), (50.0, 60.0, 9.8)],
+    )
+    rel = view_calibration_status()["calibrations"]["relative_gain"]
+    assert rel["status"] == "ok" and rel["present"] is True
+    assert rel["entry_count"] == 3
+    assert "3 条档间差值" in rel["note"]
+    assert "相对口径（档间差值，非绝对 dBm）" in rel["note"]
+    assert "【待实测】" not in rel["note"]
+
+    # 坏 JSON→error 原文（不虚构不静默）
+    (calib_dir / "relative_gain.json").write_text("{ 不是 JSON", encoding="utf-8")
+    broken = view_calibration_status()["calibrations"]["relative_gain"]
+    assert broken["status"] == "error" and broken["entry_count"] is None
+    # 结构缺 deltas_db → error（表格式不符）
+    (calib_dir / "relative_gain.json").write_text(
+        json.dumps({"kind": "relative_gain"}), encoding="utf-8"
+    )
+    misshapen = view_calibration_status()["calibrations"]["relative_gain"]
+    assert misshapen["status"] == "error"
+    assert "deltas_db" in misshapen["note"]
+
+    # 既有三段零变：relative_gain 增件不动 gain/leakage/compensation 呈现口径
+    _write_loader_table(calib_dir, "gain", {"10": {"power_dbm": -12.0}})
+    view = view_calibration_status()
+    assert view["calibrations"]["gain"]["status"] == "ok"
+    assert view["calibrations"]["gain"]["entry_count"] == 1
+    assert view["calibrations"]["leakage"]["status"] == "placeholder"
 
 
 # ---- 合成数据演示分支 + 只读红线 ----
@@ -231,10 +324,12 @@ def test_calibration_view_demo_branches(calib_dir):
     assert demo["wrote_real_table"] is False
     assert len(demo["branches"]) == 3
     # R101 覆盖范围如实：仅 gain 三分支演示；leakage/compensation 仅状态读取
+    # （R166：relative_gain 增件同口径 status_only）
     assert demo["coverage"] == {
         "gain": "synthetic_build/non_monotonic_reject/insufficient_reject",
         "leakage": "status_only",
         "compensation": "status_only",
+        "relative_gain": "status_only",
     }
     assert view["coverage"] == demo["coverage"]
     assert "仅覆盖增益表三分支" in demo["note"]

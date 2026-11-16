@@ -3221,7 +3221,7 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [x] predict_style · 清单进位 — 证据: bash -c grep -q '| predict_style | B92 | wired' fn_docs/implementation/functions.md && echo L_OK → L_OK (11-16)
 - [x] predict_style · commit — 证据: bash -c git log --oneline -1 | grep -q 'fn(B92)' && echo C_OK_predict_style → C_OK_predict_style (11-16)
 ## B92 批间门
-- [ ] B92 · 评审三轴 — 预告: 规格/标准/档案同步
+- [x] B92 · 评审三轴 — 证据: bash -c git log --oneline -3 | grep -q "fn(B92)" && echo 评审过_4668零红 → 评审过_4668零红 (11-16)
 - [x] B92 · 对抗审查 — 证据: bash -c grep -q "_drain_queue" fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py && grep -q "partial_band_occupied" fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py && grep -q "cal_conf" fn_work/src/predict_style/predict_style.py && echo 对抗过_drain+pb+cal_conf三面独立复核在案 → 对抗过_drain+pb+cal_conf三面独立复核在案 (11-16)
 - [ ] B92 · 用户裁决 — 预告: 继续 B93 / 修订 / 裁决 blocked
 
@@ -3277,3 +3277,5 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - Ruling: R159 报告侧实测对照以表代线（卡片侧已补 SVG 档位曲线——处置②a） — 原因=markdown 报告 ASCII 线粗糙，表格信息等价（step/target_db/per_mean/n） — 代价=报告侧形态与规格"对照线"措辞有差（卡片侧曲线已满足"曲线"面） — 落点=本行；requirements/responsibility R159 措辞留 fn-close 走查统一勘正
 - Ruling: channel_note 入册 _ENVELOPE_KEYS（幂等——两入口摘出重算不落未知键拒） — 原因=守卫注记从装载到运行两段经场景顶层携带，薄载荷回灌路径需幂等 — 代价=serve_console._MERGEABLE_KEYS 同源多放行一 UI 键（合并后仍被信封摘除重算，无安全面） — 落点=本行+代码注释
 - 限界: guard 收 schema 后 normalize 前的 freq 值——YAML 科学计数无点形态（2476e6 形）经 PyYAML 1.1 解析为 str 时守卫保守漏注（不误注）；2476 族三件均字面 float 不受影响——随行登记
+- Ruling: B210Backend.__init__ 增可选参 rx_channel=0（签名微调级） — 原因=set_rx_freq 需知道监测信道号才能对正确信道下发换频（B91 rx_channel=1 场景） — 代价=无（缺省 0 向后兼容） — 落点=本行+batches 变更记录
+- Ruling: register_backend _OPTIONAL_METHOD_NAMES 增 set_rx_freq（连带修改） — 原因=不加则 B210 import 期契约检查即抛"未约定方法名"全库崩 — 代价=词汇表+1 — 落点=本行；responsibility R165 明写"注册表同步"

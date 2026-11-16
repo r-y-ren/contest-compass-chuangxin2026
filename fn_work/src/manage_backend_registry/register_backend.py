@@ -14,9 +14,10 @@ CONTRACT_METHODS: dict[str, list[str]] = {
 }
 
 # 契约词汇表可选扩充名（R96）：get_tx_gain 为 B210 形态鸭子特征名——允许出现在
-# method_names 在册（B210Backend 五名交检），不列入能力必备（契约检查是子集关系，
-# SimBackend 四名不在册不受扰）。
-_OPTIONAL_METHOD_NAMES: frozenset[str] = frozenset({"get_tx_gain"})
+# method_names 在册（B210Backend 六名交检），不列入能力必备（契约检查是子集关系，
+# SimBackend 四名不在册不受扰）。set_rx_freq 为 R165 起入册的可选名——B210 运行期
+# 换频鸭子特征（子扫段间真调谐判据；SimBackend 有意不补，R96 纪律沿）。
+_OPTIONAL_METHOD_NAMES: frozenset[str] = frozenset({"get_tx_gain", "set_rx_freq"})
 
 # 契约方法名全集：method_names 须为其子集（未约定名如 'hack' 一律拒绝）。
 _ALLOWED_METHOD_NAMES: frozenset[str] = frozenset(

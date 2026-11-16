@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import pytest
 
 from src.manage_backend_registry.lookup_backend import lookup_backend
-from src.manage_backend_registry.register_backend import BackendError
+from src.manage_backend_registry.register_backend import BackendError, register_backend
 from src.open_b210_backend import open_b210_backend as b210_module
 from src.open_b210_backend.open_b210_backend import (
     B210Backend,
@@ -696,3 +696,103 @@ def test_backend_b210_start_tx_log_callback_reaches_stream_layer():
     assert [level for level, _msg, _ctx in records] == ["WARN", "WARN"]  # 逐块 1+汇总 1
     assert records[0][2] == {"block": 1, "requested": 2, "sent": 2}
     assert records[1][2] == stats  # 汇总同源
+
+
+# ---- R165（B93）：set_rx_freq 运行期换频（子扫段间真调谐基建） ----
+
+
+def test_backend_b210_set_rx_freq_dispatch_readback_and_track():
+    """R165 验收①：set_rx_freq 经 configure 下发 ch2_rx——设备 set_rx_freq 收到
+    目标值、返回实达回读（float）、self.freq_hz 同步跟踪；仅 RX 换频（set_tx_freq
+    不再被调，open 后调用数不变）。"""
+    transport = FakeTransport()
+    backend = _open_with(transport)
+    tx_freq_calls = len(
+        [name for name in transport.device.set_calls if name == "set_tx_freq"]
+    )
+    applied = backend.set_rx_freq(2.4e9)
+    assert applied == 2.4e9
+    assert isinstance(applied, float)
+    assert transport.device.set_calls["set_rx_freq"] == 2.4e9
+    assert backend.freq_hz == 2.4e9  # 监测 LO 跟踪口径同步
+    # 只换 RX：TX 通道零额外下发
+    assert len([n for n in transport.device.set_calls if n == "set_tx_freq"]) == tx_freq_calls
+    # 再换一档：累积下发可见（段间轮转多段形态）
+    assert backend.set_rx_freq(2.4505e9) == 2.4505e9
+    assert transport.device.set_calls["set_rx_freq"] == 2.4505e9
+
+
+def test_backend_b210_set_rx_freq_readback_out_of_tolerance_rejected():
+    """R165：回读超 1Hz 容差 → configure 的 BackendError 透传（消息含两值），
+    freq_hz 不被污染（保持换频前值）。"""
+    transport = FakeTransport()
+    backend = _open_with(transport)
+    device = transport.device
+    device._offsets["get_rx_freq"] = 10.0  # 开箱后注入回读偏差（开箱期容差内为 0）
+    with pytest.raises(BackendError) as ei:
+        backend.set_rx_freq(2.4e9)
+    assert "回读不符" in str(ei.value)
+    assert backend.freq_hz == 100e6  # 换频失败：跟踪值不动（open 期 100MHz）
+
+
+def test_backend_b210_set_rx_freq_domain_errors_pass_through():
+    """R165：越域（70MHz–6GHz 外）/bool/NaN → configure 域校验 ValueError 透传
+    （先于设备调用，零副作用）；设备 setter 异常 → BackendError 包装（含 UHD 原文）。"""
+    transport = FakeTransport()
+    backend = _open_with(transport)
+    for bad in (69e6, 6.1e9, True, float("nan")):
+        with pytest.raises(ValueError):
+            backend.set_rx_freq(bad)
+    # 域错零设备副作用：set_rx_freq 停留在 open 期下发值（100MHz），未被越域值污染
+    assert transport.device.set_calls["set_rx_freq"] == 100e6
+
+    device = transport.device
+
+    def boom(value):
+        raise RuntimeError("UHD tune failed: rss")
+
+    device.set_rx_freq = boom
+    with pytest.raises(BackendError) as ei:
+        backend.set_rx_freq(2.4e9)
+    assert "UHD tune failed" in str(ei.value)
+    assert isinstance(ei.value.__cause__, RuntimeError)
+
+
+def test_backend_b210_set_rx_freq_missing_setter_backend_error():
+    """R165：设备句柄缺 set_rx_freq →该项 skipped、applied 无回读——BackendError
+    如实拒（不谎报已换频）。"""
+    backend = _open_with(FakeTransport(device=FakeDevice(missing=("set_rx_freq",))))
+    with pytest.raises(BackendError, match="set_rx_freq"):
+        backend.set_rx_freq(2.4e9)
+
+
+def test_backend_b210_set_rx_freq_registry_consistency():
+    """R165：注册表一致——_METHOD_NAMES 在册六名含 set_rx_freq，契约词汇表放行
+    （register_backend 重登记不抛），方法在 B210Backend 类上可调用；SimBackend
+    有意不补（鸭子判据沿 R96——sim 逐字节不变）。"""
+    assert b210_module._METHOD_NAMES == [
+        "start_tx",
+        "stop_tx",
+        "set_tx_gain",
+        "get_tx_gain",
+        "read_samples",
+        "set_rx_freq",
+    ]
+    assert callable(getattr(B210Backend, "set_rx_freq", None))
+    # 契约词汇表放行：以在册六名重登记（override）不再抛"未约定方法名"
+    register_backend(
+        "b210",
+        open_b210_backend,
+        {
+            "kind": "b210",
+            "caps": {"tx": True, "rx": True, "freq_range_mhz": (70.0, 6000.0)},
+        },
+        override=True,
+        method_names=list(b210_module._METHOD_NAMES),
+    )
+    from src.manage_backend_registry.register_backend import _OPTIONAL_METHOD_NAMES
+
+    assert "set_rx_freq" in _OPTIONAL_METHOD_NAMES
+    from src.open_sim_backend.open_sim_backend import SimBackend
+
+    assert not hasattr(SimBackend, "set_rx_freq")  # R96 纪律沿：sim 不补
