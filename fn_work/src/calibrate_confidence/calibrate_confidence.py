@@ -10,8 +10,10 @@ B92 实施口径（2026-11-16）：
 - 校准集抽签：给定索引按域过滤（backend→domain 经 shared resolve_domain_model
   同一真值）后**确定性洗牌**（固定种子——抽签纪律沿 B86：可复现、无环境
   偶然性），依序取用至 cal_size 条可用（数据文件可解析+谱特征可算+真标签
-  在模板候选域）；与训练索引/考卷清单 run_id 集合零交（排除集过滤构造性
-  保证+抽后防御断言双保险）。
+  在模板候选域）；与训练索引/考卷清单 **run_id+sha256 双层零交**（B92 补审
+  C1 修复：sha 层堵"同字节异 run_id"入校准集——B87 对抗实证历史语料 47 组
+  字节重复、真实池实抽 11/12 与训练字节级相同的泄漏形态；排除锚缺失
+  fail-closed 拒——空排除集须显式写空清单，不静默放行）。
 - logits 口径：逐条与部署模板路（spectral_template_match）同构——特征=
   训练/评测/部署三处同源的门控感知联合向量（train_classifier._scoped_profile
   复用），logits=−欧氏距离/√维度（RMS 归一，与部署 softmax 输入逐位同）。
@@ -27,6 +29,7 @@ B92 实施口径（2026-11-16）：
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import os
@@ -151,10 +154,16 @@ def _load_index_entries(index_path: str) -> list:
 
 
 def _read_json_or_none(path: str, reason: str) -> "dict | None":
-    """排除集文件读回：缺位→None（隔离环境无正典清单——排除集为空，如实）；
-    在场不可读/根非对象→TrainError（无法诚实保证零交——不静默放行）。"""
+    """排除集文件读回：缺位/不可读/根非对象→TrainError（B92 补审 C1 半项：
+    缺锚 fail-closed——修前缺位静默返回 None 使排除集为空，零交防线恰好
+    在锚点缺失的部署上失效；需要空排除集的隔离场景显式写空清单
+    {"entries": []} / {"held_out": [], "train": []}）。"""
     if not os.path.isfile(path):
-        return None
+        raise TrainError(
+            f"{reason}排除集锚点缺失（无法保证校准集零交，fail-closed 如实拒）: "
+            f"{path}",
+            reason="exclusion_anchor_missing",
+        )
     try:
         with open(path, "r", encoding="utf-8") as fh:
             data = json.load(fh)
@@ -172,30 +181,67 @@ def _read_json_or_none(path: str, reason: str) -> "dict | None":
     return data
 
 
-def _excluded_run_ids(domain: str, request: dict) -> set:
-    """训练索引+考卷清单的 run_id 排除集（域正典锚缺省，request 显式键覆盖）。"""
+def _file_sha256(data_file: str) -> str:
+    """数据文件内容指纹（sha256 十六进制——B86/B88 泄漏锁同口径）。"""
+    digest = hashlib.sha256()
+    with open(data_file, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _excluded_fingerprints(
+    domain: str, request: dict, entries: list
+) -> "tuple[set, set]":
+    """训练索引+考卷清单的**双层**排除指纹（B92 补审 C1：run_id+sha）。
+
+    - run_id 层：训练索引 entries 与考卷清单 held_out/train 对的 run_id（原口径）；
+    - sha 层（新增）：训练索引条目经 path 解析数据文件 sha256；考卷 run_id 经
+      校准索引 entries 的 run_id→path 映射解析（不在索引内的考卷条目无路径可
+      解，run_id 层仍排除——如实降级不虚报）。sha 层堵住"同字节异 run_id"
+      入校准集（B87 对抗实证历史语料 47 组字节重复——真实池 11/12 字节级
+      与训练同的泄漏即此形态）。
+    """
     defaults = _DOMAIN_EXCLUSIONS[domain]
     train_path = request.get("train_index_path") or defaults["train_index_path"]
     exam_path = request.get("exam_manifest_path") or defaults["exam_manifest_path"]
-    excluded: set = set()
+    excluded_ids: set = set()
+    excluded_shas: set = set()
     train_index = _read_json_or_none(train_path, "训练索引")
-    if train_index is not None:
-        for entry in train_index.get("entries", []) or []:
-            if isinstance(entry, dict) and isinstance(entry.get("run_id"), str):
-                excluded.add(entry["run_id"])
+    for entry in train_index.get("entries", []) or []:
+        if not (isinstance(entry, dict) and isinstance(entry.get("run_id"), str)):
+            continue
+        excluded_ids.add(entry["run_id"])
+        data = _resolve_data_file(entry.get("path"))
+        if data is not None:
+            excluded_shas.add(_file_sha256(data))
     manifest = _read_json_or_none(exam_path, "考卷清单")
-    if manifest is not None:
-        for key in ("held_out", "train"):
-            pairs = manifest.get(key)
-            if isinstance(pairs, list):
-                for pair in pairs:
-                    if (
-                        isinstance(pair, (list, tuple))
-                        and len(pair) == 2
-                        and isinstance(pair[1], str)
-                    ):
-                        excluded.add(pair[1])
-    return excluded
+    exam_run_ids: list[str] = []
+    for key in ("held_out", "train"):
+        pairs = manifest.get(key)
+        if isinstance(pairs, list):
+            for pair in pairs:
+                if (
+                    isinstance(pair, (list, tuple))
+                    and len(pair) == 2
+                    and isinstance(pair[1], str)
+                ):
+                    exam_run_ids.append(pair[1])
+    excluded_ids.update(exam_run_ids)
+    # 考卷 run_id → 校准索引内查路径（不在索引内=无路径可解，run_id 层已排除）
+    by_run_id = {
+        entry.get("run_id"): entry
+        for entry in entries
+        if isinstance(entry, dict) and isinstance(entry.get("run_id"), str)
+    }
+    for run_id in exam_run_ids:
+        entry = by_run_id.get(run_id)
+        if entry is None:
+            continue
+        data = _resolve_data_file(entry.get("path"))
+        if data is not None:
+            excluded_shas.add(_file_sha256(data))
+    return excluded_ids, excluded_shas
 
 
 def _entry_matches_domain(entry: object, domain: str) -> bool:
@@ -368,21 +414,29 @@ def calibrate_confidence(request: dict) -> dict:
         )
     entries = _load_index_entries(index_path)
 
-    # ② 独立校准集抽签：域过滤+训练/考卷 run_id 零交过滤→确定性洗牌→依序
-    # 取用至 cal_size 条可用（数据/谱/标签不可用计跳不短路）。
-    excluded = _excluded_run_ids(domain, request)
-    pool = [
-        entry
-        for entry in entries
-        if _entry_matches_domain(entry, domain)
-        and isinstance(entry.get("run_id"), str)
-        and entry["run_id"] not in excluded
-    ]
+    # ② 独立校准集抽签：域过滤+训练/考卷**双层零交**过滤（run_id+sha——B92
+    # 补审 C1：sha 层堵同字节异 run_id）→确定性洗牌→依序取用至 cal_size 条
+    # 可用（数据/谱/标签不可用计跳不短路）。
+    excluded_ids, excluded_shas = _excluded_fingerprints(domain, request, entries)
+    pool: "list[tuple[dict, str | None]]" = []
+    for entry in entries:
+        if not (
+            _entry_matches_domain(entry, domain)
+            and isinstance(entry.get("run_id"), str)
+            and entry["run_id"] not in excluded_ids
+        ):
+            continue
+        data = _resolve_data_file(entry.get("path"))
+        sha = _file_sha256(data) if data is not None else None
+        if sha is not None and sha in excluded_shas:
+            continue  # 内容层泄漏：同字节异 run_id（B87 实证 47 组重复形态）
+        pool.append((entry, sha))
     random.Random(_DRAW_SEED).shuffle(pool)
     logits_rows: list[np.ndarray] = []
     true_indices: list[int] = []
     cal_ids: list[str] = []
-    for entry in pool:
+    cal_shas: list[str] = []
+    for entry, sha in pool:
         if len(cal_ids) >= cal_size:
             break
         outcome = _entry_logits(entry, templates, candidates, nfft)
@@ -392,17 +446,26 @@ def calibrate_confidence(request: dict) -> dict:
         logits_rows.append(logits)
         true_indices.append(true_index)
         cal_ids.append(entry["run_id"])
+        if sha is not None:
+            cal_shas.append(sha)
     if len(cal_ids) < _MIN_CAL_SAMPLES:
         raise TrainError(
             f"校准集不足拒：可用校准样本 {len(cal_ids)} < {_MIN_CAL_SAMPLES}"
-            f"（域 {domain} 池 {len(pool)} 条已零交过滤，目标 cal_size={cal_size}）"
+            f"（域 {domain} 池 {len(pool)} 条已双层零交过滤，目标 cal_size={cal_size}）"
             f"（matched {len(entries)} 条索引）",
             reason="insufficient_cal_samples",
         )
-    overlap = set(cal_ids) & excluded
+    overlap = set(cal_ids) & excluded_ids
     if overlap:  # 构造上不可达（过滤即排除）——防御断言防泄漏
         raise TrainError(
             f"校准集与训练/考卷 run_id 交集非空（零交断言失败）: {sorted(overlap)}",
+            reason="cal_leak",
+        )
+    sha_overlap = set(cal_shas) & excluded_shas
+    if sha_overlap:  # 构造上不可达（sha 层过滤即排除）——双层防御断言
+        raise TrainError(
+            f"校准集与训练/考卷数据文件 sha256 交集非空（内容层零交断言失败）: "
+            f"{sorted(sha_overlap)}",
             reason="cal_leak",
         )
 

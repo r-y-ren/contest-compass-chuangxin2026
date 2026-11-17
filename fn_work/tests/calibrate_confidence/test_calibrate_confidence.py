@@ -10,6 +10,7 @@
 """
 from __future__ import annotations
 
+import shutil
 import json
 import os
 
@@ -336,3 +337,99 @@ def test_calibrate_confidence_request_shape_errors(tmp_path):
                 tmp_path, model_path, index_path, train_path, exam_path, cal_size=0
             )
         )
+
+
+# ---------------------------------------------------------------------------
+# ⑥ B92 补审 C1/I2 修复回归：sha 双层零交 + 排除锚 fail-closed + CLI 入口
+# ---------------------------------------------------------------------------
+def test_calibrate_confidence_sha_layer_excludes_byte_identical_entry(tmp_path):
+    """C1 主断言：池内条目与训练条目**字节级相同但 run_id 不同**（B87 实证
+    47 组重复形态）→ sha 层排除（修前 run_id 单层放行——真实池 11/12 泄漏）。"""
+    import hashlib
+
+    entries, index_path, train_path, exam_path = _build_corpus(tmp_path)
+    model_path = _build_model(tmp_path, entries)
+    # cal-0004 的录音字节复制到新 run cal-0004-dup（同字节异 run_id）
+    dup_dir = _make_recording(str(tmp_path / "runs"), "cal-0004-dup", "tone")
+    src = os.path.join(entries[3]["path"], "rec.sigmf-data")
+    shutil.copyfile(src, os.path.join(dup_dir, "rec.sigmf-data"))
+    # 训练索引补一条指向 cal-0004 原 path 的条目（sha 层排除源）
+    with open(train_path, "r", encoding="utf-8") as fh:
+        train_index = json.load(fh)
+    train_index["entries"].append(
+        {"run_id": "cal-0004-source", "style": "tone", "path": entries[3]["path"]}
+    )
+    with open(train_path, "w", encoding="utf-8") as fh:
+        json.dump(train_index, fh)
+    # 池索引追加 dup 条目（run_id 不在训练索引——只可能被 sha 层拦）
+    entries.append(
+        {
+            "run_id": "cal-0004-dup",
+            "path": dup_dir,
+            "failed": False,
+            "backend": "SimBackend",
+            "status": "done",
+            "style": "tone",
+            "freq_mhz": 100.0,
+            "date": "20261116",
+        }
+    )
+    with open(index_path, "w", encoding="utf-8") as fh:
+        json.dump({"version": 1, "entries": entries}, fh)
+
+    result = calibrate_confidence(
+        _request(tmp_path, model_path, index_path, train_path, exam_path)
+    )
+    assert "cal-0004-dup" not in result["cal_ids"]
+    assert "cal-0004" not in result["cal_ids"]  # 原 run_id 层排除（训练索引在册）
+    # dup 与源字节相同（构造自证）
+    assert hashlib.sha256(
+        open(os.path.join(dup_dir, "rec.sigmf-data"), "rb").read()).hexdigest() == \
+        hashlib.sha256(open(src, "rb").read()).hexdigest()
+
+
+def test_calibrate_confidence_missing_exclusion_anchor_fails_closed(tmp_path):
+    """C1 半项：排除锚缺失 fail-closed（修前缺位静默空集——零交防线在锚点
+    缺失的部署上失效）；空排除集须显式写空清单。"""
+    entries, index_path, train_path, exam_path = _build_corpus(tmp_path)
+    model_path = _build_model(tmp_path, entries)
+    with pytest.raises(TrainError) as excinfo:
+        calibrate_confidence(
+            _request(
+                tmp_path, model_path, index_path,
+                str(tmp_path / "nonexistent-train.json"), exam_path,
+            )
+        )
+    assert excinfo.value.reason == "exclusion_anchor_missing"
+    # 显式空清单=合法（隔离场景诚实形态）
+    empty_train = str(tmp_path / "empty_train.json")
+    with open(empty_train, "w", encoding="utf-8") as fh:
+        json.dump({"entries": []}, fh)
+    result = calibrate_confidence(
+        _request(tmp_path, model_path, index_path, empty_train, exam_path)
+    )
+    assert "cal-0001" in result["cal_ids"]  # 空训练排除集只放行训练侧 run_id
+
+
+def test_calibrate_confidence_cli_entrypoint_runs_and_prints(tmp_path, capsys):
+    """I2 修复：python -m 入口可达（修前 cannot be directly executed）——
+    main(argv) 真跑合成语料：exit 0+stdout JSON 读数+模型 calibration 节写回。"""
+    from src.calibrate_confidence.cli import main
+
+    entries, index_path, train_path, exam_path = _build_corpus(tmp_path)
+    model_path = _build_model(tmp_path, entries)
+    rc = main(
+        [
+            "--model", model_path,
+            "--index", index_path,
+            "--domain", "sim",
+            "--train-index", train_path,
+            "--exam-manifest", exam_path,
+        ]
+    )
+    assert rc == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert set(payload) == {"T", "ece_before", "ece_after", "cal_ids", "model_path"}
+    with open(model_path, "r", encoding="utf-8") as fh:
+        written = json.load(fh).get("calibration")
+    assert written is not None and written["T"] == payload["T"]
