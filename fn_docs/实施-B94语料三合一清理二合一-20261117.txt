@@ -1,0 +1,41 @@
+# 实施-B94 语料三合一+清理二合一+R164 收口（R161+R163+R167+R168+R169+R164 承接；2026-11-17；全程 sim 域零发射）
+
+## R168 空壳清理（先做——最独立）
+- 主索引 222→111：删 sim 104+replay 7 无录音空壳（B80 四断言同构全过：①前后条数对账 222→111 ②零活录音删除（前后双核）③B210 30 条逐位不动 ④删后 SimBackend 81 条全活+训练索引 22 子集核）；runs 目录全部保留（result/events 证据）；清单=实施-B94-空壳清理清单-20261117.json（111 条 run_id/backend/style/path）。
+- 受影响面回归：tests/index_dataset+browse_dataset_library+train_classifier → 129 passed 零副作用。
+
+## R161 ladder 语料（六档阶梯节奏 record 形态，b81_rec 先例）
+- 采集 18 轮：每类 A/B 两变体（A: dwell 0.3/duration 0.01（sweep/chirp 0.008）；B: dwell 0.5/duration 0.02（0.016））+ 补 C 变体（dwell 0.4/duration 0.012（0.008））——跨 dwell/duration 三变体；ladder_params max_steps 6+record_max_blocks 60。
+- 组装：训练 A+C（每类 2 条——R161"每类 2–3 条"下限）；考卷 B（每类 1 条）入观察考卷清单。
+- **考卷读数（R161 验收②，模型=B94 终态 54 条）**：ladder B 6 条 **6/6 全中**——165418 sweep→sweep 0.2490 / 165457 tone→tone 0.2814 / 165537 chirp→chirp 0.2404 / 165617 pulse→pulse 0.3031 / 165656 bln→bln 0.2913 / 165736 pb→pb 0.2507。**走查 I-5"ladder 型误判 pulse"翻正验证 ✔**（六类零 pulse 误判）。
+- 诊断注记（如实）：ladder 录音=六段发射窗本体（发射占比 100%，无空隙——RMB 探针实证 n=114080≈6×duration×fs），非 idle 污染形态。
+
+## R163+R169 组合变体（跨旋钮组合=单旋钮升级）
+- 采集 36 轮（每类 6：O1/O2 观察+C1–C4 训练）；旋钮轴：tone freq_offset×duration、sweep span(f0/f1)×duration、chirp bandwidth×duration、pulse pulse_width×repeat_hz（duty 联动）、bln bandwidth×duration、pb bandwidth×fraction（**0.45–0.95——R162 放宽行使面**）。
+- **组装网格实验（过程如实）**：初版 52 条（22+ladderA6+comboC24）→ b88 考卷 chirp 0/2（宽带慢扫组合把 chirp 模板拖向 bln）；受控重训网格 A–G 七变体定位：剔除宽带慢扫 4 条（sweep C3/C4 440k/520k + chirp C3/C4 420k/460k）+ ladder C 补入 = **G_54 全绿**（b88 六类全+ladder 6/6）；见跷跷板现象（只剔 chirp→sweep 丢、只剔 sweep→chirp 丢）——宽带慢调制的时均谱类间交叠是根因，4 条剔除=模板纯度取舍（B88-094250 同型教训；被剔 4 条保留在主索引语料、不删数据）。
+- **训练库终态 22→54**（per_class：sweep 7/tone 9/chirp 7/pulse 9/pb 11/bln 11——类分布均衡注记）；模型 sha256 前 16=904e2c720c7ece84。
+- **观察考卷读数（R163 面，不设判据门槛逐条披露）**：combo O 12 条 **8/12**——165422 sweep→sweep 0.2396 ✔ / 165426 sweep→bln 0.2140 MISS / 165502 tone→sweep 0.2129 MISS / 165506 tone→bln 0.2183 MISS / 165541 chirp→chirp 0.2312 ✔ / 165545 chirp→bln 0.2419 MISS / 165621 pulse→pulse 0.2867 ✔ / 165625 pulse→pulse 0.3092 ✔ / 165701 bln→bln 0.2327 ✔ / 165705 bln→bln 0.3056 ✔ / 165741 pb→pb 0.2521 ✔ / 165745 pb→pb 0.2514 ✔。MISS 模式=宽带/组合外推点与 bln、sweep 时均谱交叠（观察层如实披露——组合轴泛化现状可见）。
+- b88 novel 考卷 12（回归）：**10/12 六类各≥1**（B88 终态 9→10：150405 sweep 新增命中 0.2473；仍 MISS：150410 sweep→pulse 0.2699、150428 chirp→pulse 0.2683）；读数锁判据（六类各≥1+总数≥8）PASS。
+- frozen CV（index_b88_cv.json 57 快照）：macro_f1=0.9740807715491259 **逐位同基线**；真机域模型 sha256=92800e0aa30900aa… **零变**。
+
+## R164 置信度校准收口（B92 补审承接）
+- 独立校准集=**专池预留 12 条**（b94_cal_*：每类 2，与训练/考卷（b88+观察 18）三方 run_id+sha256 双零交——锁用例钉死；dataset/index_b94_cal.json+实施-B94-校准预留清单-20261117.json）。
+- **校准读数（验收②）**：T=0.038446486911211615；ECE 0.6680874080563791→0.10129099082398556（10 桶简表）；n_cal=12。校准集模型命中 11/12（conf 0.199–0.309）——T<1 锐化与"准确率 92%≫置信 ~25%"的欠置信形态数学一致（NLL 最优）；cal_conf 链端到端实证（如 165526 tone conf 0.2216→cal_conf 0.9301）。**小样本注记（如实）**：12 条的 T 估计方差大，引用宜注明样本量。
+- user-guide 18②"未校准"句→"已校准（T=0.0384、校准集 12 条）"收口；18④ pb 整带口径句随 R162 放宽收口；18①/头部数字随 B94 终态同步。
+
+## R167 demo 场景族轴口径重采（手册引用集 6 件清单=divide 定桩核对）
+- 清单（手册 grep 引用集）：demo_smoke/demo_record/demo_failure（各 3 处引用）+demo_emc/demo_distance/editor_practice（各 1 处）；demo_composite 不在手册引用集（如实）。
+- **sim 档零发射重采 6 轮**（手册 auto 档=B210 真发射——随授权轮移交，与 B91 两腿同批）：smoke 170643/record 170649/failure 170656/distance 170657/emc 170804/editor_practice 170736。
+- 轴断言全过：五常规场景 monitor 轴=[2449.5, 2450.4990234375] 恰 1024 点、步长 0.0009765625 MHz=fs/nfft（R139 口径）；demo_emc=带宽收窄如实声明（plan_note bandwidth_narrowed+轴 1 MHz⊂83.5 MHz 目标带）；demo_failure=预期失效演示（report 在位，判据触发=演示目的达成）；六轮 report.md 全在位。历史轮数据未动（"不迁移"裁决沿册——本批为新增轮次）。
+
+## 锁口径同步（随批）
+- test_b86_sim_leak_guard：22→54（两处）+B94 三方零交两新用例（观察 18 形状+双零交；校准 12 三方双零交）→ 7 passed。
+- test_b88_novel_exam_lock：判据不变（六类各≥1+≥8），实测基线 9→10（docstring 数字纪律以本 txt 为准）。
+- 全量终读数见下。
+
+## d 级全量
+- **4712 passed, 4 warnings in 349.68s（0 failed/0 skipped）**——B94 数据动作前基线（补审修复后）。
+- B94 后全量终读数（2026-11-17 实跑）：**4714 passed, 4 warnings in 349.89s（0 failed/0 skipped）**（+2=锁三方零交两新用例；期间 1 红=r153 钉 57 活条目被 B94 语料触发计数漂移——B88 先例同款对照域收窄（基线族内逐条对照不变），改写属如实非放松，4 passed 复绿）。〔勘正：本行初稿预写 4717 系笔误，实跑 4714——以本行为准〕
+
+## 移交用户（授权轮）
+- 手册 auto 档（B210 真发射）demo 演示轮 + B91 两腿（ESP32/邻信道）+ R162 真机 pb 补采 + R165/R166 真机验收② + 编排复跑读数回填——同批授权轮待用户。

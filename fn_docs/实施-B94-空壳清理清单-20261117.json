@@ -1,0 +1,687 @@
+{
+ "date": "2026-11-17",
+ "batch": "B94/R168",
+ "before_total": 222,
+ "after_total": 111,
+ "removed": 111,
+ "removed_backend": {
+  "SimBackend": 104,
+  "ReplayBackend": 7
+ },
+ "b210_entries_untouched": 30,
+ "assertions": [
+  "①前后条数对账 222→111",
+  "②零活录音删除（前置核+后核）",
+  "③B210 30 条逐位不动",
+  "④删后 SimBackend 全活+训练索引 22 子集核"
+ ],
+ "runs_dirs_kept": "全部 111 run 目录保留（result/events 证据；仅索引条目移除）",
+ "entries": [
+  {
+   "run_id": "20261014-193311",
+   "backend": "SimBackend",
+   "style": "bandlimited_noise",
+   "path": "runs/20261014-193311/recordings"
+  },
+  {
+   "run_id": "20261014-193436",
+   "backend": "SimBackend",
+   "style": "bandlimited_noise",
+   "path": "runs/20261014-193436/recordings"
+  },
+  {
+   "run_id": "20261015-094126",
+   "backend": "SimBackend",
+   "style": "bandlimited_noise",
+   "path": "runs/20261015-094126/recordings"
+  },
+  {
+   "run_id": "20261015-094217",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261015-094217/recordings"
+  },
+  {
+   "run_id": "20261015-094319",
+   "backend": "ReplayBackend",
+   "style": "sweep",
+   "path": "runs/20261015-094319/recordings"
+  },
+  {
+   "run_id": "20261015-094416",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261015-094416/recordings"
+  },
+  {
+   "run_id": "20261015-163805",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261015-163805/recordings"
+  },
+  {
+   "run_id": "20261015-164651",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261015-164651/recordings"
+  },
+  {
+   "run_id": "20261015-180933",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261015-180933/recordings"
+  },
+  {
+   "run_id": "20261015-183153",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261015-183153/recordings"
+  },
+  {
+   "run_id": "20261016-171743",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261016-171743/recordings"
+  },
+  {
+   "run_id": "20261016-171757",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261016-171757/recordings"
+  },
+  {
+   "run_id": "20261016-171828",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261016-171828/recordings"
+  },
+  {
+   "run_id": "20261016-171835",
+   "backend": "SimBackend",
+   "style": "sweep",
+   "path": "runs/20261016-171835/recordings"
+  },
+  {
+   "run_id": "20261016-171842",
+   "backend": "SimBackend",
+   "style": "chirp",
+   "path": "runs/20261016-171842/recordings"
+  },
+  {
+   "run_id": "20261016-171850",
+   "backend": "SimBackend",
+   "style": "partial_band",
+   "path": "runs/20261016-171850/recordings"
+  },
+  {
+   "run_id": "20261016-171857",
+   "backend": "SimBackend",
+   "style": "pulse",
+   "path": "runs/20261016-171857/recordings"
+  },
+  {
+   "run_id": "20261016-171904",
+   "backend": "SimBackend",
+   "style": "bandlimited_noise",
+   "path": "runs/20261016-171904/recordings"
+  },
+  {
+   "run_id": "20261016-172130",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261016-172130/recordings"
+  },
+  {
+   "run_id": "20261016-172235",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261016-172235/recordings"
+  },
+  {
+   "run_id": "20261016-172251",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261016-172251/recordings"
+  },
+  {
+   "run_id": "20261016-172305",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261016-172305/recordings"
+  },
+  {
+   "run_id": "20261016-172320",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261016-172320/recordings"
+  },
+  {
+   "run_id": "20261016-172412",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261016-172412/recordings"
+  },
+  {
+   "run_id": "20261016-173323",
+   "backend": "SimBackend",
+   "style": "bandlimited_noise",
+   "path": "runs/20261016-173323/recordings"
+  },
+  {
+   "run_id": "20261016-173354",
+   "backend": "ReplayBackend",
+   "style": "tone",
+   "path": "runs/20261016-173354/recordings"
+  },
+  {
+   "run_id": "20261016-173541",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261016-173541/recordings"
+  },
+  {
+   "run_id": "20261016-173635",
+   "backend": "ReplayBackend",
+   "style": "tone",
+   "path": "runs/20261016-173635/recordings"
+  },
+  {
+   "run_id": "20261016-173731",
+   "backend": "SimBackend",
+   "style": "bandlimited_noise",
+   "path": "runs/20261016-173731/recordings"
+  },
+  {
+   "run_id": "20261016-173731-2",
+   "backend": "SimBackend",
+   "style": "bandlimited_noise",
+   "path": "runs/20261016-173731-2/recordings"
+  },
+  {
+   "run_id": "20261016-173731-3",
+   "backend": "SimBackend",
+   "style": "bandlimited_noise",
+   "path": "runs/20261016-173731-3/recordings"
+  },
+  {
+   "run_id": "20261016-174947",
+   "backend": "SimBackend",
+   "style": "bandlimited_noise",
+   "path": "runs/20261016-174947/recordings"
+  },
+  {
+   "run_id": "20261016-175029",
+   "backend": "SimBackend",
+   "style": "bandlimited_noise",
+   "path": "runs/20261016-175029/recordings"
+  },
+  {
+   "run_id": "20261016-175029-2",
+   "backend": "SimBackend",
+   "style": "bandlimited_noise",
+   "path": "runs/20261016-175029-2/recordings"
+  },
+  {
+   "run_id": "20261016-175029-3",
+   "backend": "SimBackend",
+   "style": "bandlimited_noise",
+   "path": "runs/20261016-175029-3/recordings"
+  },
+  {
+   "run_id": "20261016-180803",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261016-180803/recordings"
+  },
+  {
+   "run_id": "20261016-180809",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261016-180809/recordings"
+  },
+  {
+   "run_id": "20261016-180814",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261016-180814/recordings"
+  },
+  {
+   "run_id": "20261016-180835",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261016-180835/recordings"
+  },
+  {
+   "run_id": "20261016-180837",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261016-180837/recordings"
+  },
+  {
+   "run_id": "20261016-180839",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261016-180839/recordings"
+  },
+  {
+   "run_id": "20261016-180941",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261016-180941/recordings"
+  },
+  {
+   "run_id": "20261016-180952",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261016-180952/recordings"
+  },
+  {
+   "run_id": "20261016-182105",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261016-182105/recordings"
+  },
+  {
+   "run_id": "20261016-182111",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261016-182111/recordings"
+  },
+  {
+   "run_id": "20261016-182116",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261016-182116/recordings"
+  },
+  {
+   "run_id": "20261016-182137",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261016-182137/recordings"
+  },
+  {
+   "run_id": "20261016-182139",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261016-182139/recordings"
+  },
+  {
+   "run_id": "20261016-182141",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261016-182141/recordings"
+  },
+  {
+   "run_id": "20261016-182251",
+   "backend": "SimBackend",
+   "style": "bandlimited_noise",
+   "path": "runs/20261016-182251/recordings"
+  },
+  {
+   "run_id": "20261016-182301",
+   "backend": "SimBackend",
+   "style": "bandlimited_noise",
+   "path": "runs/20261016-182301/recordings"
+  },
+  {
+   "run_id": "20261016-182516",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261016-182516/recordings"
+  },
+  {
+   "run_id": "20261016-182523",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261016-182523/recordings"
+  },
+  {
+   "run_id": "20261016-182537",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261016-182537/recordings"
+  },
+  {
+   "run_id": "20261016-182545",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261016-182545/recordings"
+  },
+  {
+   "run_id": "20261016-182941",
+   "backend": "SimBackend",
+   "style": "bandlimited_noise",
+   "path": "runs/20261016-182941/recordings"
+  },
+  {
+   "run_id": "20261016-182941-2",
+   "backend": "SimBackend",
+   "style": "bandlimited_noise",
+   "path": "runs/20261016-182941-2/recordings"
+  },
+  {
+   "run_id": "20261016-182941-3",
+   "backend": "SimBackend",
+   "style": "bandlimited_noise",
+   "path": "runs/20261016-182941-3/recordings"
+  },
+  {
+   "run_id": "20261016-183026",
+   "backend": "SimBackend",
+   "style": "bandlimited_noise",
+   "path": "runs/20261016-183026/recordings"
+  },
+  {
+   "run_id": "20261016-183053",
+   "backend": "SimBackend",
+   "style": "bandlimited_noise",
+   "path": "runs/20261016-183053/recordings"
+  },
+  {
+   "run_id": "20261017-110229",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261017-110229/recordings"
+  },
+  {
+   "run_id": "20261017-113854",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261017-113854/recordings"
+  },
+  {
+   "run_id": "20261017-113900",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261017-113900/recordings"
+  },
+  {
+   "run_id": "20261017-113905",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261017-113905/recordings"
+  },
+  {
+   "run_id": "20261017-113911",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261017-113911/recordings"
+  },
+  {
+   "run_id": "20261017-113916",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261017-113916/recordings"
+  },
+  {
+   "run_id": "20261017-113922",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261017-113922/recordings"
+  },
+  {
+   "run_id": "20261017-113942",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261017-113942/recordings"
+  },
+  {
+   "run_id": "20261017-113944",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261017-113944/recordings"
+  },
+  {
+   "run_id": "20261017-113946",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261017-113946/recordings"
+  },
+  {
+   "run_id": "20261017-123655",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261017-123655/recordings"
+  },
+  {
+   "run_id": "20261019-180825",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261019-180825/recordings"
+  },
+  {
+   "run_id": "20261019-180830",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261019-180830/recordings"
+  },
+  {
+   "run_id": "20261019-180835",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261019-180835/recordings"
+  },
+  {
+   "run_id": "20261019-180856",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261019-180856/recordings"
+  },
+  {
+   "run_id": "20261019-180858",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261019-180858/recordings"
+  },
+  {
+   "run_id": "20261019-180900",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261019-180900/recordings"
+  },
+  {
+   "run_id": "20261019-180919",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261019-180919/recordings"
+  },
+  {
+   "run_id": "20261019-183912",
+   "backend": "ReplayBackend",
+   "style": "sweep",
+   "path": "runs/20261019-183912/recordings"
+  },
+  {
+   "run_id": "20261019-184345",
+   "backend": "SimBackend",
+   "style": "bandlimited_noise",
+   "path": "runs/20261019-184345/recordings"
+  },
+  {
+   "run_id": "20261019-184433",
+   "backend": "ReplayBackend",
+   "style": "sweep",
+   "path": "runs/20261019-184433/recordings"
+  },
+  {
+   "run_id": "20261019-184615",
+   "backend": "SimBackend",
+   "style": "bandlimited_noise",
+   "path": "runs/20261019-184615/recordings"
+  },
+  {
+   "run_id": "20261019-184629",
+   "backend": "SimBackend",
+   "style": "bandlimited_noise",
+   "path": "runs/20261019-184629/recordings"
+  },
+  {
+   "run_id": "20261019-184638",
+   "backend": "SimBackend",
+   "style": "bandlimited_noise",
+   "path": "runs/20261019-184638/recordings"
+  },
+  {
+   "run_id": "20261019-184820",
+   "backend": "SimBackend",
+   "style": "bandlimited_noise",
+   "path": "runs/20261019-184820/recordings"
+  },
+  {
+   "run_id": "20261019-195351",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261019-195351/recordings"
+  },
+  {
+   "run_id": "20261019-195356",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261019-195356/recordings"
+  },
+  {
+   "run_id": "20261019-195401",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261019-195401/recordings"
+  },
+  {
+   "run_id": "20261019-195421",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261019-195421/recordings"
+  },
+  {
+   "run_id": "20261019-195424",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261019-195424/recordings"
+  },
+  {
+   "run_id": "20261019-195426",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261019-195426/recordings"
+  },
+  {
+   "run_id": "20261019-195432",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261019-195432/recordings"
+  },
+  {
+   "run_id": "20261019-195437",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261019-195437/recordings"
+  },
+  {
+   "run_id": "20261019-200313",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261019-200313/recordings"
+  },
+  {
+   "run_id": "20261019-200330",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261019-200330/recordings"
+  },
+  {
+   "run_id": "20261019-200443",
+   "backend": "ReplayBackend",
+   "style": "sweep",
+   "path": "runs/20261019-200443/recordings"
+  },
+  {
+   "run_id": "20261019-200524",
+   "backend": "SimBackend",
+   "style": "bandlimited_noise",
+   "path": "runs/20261019-200524/recordings"
+  },
+  {
+   "run_id": "20261019-200527",
+   "backend": "SimBackend",
+   "style": "bandlimited_noise",
+   "path": "runs/20261019-200527/recordings"
+  },
+  {
+   "run_id": "20261019-200530",
+   "backend": "SimBackend",
+   "style": "bandlimited_noise",
+   "path": "runs/20261019-200530/recordings"
+  },
+  {
+   "run_id": "20261019-200547",
+   "backend": "SimBackend",
+   "style": "sweep",
+   "path": "runs/20261019-200547/recordings"
+  },
+  {
+   "run_id": "20261019-201522",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261019-201522/recordings"
+  },
+  {
+   "run_id": "20261019-201615",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261019-201615/recordings"
+  },
+  {
+   "run_id": "20261019-201623",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261019-201623/recordings"
+  },
+  {
+   "run_id": "20261019-201655",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261019-201655/recordings"
+  },
+  {
+   "run_id": "20261019-201754",
+   "backend": "SimBackend",
+   "style": "sweep",
+   "path": "runs/20261019-201754/recordings"
+  },
+  {
+   "run_id": "20261019-202114",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261019-202114/recordings"
+  },
+  {
+   "run_id": "20261019-202116",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261019-202116/recordings"
+  },
+  {
+   "run_id": "20261019-202647",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261019-202647/recordings"
+  },
+  {
+   "run_id": "20261019-204036",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261019-204036/recordings"
+  },
+  {
+   "run_id": "20261019-204042",
+   "backend": "SimBackend",
+   "style": "tone",
+   "path": "runs/20261019-204042/recordings"
+  },
+  {
+   "run_id": "20261019-204510",
+   "backend": "ReplayBackend",
+   "style": "sweep",
+   "path": "runs/20261019-204510/recordings"
+  }
+ ]
+}

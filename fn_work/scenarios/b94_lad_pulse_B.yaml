@@ -1,0 +1,23 @@
+fs: 1000000.0
+freq_hz: 2450000000.0
+power_dbm: -15.0
+duration_s: 0.02
+duty_cycle: 0.5
+repeats: 1
+backend: sim
+judge_per_threshold: 0.1
+record: true
+dwell_s: 0.5
+baseline_samples: 10
+bands:
+- - 2400
+  - 2483.5
+shielded_box: true
+dut_scope: self_built
+style: pulse
+pulse_width_s: 0.00015
+repeat_hz: 1000
+bandwidth_hz: 200000.0
+record_max_blocks: 60
+ladder_params:
+  max_steps: 6

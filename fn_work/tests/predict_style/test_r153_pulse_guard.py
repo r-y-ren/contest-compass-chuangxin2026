@@ -162,6 +162,10 @@ def test_r153_sim57_family_only_bln_changed_against_baseline():
     status/label 逐条同（护栏只改 pulse 首判据，规则一首序命中面=基线 pulse 6 条，
     结构上不可能扰动其余 51 条）。"""
     live = _live_sim_runs()
+    # B94 口径同步（B88 先例同款）：对照域收窄为基线 57 族——b88/b94 cohort
+    # 无改前基线不在对照范围（活条目随语料扩充增长≠规则路漂移）；基线族内
+    # 逐条对照语义不变。
+    live = [row for row in live if row[0] in _SIM57_BASELINE]
     assert len(live) == 57, f"活 sim 条目数漂移: {len(live)}（基线口径 57）"
     post = {}
     for run_id, _style, meta in live:
