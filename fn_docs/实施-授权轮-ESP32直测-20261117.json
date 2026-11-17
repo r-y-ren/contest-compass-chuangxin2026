@@ -1,0 +1,89 @@
+{
+ "date": "2026-11-17",
+ "leg": "ESP32 WiFi 链路（R160 第三腿·授权轮直测）",
+ "method": "B91 直测同款（绕编排管道；dut=esp32_wifi rx 板串口 KPI 帧，B210 TRX1 发 bln@2476MHz bw=500kHz 连续）",
+ "dut": "esp32_wifi 固件对（tx=USB1/rx=USB0，本日重烧自 nrf24_link 形态）",
+ "gains": [
+  30.0,
+  40.0,
+  45.0,
+  50.0,
+  55.0,
+  60.0
+ ],
+ "dwell_s_per_step": 8.0,
+ "readings": [
+  {
+   "tx_gain_db": 30.0,
+   "n_frames": 22,
+   "seq_first": 1625,
+   "seq_last": 2150,
+   "sent_delta": 525,
+   "err_delta": 525,
+   "per": 1.0,
+   "note": ""
+  },
+  {
+   "tx_gain_db": 40.0,
+   "n_frames": 21,
+   "seq_first": 2175,
+   "seq_last": 2674,
+   "sent_delta": 499,
+   "err_delta": 499,
+   "per": 1.0,
+   "note": ""
+  },
+  {
+   "tx_gain_db": 45.0,
+   "n_frames": 22,
+   "seq_first": 2699,
+   "seq_last": 3225,
+   "sent_delta": 526,
+   "err_delta": 526,
+   "per": 1.0,
+   "note": ""
+  },
+  {
+   "tx_gain_db": 50.0,
+   "n_frames": 19,
+   "seq_first": 3250,
+   "seq_last": 3750,
+   "sent_delta": 500,
+   "err_delta": 500,
+   "per": 1.0,
+   "note": ""
+  },
+  {
+   "tx_gain_db": 55.0,
+   "n_frames": 21,
+   "seq_first": 3775,
+   "seq_last": 4275,
+   "sent_delta": 500,
+   "err_delta": 500,
+   "per": 1.0,
+   "note": ""
+  },
+  {
+   "tx_gain_db": 60.0,
+   "n_frames": 22,
+   "seq_first": 4300,
+   "seq_last": 4825,
+   "sent_delta": 525,
+   "err_delta": 525,
+   "per": 1.0,
+   "note": ""
+  }
+ ],
+ "link_check": {
+  "pre_frames_6s": 193,
+  "seq_first": 0,
+  "seq_last": 1600
+ },
+ "validity_caveat": "读数有效性存疑（基线不净）：①六档 per=1.0 全档 err_d 精确==sent_d（每 500 包仅零星抵达的缺口口径形态）；②事后零发射基线 10s 出现 seq 倒退（6675→1799）+上报 14fps（固件节拍 2fps）——rx 板疑似 crash/重启循环，链路在无干扰下已不自稳；③USB0/USB1 物理映射随板卡复位可能漂移（NRF 时代在册同坑）。综合：本表 per=1.0 不能归因干扰——ESP32 腿终判需现场排查（供电稳定性/板卡 crash 循环/USB 映射）后复测。",
+ "diagnosis": {
+  "tx_cold_start_vs_reconnect_asymmetry": "tx 冷启动（串口开复位）→ ~10s 连上（fail 停涨+seq 涨+reconnects=0）；rx 复位→tx 掉线重连 55s+ 不成（stack 残留嫌疑）——同步双板冷启动可绕（脚本已含）",
+  "ap_broadcast_ok": "esp32-link-r85 信道 1 WPA2 主机扫描可见（信号 100）——AP 侧正常",
+  "host_wifi": "主机连接在信道 7/149/157，信道 1 无占用",
+  "final_attempt": "六档读数后零发射基线 seq 倒退+14fps——rx 板 crash 循环嫌疑，需现场眼看（板灯/供电）"
+ }
+}
