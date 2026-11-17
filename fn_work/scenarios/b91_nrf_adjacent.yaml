@@ -21,3 +21,4 @@ dut:
   serial_config:
     port: /dev/ttyUSB1
     baud: 115200
+rx_channel: 1  # 监测=丝印 RX2（信道 B）——TRX1/RX1 物理相邻不能同时接天线，RX1 口空置（2026-11-17 用户定案）

@@ -1235,3 +1235,27 @@ def test_f2_unnarrowed_plan_stats_row_shape_unchanged(tmp_path):
     # plan 存在但 note None（未收窄）→ 不附任何声明键，行形态与既往逐字一致
     assert rows[0].keys() == rows[1].keys()  # 两行同形（首行无附加键）
     assert not any(key.startswith("plan_") for row in rows for key in row)
+
+
+def test_r165_center_injection_prefers_scenario_freq_over_retuned_lo():
+    """授权轮 2026-11-17 修复回归：center 注入正源=场景 freq_hz 优先——GB 段
+    子扫换频改写 backend.freq_hz 后，采集段注入旧口径读到被改写的 LO（R165
+    真机实证子扫窗平移 −1.5MHz）；场景键在=R139"LO 中心"语义正源。"""
+    from src.record_run_streams.record_run_streams import _inject_backend_monitor_truth
+
+    class _RetunedBackend:
+        sample_rate = 1.0e6
+        freq_hz = 2448.5e6  # 被 GB 段段 0 调谐改写后的 LO
+
+    out = _inject_backend_monitor_truth(
+        {"target_band": (2448.0, 2452.0)}, _RetunedBackend(), scenario_freq_hz=2450e6
+    )
+    assert out["center_mhz"] == 2450.0  # 场景键优先，不被换频改写值劫持
+    # 场景键缺（非 run 链直调/旧调用面）→ 沿 backend 属性旧口径
+    out = _inject_backend_monitor_truth({"target_band": (2448.0, 2452.0)}, _RetunedBackend())
+    assert out["center_mhz"] == 2448.5
+    # 场景键非法 → 回落 backend 属性（不注入坏值）
+    out = _inject_backend_monitor_truth(
+        {"target_band": (2448.0, 2452.0)}, _RetunedBackend(), scenario_freq_hz="bad"
+    )
+    assert out["center_mhz"] == 2448.5

@@ -675,6 +675,10 @@ def _execute_stage(
     # ---- 监测/录制采集路（'record' 开关场景键；不继承停检凭据/基线录制关） ----
     _raise_if_stopped(stop, "采集阶段边界（execute→streams）")
     streams_ctx = dict(ctx)
+    # 授权轮 2026-11-17：场景频率显式入采集 ctx——R139 center 注入正源（GB 段
+    # 子扫换频改写 backend.freq_hz 后，采集段注入旧口径读到被改写的 LO——R165
+    # 真机实证子扫窗平移；scenario 键不经执行 ctx，须此处显式携带）。
+    streams_ctx["scenario_freq_hz"] = scenario.get("freq_hz")
     streams_ctx["record"] = bool(scenario.get("record", False))
     streams_ctx["stop"] = stop  # B24 C1：协作停凭据透传（None=既有不停检口径）
     # R130 方案①采集护栏（B71，2026-10-29）：录音长度真控制量=采集泵块上限

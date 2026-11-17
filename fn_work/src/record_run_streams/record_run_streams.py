@@ -188,7 +188,9 @@ def _as_monitor_block(block: object) -> object:
     return normalize_monitor_block(block)
 
 
-def _inject_backend_monitor_truth(monitor_params: dict, backend: object) -> dict:
+def _inject_backend_monitor_truth(
+    monitor_params: dict, backend: object, scenario_freq_hz: object = None
+) -> dict:
     """〔域三十二 R139 监测谱轴如实（2026-11-05）〕monitor_params 注入 backend
     真实采集参数（浅拷贝注入，防写回调用方 ctx 场景 dict）。
 
@@ -198,7 +200,12 @@ def _inject_backend_monitor_truth(monitor_params: dict, backend: object) -> dict
 
     - device_bw_mhz = sample_rate/1e6（真实采集带宽——capture 轴绑真值，缺省
       不再落 56 假值）；
-    - center_mhz = freq_hz/1e6（LO 中心——带宽不足收窄时观测窗中心）；
+    - center_mhz = **场景 freq_hz**/1e6 优先，缺省回落 backend.freq_hz/1e6
+      （LO 中心——带宽不足收窄时观测窗中心。授权轮发现 2026-11-17：R165
+      子扫换频生产可达后，同一 run 内 GB 判据段先采（段 0 调谐把
+      backend.freq_hz 改写为段中心）→采集段注入读到**被换频改写的 LO**，
+      子扫窗整体平移 −1.5MHz——R139 的"LO 中心"本意=场景频率，故场景键
+      优先；场景键缺（非 run 链直调）沿 backend 属性旧口径）；
     - backend = 句柄本体（B93 补审 F1：capture 子扫换频鸭子探测的**生产可达
       通道**——修前只注两数值键，capture 唯一生产调用点 ctx=None、backend
       三级解析全落空，set_rx_freq 在编排面是死代码；sim/replay 无
@@ -212,7 +219,9 @@ def _inject_backend_monitor_truth(monitor_params: dict, backend: object) -> dict
     injected = dict(monitor_params)
     injected.setdefault("backend", backend)
     sample_rate_hz = getattr(backend, "sample_rate", None)
-    freq_hz = getattr(backend, "freq_hz", None)
+    freq_hz = scenario_freq_hz
+    if not _finite_number(freq_hz):
+        freq_hz = getattr(backend, "freq_hz", None)
     has_bw = (
         _finite_number(sample_rate_hz) and float(sample_rate_hz) > 0.0
     )
@@ -773,7 +782,12 @@ def record_run_streams(
     # 域三十二 R139 监测谱轴如实：调 capture 前注入 backend 真实采集参数
     # （sample_rate→device_bw_mhz、freq_hz→center_mhz，setdefault——场景显式键
     # 优先；replay/鸭子后端无属性不注入沿缺省），谱轴绑定真实 fs。
-    monitor_params = _inject_backend_monitor_truth(monitor_params, backend)
+    # 授权轮 2026-11-17：center 注入源改**场景 freq_hz 优先**（ctx 场景键）——
+    # GB 判据段子扫换频会改写 backend.freq_hz，采集段注入旧口径读到被改写的 LO
+    # （R165 真机实证子扫窗平移 −1.5MHz），场景键=R139"LO 中心"语义正源。
+    monitor_params = _inject_backend_monitor_truth(
+        monitor_params, backend, scenario_freq_hz=ctx.get("scenario_freq_hz")
+    )
     state["capture_gen"] = capture_monitor_spectrum(
         None, _tee_backend_stream(state), monitor_params
     )

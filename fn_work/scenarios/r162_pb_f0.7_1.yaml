@@ -1,0 +1,20 @@
+# R162 真机 pb 补采（授权轮 2026-11-17）：fraction 多样性——真机域 held-out
+# 唯一失分 pb→pulse（fraction 1.0 退化承压）的扩域样本；b81_rec_partial_band
+# 参数族先例（victim 20k/bw 200k）；B210 真发射+dut=sim 口径（B71）+RX2 监测。
+style: partial_band
+fs: 1000000
+freq_hz: 2450000000
+power_dbm: -15
+record: true
+record_max_blocks: 350
+dwell_s: 0.5
+baseline_samples: 10
+ladder_params: {max_steps: 8}
+backend: auto
+rx_channel: 1
+bands: [[2400, 2483.5]]
+shielded_box: true
+dut_scope: self_built
+fraction: 0.7
+victim_bw_hz: 20000
+bandwidth_hz: 200000

@@ -11,3 +11,4 @@ backend: sim
 bands: [[2400, 2483.5]]
 shielded_box: true
 dut_scope: self_built
+rx_channel: 1  # 监测=丝印 RX2（信道 B）——TRX1/RX1 相邻不共天线（2026-11-17 定案）

@@ -1,0 +1,207 @@
+{
+ "date": "2026-11-17",
+ "batch": "授权轮（用户授权发射）",
+ "legs": [
+  {
+   "run_id": "20261117-180842",
+   "note": "NRF24 同信道腿（bln@2476，编排管道+RX2 监测）——B91 移交项'编排复跑读数回填'兑现：drain 修复后编排面真机非零 PER+blocked 首现+失效即停真机闭环",
+   "style": "bandlimited_noise@2476MHz bw=500kHz",
+   "dut": "nrf24 reporter(USB0) 链",
+   "steps": [
+    {
+     "step": 0,
+     "tx_gain_db": 30.0,
+     "n_frames": 10,
+     "per_mean": 0.0,
+     "blocked_frames": 0,
+     "delta_overflow_frames": 0,
+     "retries_max": 0
+    },
+    {
+     "step": 1,
+     "tx_gain_db": 40.0,
+     "n_frames": 10,
+     "per_mean": 0.0,
+     "blocked_frames": 0,
+     "delta_overflow_frames": 0,
+     "retries_max": 1
+    },
+    {
+     "step": 2,
+     "tx_gain_db": 45.0,
+     "n_frames": 10,
+     "per_mean": 0.0,
+     "blocked_frames": 0,
+     "delta_overflow_frames": 0,
+     "retries_max": 1
+    },
+    {
+     "step": 3,
+     "tx_gain_db": 50.0,
+     "n_frames": 10,
+     "per_mean": 0.0,
+     "blocked_frames": 0,
+     "delta_overflow_frames": 0,
+     "retries_max": 1
+    },
+    {
+     "step": 4,
+     "tx_gain_db": 55.0,
+     "n_frames": 71,
+     "per_mean": 0.0141,
+     "blocked_frames": 1,
+     "delta_overflow_frames": 0,
+     "retries_max": 360
+    }
+   ],
+   "failure_levels": [
+    -5.0
+   ]
+  },
+  {
+   "run_id": "20261117-181017",
+   "note": "NRF24 邻信道对照腿（bln@2450 vs NRF@2476=26MHz 频差）——R160'同/邻信道差异可辨'腿兑现：六档全零（retries≤6）",
+   "style": "bandlimited_noise@2476MHz bw=500kHz",
+   "dut": "nrf24 reporter(USB0) 链",
+   "steps": [
+    {
+     "step": 0,
+     "tx_gain_db": 30.0,
+     "n_frames": 10,
+     "per_mean": 0.0,
+     "blocked_frames": 0,
+     "delta_overflow_frames": 0,
+     "retries_max": 6
+    },
+    {
+     "step": 1,
+     "tx_gain_db": 40.0,
+     "n_frames": 10,
+     "per_mean": 0.0,
+     "blocked_frames": 0,
+     "delta_overflow_frames": 0,
+     "retries_max": 0
+    },
+    {
+     "step": 2,
+     "tx_gain_db": 45.0,
+     "n_frames": 10,
+     "per_mean": 0.0,
+     "blocked_frames": 0,
+     "delta_overflow_frames": 0,
+     "retries_max": 3
+    },
+    {
+     "step": 3,
+     "tx_gain_db": 50.0,
+     "n_frames": 10,
+     "per_mean": 0.0,
+     "blocked_frames": 0,
+     "delta_overflow_frames": 0,
+     "retries_max": 3
+    },
+    {
+     "step": 4,
+     "tx_gain_db": 55.0,
+     "n_frames": 10,
+     "per_mean": 0.0,
+     "blocked_frames": 0,
+     "delta_overflow_frames": 0,
+     "retries_max": 1
+    },
+    {
+     "step": 5,
+     "tx_gain_db": 60.0,
+     "n_frames": 71,
+     "per_mean": 0.0,
+     "blocked_frames": 0,
+     "delta_overflow_frames": 0,
+     "retries_max": 6
+    }
+   ],
+   "failure_levels": []
+  }
+ ],
+ "b91_direct_test_transcription": {
+  "note": "B91 直测读数机读载体（补审 I5 移交项）——转录自 实施-B91真机验证轮-20261116.txt A/B 段（库外 ad-hoc 脚本产读数的转录，非本机读）",
+  "cochannel_bln_2476": [
+   {
+    "tx_gain_db": 30,
+    "per": 0.0,
+    "note": "本底清洁"
+   },
+   {
+    "tx_gain_db": 50,
+    "per": 1.16,
+    "note": "lost>sent 重传爆炸（直测口径硬算比值；库内口径 delta_overflow 拒算>1）"
+   },
+   {
+    "tx_gain_db": 60,
+    "per": 7.84,
+    "note": "sent 300→25 接近阻断"
+   },
+   {
+    "tx_gain_db": 70,
+    "per": null,
+    "note": "完全阻断（sent 冻结 lost 持续走）"
+   }
+  ]
+ },
+ "esp32_leg_attempt": {
+  "status": "未获得读数——链路未能稳定建立（4 次尝试：2 编排基线拒收+2 直测链路核中止）",
+  "evidence": "tx 板可见 rx AP（rssi=-46）但关联失败 s=0；rx 板开串口必复位（B69 在册硬件特性）→AP 重启→tx 重连>55s 未成",
+  "disposition": "移交用户现场处置（两板同步按 EN 重启后复跑；场景 /tmp/b91r_esp_bln.yaml 与脚本 /tmp/esp_ab_probe.py 已备）"
+ },
+ "r165_subscan": {
+  "run_id": "20261117-182602",
+  "plan_note": "subscan: span=4.0 MHz over 4 segments, retune=set_rx_freq",
+  "segment_centers_mhz": [
+   2448.5,
+   2449.5,
+   2450.5,
+   2451.5
+  ],
+  "bins_per_segment": 256000
+ },
+ "r166_relative_gain": {
+  "table": "calibrations/relative_gain.json",
+  "kind": "relative_gain",
+  "status": "ok",
+  "tx_gains": [
+   30,
+   40,
+   45,
+   50,
+   55,
+   60
+  ],
+  "deltas_db": [
+   {
+    "from": 30,
+    "to": 40,
+    "delta": 2.39
+   },
+   {
+    "from": 40,
+    "to": 45,
+    "delta": 0.15
+   },
+   {
+    "from": 45,
+    "to": 50,
+    "delta": 0.63
+   },
+   {
+    "from": 50,
+    "to": 55,
+    "delta": -2.39
+   },
+   {
+    "from": 55,
+    "to": 60,
+    "delta": 1.2
+   }
+  ],
+  "caveat": "读数呈压缩形态（增益步进 +10dB 只见 +2.39dB、50→55 反降）——TRX1 发/RX2 收邻近耦合前端 AGC 压缩（B91 监测饱和同根物理）；差值表在该布线下非可信线性区，改布线后复标定才可用"
+ }
+}

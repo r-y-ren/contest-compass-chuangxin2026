@@ -58,6 +58,14 @@ def _parser() -> argparse.ArgumentParser:
         default=DEFAULT_RELATIVE_GAIN_PATH,
         help=f"输出表路径（缺省 {DEFAULT_RELATIVE_GAIN_PATH}）",
     )
+    parser.add_argument(
+        "--rx-channel",
+        type=int,
+        choices=(0, 1),
+        default=0,
+        help="接收信道（0=丝印 RX1 缺省向后兼容；1=丝印 RX2——2026-11-17 定案："
+        "TRX1 与丝印 RX1 相邻不能同时接天线，RX1 口空置、接收用丝印 RX2）",
+    )
     return parser
 
 
@@ -76,6 +84,7 @@ def main(argv: list[str] | None = None) -> int:
                 "dwell_s": args.dwell,
                 "tx_gains": list(args.tx_gains),
                 "out_path": args.out,
+                "rx_channel": args.rx_channel,
             }
         )
     except Exception as exc:  # noqa: BLE001 - CLI 边界：一切失败转退出码 2

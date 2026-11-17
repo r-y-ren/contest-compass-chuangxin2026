@@ -119,7 +119,7 @@ def _backend_sample_rate(backend: object) -> float:
     return rate
 
 
-def _resolve_backend(backend_raw: object):
+def _resolve_backend(backend_raw: object, rx_channel: int = 0):
     """backend 解析：'b210'|'sim' 按缺省参数打开（返回 (实例, opened=True)）；
     注入对象直收（须具备 start_tx/stop_tx/set_tx_gain/read_samples 四鸭子，
     缺 → BackendError）；未知名/None → ValueError。"""
@@ -142,11 +142,14 @@ def _resolve_backend(backend_raw: object):
         if backend_raw == "b210":
             from src.open_b210_backend.open_b210_backend import open_b210_backend
 
+            # rx_channel 透传（2026-11-17 定案配套：接收口=丝印 RX2=信道 B——
+            # TRX1 与丝印 RX1 相邻不能同时接天线，RX1 口空置；缺省 0 向后兼容）
             backend = open_b210_backend(
                 {
                     "freq_hz": _DEFAULT_FREQ_HZ,
                     "sample_rate": _DEFAULT_SAMPLE_RATE_HZ,
                     "tx_gain_db": 0.0,
+                    "rx_channel": int(rx_channel),
                 }
             )
             return backend, True
@@ -312,7 +315,9 @@ def run_relative_gain_calibration(request: dict) -> dict:
     输入: request dict（键可缺省）——dwell_s: float 缺省 1.0（每档累计采样时长
           秒）；backend: 'b210'（缺省，真发射——发射逐次授权）| 'sim'（演练形态：
           TX/RX 环回）| 后端实例（测试/注入）；tx_gains: list[float] 缺省
-          [30,40,50,60]（逐档阶梯，域 0–89.75）；out_path: str 缺省
+          [30,40,50,60]（逐档阶梯，域 0–89.75）；rx_channel: int 缺省 0（2026-11-17
+          定案配套：接收口=丝印 RX2=信道 B 用 1——TRX1 与丝印 RX1 相邻不能同时
+          接天线；仅 b210 字符串后端路径消费）；out_path: str 缺省
           fn_work/calibrations/relative_gain.json（cwd 无关锚定）。
     输出: {'out_path': str, 'steps': int（档数）, 'deltas_db':
           [{'from_gain','to_gain','delta_db'}] 邻档差值列表}——表已原子落盘
@@ -331,7 +336,9 @@ def run_relative_gain_calibration(request: dict) -> dict:
     ladder = _validate_tx_gains(request.get("tx_gains", list(_DEFAULT_TX_GAINS)))
     out_path = _validate_out_path(request.get("out_path", _DEFAULT_OUT_PATH))
 
-    backend, opened = _resolve_backend(request.get("backend", "b210"))
+    backend, opened = _resolve_backend(
+        request.get("backend", "b210"), rx_channel=request.get("rx_channel", 0)
+    )
     try:
         # 门禁（R100 M3 同款）：fs*dwell 须有限且可安全 ceil。
         sample_rate = _backend_sample_rate(backend)

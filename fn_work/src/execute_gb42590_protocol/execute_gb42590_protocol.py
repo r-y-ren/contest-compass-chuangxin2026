@@ -859,6 +859,10 @@ def execute_gb42590_protocol(ctx: dict, scenario: dict | None = None) -> dict:
     # B91 现场快通道：基线段墙钟护栏——真串口静默口（复位未恢复）拉不满
     # max_kpi_rows 时不无限等（10 帧≈5s 口径×4 余量）；到点收束交
     # run_baseline_check 判 insufficient（拒收语义不变）。
+    # 授权轮 2026-11-17：场景频率显式携带（R139 center 注入正源——与
+    # run_demo 采集段同口径；基线段先于子扫换频、当前读数本就正确，统一口径
+    # 防段序演进口径漂移）。
+    baseline_ctx["scenario_freq_hz"] = scenario.get("freq_hz")
     record_run_streams(
         baseline_ctx,
         max_kpi_rows=baseline_samples,
