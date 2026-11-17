@@ -116,10 +116,25 @@ def test_dut_esp32_seq_rollback_annotated_not_raised():
     assert "seq_rollback" not in samples[0]
     assert samples[1]["seq_rollback"] is True  # 3 < 10：计数器重置场景
     assert "seq_rollback" not in samples[2]
-    # 重置帧 sent 回退（50<100）→ 不可比窗按 None+注；后续帧以重置值为新基线
-    assert samples[1]["per_raw"] is None and samples[1]["per_note"] == "no_delta"
+    # 重置帧 sent 回退（50<100）→ counter_reset（B91 补审 I2 随语义对齐改写：
+    # 旧 no_delta 口径把 sent 回退窗与真 0/0 混同——对齐 nrf 判序后回退窗
+    # 单列注记，不可比窗按 None+注）；后续帧以重置值为新基线
+    assert samples[1]["per_raw"] is None and samples[1]["per_note"] == "counter_reset"
     assert samples[2]["per_raw"] == pytest.approx(0.0)  # (0-0)/(60-50)
     assert set(samples[1]) - _BASE_KEYS == {"per_note", "seq_rollback"}
+
+
+def test_dut_esp32_sent_rollback_with_err_growth_is_counter_reset_not_blocked():
+    """B91 补审 I2 主断言：sent 回退（100→98=设备复位/回绕）+ err 增长（5→10）
+    修前落入 blocked 分支误判 per_raw=1.0（100% 阻断假读数）——修后优先归
+    counter_reset（per_raw=None），与 drive_nrf24_link 同型异常两链口径一致。"""
+    lines = [_frame(1, 100, 5), _frame(2, 98, 10)]
+    samples = list(drive_esp32_link(_lines_cfg(lines)))
+    assert samples[0]["per_raw"] == pytest.approx(5 / 100)
+    assert "per_note" not in samples[0]
+    assert samples[1]["per_raw"] is None
+    assert samples[1]["per_note"] == "counter_reset"
+    assert set(samples[1]) - _BASE_KEYS == {"per_note"}
 
 
 def test_dut_esp32_delta_overflow_annotated_not_fatal():

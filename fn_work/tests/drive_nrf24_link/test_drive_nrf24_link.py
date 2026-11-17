@@ -253,6 +253,25 @@ def test_dut_nrf24_counter_regression_rebaselines():
     assert samples[2]["retries"] == 3
 
 
+def test_dut_nrf24_sent_frozen_lost_growth_is_blocked():
+    """⑪b B91 补审补测（修前零覆盖）：sent 冻结（增量 0）+ lost 增长 →
+    blocked（per_raw=1.0）——完全阻断区读数（TX 干扰强到 ESB 零包送达），
+    与真 0/0（no_delta）区分；与 esp32 侧 blocked 语义对称。"""
+    lines = [
+        _line(1, 100, 5, 3, 0),
+        _line(2, 100, 12, 3, 0),  # sent 冻结 + lost 增长 7 → blocked
+        _line(3, 100, 12, 3, 0),  # 真 0/0（无发包活动）→ no_delta
+    ]
+    samples = list(_drive(lines))
+    assert samples[0]["per_raw"] == pytest.approx(5 / 100)
+    assert "per_note" not in samples[0]
+    assert samples[1]["per_raw"] == 1.0
+    assert samples[1]["per_note"] == "blocked"
+    assert samples[1]["retries"] == 0  # retries 增量 0 照常透出
+    assert samples[2]["per_raw"] is None
+    assert samples[2]["per_note"] == "no_delta"
+
+
 def test_dut_nrf24_source_exception_stops_then_link_error():
     """⑫ 断开处置：行流迭代抛异常 → 已产出样本保留，先停发射再 LinkError（链上原异常）。"""
     be = _RecordingBackend()

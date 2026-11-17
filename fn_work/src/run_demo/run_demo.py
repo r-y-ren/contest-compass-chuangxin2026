@@ -353,6 +353,13 @@ def _backend_params(scenario: dict) -> dict:
       扰）：tx_gain_db 仅进 b210 分支，sim/replay 分支返回 dict 与改造前
       逐字节同（sim 工厂消费 tx_gain_db 且缺省 0——注入即改 sim 行为；
       replay 工厂不消费增益键，注入徒增口径面）。
+    - rx_channel（B91 补审 C2 修复）在**通用面**注入（freq_hz 同级，不挂
+      backend 字面分支）：原实现只进 backend=='b210' 字面分支，而 B91
+      真机轮场景全写 backend: auto（探测命中 B210）——键被静默丢弃、
+      RX2 通道全链空转（_ensure_b210_tx_gain 的 B51-C1 同型断链）。上提
+      后：literal b210 行为不变；auto→B210 经 params 工厂真消费
+      （open_b210_backend:676）；sim/replay 工厂 params.get 只读各自已知
+      键、未知键零消费零扰动。
     - 其余 backend 不透传 replay 键（非 replay 场景行为逐字不变）。
     """
     params: dict = {}
@@ -385,11 +392,12 @@ def _backend_params(scenario: dict) -> dict:
             params["tx_gain_db"] = scenario["tx_gain_db"]
         else:
             params["tx_gain_db"] = resolve_base_tx_gain()
-        # B91 现场快通道：rx_channel 透传（1=丝印 RX2；缺省不传=丝印 RX1）——
-        # 注意必须在 tx_gain if-else 之后独立判（B91 收口修复：原插在 else
-        # 前面把 tx_gain 缺省注入劫持为 rx_channel 的 else 分支→显式 55 被覆写 60）
-        if "rx_channel" in scenario:
-            params["rx_channel"] = int(scenario["rx_channel"])
+    # B91 补审 C2：rx_channel 透传上提通用面（1=丝印 RX2；缺省不传=丝印
+    # RX1）——不挂 backend 字面分支：auto 探测命中 B210 的场景（B91 真机
+    # 轮形态）同样携带；sim/replay 工厂零消费。int() 形状归一与 B91 快通道
+    # 原口径一致（schema 侧 0/1 域校验在 load 链）。
+    if "rx_channel" in scenario:
+        params["rx_channel"] = int(scenario["rx_channel"])
     return params
 
 

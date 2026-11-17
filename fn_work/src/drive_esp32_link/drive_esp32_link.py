@@ -117,12 +117,16 @@ def _sample_from_frame(frame: dict, prev: dict) -> dict:
 
     帧给的是累计 sent/err：增量口径用本帧−上帧（首帧以 0 为基线，天然等于帧内累计）。
     不可比窗 per_raw=None 并附注（不得以 0.0 成为零丢包判据证据）：
-    sent 增量<=0（含计数器重置回退）附 'per_note': 'no_delta'；err 增量>sent 增量
-    （物理不可能）附 'per_note': 'delta_overflow'（不杀流、如实标注）；err 增量<0
-    且 sent 增量>0（err 计数回退=设备复位/回绕而 sent 仍在涨）附
-    'per_note': 'counter_reset_err'——与 drive_nrf24_link 的 counter_reset 语义
-    对齐：重定基线不计负增量，该窗不可比（retries 照常透出），后续窗按新基线
-    正常。per_cum>1 同窗附 'cum_overflow': True（累计口径溢出标注，值照实透出）。
+    sent 增量<0（计数器回退=设备复位/回绕）附 'per_note': 'counter_reset'（B91
+    补审 I2 对齐 drive_nrf24_link 判序——回退窗不得落入 blocked 分支被误判 100%
+    阻断）；sent 冻结（增量 0）而 err 增量>0 附 'per_note': 'blocked'（B91 真机
+    实证完全阻断区——sent 冻结而 err 继续走）；sent 冻结且无 err 增长附
+    'per_note': 'no_delta'；err 增量>sent 增量（物理不可能）附 'per_note':
+    'delta_overflow'（不杀流、如实标注）；err 增量<0 且 sent 增量>0（err 计数
+    回退=设备复位/回绕而 sent 仍在涨）附 'per_note': 'counter_reset_err'——与
+    drive_nrf24_link 的 counter_reset 语义对齐：重定基线不计负增量，该窗不可比
+    （retries 照常透出），后续窗按新基线正常。per_cum>1 同窗附 'cum_overflow':
+    True（累计口径溢出标注，值照实透出）。
     """
     sent_delta = frame["sent"] - prev["sent"]
     err_delta = frame["err"] - prev["err"]
@@ -136,7 +140,13 @@ def _sample_from_frame(frame: dict, prev: dict) -> dict:
         "rssi_dbm": frame["rssi_dbm"],
         "source": "esp32",
     }
-    if sent_delta > 0:
+    if sent_delta < 0:
+        # B91 补审 I2：sent 计数回退（设备复位/回绕）优先归 counter_reset——修前
+        # 落入下方 elif err_delta > 0 分支被误判 blocked（per_raw=1.0），与
+        # drive_nrf24_link 同型异常两链读数分歧（nrf=counter_reset/None）。
+        # 重定基线不硬算负增量，该窗不可比（retries 照常透出），后续窗按新基线正常。
+        sample["per_note"] = "counter_reset"
+    elif sent_delta > 0:
         if err_delta > sent_delta:
             # err 增量>sent 增量：物理不可能（丢包不可能多于发包），如实标注不硬算
             sample["per_note"] = "delta_overflow"
@@ -154,7 +164,8 @@ def _sample_from_frame(frame: dict, prev: dict) -> dict:
         sample["per_raw"] = 1.0
         sample["per_note"] = "blocked"
     else:
-        # 不可比窗（无新增发包，含 sent 回退）：per_raw=None，不得记 0.0 冒充零丢包
+        # 不可比窗（无新增发包；sent 回退已由上方 counter_reset 分支拦截）：
+        # per_raw=None，不得记 0.0 冒充零丢包
         sample["per_note"] = "no_delta"
     if sample["per_cum"] > 1.0:
         sample["cum_overflow"] = True
