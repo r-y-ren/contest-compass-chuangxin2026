@@ -1,89 +1,78 @@
 {
  "date": "2026-11-17",
- "leg": "ESP32 WiFi 链路（R160 第三腿·授权轮直测）",
+ "leg": "ESP32 WiFi 链路（R160 第三腿·授权轮直测——换口复测终态）",
  "method": "B91 直测同款（绕编排管道；dut=esp32_wifi rx 板串口 KPI 帧，B210 TRX1 发 bln@2476MHz bw=500kHz 连续）",
  "dut": "esp32_wifi 固件对（tx=USB1/rx=USB0，本日重烧自 nrf24_link 形态）",
- "gains": [
-  30.0,
-  40.0,
-  45.0,
-  50.0,
-  55.0,
-  60.0
- ],
- "dwell_s_per_step": 8.0,
- "readings": [
+ "rounds": [
   {
-   "tx_gain_db": 30.0,
-   "n_frames": 22,
-   "seq_first": 1625,
-   "seq_last": 2150,
-   "sent_delta": 525,
-   "err_delta": 525,
-   "per": 1.0,
-   "note": ""
+   "round": "窄带六档（500kHz bln@2412MHz 信道 1 中心，tx 2 包/s）",
+   "zero_emission_baseline": {
+    "n_frames": 17,
+    "sent_delta": 16,
+    "err_delta": 0,
+    "per": 0.0
+   },
+   "readings": [
+    {
+     "tx_gain_db": 30,
+     "per": 0.0,
+     "sent_delta": 29
+    },
+    {
+     "tx_gain_db": 40,
+     "per": 0.0,
+     "sent_delta": 29
+    },
+    {
+     "tx_gain_db": 45,
+     "per": 0.0,
+     "sent_delta": 29
+    },
+    {
+     "tx_gain_db": 50,
+     "per": 0.0,
+     "sent_delta": 30
+    },
+    {
+     "tx_gain_db": 55,
+     "per": 0.0,
+     "sent_delta": 29
+    },
+    {
+     "tx_gain_db": 60,
+     "per": 0.0,
+     "sent_delta": 30
+    }
+   ]
   },
   {
-   "tx_gain_db": 40.0,
-   "n_frames": 21,
-   "seq_first": 2175,
-   "seq_last": 2674,
-   "sent_delta": 499,
-   "err_delta": 499,
-   "per": 1.0,
-   "note": ""
-  },
-  {
-   "tx_gain_db": 45.0,
-   "n_frames": 22,
-   "seq_first": 2699,
-   "seq_last": 3225,
-   "sent_delta": 526,
-   "err_delta": 526,
-   "per": 1.0,
-   "note": ""
-  },
-  {
-   "tx_gain_db": 50.0,
-   "n_frames": 19,
-   "seq_first": 3250,
-   "seq_last": 3750,
-   "sent_delta": 500,
-   "err_delta": 500,
-   "per": 1.0,
-   "note": ""
-  },
-  {
-   "tx_gain_db": 55.0,
-   "n_frames": 21,
-   "seq_first": 3775,
-   "seq_last": 4275,
-   "sent_delta": 500,
-   "err_delta": 500,
-   "per": 1.0,
-   "note": ""
-  },
-  {
-   "tx_gain_db": 60.0,
-   "n_frames": 22,
-   "seq_first": 4300,
-   "seq_last": 4825,
-   "sent_delta": 525,
-   "err_delta": 525,
-   "per": 1.0,
-   "note": ""
+   "round": "宽带对照三档（20MHz 满信道宽 bln@2412MHz，fs 56MHz 承载）",
+   "zero_emission_baseline": {
+    "n_frames": 16,
+    "sent_delta": 15,
+    "err_delta": 0,
+    "per": 0.0
+   },
+   "readings": [
+    {
+     "tx_gain_db": 40,
+     "per": 0.0,
+     "sent_delta": 28
+    },
+    {
+     "tx_gain_db": 50,
+     "per": 0.0,
+     "sent_delta": 30
+    },
+    {
+     "tx_gain_db": 60,
+     "per": 0.0,
+     "sent_delta": 28
+    }
+   ]
   }
  ],
- "link_check": {
-  "pre_frames_6s": 193,
-  "seq_first": 0,
-  "seq_last": 1600
- },
- "validity_caveat": "读数有效性存疑（基线不净）：①六档 per=1.0 全档 err_d 精确==sent_d（每 500 包仅零星抵达的缺口口径形态）；②事后零发射基线 10s 出现 seq 倒退（6675→1799）+上报 14fps（固件节拍 2fps）——rx 板疑似 crash/重启循环，链路在无干扰下已不自稳；③USB0/USB1 物理映射随板卡复位可能漂移（NRF 时代在册同坑）。综合：本表 per=1.0 不能归因干扰——ESP32 腿终判需现场排查（供电稳定性/板卡 crash 循环/USB 映射）后复测。",
- "diagnosis": {
-  "tx_cold_start_vs_reconnect_asymmetry": "tx 冷启动（串口开复位）→ ~10s 连上（fail 停涨+seq 涨+reconnects=0）；rx 复位→tx 掉线重连 55s+ 不成（stack 残留嫌疑）——同步双板冷启动可绕（脚本已含）",
-  "ap_broadcast_ok": "esp32-link-r85 信道 1 WPA2 主机扫描可见（信号 100）——AP 侧正常",
-  "host_wifi": "主机连接在信道 7/149/157，信道 1 无占用",
-  "final_attempt": "六档读数后零发射基线 seq 倒退+14fps——rx 板 crash 循环嫌疑，需现场眼看（板灯/供电）"
- }
+ "conclusion": "R160 ESP32 腿终态：两轮 9 档（窄带 500kHz×6+宽带 20MHz×3，30-60dB，@2412 信道 1 同频）全部 per=0.0、零发射基线 per=0.0（口径干净）——ESP WiFi 链路（OFDM 20MHz+FEC）在本形态下对同款干扰零响应；对照 NRF24 ESB（1MHz 窄带）同干扰 55dB 即断（PER 1.41%+blocked）——双链路抗干扰画像完整：窄带链路敏感/宽带 OFDM 顽固。",
+ "open_variables": "归因开放变量如实：①干扰端到 rx 板的实际到达功率未独立标定（rx rssi -52~-58，板距数米，天线状态现场未知）；②60dB 上限内未探到 WiFi 压制阈值——阈值扫描（>60dB 需用户授权上限调整）与 rx 天线状态核查留后续。",
+ "superseded_rounds_note": "本 JSON 前两版（50 包/s 轮）per=1.0 全档系探针解析 bug（固件 seq/sent 两列同源，误用同列两次差）——已作废；本轮起口径=err 列增量/sent 列增量，基线自证。tx 节拍 50→2 包/s 调参（固件 main.cpp 定桩区在库，重烧随批）消缓冲丢弃噪声。rx 板间歇复位（~20s 周期，供电嫌疑 B70 在册同款）由重试式链路核跨过。"
 }

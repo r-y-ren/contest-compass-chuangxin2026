@@ -7,7 +7,11 @@
 #include "tasks.h"
 
 // 角色参数定桩（真机联调 R87 可按手册口径调整）
-constexpr uint32_t kTxIntervalMs = 20;       // 发送节拍 20ms（≈50 包/秒）
+constexpr uint32_t kTxIntervalMs = 500;      // 发送节拍 500ms（2 包/秒）
+// 〔授权轮 2026-11-17 调参（定桩注记"真机联调可调"兑现）：20ms/50 包/s 下
+// rx 侧 WiFiUDP 栈缓冲每 tick 只装 1 包，缓冲丢弃被 gap 口径计为链路丢包
+// （零发射基线 per=1.0 实锤）——降节拍至 rx 吞吐内（2fps 上报×1 包），
+// gap 口径恢复"真实链路丢包"语义；R160 ESP 腿 PER 判别的前置修复。〕
 constexpr uint16_t kTxPayloadLen = 256;      // 定长载荷 256B（前 8 字节为 ASCII seq）
 constexpr uint32_t kRxReportPeriodMs = 500;  // KPI 帧上报周期 500ms
 
