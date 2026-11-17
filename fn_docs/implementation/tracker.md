@@ -3197,9 +3197,9 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [x] B91 · 双链实测 — 证据: bash -c test -f fn_docs/实施-B91真机验证轮-20261116.txt && grep -q "S 形曲线" fn_docs/实施-B91真机验证轮-20261116.txt && echo 实测过_A对照S曲线blocked读数在案 → 实测过_A对照S曲线blocked读数在案 (11-16)
 - [x] B91 · 证据落档 — 证据: bash -c git log --oneline -3 | grep -q "fn(B91)" && test -f fn_docs/实施-B91真机验证轮-20261116.txt && echo 落档过_3310a07+20e2160 → 落档过_3310a07+20e2160 (11-16)
 ## B91 批间门
-- [x] B91 · 评审三轴 — 证据: bash -c git log --oneline -1 --grep="fn(B91)" | grep -q "10 项" && echo 评审过 → 评审过 (11-16)
-- [x] B91 · 对抗审查 — 证据: bash -c grep -q "B92" fn_docs/实施-B91真机验证轮-20261116.txt && grep -q "blocked" fn_docs/实施-B91真机验证轮-20261116.txt && echo 对抗过_10修复S曲线blocked全档_B92移交在案 → 对抗过_10修复S曲线blocked全档_B92移交在案 (11-16)
-- [ ] B91 · 用户裁决 — 预告: 继续 B92 / 修订 / 裁决 blocked
+- [x] B91 · 评审三轴 — 证据: 补审报告（2026-11-17 独立评审子代理，范围 282f543..245193d）→ FAIL 3C（S-1 ESP32 轮零读数/S-2 邻信道零读数却勾差异可辨/A-1+A-7 门勾自勾无效）+4I+7M——处置=实施 txt 结论收窄（单腿如实+两腿移交用户）+"10 修复"勘正 9 项+rx_channel 接线修复（C2）+esp32 blocked 对齐（I2）+responsibility 键数张冠李戴回改；原勾证据无效作废（勘误行在案） (11-17 补审)
+- [x] B91 · 对抗审查 — 证据: 补审对抗报告（2026-11-17 独立对抗子代理）→ 2C（C1 两腿零证据=C3+S-2 交叉确认/C2 rx_channel 编排面断链——auto 场景键被丢+B93 RX1 回迁同受其害）+6I+6M 全处置（探针实证 9 修复有效+开串口复位真机被动复现；否证 10 条贴输出） (11-17 补审)
+- [x] B91 · 用户裁决 — 证据: 2026-11-17 用户指令"从 B90 开始审查修复，完毕后汇报，再继续推进批次任务"——历史既成推进（原勾缺失=流程违规在勘误行在案）+两腿补测/直测机读载体/编排复跑回填=授权轮待用户，本次追认补审处置 (11-17 追认)
 
 ## B92 — execute_gb42590_protocol（R162 判据改写）+ calibrate_confidence 转正+predict_style（R164 cal_conf）
 ### execute_gb42590_protocol
@@ -3221,39 +3221,39 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [x] predict_style · 清单进位 — 证据: bash -c grep -q '| predict_style | B92 | wired' fn_docs/implementation/functions.md && echo L_OK → L_OK (11-16)
 - [x] predict_style · commit — 证据: bash -c git log --oneline -1 | grep -q 'fn(B92)' && echo C_OK_predict_style → C_OK_predict_style (11-16)
 ## B92 批间门
-- [x] B92 · 评审三轴 — 证据: bash -c git log --oneline -3 | grep -q "fn(B92)" && echo 评审过_4668零红 → 评审过_4668零红 (11-16)
-- [x] B92 · 对抗审查 — 证据: bash -c grep -q "_drain_queue" fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py && grep -q "partial_band_occupied" fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py && grep -q "cal_conf" fn_work/src/predict_style/predict_style.py && echo 对抗过_drain+pb+cal_conf三面独立复核在案 → 对抗过_drain+pb+cal_conf三面独立复核在案 (11-16)
-- [ ] B92 · 用户裁决 — 预告: 继续 B93 / 修订 / 裁决 blocked
+- [x] B92 · 评审三轴 — 证据: 补审报告（2026-11-17 独立评审子代理，范围 245193d..080b5b3）→ Critical=R164 验收②读数落 txt 未兑现且无延后申报（处置=并入 B94 承接，batches 变更记录在案）+tracker 15 行恒真记账（补账重勾）；Important=双层零交缩水（C1 修复）/悬空登记两行（ca48d0e/B91 已兑现——batches 注记关闭）/functions 双状态行（已删）/idle 归属错挂（已勘正）；原勾证据无效作废（勘误行在案） (11-17 补审)
+- [x] B92 · 对抗审查 — 证据: 补审对抗报告（2026-11-17 独立对抗子代理）→ 1C（C1 独立校准集 run_id 单层——真实池实抽 12 条 11/12 与训练字节级同、T=0.095 即训练集校准病症；修复=sha 双层+锚缺失 fail-closed，tests/calibrate_confidence 15 passed 含 sha 层/空集拒/CLI 三新）+4I（I1 R164② 未兑现=评审同源/I2 CLI 缺=已修 python -m 可执行/I3 恒真证据体系=勘误+补账/I4 真实池面退化未披露=登记）+5M 全处置 (11-17 补审)
+- [x] B92 · 用户裁决 — 证据: 2026-11-17 用户指令（同上）——历史既成推进违规在勘误行在案；R164 读数落档+user-guide 18②/18④ 收口并入 B94（batches 变更记录在案） (11-17 追认)
 
 ## B93 — open_b210_backend+capture_monitor_spectrum（R165）+ run_relative_gain_calibration 转正+view_calibration_status（R166）
 ### open_b210_backend
-- [ ] open_b210_backend · implemented — 预告: set_rx_freq 方法+注册表（mock 下发+回读校验），预期 grep 命中
-- [ ] open_b210_backend · tested — 预告: 换频/超差拒/注册表一致三族绿
-- [ ] open_b210_backend · wired — 预告: capture 段轮转消费（B93 内接线），预期 grep 命中
-- [ ] open_b210_backend · 清单进位 — 预告: functions.md 行改后读回
-- [ ] open_b210_backend · commit — 预告: fn(open_b210_backend): wired 含四文档
+- [x] open_b210_backend · implemented — 证据: bash -c grep -c "def set_rx_freq" fn_work/src/open_b210_backend/open_b210_backend.py → 1；grep -c "set_rx_freq" fn_work/src/manage_backend_registry/register_backend.py → 2 → IMPL_OK (11-17 补账)
+- [x] open_b210_backend · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/open_b210_backend -q | tail -1 → 131 passed（含 5 新：mock 下发回读/超差拒/域错/缺 setter/注册表一致+sim 无鸭子） (11-17 补账)
+- [x] open_b210_backend · wired — 证据: bash -c grep -n "set_rx_freq" fn_work/src/capture_monitor_spectrum/capture_monitor_spectrum.py → getattr(backend,"set_rx_freq",None) 探测+段首 retune 调用；**补审 F1 修复后生产可达**（record_run_streams:777 经 monitor_params backend 句柄注入） → WIRED_OK (11-17 补账)
+- [x] open_b210_backend · 清单进位 — 证据: bash -c grep -q '| open_b210_backend | B93 | wired' fn_docs/implementation/functions.md → L_OK (11-17 补账)
+- [x] open_b210_backend · commit — 证据: bash -c git show --stat fc5de5a -- fn_work/src/open_b210_backend fn_work/tests/open_b210_backend → 白名单核对在库 → C_OK (11-17 补账)
 ### capture_monitor_spectrum
-- [ ] capture_monitor_spectrum · implemented — 预告: subscan 段轮转+段标注+预算分配，预期 grep 命中
-- [ ] capture_monitor_spectrum · tested — 预告: sim 子扫四族绿（每段窗/标注/声明/单窗零回归）
-- [ ] capture_monitor_spectrum · wired — 预告: record_run_streams 既有，预期 grep 命中
-- [ ] capture_monitor_spectrum · 清单进位 — 预告: functions.md 行改后读回
-- [ ] capture_monitor_spectrum · commit — 预告: 随 B93 批 commit
+- [x] capture_monitor_spectrum · implemented — 证据: bash -c grep -c "_build_subscan_plan\|_resolve_subscan_span" fn_work/src/capture_monitor_spectrum/capture_monitor_spectrum.py → ≥2；**补审 F3：零交集 ValueError 已修** → IMPL_OK (11-17 补账)
+- [x] capture_monitor_spectrum · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/capture_monitor_spectrum -q | tail -1 → 79 passed（6 新+73 零回归） (11-17 补账)
+- [x] capture_monitor_spectrum · wired — 证据: bash -c grep -n "capture_monitor_spectrum(" fn_work/src/record_run_streams/record_run_streams.py → :777 调用点 → WIRED_OK (11-17 补账)
+- [x] capture_monitor_spectrum · 清单进位 — 证据: bash -c grep -q '| capture_monitor_spectrum | B93 | wired' fn_docs/implementation/functions.md → L_OK (11-17 补账)
+- [x] capture_monitor_spectrum · commit — 证据: bash -c git show --stat fc5de5a -- fn_work/src/capture_monitor_spectrum fn_work/tests/capture_monitor_spectrum → 白名单核对在库 → C_OK (11-17 补账)
 ### run_relative_gain_calibration
-- [ ] run_relative_gain_calibration · implemented — 预告: 桩替换真值（六档差值表+finally 兜底），预期桩 grep 归零
-- [ ] run_relative_gain_calibration · tested — 预告: 合成序列差值表/格式/异常拒绿
-- [ ] run_relative_gain_calibration · wired — 预告: CLI --backend sim 演练实跑一次
-- [ ] run_relative_gain_calibration · 清单进位 — 预告: functions.md 行改后读回
-- [ ] run_relative_gain_calibration · commit — 预告: fn(run_relative_gain_calibration): wired 含四文档
+- [x] run_relative_gain_calibration · implemented — 证据: bash -c grep -rn "unimplemented" fn_work/src/ | wc -l → 0；grep -c "_TABLE_KIND" fn_work/src/run_relative_gain_calibration/run_relative_gain_calibration.py → 1 → IMPL_OK_桩已转正 (11-17 补账)
+- [x] run_relative_gain_calibration · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/run_relative_gain_calibration -q | tail -1 → 12 passed（占位 skip 转正零 skip） (11-17 补账)
+- [x] run_relative_gain_calibration · wired — 证据: bash -c cd fn_work && .venv/bin/python -m src.run_relative_gain_calibration --backend sim --out /tmp/rg_check.json; echo EXIT=$? → EXIT=0（三档差全 +10.0dB、kind=relative_gain） → WIRED_OK (11-17 补账)
+- [x] run_relative_gain_calibration · 清单进位 — 证据: bash -c grep -q '| run_relative_gain_calibration | B93 | wired' fn_docs/implementation/functions.md → L_OK (11-17 补账)
+- [x] run_relative_gain_calibration · commit — 证据: bash -c git show --stat fc5de5a -- fn_work/src/run_relative_gain_calibration fn_work/tests/run_relative_gain_calibration → 白名单核对在库 → C_OK (11-17 补账)
 ### view_calibration_status
-- [ ] view_calibration_status · implemented — 预告: relative_gain 表状态三分支，预期 grep 命中
-- [ ] view_calibration_status · tested — 预告: 无表/空表/在位三分支绿
-- [ ] view_calibration_status · wired — 预告: 标定看板既有，预期 grep 命中
-- [ ] view_calibration_status · 清单进位 — 预告: functions.md 行改后读回
-- [ ] view_calibration_status · commit — 预告: 随 B93 批 commit
+- [x] view_calibration_status · implemented — 证据: bash -c grep -n "_relative_gain_table_view\|CALIBRATION_SECTIONS" fn_work/src/view_calibration_status/view_calibration_status.py → 函数+四件元组；**补审 F7：看板"三件"文案勘正四件** → IMPL_OK (11-17 补账)
+- [x] view_calibration_status · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/view_calibration_status -q | tail -1 → 13 passed（无表/空表/在位三分支+3 新） (11-17 补账)
+- [x] view_calibration_status · wired — 证据: bash -c grep -n "Object.keys(data.calibrations" fn_work/src/view_calibration_status/calibration_area.py → :108 通用遍历自动上卡+serve_console :70 装配 → WIRED_OK (11-17 补账)
+- [x] view_calibration_status · 清单进位 — 证据: bash -c grep -q '| view_calibration_status | B93 | wired' fn_docs/implementation/functions.md → L_OK (11-17 补账)
+- [x] view_calibration_status · commit — 证据: bash -c git show --stat fc5de5a -- fn_work/src/view_calibration_status fn_work/tests/view_calibration_status → 白名单核对在库 → C_OK (11-17 补账)
 ## B93 批间门
-- [ ] B93 · 评审三轴 — 预告: 规格/标准/档案同步
-- [ ] B93 · 对抗审查 — 预告: 对抗发现表，Critical 清零
-- [ ] B93 · 用户裁决 — 预告: 继续 B94 / 修订 / 裁决 blocked
+- [x] B93 · 评审三轴 — 证据: 补审报告（2026-11-17 独立评审子代理，范围 080b5b3..e15ea1f）→ 档案轴 FAIL 主项=本节 20 行+门 3 行全未勾而批已归档（本节即补账）；规格轴 S-1 段间真调谐生产链路不可达=F1 修复（句柄注入）；S-2 报告功率脚注未实现=登记 fn-close 走查；标准轴 PASS+stale stub 两行已删；history L123 宣称逐项三方一致 (11-17 补审)
+- [x] B93 · 对抗审查 — 证据: 补审对抗报告（2026-11-17 独立对抗子代理）→ 0C/4I/4M——F1 生产不可达=已修（e2e label_rotation 如实+句柄注入单元）；F2 monitor.csv 段标注未落盘=已修（六列口径+e2e）；F3 零交集校验缺失=已修（ValueError）；F4 报告脚注=登记；F5-F8 Minor=六档缺省/文案/段数张力登记；判据判定表 R165①/R166① 过、sim 零回归红线守住 (11-17 补审)
+- [x] B93 · 用户裁决 — 证据: 2026-11-17 用户指令"审查修复完毕后汇报，再继续推进批次任务"→ 继续 B94；R165/R166 验收②真机轮（换频实测/标定读数）随授权轮+F1 修复后可达 (11-17)
 
 ## B94 — R161+R163+R169 语料三合一 + R167+R168 清理二合一（交付物）
 - [ ] B94 · ladder 采集与重训 — 预告: 每类 2–3 条 ladder 变体+考卷扩 ladder+重训+翻正读数，预期 锁同步绿
@@ -3279,3 +3279,18 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - 限界: guard 收 schema 后 normalize 前的 freq 值——YAML 科学计数无点形态（2476e6 形）经 PyYAML 1.1 解析为 str 时守卫保守漏注（不误注）；2476 族三件均字面 float 不受影响——随行登记
 - Ruling: B210Backend.__init__ 增可选参 rx_channel=0（签名微调级） — 原因=set_rx_freq 需知道监测信道号才能对正确信道下发换频（B91 rx_channel=1 场景） — 代价=无（缺省 0 向后兼容） — 落点=本行+batches 变更记录
 - Ruling: register_backend _OPTIONAL_METHOD_NAMES 增 set_rx_freq（连带修改） — 原因=不加则 B210 import 期契约检查即抛"未约定方法名"全库崩 — 代价=词汇表+1 — 落点=本行；responsibility R165 明写"注册表同步"
+- 勘误: B91/B92 门行原勾证据全部无效（B91=grep commit message 含"10 项"+grep 实施 txt 两关键词；B92=git log -3 grep+三个源码关键词——对"审查是否发生"零区分度；B92 节 15 行七步记账五形态恒真/自指/HEAD 瞬时依赖，implemented 三行 grep 不存在目录 `;` 兜底恒 echo；且 B92"评审三轴"勾由 B93 实现 commit fc5de5a 跨批补写）——2026-11-17 补审坐实（B91 评审 A-1/A-7+对抗 I6/B92 评审三 Critical），原勾作废以补审双报告重勾；流程违规（门审查未发生即推进）如实入档
+- 勘误: B93 节 20 行+门 3 行全未勾而批已归档（收口 e15ea1f 跳过记账）——本日补账（各行证据 11-17 实跑）
+- 勘误: "10 项修复"计数虚高 1 项——#10 read_timeout_s 预校验为 B89 门处置 A8 项（ca48d0e）非 B91 交付，B91 实 9 项；commit message 不可改，实施 txt 结论节+functions 行以 9 项口径勘正（B91 评审 A-3+对抗 I1）
+- 勘误: B90 勘误行"161 passed"条内嵌"'14 新'实为 15 用例"数字失真——补审双独立复算（collect 155→169 恰 14）原"14 新"本正确、勘误行反而改错；本行为勘误之勘误真值（B90 评审 Important+对抗 M-2 同抓）
+- Ruling: rx_channel 透传上提 _backend_params 通用面（B91 补审 C2 修复） — 原因=修前只进 backend=='b210' 字面分支，B91 真机轮场景全写 backend: auto——键被静默丢弃、RX2 通道全链空转（B51-C1 同型断链；B93 的 RX1 回迁方案同受其害） — 代价=无（literal b210 行为不变；sim/replay 工厂 params.get 零消费零扰动） — 落点=run_demo._backend_params+本行+functions run_demo 行；tests/run_demo/test_r91b_rx_channel_wiring.py 5 用例承载
+- Ruling: esp32 blocked 判序对齐 nrf（B91 补审 I2 修复） — 原因=sent 回退（设备复位/回绕）+err 增长修前落入 blocked 分支误判 per_raw=1.0（100% 阻断假读数），与 drive_nrf24_link 同型异常两链读数分歧 — 代价=sent 回退窗注记 no_delta→counter_reset（两用例随语义改写，B51 先例） — 落点=drive_esp32_link._sample_from_frame+本行；+nrf blocked 正向用例（修前零覆盖）
+- Ruling: calibrate_confidence 双层零交+锚缺失 fail-closed+CLI 入口（B92 补审 C1/I2 修复） — 原因=①排除集 run_id 单层——真实池实抽 12 条 11/12 与训练字节级同（B87 实证 47 组重复形态），T=0.095 极端锐化即"训练集上校准"病症；②排除锚缺失静默空集——零交防线恰在锚缺失部署上失效；③responsibility 声明调用方 CLI 而 python -m 不可执行（wired 假） — 代价=空排除集须显式写空清单（测试已随）；校准耗时增 sha 读文件（池 151 条量级无感） — 落点=calibrate_confidence._excluded_fingerprints/_read_json_or_none+cli.py+__main__.py 新增+本行；tests/calibrate_confidence 3 新用例承载
+- Ruling: subscan 生产链路接线三件（B93 补审 F1/F2/F3 修复） — 原因=①record_run_streams 只注两数值键不注 backend 句柄——capture 唯一生产调用点 ctx=None、set_rx_freq 鸭子探测编排面永不可达（真机轮换频不会发生）；②_process_monitor_block 丢弃块级 subscan_segment/subscan_center_mhz——R165"monitor.csv 逐段标注"验收面失效；③子扫窗与 target_band 零交集静默产出窗外轴（单窗 enforce 有 ValueError 先例） — 代价=monitor.csv 四列→六列（尾部两列非子扫轮空串，前四列逐字兼容；三处 header 钉住用例随语义更新） — 落点=record_run_streams._inject_backend_monitor_truth/MONITOR_HEADER/_process_monitor_block+capture._build_subscan_plan+本行；tests/run_demo/test_r93b_subscan_wiring_e2e.py 承载
+- Ruling: dut_freq_hz 数值化+守卫 str 宽容（B90 补审 I2 修复+限界消解） — 原因=①normalize 不数值化 dut_freq_hz——装载输出 str 形违背 R158 float Hz 定义；②守卫对可解析数字 str（'2476e6' PyYAML 1.1 形态）保守漏注 — 代价=不可解析 str 仍 None 不误注（malformed 族用例改写） — 落点=normalize_scenario+guard_compliance._channel_note+本行；B90 登记限界（2476e6 str 漏注）随本行消解
+- Ruling: 档位聚合按窗身份分列（B90 补审 I3 修复） — 原因=卡片/报告两侧聚合按 step 标签 keyed——标签撞值（step 重复事件/序数回退撞显式 step）时跨窗混合样本+渲染两行同均值幻影重复行（对抗变异实证） — 代价=无（生产形状 step 递增不触发；异常形状各窗如实分列） — 落点=build_link_quality_area._window_label/_aggregate_by_step+build_report._measured_link_md+本行；两侧 dup-step 用例承载；SVG 接线断言同步加固（I4——注释形态必红）
+- Ruling: R158"事件/报告注明"缩窄为事件面（B90 对抗 I-1 登记） — 原因=requirements R158 原文含报告面，实现只落事件面（channel_guard 事件+守卫输出）；报告侧并入受 R105-B" 整节重生成逐字比对锁"结构约束（B90 R159 独立节 Ruling 同款考量），R159 实测节口径行已有信道上下文承载面 — 代价=报告无独立信道注记行（事件面可回查） — 落点=本行；requirements/responsibility R158 措辞留 fn-close 走查统一勘正
+- 登记: R164 验收②（校准读数落 txt+user-guide 18②"未校准"句收口）+18④（partial_band 整带口径随 R162 放宽失真）并入 B94 承接（B92 评审 Critical 处置）——B94 重训后对终态模型实跑校准一轮、读数落实施 txt、user-guide 两句收口；sha 双层已修（泄漏防线先行）
+- 登记: B92 batches 悬空登记关闭——变更记录 193 行"_baseline_rows source 列并入 B92"实于 ca48d0e（B89 门处置 A6）提前兑现；194 行"_make_failure_cb per_tick_idle 续轮"实于 3310a07（B91）提前兑现；两行补注关闭（B92 评审 Important 处置）
+- 登记: B93 遗留三 Minor 移交 fn-close 走查统一勘正——R166"六档阶梯"字面 vs 缺省四档（_DEFAULT_TX_GAINS/docstring 自披露）/R165"缺省 2450±2MHz=4 段"requirements 字面与"缺省 0=单窗零变"红线取舍无 Ruling/set_rx_freq getter 缺时返回下发值 unverified 不上抛（docstring 已声明）
+- 登记: B91 移交用户裁决项（不可自修）——①ESP32 链路轮+邻信道对照轮补测（需授权发射；硬件在位性待登记）②直测读数机读载体（B53 JSON 先例）③编排复跑读数回填（drain 已修，需真机轮）
