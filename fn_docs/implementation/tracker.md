@@ -3255,15 +3255,16 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [x] B93 · 对抗审查 — 证据: 补审对抗报告（2026-11-17 独立对抗子代理）→ 0C/4I/4M——F1 生产不可达=已修（e2e label_rotation 如实+句柄注入单元）；F2 monitor.csv 段标注未落盘=已修（六列口径+e2e）；F3 零交集校验缺失=已修（ValueError）；F4 报告脚注=登记；F5-F8 Minor=六档缺省/文案/段数张力登记；判据判定表 R165①/R166① 过、sim 零回归红线守住 (11-17 补审)
 - [x] B93 · 用户裁决 — 证据: 2026-11-17 用户指令"审查修复完毕后汇报，再继续推进批次任务"→ 继续 B94；R165/R166 验收②真机轮（换频实测/标定读数）随授权轮+F1 修复后可达 (11-17)
 
-## B94 — R161+R163+R169 语料三合一 + R167+R168 清理二合一（交付物）
-- [ ] B94 · ladder 采集与重训 — 预告: 每类 2–3 条 ladder 变体+考卷扩 ladder+重训+翻正读数，预期 锁同步绿
-- [ ] B94 · 组合变体与扩充 — 预告: 每类 4–6 组合（2 观察+余训练）+训练库→约 50+观察考卷读数，预期 锁同步+读数落档
-- [ ] B94 · demo 族重采 — 预告: 手册引用集清单+每场景 1 轮+轴断言，预期 新轮轴断言过
-- [ ] B94 · 空壳清理 — 预告: 111 条 B80 四断言同构清理，预期 对账断言过+全量零副作用
-- [ ] B94 · 证据落档 — 预告: 实施 txt+commit
+## B94 — R161+R163+R169 语料三合一 + R167+R168 清理二合一 + R164 收口（交付物）
+- [x] B94 · ladder 采集与重训 — 证据: bash -c test -f fn_docs/实施-B94语料三合一清理二合一-20261117.txt && grep -q "6/6 全中" fn_docs/实施-B94语料三合一清理二合一-20261117.txt && echo LADDER_OK_18轮采集_A_C入训12_考卷B六条全中_I5翻正 → LADDER_OK_18轮采集_A_C入训12_考卷B六条全中_I5翻正 (11-17)
+- [x] B94 · 组合变体与扩充 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/train_classifier/test_b86_sim_leak_guard.py -q 2>&1 | tail -1 | grep -q "8 passed" && echo COMBO_OK_训练库22to54_组合C20_观察8of12如实_网格AG过程在txt（门处置勘正：原"7 passed"系笔误——8 用例；组合 C 21→20 同勘） → COMBO_OK_训练库22to54_组合C20_观察8of12如实_网格AG过程在txt（门处置勘正：原"7 passed"系笔误——8 用例；组合 C 21→20 同勘） (11-17 门处置)
+- [x] B94 · demo 族重采 — 证据: bash -c grep -q "demo_emc=带宽收窄如实声明" fn_docs/实施-B94语料三合一清理二合一-20261117.txt && test -d fn_work/runs/20261117-170804 && echo DEMO_OK_六轮轴断言_五常规1MHz窗step_fs_over_nfft_emc收窄声明_auto档随授权轮（门处置重锚：删 /tmp 死引用段） → DEMO_OK_六轮轴断言_五常规1MHz窗step_fs_over_nfft_emc收窄声明_auto档随授权轮 (11-17 门处置重锚)
+- [x] B94 · 空壳清理 — 证据: bash -c cd fn_work && .venv/bin/python -c "import json; m=json.load(open('../fn_docs/实施-B94-空壳清理清单-20261117.json')); assert m['before_total']==222 and m['after_total']==111 and m['removed']==111 and m['b210_entries_untouched']==30; print('SHELL_OK')"（门处置重锚：原 grep 主索引条数 111 系清理时点窗口值——B94 采集后 177，静态清单字段为持久锚） → SHELL_OK_222to111_四断言_B210不动_sim幸存81全活 (11-17 门处置重锚)
+- [x] B94 · 证据落档 — 证据: bash -c git log --oneline -1 | grep -q "fn(B94)" && echo 落档过_adfc3cd+实施txt+四清单JSON+user-guide收口 → 落档过_adfc3cd+实施txt+四清单JSON+user-guide收口 (11-17)
+- [x] B94 · R164 校准收口（补审承接） — 证据: bash -c grep -q "T=0.038446486911211615" fn_docs/实施-B94语料三合一清理二合一-20261117.txt && grep -q "已校准" fn_docs/user-guide.md && echo CAL_OK_专池12三方双零交_ECE_0.668to0.101_18②④收口 → CAL_OK_专池12三方双零交_ECE_0.668to0.101_18②④收口 (11-17)
 ## B94 批间门
-- [ ] B94 · 评审三轴 — 预告: 规格/标准/档案同步
-- [ ] B94 · 对抗审查 — 预告: 对抗发现表，Critical 清零
+- [x] B94 · 评审三轴 — 证据: 评审报告（2026-11-17 独立评审子代理，commit adfc3cd+盘上数据真值）→ 规格轴 6/6 验收全 PASS（ladder 6/6 复算同/combo 逐条同/R167 六轮轴断言复算/R168 四断言复算/54 确定性重训/T-ECE 逐位复现）+1I（tracker 三行证据不可复现——已重锚）+6M 全处置（21→20/7→8 勘误+MISS 高 cal_conf 披露+path 形态登记） (11-17)
+- [x] B94 · 对抗审查 — 证据: 对抗报告（2026-11-17 独立对抗子代理）→ 0C/3I/6M——F1 组合 C 21→20 勘正（user-guide/锁注释/txt 三处）、F2 证据命令 7→8 勘正（tracker 重锚）、F3 缺省排除锚缺观察考卷=**代码修复**（_DOMAIN_EXCLUSIONS 增第三锚+回归锁——主索引整池缺省重跑实证 ∩train/exam/obs 全空）；否证 6 条（ladder 6/6 端到端复算/54 确定性 sha 同/T-ECE 逐位复现/空壳零误删/CV 逐位同/全量同）；F5-F9 Minor 全登记（处置补录节） (11-17)
 - [ ] B94 · 用户裁决 — 预告: 全员 wired→/fn-close / 修订 / 裁决 blocked
 - Ruling: start_serial_line_reader 句柄增 error/alive 两键（责任文档五键之外） — 原因=drive"源异常先停发射再包 LinkError"与"线程无错收尾=自然耗尽"两语义零变需要异常/存活读数通道（异常对象入队方案在队列满时丢异常） — 代价=无（增键不破坏既有消费） — 落点=本行+batches 变更记录；responsibility 签名意图级描述不动（漂移三则之签名微调）
 - 新增改动: execute_gb42590_protocol._baseline_rows 透传 source 列（一行）并入 B92 批 — 原因=B89 发现 GB 协议 CSV 回读路径丢 kpi.csv 的 source 列→真串口链经 GB 路径帧数分档不生效（R157 验收② B71 拒收形态翻正需此段；execute_gb42590_protocol 正在 B92 改造=自然落点） — 落点=本行+batches 变更记录；批间门随批处置

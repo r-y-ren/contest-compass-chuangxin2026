@@ -433,3 +433,29 @@ def test_calibrate_confidence_cli_entrypoint_runs_and_prints(tmp_path, capsys):
     with open(model_path, "r", encoding="utf-8") as fh:
         written = json.load(fh).get("calibration")
     assert written is not None and written["T"] == payload["T"]
+
+
+def test_calibrate_confidence_default_anchors_exclude_observation_exam(tmp_path):
+    """B94 门处置③（对抗 F3）：sim 域缺省排除锚含观察考卷清单——主索引整池
+    校准时观察考卷条目不得被抽入（修前缺省重跑 cal∩obs 非空且 T 漂移）。"""
+    entries, index_path, train_path, exam_path = _build_corpus(tmp_path, n_per_class=8)
+    model_path = _build_model(tmp_path, entries)
+    # 观察考卷清单锚（缺省形态：与主索引入口同 run 池——被排除的考卷条目）
+    obs_path = str(tmp_path / "obs.json")
+    with open(obs_path, "w", encoding="utf-8") as fh:
+        json.dump({"held_out": [["tone", "cal-0004"], ["tone", "cal-0005"]], "train": []}, fh)
+    import src.calibrate_confidence.calibrate_confidence as mod
+
+    defaults_backup = dict(mod._DOMAIN_EXCLUSIONS["sim"])
+    mod._DOMAIN_EXCLUSIONS["sim"] = {
+        "train_index_path": train_path,
+        "exam_manifest_path": exam_path,
+        "obs_manifest_path": obs_path,
+    }
+    try:
+        result = calibrate_confidence(
+            {"model_path": model_path, "index_path": index_path, "domain": "sim"}
+        )
+    finally:
+        mod._DOMAIN_EXCLUSIONS["sim"] = defaults_backup
+    assert "cal-0004" not in result["cal_ids"] and "cal-0005" not in result["cal_ids"]

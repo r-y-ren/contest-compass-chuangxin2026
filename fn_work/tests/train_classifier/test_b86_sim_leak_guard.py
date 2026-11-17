@@ -3,7 +3,7 @@ run_id 层（考卷∩训练=∅）+ **内容层**（train×held sigmf-data sha2
 内 sha 全 unique=去重承诺）——B87 对抗 I-1 移交项（B82 纪律在 sim 同字节复制语料
 上的盲区堵口）。B88 起 sim 域 R155 b 级考卷=实施-B88-novel 清单（12 条全 novel，
 supersedes B86 清单）。B94（R161/R163/R169/R164）：训练索引 22→54（ladder A/C 12+
-组合 C 21——宽带慢扫 4 条剔除在册）；观察考卷 18（ladder B+组合 O）与校准预留 12
+组合 C 20——宽带慢扫 4 条剔除在册）；观察考卷 18（ladder B+组合 O）与校准预留 12
 并入三方零交断言面。"""
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ def test_train_index_shape_and_run_id_disjoint():
     held = {r for _, r in json.loads(_HELD_MANIFEST.read_text(encoding="utf-8"))["held_out"]}
     ids = {e["run_id"] for e in idx["entries"]}
     styles = {e["style"] for e in idx["entries"]}
-    assert len(ids) == 54  # B94 终态（B88 22+ladder A/C 12+组合 C 21——宽带慢扫 sweep/chirp C3/C4 剔除在册见实施-B94 txt）
+    assert len(ids) == 54  # B94 终态（B88 22+ladder A/C 12+组合 C 20——宽带慢扫 sweep/chirp C3/C4 共 4 条剔除在册见实施-B94 txt）
     assert all(e["backend"] == "SimBackend" for e in idx["entries"])
     assert styles == {"sweep", "tone", "chirp", "pulse", "partial_band", "bandlimited_noise"}
     assert not (ids & held)  # run_id 层零交（B86 原断言延续）

@@ -86,6 +86,12 @@ _DOMAIN_EXCLUSIONS = {
         "exam_manifest_path": os.path.join(
             _REPO_ROOT, "fn_docs", "实施-B88-novel-heldout清单-20261111.json"
         ),
+        # B94 门处置③（对抗 F3）：观察考卷清单=第三排除锚——修前缺省重跑校准
+        # 会把观察考卷条目抽入校准集（对抗实证：T 漂移 0.038→0.236 且 cal∩obs
+        # 非空）；三方零交不再依赖调用方 curated index 的自觉。
+        "obs_manifest_path": os.path.join(
+            _REPO_ROOT, "fn_docs", "实施-B94-观察考卷清单-20261117.json"
+        ),
     },
     "b210": {
         "train_index_path": os.path.join(
@@ -94,6 +100,7 @@ _DOMAIN_EXCLUSIONS = {
         "exam_manifest_path": os.path.join(
             _REPO_ROOT, "fn_docs", "实施-B81-heldout清单-20261106.json"
         ),
+        "obs_manifest_path": None,
     },
 }
 
@@ -205,6 +212,7 @@ def _excluded_fingerprints(
     defaults = _DOMAIN_EXCLUSIONS[domain]
     train_path = request.get("train_index_path") or defaults["train_index_path"]
     exam_path = request.get("exam_manifest_path") or defaults["exam_manifest_path"]
+    obs_path = request.get("obs_manifest_path") or defaults.get("obs_manifest_path")
     excluded_ids: set = set()
     excluded_shas: set = set()
     train_index = _read_json_or_none(train_path, "训练索引")
@@ -215,26 +223,29 @@ def _excluded_fingerprints(
         data = _resolve_data_file(entry.get("path"))
         if data is not None:
             excluded_shas.add(_file_sha256(data))
-    manifest = _read_json_or_none(exam_path, "考卷清单")
-    exam_run_ids: list[str] = []
-    for key in ("held_out", "train"):
-        pairs = manifest.get(key)
-        if isinstance(pairs, list):
-            for pair in pairs:
-                if (
-                    isinstance(pair, (list, tuple))
-                    and len(pair) == 2
-                    and isinstance(pair[1], str)
-                ):
-                    exam_run_ids.append(pair[1])
-    excluded_ids.update(exam_run_ids)
+    manifest_run_ids: list[str] = []
+    for manifest_path, reason in ((exam_path, "考卷清单"), (obs_path, "观察考卷清单")):
+        if manifest_path is None:
+            continue
+        manifest = _read_json_or_none(manifest_path, reason)
+        for key in ("held_out", "train"):
+            pairs = manifest.get(key)
+            if isinstance(pairs, list):
+                for pair in pairs:
+                    if (
+                        isinstance(pair, (list, tuple))
+                        and len(pair) == 2
+                        and isinstance(pair[1], str)
+                    ):
+                        manifest_run_ids.append(pair[1])
+    excluded_ids.update(manifest_run_ids)
     # 考卷 run_id → 校准索引内查路径（不在索引内=无路径可解，run_id 层已排除）
     by_run_id = {
         entry.get("run_id"): entry
         for entry in entries
         if isinstance(entry, dict) and isinstance(entry.get("run_id"), str)
     }
-    for run_id in exam_run_ids:
+    for run_id in manifest_run_ids:
         entry = by_run_id.get(run_id)
         if entry is None:
             continue
