@@ -127,6 +127,15 @@ def _build_subscan_plan(
             f"subscan 窗 ({win_lo!r}, {win_hi!r}) MHz 超出设备能力域 "
             f"freq_range_mhz ({range_lo!r}, {range_hi!r})"
         )
+    # B93 补审 F3：子扫窗与 target_band 零交集 → ValueError（单窗口径
+    # enforce_bandwidth_limit 同型拒收先例——修前静默产出窗外轴：真机 LO 偏离
+    # 场景带时叠加 record 路 center 注入，会扫错窗还如实标注）。
+    if win_hi <= band_lo or win_lo >= band_hi:
+        raise ValueError(
+            f"subscan 窗 ({win_lo!r}, {win_hi!r}) MHz 与 target_band "
+            f"({band_lo!r}, {band_hi!r}) 零交集——观测窗与目标频段不相交，"
+            f"拒收（单窗口径同型：enforce_bandwidth_limit 空交集 ValueError）"
+        )
     n_raw = max(1, int(math.ceil(span_mhz / fs)))
     narrowed = n_raw > _SUBSCAN_TOTAL_BLOCK_BUDGET
     n_segments = min(n_raw, _SUBSCAN_TOTAL_BLOCK_BUDGET)

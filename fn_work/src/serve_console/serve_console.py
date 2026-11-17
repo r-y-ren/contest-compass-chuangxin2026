@@ -40,7 +40,7 @@
   R68/R69 仪表两页区（emc-flows EMC 三流程表单区+instrument-panels 五台 sim
   仪表面板与 visa-status VISA 槽位状态——零外链原生 fetch，端点经
   mount_console_extensions R68/R69 块注册）与 R70 标定页区（calibration-status
-  区块——标定三件只读看板+合成数据演示一键走，GET /api/calibration——端点经
+  区块——标定四件只读看板+合成数据演示一键走，GET /api/calibration——端点经
   mount_console_extensions R70 块注册）与 R72-R74 二期演示三页区（sitl-bridge
   SITL 桥 dry_run 映射预览区+rl-policy sim 冒烟区+rff-pipeline 管道 smoke 区
   ——POST /api/demo/sitl|rl|rff 同步演示，端点经 mount_console_extensions
@@ -638,7 +638,7 @@ def serve_console(config: dict) -> dict:
             1,
         )
         # R70 快速通道：标定页区注入 instruments 页（instrument 挂载点附近——
-        # calibration-status 区块：标定三件（增益标定/自漏标定/全链路补偿）只读
+        # calibration-status 区块：标定四件（增益标定/自漏标定/全链路补偿/相对增益）只读
         # 看板，载入即 GET /api/calibration 刷当前状态（load_calibration_table
         # 口径——在位/【待实测】占位如实/损坏原文上屏）+「合成演示」一键走
         # GET /api/calibration?demo=1（build_gain_calibration 合成建表→非单调

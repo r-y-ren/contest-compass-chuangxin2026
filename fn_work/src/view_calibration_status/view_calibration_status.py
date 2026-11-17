@@ -2,7 +2,7 @@
 
 落地口径（R70）：
 
-- 标定三件只读看板：gain 增益标定表与 compensation 全链路补偿两件（link_loss/
+- 标定四件只读看板（R166 增 relative_gain 第四件，文案原称三件——B93 补审 F7 勘正）：gain 增益标定表与 compensation 全链路补偿两件（link_loss/
   antenna 两张表）经 load_calibration_table(placeholder=True) 口径出状态——在位
   （status='ok'，附 source/entry_count）/缺失（status='placeholder'，【待实测】
   占位如实显示，entries 为空禁止预写数字）/损坏或目录不存在（status='error'，
@@ -48,7 +48,7 @@ from src.shared.load_calibration_table import (
 __all__ = ["CALIBRATION_SECTIONS", "view_calibration_status"]
 
 #: 看板 section 取值域（gain 增益标定/leakage 自漏标定/compensation 全链路补偿/
-#: relative_gain 相对增益标定——R166 增件，前三件既有语义零变）。
+#: relative_gain 相对增益标定——R166 增件，前三件既有语义零变；文案口径四件）。
 CALIBRATION_SECTIONS = ("gain", "leakage", "compensation", "relative_gain")
 
 #: 标定目录锚定：本文件 fn_work/src/view_calibration_status/*.py 的 parents[2]

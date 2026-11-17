@@ -75,7 +75,9 @@ def test_sim_delivery_monitor_csv_has_data_rows(delivered_run):
         rows = list(csv.reader(fh))
     assert rows[0][:1] == ["timestamp_ms"]  # 表头在位
     assert len(rows) - 1 > 0  # 数据行 > 0（硬判据①）
-    assert all(len(row) == 4 and row[3] == "ok" for row in rows[1:100])  # bin 行四列口径
+    # B93 补审 F2：bin 行六列口径（尾部 subscan_segment/subscan_center_mhz，
+    # sim 非子扫轮两列空串——前四列语义与旧四列形态逐字兼容）
+    assert all(len(row) == 6 and row[3] == "ok" for row in rows[1:100])
 
 
 def test_sim_delivery_sigmf_recording_nonempty(delivered_run):

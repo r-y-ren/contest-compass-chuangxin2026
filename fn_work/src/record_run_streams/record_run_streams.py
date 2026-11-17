@@ -97,8 +97,16 @@ KPI_HEADER = (
     "per_note",
 )
 
-#: monitor.csv bin 行表头（四列）。
-MONITOR_HEADER = ("timestamp_ms", "freq_mhz", "power_db", "confidence")
+#: monitor.csv bin 行表头（六列——B93 补审 F2：subscan 段标注两列尾部追加，
+#: 非子扫轮次两列恒空串，前四列语义与旧四列形态逐字兼容）。
+MONITOR_HEADER = (
+    "timestamp_ms",
+    "freq_mhz",
+    "power_db",
+    "confidence",
+    "subscan_segment",
+    "subscan_center_mhz",
+)
 
 #: DUT 路合法源。
 _DUT_SOURCES = ("esp32", "nrf24", "sim")
@@ -190,21 +198,25 @@ def _inject_backend_monitor_truth(monitor_params: dict, backend: object) -> dict
 
     - device_bw_mhz = sample_rate/1e6（真实采集带宽——capture 轴绑真值，缺省
       不再落 56 假值）；
-    - center_mhz = freq_hz/1e6（LO 中心——带宽不足收窄时观测窗中心）。
+    - center_mhz = freq_hz/1e6（LO 中心——带宽不足收窄时观测窗中心）；
+    - backend = 句柄本体（B93 补审 F1：capture 子扫换频鸭子探测的**生产可达
+      通道**——修前只注两数值键，capture 唯一生产调用点 ctx=None、backend
+      三级解析全落空，set_rx_freq 在编排面是死代码；sim/replay 无
+      set_rx_freq 鸭子，capture 侧零消费零扰动。monitor_params 只进 capture
+      构造无落盘面，对象键安全）。
 
-    场景显式 monitor.device_bw_mhz/center_mhz 键优先不被覆盖（setdefault）；
-    属性缺或非数值（replay/鸭子后端）→ 不注入，沿 capture 缺省（按 target_band
-    宽单段轴）。录制其余语义零变。
+    场景显式 monitor.device_bw_mhz/center_mhz/backend 键优先不被覆盖
+    （setdefault）；数值属性缺或非数值（replay/鸭子后端）→ 数值键不注入，
+    沿 capture 缺省（按 target_band 宽单段轴）。录制其余语义零变。
     """
+    injected = dict(monitor_params)
+    injected.setdefault("backend", backend)
     sample_rate_hz = getattr(backend, "sample_rate", None)
     freq_hz = getattr(backend, "freq_hz", None)
     has_bw = (
         _finite_number(sample_rate_hz) and float(sample_rate_hz) > 0.0
     )
     has_center = _finite_number(freq_hz)
-    if not (has_bw or has_center):
-        return monitor_params
-    injected = dict(monitor_params)
     if has_bw:
         injected.setdefault("device_bw_mhz", float(sample_rate_hz) / 1e6)
     if has_center:
@@ -381,6 +393,12 @@ def _process_monitor_block(state: dict, block: dict) -> None:
     ts = block.get("timestamp_ms")
     confidence = "overflow" if block.get("overflow") else "ok"
     bins = block.get("bins") or []
+    # B93 补审 F2：子扫段标注随 bin 行落盘（capture 块级 subscan_segment/
+    # subscan_center_mhz——修前 _process_monitor_block 丢弃两键，段信息只活
+    # 在 monitor_stats.jsonl 首行 plan 里，R165"monitor.csv 逐段标注"验收面失效）。
+    # 非子扫轮次两键缺省 → 空串列（旧行形态前四列逐字兼容）。
+    segment_cell = _cell(block.get("subscan_segment"))
+    center_cell = _cell(block.get("subscan_center_mhz"))
     for bin_row in bins:
         state["monitor_writer"].writerow(
             [
@@ -388,6 +406,8 @@ def _process_monitor_block(state: dict, block: dict) -> None:
                 _cell(bin_row.get("freq_mhz")),
                 _cell(bin_row.get("power_db")),
                 confidence,
+                segment_cell,
+                center_cell,
             ]
         )
     state["monitor_blocks"] += 1

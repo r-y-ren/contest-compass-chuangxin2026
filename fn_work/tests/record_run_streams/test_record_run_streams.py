@@ -9,7 +9,9 @@ DUT 路以 sim 事件流或 esp32 lines 行流注入，run_dir 用 pytest tmp_pa
 - kpi.csv 表头精确（timestamp_ms,link,source,per,judge_per,rssi_dbm,retries,
   per_note），行数 = sim 事件数 × samples_per_event（DUT/监测 1:1 交错不影响
   DUT 总产出——单路耗尽后继续 drain 另一路）；
-- monitor.csv bin 行四列（timestamp_ms,freq_mhz,power_db,confidence），统计行
+- monitor.csv bin 行六列（timestamp_ms,freq_mhz,power_db,confidence,
+  subscan_segment,subscan_center_mhz——B93 补审 F2 尾部追加，非子扫轮两列空串），
+  统计行
   另存 monitor_stats.jsonl（逐行可 json.loads）；
 - 对齐：kpi/monitor 样本钟由注入 ts 控制——sim 仿真钟 0/100/…ms，监测块 ts
   60/160/…ms，事件 ts_ms 50/150/…ms → kpi 时延恒 50ms、监测时延恒 10ms，
@@ -36,7 +38,9 @@ from src.record_run_streams.record_run_streams import (
 )
 
 KPI_HEADER_LINE = "timestamp_ms,link,source,per,judge_per,rssi_dbm,retries,per_note"
-MONITOR_HEADER_LINE = "timestamp_ms,freq_mhz,power_db,confidence"
+MONITOR_HEADER_LINE = (
+    "timestamp_ms,freq_mhz,power_db,confidence,subscan_segment,subscan_center_mhz"
+)
 RESULT_KEYS = {
     "kpi_rows",
     "monitor_blocks",
@@ -287,8 +291,9 @@ def test_align_streams_monitor_mock_two_blocks_stats_and_bin_columns(tmp_path):
     assert rows[0] == MONITOR_HEADER_LINE.split(",")
     assert len(rows) == 1 + 2 * 4
     for row in rows[1:]:
-        assert len(row) == 4
+        assert len(row) == 6  # B93 补审 F2：尾部两列（非子扫轮空串）
         assert row[3] == "ok"
+        assert row[4] == "" and row[5] == ""
         float(row[1]) and float(row[2])  # 频点/功率数值在位
 
     # 统计行另存 monitor_stats.jsonl（不混 bin 行）：2 行可逐行解析
@@ -1160,8 +1165,11 @@ def test_r139_inject_backend_truth_duck_backend_no_inject():
     from src.record_run_streams.record_run_streams import _inject_backend_monitor_truth
 
     params = {"target_band": (2400.0, 2483.5)}
-    # FakeMonitorBackend 无 sample_rate/freq_hz 属性（replay/鸭子口径）→ 原样返回沿缺省
-    assert _inject_backend_monitor_truth(params, FakeMonitorBackend()) is params
+    # FakeMonitorBackend 无 sample_rate/freq_hz 属性（replay/鸭子口径）→ 数值键
+    # 不注入沿缺省；B93 补审 F1 后句柄本体恒注入（capture 子扫鸭子探测生产通道）
+    injected = _inject_backend_monitor_truth(params, FakeMonitorBackend())
+    assert "device_bw_mhz" not in injected and "center_mhz" not in injected
+    assert "backend" in injected
 
 
 # ---------------------------------------------------------------------------
