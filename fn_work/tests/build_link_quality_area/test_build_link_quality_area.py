@@ -312,7 +312,19 @@ def test_link_quality_template_step_curve_anchor_and_wiring():
     assert 'id="lqa-step-svg"' in block  # 曲线 SVG 挂点（档位卡内）
     assert 'class="lqa-step-curve"' in block
     assert 'id="lqa-step-table"' in block  # 表格保留——曲线与表并存
-    assert "drawStepCurve(data.by_step || [])" in block  # 接线：同源 by_step 数据
+    # B90 补审 I4 加固：接线断言不得被行注释形态绕过（变异实证——纯源码子串
+    # 检查对 `// drawStepCurve(...);` 同样命中全绿）。要求调用行前缀仅空白
+    # （活跃代码），注释形态必红。
+    call_lines = [
+        line
+        for line in block.splitlines()
+        if "drawStepCurve(data.by_step || [])" in line
+    ]
+    assert call_lines, "drawStepCurve 接线调用缺失"
+    assert all(
+        line.split("drawStepCurve(data.by_step || [])")[0].strip() == ""
+        for line in call_lines
+    ), "drawStepCurve 接线必须是活跃调用（非注释形态）"
     body = re.search(
         r"var drawStepCurve = (.*?);\n  var renderStepTable", block, re.S
     )
@@ -356,4 +368,32 @@ def test_link_quality_endpoint_two_step_by_step_feeds_curve_and_table(tmp_path):
     assert payload["by_step"] == [
         {"step": 1, "target_db": -10.0, "per_mean": 0.2, "n": 2},
         {"step": 2, "target_db": -5.0, "per_mean": 0.6, "n": 2},
+    ]
+
+
+# ---------------------------------------------------------------------------
+# B90 补审 I3 修复回归：step 标签撞值（重复 step 事件）聚合如实分列
+# ---------------------------------------------------------------------------
+def test_link_quality_collect_duplicate_step_labels_split_by_window(tmp_path):
+    """I3 主断言（卡片侧）：两个 power_step 事件 step 同值（1/1，事件形状
+    异常）→ 修前按标签聚合把两窗样本混合再渲染两行同均值幻影重复（对抗
+    实证：两行同 per_mean 同 n、target_db 被后写覆盖）；修后按窗身份分列
+    ——各窗各自 per_mean/n、target_db 各归各窗。"""
+    run_dir = _write_run(
+        tmp_path,
+        "run-dupstep",
+        [
+            "1100.0,nrf24,nrf24,0.1,,,1,",  # 窗 0 [1000,2000)
+            "1200.0,nrf24,nrf24,0.3,,,2,",
+            "2500.0,nrf24,nrf24,0.5,,,3,",  # 窗 1 [2000,+inf)
+        ],
+        [
+            '{"type": "power_step", "step": 1, "target_db": -10.0, "ts": 1000}',
+            '{"type": "power_step", "step": 1, "target_db": -5.0, "ts": 2000}',
+        ],
+    )
+    result = collect_link_quality(run_dir)
+    assert result["by_step"] == [
+        {"step": 1, "target_db": -10.0, "per_mean": 0.2, "n": 2},
+        {"step": 1, "target_db": -5.0, "per_mean": 0.5, "n": 1},
     ]

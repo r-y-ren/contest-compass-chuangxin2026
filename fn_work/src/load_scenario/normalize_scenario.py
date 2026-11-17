@@ -161,6 +161,12 @@ def normalize_scenario(valid: dict) -> dict:
     # 可选数值键：存在即数值化宽容（缺失不填缺省——freq/bandwidth 无缺省语义）。
     if "freq_hz" in out:
         out["freq_hz"] = _to_float("freq_hz", out["freq_hz"])
+    # B90 补审 I2：dut_freq_hz 同款数值化——R158 定义 float Hz、schema 层宽容
+    # 数字 str（'2476e6'，PyYAML 1.1 无点科学计数形态），修前 normalize 不数值
+    # 化致装载输出 str 形（守卫对 str 保守漏注之外，下游消费方拿到非 R158 定义的
+    # 类型）；与 freq_hz 口径对齐后 B90 登记的 2476e6 str 限界随之消解。
+    if "dut_freq_hz" in out:
+        out["dut_freq_hz"] = _to_float("dut_freq_hz", out["dut_freq_hz"])
     if "bandwidth_hz" in out:
         out["bandwidth_hz"] = _to_float("bandwidth_hz", out["bandwidth_hz"])
     # 对抗审查 I4（str 裂缝收敛）：tx_gain_db 同款数值化——schema 层宽容数字

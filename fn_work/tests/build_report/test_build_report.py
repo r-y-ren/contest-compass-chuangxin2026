@@ -876,3 +876,47 @@ def test_report_builder_measured_layer_traceability_stays_green(tmp_path, monkey
     assert verdict["status"] == "ok", verdict["mismatches"]
     assert verdict["passed"] is True
     assert verdict["mismatches"] == []
+
+
+def test_report_builder_measured_layer_duplicate_step_labels_split_by_window(
+    tmp_path, monkeypatch
+):
+    """B90 补审 I3（报告侧）：两个 power_step 事件 step 同值（1/1）→ 修前
+    按标签聚合跨窗混合+渲染两行同均值幻影重复（对抗实证：两档位行同
+    per_mean 同 n）；修后按窗身份分列——各窗各自均值/样本数、档位电平各归
+    各窗。"""
+    _no_global_model(monkeypatch, tmp_path)
+    run_dir = tmp_path / "run-dupstep"
+    run_dir.mkdir()
+    (run_dir / "kpi.csv").write_text(
+        KPI_HEADER
+        + "\n1100,nrf24,nrf24,0.10,0.10,,2,"
+        + "\n1200,nrf24,nrf24,0.30,0.30,,3,"
+        + "\n2500,nrf24,nrf24,0.50,0.50,,4,\n",
+        encoding="utf-8",
+    )
+    events = [
+        {"type": "power_step", "ts": 1000, "step": 1, "target_db": -15.0},
+        {"type": "power_step", "ts": 2000, "step": 1, "target_db": -10.0},
+    ]
+    (run_dir / "events.jsonl").write_text(
+        "\n".join(json.dumps(event, ensure_ascii=False) for event in events) + "\n",
+        encoding="utf-8",
+    )
+    (run_dir / "scenario.yaml").write_text(
+        "style: tone\nfs: 1000000.0\nfreq_hz: 2476000000.0\n"
+        "signal_power_db: -20.0\nbackend: sim\n",
+        encoding="utf-8",
+    )
+    result = {
+        "run_id": "RUN-DUPSTEP",
+        "backend": "sim",
+        "failure_levels": [],
+        "events": events,
+    }
+    text = Path(build_report(str(run_dir), result)).read_text(encoding="utf-8")
+    assert _MEASURED_TITLE in text
+    # 窗 0 [-15dBm]：样本 (0.10+0.30)/2=0.2000 n=2；窗 1 [-10dBm]：0.5000 n=1
+    # （sim 层 jsr=+5 → 0.0851 / jsr=+10 → 0.5050，与主形态用例同锚）
+    assert "| -15.0 dBm | 0.0851 | 0.2000 | 2 |" in text
+    assert "| -10.0 dBm | 0.5050 | 0.5000 | 1 |" in text

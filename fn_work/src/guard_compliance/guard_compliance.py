@@ -35,9 +35,21 @@ def _channel_note(sections: dict) -> "str | None":
     dut_freq = sections.get("dut_freq_hz")
     numbers = []
     for value in (freq, dut_freq):
-        if isinstance(value, bool) or not isinstance(value, (int, float)):
+        if isinstance(value, bool):
             return None
-        number = float(value)
+        if isinstance(value, (int, float)):
+            number = float(value)
+        elif isinstance(value, str):
+            # B90 补审限界消解：PyYAML 1.1 无点科学计数（'2476e6'）解析为 str——
+            # 修前保守漏注（None 不注）。schema 层宽容数字 str、normalize 数值化
+            # 在守卫之后，此处对可解析数字 str 同宽容（不可解析 str 仍 None 不注，
+            # 不误注口径不变）。
+            try:
+                number = float(value.strip())
+            except ValueError:
+                return None
+        else:
+            return None
         if not math.isfinite(number):
             return None
         numbers.append(number)

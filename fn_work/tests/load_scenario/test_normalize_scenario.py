@@ -166,3 +166,19 @@ def test_composite_normalization_round_trip():
     assert out["components"][1]["judge_per_threshold"] == pytest.approx(0.10)
     # 往返：规范化产物再过 schema 校验应零错误。
     assert validate_scenario_schema(out) == []
+
+
+# ---- dut_freq_hz 数值化（B90 补审 I2：R158 float Hz 装载输出类型归一） ----
+
+
+def test_dut_freq_hz_numeric_str_coerced_to_float():
+    """I2：PyYAML 1.1 无点科学计数 '2476e6' 解析为 str（schema 层宽容）——
+    修前 normalize 不数值化致装载输出 str 形（下游拿到非 R158 定义的 float
+    Hz）；与 freq_hz 同款数值化。"""
+    out = normalize_scenario(
+        {"style": "tone", "fs": 1e6, "freq_hz": "2450", "dut_freq_hz": "2476e6"}
+    )
+    assert out["dut_freq_hz"] == 2476000000.0
+    assert isinstance(out["dut_freq_hz"], float)
+    out = normalize_scenario({"style": "tone", "fs": 1e6, "dut_freq_hz": 2476000000.0})
+    assert out["dut_freq_hz"] == 2476000000.0

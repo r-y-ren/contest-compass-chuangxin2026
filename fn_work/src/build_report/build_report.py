@@ -404,22 +404,28 @@ def _measured_link_md(
 
     # 档位窗对齐（[ts_i, ts_{i+1})，末档延伸；首档前样本归基线窗——与
     # build_link_quality_area.collect_link_quality 同口径，报告侧自持实现）。
-    per_by_label: "dict[object, list[float]]" = {}
+    # B90 补审 I3：聚合按窗身份（事件索引）而非 step 标签——标签撞值（step
+    # 重复/序数回退撞显式 step）时旧口径跨窗混合样本+渲染两行同均值幻影重复
+    # （对抗实证：两档位行同 per_mean 同 n）；按窗索引=各窗如实分列。
+    per_by_window: "dict[int, list[float]]" = {}
+    baseline_rows: list[float] = []
     for row in real_rows:
         ts = row.get("timestamp_ms")
         per = row.get("per")
         if ts is None or per is None:
             continue
-        if not steps or ts >= steps[0]["ts"]:
-            label = None
+        window: "int | None" = None
+        if steps and ts >= steps[0]["ts"]:
             for index, item in enumerate(steps):
                 window_end = steps[index + 1]["ts"] if index + 1 < len(steps) else None
                 if ts >= item["ts"] and (window_end is None or ts < window_end):
-                    label = item["step"] if item["step"] is not None else index
+                    window = index
                     break
+            if window is None:
+                continue  # 有档位但未落任何窗（ts 形状异常）——如实跳过
+            per_by_window.setdefault(window, []).append(per)
         else:
-            label = "baseline"
-        per_by_label.setdefault(label, []).append(per)
+            baseline_rows.append(per)
 
     signal_power_db, model_params = _scenario_model_inputs(run_dir)
 
@@ -442,7 +448,7 @@ def _measured_link_md(
     def _fmt_per(value: "float | None") -> str:
         return "—" if value is None else f"{value:.4f}"
 
-    baseline_per = per_by_label.get("baseline", [])
+    baseline_per = baseline_rows
     if baseline_per:
         lines.append(
             f"| 基线（首档前） | — | {_fmt_per(sum(baseline_per) / len(baseline_per))} "
@@ -455,8 +461,7 @@ def _measured_link_md(
         )
         lines.append(f"| —（无 power_step 档位事件） | — | {mean_text} | {len(per_values)} |")
     for index, item in enumerate(steps):
-        label = item["step"] if item["step"] is not None else index
-        per_values = per_by_label.get(label, [])
+        per_values = per_by_window.get(index, [])
         level_text = (
             f"{item['target_db']} dBm" if item["target_db"] is not None else "未记录"
         )

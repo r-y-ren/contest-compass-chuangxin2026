@@ -260,10 +260,11 @@ def test_r158_no_dut_freq_key_zero_behavior_change():
 
 
 def test_r158_malformed_freq_values_skip_note_not_reject():
-    """形状防御：dut_freq_hz 在册但任一频率非有限数值（bool/NaN/str）→
-    不注（形状域归 validate_scenario_schema 层），不新增违例。"""
+    """形状防御：dut_freq_hz 在册但任一频率非有限数值（bool/NaN/不可解析
+    str）→ 不注（形状域归 validate_scenario_schema 层），不新增违例。
+    （B90 补审限界消解：可解析数字 str '2476e6' 已移出本族——见下方新用例。）"""
     for bad_pair in (
-        {"freq_hz": "2476e6", "dut_freq_hz": 2476000000.0},
+        {"freq_hz": "not-a-number", "dut_freq_hz": 2476000000.0},
         {"freq_hz": 2476000000.0, "dut_freq_hz": True},
         {"freq_hz": float("nan"), "dut_freq_hz": 2476000000.0},
         {"dut_freq_hz": 2476000000.0},  # freq_hz 缺失
@@ -273,3 +274,19 @@ def test_r158_malformed_freq_values_skip_note_not_reject():
         result = guard_compliance(cfg)
         assert result["channel_note"] is None, bad_pair
         assert result["status"] == "pass"
+
+
+def test_channel_note_numeric_string_freq_forms_now_annotated():
+    """B90 补审限界消解：PyYAML 1.1 无点科学计数（'2476e6'）str 形——修前
+    守卫保守漏注（None）；现对可解析数字 str 同宽容（不可解析仍 None 不误注）。"""
+    cfg = _legal_config()
+    cfg["freq_hz"] = "2450e6"
+    cfg["dut_freq_hz"] = "2476e6"
+    assert guard_compliance(cfg)["channel_note"] == "邻信道干扰（频差 26 MHz）"
+    # 同值（str vs float 混形）→ 同信道
+    cfg["freq_hz"] = "2476e6"
+    cfg["dut_freq_hz"] = 2476000000.0
+    assert guard_compliance(cfg)["channel_note"] == "同信道"
+    # 不可解析 str 仍保守漏注（不误注）
+    cfg["freq_hz"] = "not-a-number"
+    assert guard_compliance(cfg)["channel_note"] is None

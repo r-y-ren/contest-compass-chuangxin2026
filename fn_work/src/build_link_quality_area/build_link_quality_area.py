@@ -134,15 +134,17 @@ def _read_power_steps(events_path: str) -> "list[dict]":
 
 def _window_label(
     ts: float, bounds: "list[tuple[object, float, float]]"
-) -> "tuple[bool, object]":
-    """样本 ts → (是否命中, 档位窗标签)（[start, end) 半开窗）。
+) -> "tuple[bool, int | None]":
+    """样本 ts → (是否命中, 档位窗**索引**)（[start, end) 半开窗）。
 
-    命中与"标签为 None 的基线窗"必须可区分（bool 承载命中语义——None
-    本身是合法窗标签，不能兼任未匹配哨兵）。
+    B90 补审 I3：回窗索引而非标签——标签（step 值）在事件形状异常时撞值
+    （step 重复/序数回退撞显式 step），按标签聚合会把两个窗的样本混合、再
+    渲染出两行同均值的幻影重复行；按窗索引聚合=每窗各自如实分列。
+    命中与"未命中"由 bool 承载（索引 0 是合法命中）。
     """
-    for step_label, start, end in bounds:
+    for index, (_step_label, start, end) in enumerate(bounds):
         if start <= ts < end:
-            return True, step_label
+            return True, index
     return False, None
 
 
@@ -154,6 +156,8 @@ def _aggregate_by_step(
     首档前样本归 step=None 基线窗（如实呈现不丢弃）；无档位事件且含实测
     样本时聚合为单条 step=None 窗。n=窗内参与 PER 均值的样本数（per 缺失
     样本不计入均值与 n——两口径一致，不虚构）；ts 缺失样本不参与对位。
+    B90 补审 I3：聚合按**窗身份**（bounds 索引）而非 step 标签——标签撞值
+    （step 重复事件）时各窗如实分列（各自行 target_db/均值/n），不混合。
     """
     if steps:
         bounds: "list[tuple[object, float, float]]" = [
@@ -164,35 +168,38 @@ def _aggregate_by_step(
             )
             for index, item in enumerate(steps)
         ]
+        step_items: "list[dict | None]" = list(steps)
         if any(
             sample["ts"] is not None and sample["ts"] < steps[0]["ts"]
             for sample in samples
         ):
             bounds.insert(0, (None, -math.inf, steps[0]["ts"]))
+            step_items.insert(0, None)
     else:
         bounds = [(None, -math.inf, math.inf)]
+        step_items = [None]
 
-    per_by_label: "dict[object, list[float]]" = {}
+    per_by_window: "dict[int, list[float]]" = {}
     for sample in samples:
         ts = sample["ts"]
         per = sample["per"]
         if ts is None or per is None:
             continue
-        matched, label = _window_label(ts, bounds)
+        matched, window = _window_label(ts, bounds)
         if not matched:
             continue
-        per_by_label.setdefault(label, []).append(per)
+        per_by_window.setdefault(window, []).append(per)
 
-    label_meta = {item["step"]: item for item in steps}
     aggregated: list[dict] = []
-    for label, start, _end in bounds:
-        per_values = per_by_label.get(label)
+    for index, (label, _start, _end) in enumerate(bounds):
+        per_values = per_by_window.get(index)
         if not per_values:
             continue
+        item = step_items[index] or {}
         aggregated.append(
             {
                 "step": label,
-                "target_db": label_meta.get(label, {}).get("target_db"),
+                "target_db": item.get("target_db"),
                 "per_mean": sum(per_values) / len(per_values),
                 "n": len(per_values),
             }
