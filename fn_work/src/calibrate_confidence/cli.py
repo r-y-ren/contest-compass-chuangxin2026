@@ -64,6 +64,12 @@ def _parser() -> argparse.ArgumentParser:
         default=None,
         help="考卷清单 JSON 覆盖（缺省域正典锚——缺失即 fail-closed 拒）",
     )
+    parser.add_argument(
+        "--obs-manifest",
+        default=None,
+        help="观察考卷清单 JSON 覆盖（B94 门处置③：sim 域缺省第三排除锚——"
+        "主索引整池校准时观察考卷条目不入校准集；缺省域正典锚）",
+    )
     return parser
 
 
@@ -80,6 +86,8 @@ def main(argv: "list[str] | None" = None) -> int:
         request["train_index_path"] = args.train_index
     if args.exam_manifest:
         request["exam_manifest_path"] = args.exam_manifest
+    if args.obs_manifest:
+        request["obs_manifest_path"] = args.obs_manifest
     try:
         result = calibrate_confidence(request)
     except Exception as exc:  # noqa: BLE001 - CLI 边界：如实转 stderr/exit 1

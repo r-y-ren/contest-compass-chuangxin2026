@@ -60,7 +60,7 @@
   },
   {
    "run_id": "20261117-181017",
-   "note": "NRF24 邻信道对照腿（bln@2450 vs NRF@2476=26MHz 频差）——R160'同/邻信道差异可辨'腿兑现：六档全零（retries≤6）",
+   "note": "NRF24 邻信道对照腿（bln@2450 vs NRF@2476=26MHz 频差）——R160'同/邻信道差异可辨'腿兑现：六档全零（retries≤6）；走查环勘正 2026-11-18：场景 dut_freq_hz 键被探针 sed 误伤写为 2450（守卫误注同信道）——物理频差 26MHz 邻信道成立（发射 2450 vs NRF@2476），读数有效；正规键注记留下次授权轮",
    "style": "bandlimited_noise@2476MHz bw=500kHz",
    "dut": "nrf24 reporter(USB0) 链",
    "steps": [
@@ -203,5 +203,9 @@
    }
   ],
   "caveat": "读数呈压缩形态（增益步进 +10dB 只见 +2.39dB、50→55 反降）——TRX1 发/RX2 收邻近耦合前端 AGC 压缩（B91 监测饱和同根物理）；差值表在该布线下非可信线性区，改布线后复标定才可用"
+ },
+ "walkthrough_corrections": {
+  "model_calibration": "在库模型 calibration 节恢复专池口径（T=0.0384/ECE 0.668→0.101）——F3 堵口验证时误写整池口径（T=0.2188）已重校写回（2026-11-18 走查环处置）",
+  "adjacent_leg_key": "run 181017 dut_freq_hz 键 sed 误伤勘正（物理邻信道成立、读数有效）"
  }
 }

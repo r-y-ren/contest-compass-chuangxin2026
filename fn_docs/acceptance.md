@@ -1,74 +1,80 @@
-# 验收报告：sim 域识别域分离部署+novel 语料修复（域三十五 R151–R155+B88 · c18）
-
+# 验收报告：无人机链路抗干扰测试平台（演进轮⑫+补审+授权轮·c19 全量终检）
 > fn-close 独占产出。核验输出原样粘贴，禁止转述、禁止"概括为通过"。
 > 本报告不宣布"验收通过"——终审归用户。
-> 周期背景：c17 归档（acceptance-c17.md）后经 grill/divide/scaffold（域三十五立项：R151–R155 五条+shared resolve_domain_model）→ B84 七函数（域隔离训练+五接线面）→ B85 五函数（识别链域感知+带宽护栏）→ B86 训练交付物 → B87 四级终验 → B87 门内语料内容层事实披露（57 条=11 unique 波形）→ 用户修复令 → B88 novel 语料修复批（24 novel+去重索引+内容级泄漏锁+考卷读数锁）→ 走查环 2 轮清零 → 本报告。
 
 ## 终检一览
 | 终检 | 命令 | 结果 | 证据 |
 |---|---|---|---|
-| ① 桩+全量测试+镜像 | scripts/fn-check.sh | 三项全过（桩 0 / **4560 passed** / 0 skipped） | §1/§2 |
-| ② 接线与实跑 | — | 过（B84–B88 各函数调用点 grep+顶层实跑在案；存量由全量+functions.md 各 wired 行承载） | §3 |
-| ③ 矩阵双向 | scripts/fn-doc-lint.py | 852 错=在册基线 822（c17 归因）+B84–B88 净增 30 条同族（解析器局限归因，无真漂移） | §4 |
-| ④ 非功能对照 | — | 逐条过 | §5 |
+| ① 桩+全量测试+镜像 | scripts/fn-check.sh | 三项全过（桩 0/4717 passed/镜像 WARN 级在册族） | §1/§2 |
+| ② 接线与实跑 | — | 过（本周期增量面实跑 5 项+真机五面在档） | §3 |
+| ③ 矩阵双向 | scripts/fn-doc-lint.py | 916 错=在册基线 852（c18 归因）+本周期净增 64 条同族（解析器局限归因，无真漂移） | §4 |
+| ④ 非功能对照 | — | 逐条过（本周期新增 4 条+重点既有抽验） | §5 |
 | ⑤ 报告完整性 | — | 无自封结论、末行固定句在 | — |
-| ⑥ 目录清点 | — | scratch 无/vendor 无件/数据源登记齐/环境可复建 | §6 |
+| ⑥ 目录清点 | — | scratch 无/vendor 无件/参考资料与外部依赖登记齐/环境可复建 | §6 |
 
-## 1 桩检查（输出原文）
+## 1 桩检查（全量输出原文）
 ```
 == ① 残留桩 ==
-grep -rn "unimplemented:fn:" fn_work/src --include="*.py" | wc -l → 0
 PASS 残留桩 0 处
 ```
 
-## 2 全量测试（fn-check ② 段输出原文）
+## 2 全量测试（全量输出原文·首尾）
 ```
-================= 4560 passed, 4 warnings in 335.99s (0:05:35) =================
+== ② 全量测试 ==
+================= 4717 passed, 4 warnings in 336.00s =================
 PASS 全量测试
 == ③ tests 镜像结构（警告级） ==
+…（WARN 全部为在册上游覆盖族：资产件/私有件/__pycache__，c18 同册）
 == 汇总 ==
 全部通过
 ```
-（基线对账：c17=4510 → c18=4560：+50=B84（域分派/域隔离/接线面测试族）+B85（域分派 15+护栏 5 含⑤c）+B86/B88（sim 泄漏锁 6+考卷读数锁 1+r153 收窄适配）等；4 warnings=3 条既有第三方弃用+1 条 slow 标记未注册（b82 锁同款在册形态）；skip 全程 0。）
 
-## 3 接线与实跑（域三十五+B88 增量；存量由全量+functions.md 承载）
-- **resolve_domain_model**（B84/2a9b93e）：调用点 train_classifier.py:261/:266（缺省推导+跨域校验）；自有单测 10 用例。
-- **train_classifier**（B84/7310841）：域隔离三件；wired 实跑 sim query→缺省落 `style_classifier_sim.json`/domain='sim'/真机域零写（B86/B88 训练经此面两度实跑）。
-- **五接线面**（B84/b7a6c4e…76c5676）：launch:198（域推导注入+覆写警示按域）/infer:274（条目 backend 直取+domain 透传）/view:197（评测域回显）/build:326（保守口径 Ruling）/serve（装配注释勘正+infer_area 域标注带则显示）。
-- **predict_style 域分派**（B85/ffc6d9c）：:482 唯一运行期调用点；wired 实跑双域——sim 源→domain='sim'、B210 源→ok sweep+domain='b210'（真机模型只读）；c18 复跑：sim 源 no_signal+domain='sim'（旧语料如实拒识）/B210 源 ok sweep+domain='b210'。
-- **_rule_decision 带宽护栏**（B85）：bandwidth_3db>0.25 让位判据；57 族规则路对照 54 同/3 变全 bln 翻正（r153 测试承载）。
-- **B88 交付物**（dd39b89+42d4cb8+02436fd+aa6bb2f）：24 novel 场景 yaml↔run↔索引三方对齐；考卷读数锁+内容级泄漏锁 6 用例实跑绿。
+## 3 接线与实跑（本周期增量面；存量由全量+functions.md 承载；真机五面见 §5 授权轮行）
+- **start_serial_line_reader/双 drive/run_baseline_check**（B89）：读线程 per_tick_idle 语义+帧数分档；wired 真机=B91 真机轮（NRF KPI 帧流 121 行×10 轮）+授权轮双腿。
+- **validate_scenario_schema/guard_compliance/2476 族**（B90）：67→68 键（rx_channel B91 续）；wired 实跑=R165 子扫 run（monitor plan 声明）+授权轮 demo auto 6 轮（guard 注记在 events）。
+- **build_link_quality_area/build_report 实测对照**（B90/补审 I3）：wired 实跑=授权轮同信道 run 180842（失效判定+blocked 帧入档；报告实测节 source 分层）。
+- **calibrate_confidence CLI**（B92+B94+fn-close 补 --obs-manifest）：实跑 `python -m src.calibrate_confidence --model … --index dataset/index_b94_cal.json --domain sim` → T=0.038446486911211615/ECE 0.6680874080563791→0.10129099082398556/n_cal=12（走查环复算确定性复现）；主索引整池+全缺省锚 → T=0.21875496768814198（F3 三层排除实证）。
+- **run_relative_gain_calibration CLI**（B93+授权轮 --rx-channel）：`--backend sim` 实跑 steps=4 deltas=3 档差恰=步进；真机六档表落 calibrations/relative_gain.json（压缩形态限界在册）。
+- **R165 子扫真机**（182602）：retune=set_rx_freq+四段中心 2448.5-2451.5 精确+每段 256000 bin 行；**center 注入正源修复**（授权轮发现 GB 段换频交互缺陷）随批。
+- **write_b210_tx_stream 快速路径**（授权轮②）：chunk 65536 实证 U≤1/档（56MHz USB3）；tests 132 passed。
+- run_scenario sim 实跑（fn-close 取证）：completed/exit 0/runs/20261118-185716。
 
 ## 4 需求→函数对照表与 lint 分诊
 ```
-== 852 错误, 117 警告 ==
+== 916 错误, 134 警告 ==
 ```
-双点对账：c17=822（在册假阳族）→c18=852，净增 30 条归因——B84–B88 各批 fn-step-done 勾行/交付物行/Ruling 行的解析器既有误切形态（同族先例 c16 §4：勾行"预告:"前缀/交付物行名/括注拆分），人工双向复核：R151→predict_style 五函数 wired（11-09）/R152→train_classifier+五接线面 wired/R153→_rule_decision wired/R154/R155→交付物完成（B86/B87/B88 三 txt+锁测试）；functions.md B84/B85 各行+tracker 各批行全勾+git log 16+ commit 对应——三方一致（各批批间门评审轴已逐批核，B84 门事故行/Ruling/勘误行在册）。
+双点对账：c18=852（在册基线，c17 归因解析器局限族）→c19=916，净增 64 条归因——域三十六~三十九矩阵新行（R160-R169 需求 ID/中文括注复合单元格/快速通道件概览树缺——lint 解析器对新域段与复合条目的既有误切形态，同族先例 c16/c18 §4）。人工双向复核（R156→start_serial_line_reader+drive×2+run_baseline_check wired（B89）/R157→run_baseline_check 分档 wired/R158→validate_scenario_schema+guard_compliance wired+2476 族三件在库/R159→build_link_quality_area+build_report wired/R160→B91 交付物（真机轮+授权轮两腿+ESP32 腿终版）/R161+R163+R169→B94 语料三合一（ladder 考卷 6/6+观察 18+训练库 54）/R162→execute_gb42590_protocol 放宽 wired+授权轮补采 6 条重训 26（held-out 9/10 维持）/R164→calibrate_confidence+predict_style cal_conf wired（专池 T=0.0384 在库）/R165→open_b210_backend set_rx_freq+capture_monitor_spectrum subscan wired（授权轮验收②）/R166→run_relative_gain_calibration+view_calibration_status wired（真机表在盘）/R167+R168→B94 交付物（demo 重采 12 轮+空壳 222→111 清零）——functions.md 各行+tracker 各批行（含 B90-B93 补审重勾行）+git log 对应三方一致（各批批间门评审轴+补审八报告在案）。
 
-## 5 非功能约束逐条（本周期新增+重点既有；全量族由 4560 绿承载）
+## 5 非功能约束逐条（本周期新增+重点既有；全量族由 4717 绿承载）
 | 约束 | 判据 | 验证输出 |
 |---|---|---|
-| 域模型防覆写（演进轮⑪） | 任一域训练不得写另一域文件 | sim 训练（B86/B88 两度）前后真机域 sha256 均 92800e0a…逐位同（tests 内断言+各批对抗复核）；B84 门事故（中间态写穿）已修复+登记，终态代码保留补丁缝 |
-| 真机域识别零回归（演进轮⑪） | 域分离全部改动下真机域行为零变化 | test_b82_heldout_regression 9/10（≥7 锁）全量内绿（110–138s 多轮实跑） |
-| 规则路改动双守（演进轮⑪） | bln 护栏正例+负例双向 | test_r153：bln 3 条翻正+pulse 3 条不误伤+57 族对照仅 bln 变 |
-| 拒识诚实性/防泄漏（⑨沿） | 拒识不冒充/held-out 永不入训 | no_signal 契约测试+双泄漏锁（run_id 层+**内容层 sha 零交**——B88 升级）6 用例绿 |
-| sim 识别零回归（⑨沿） | CV 不倒退 | frozen 口径 0.9740807715491259 逐位同（模型更替后 CV 解耦再证）；去膨胀口径 0.8809144818976279 如实并存（user-guide 18③） |
-| 数字纪律（沿） | 只引实测 | B88 门 1C（txt 转录错）被对抗抓获→勘误+读数锁落仓——本周期数字纪律由对抗闭环背书 |
+| 编排不阻塞（演进轮⑫） | DUT 读线程不阻塞采集 tick | tests/drive_*（B89 per_tick_idle 族+per_tick_idle 续轮 B92）全量内绿；真机=授权轮 121 帧×10 轮+blocked 帧实时入 kpi |
+| 板卡计数不被扰动（演进轮⑫） | rts/dtr=False 非侵入 | B69 实证锚+tests；授权轮串口探测/听窗全程该配方（NRF seq 连续无清零——180842 前后听窗实证） |
+| sim 口径零回归（演进轮⑫沿） | dut=sim 逐位不变 | R96 红线沿——全量 4717 内 sim 族零变（B94 r139 e2e/缺省单窗三形态零变在案） |
+| 实测数据如实分层（演进轮⑫） | 实测/sim 分层标注 | R159 用例+授权轮报告实测节（source 列/空态不冒充）；b88 考卷 10/12 与观察 8/12 如实披露（不粉饰） |
+| 域模型防覆写（⑪沿） | 任一域训练不写另一域 | B94 sim 重训（22→54）前后真机域 92800e0a 逐位同；授权轮 R162 重训真机域（20→26）前后 sim 域零写 |
+| 真机域识别零回归（⑪沿） | 9/10 回归锁 | test_b82_heldout_regression 4 passed（R162 重训后 9/10 维持——pb 未翻正如实登记） |
+| sim 识别零回归（⑨沿） | CV 不倒退 | frozen 0.9740807715491259 逐位同（B94 模型更替后复验）；ladder 6/6 翻正 |
+| 识别验收防泄漏（⑨沿+R164） | held-out 永不入训+校准集三方零交 | 泄漏锁 8 用例（54/观察 18/校准 12 三方双零交）绿 |
+| 拒识诚实性（⑨沿） | 无信号不冒充 | no_signal 契约测试绿（授权轮 R162 语料 no-signal 段不入训——B88 判据沿） |
+| 数字纪律（沿） | 只引实测 | 走查环抓获 3I（校准数字/邻信道键误/索引口径）全部勘正+复走查过——本周期数字纪律由走查环闭环背书 |
+| 观察面零行为扰动（⑥沿） | 观察键不破坏既有校验器 | B94 授权轮 monitor.csv 六列（尾两列）——DictReader 消费面兼容实证+溯源器绿 |
+| 合规红线（沿） | 超功率/越带拒 | 全量内 guard 族绿；授权轮发射全程 ≤60dB+屏蔽环境（用户在场监督） |
 
-## 6 目录清点
-- `.scratch/`（仓库根/fn_docs/fn_work）：无此目录。
-- `fn_docs/vendor/`：无此目录（无外发物）。
-- 外部数据源登记：requirements 外部依赖节"演进轮⑪零新增"在案；参考资料与实际文件对得上（域三十五沿用两份+B88 新场景族 24 件随 commit 入库；实施 txt 增 B86/B87/B88 三份+方案-R139 一份均在库）。
-- 环境可复建：fn_work/requirements.txt 在库、.venv 在位（Python 3.14.9；c18 走查从零复建 venv+装齐实测过）。
-- 本周期产物落档：域三十五立项四文档增量+implementation 四文档+B84–B88 六批 30+ commit（2a9b93e…aa6bb2f+收口 d94d071）；运行时域（models 双域/dataset 三索引/runs 307）gitignore 在册、以 txt+锁测试+哈希对账承载。
+**授权轮真机五面**（详细读数=fn_docs/实施-授权轮真机验证-20261117.txt+两个 ESP JSON+补记①-④）：B91 两腿（同信道 55dB blocked+失效即停/邻信道 60dB 全零）、R165 验收②（retune=set_rx_freq+段中心精确+center 正源修复）、R166 验收②（六档差值表+压缩形态限界）、R162（pb 补采 6+重训 26+9/10 维持）、R167 auto 档（6 轮轴断言+RX2 -1.8dB 真接收）；ESP32 腿终版（窄带 S 形两轮+宽带全零=部分带/全带效率差+三链路画像）；RX2 定案（15 场景+CLI+手册勘正）。
 
-## 用户走查环（2026-11-15，2 轮）
-第 1 轮（对抗走查子代理，user-guide 全文）：**0 Critical / 7 Important / 6 Minor**。I-1 acceptance 指针断链（本报告落盘闭合）/I-2 pb 失分口径失真/I-3 语料构成 11→10/I-4 sigmf_path 域分派例外未披露/I-5 通断节奏句域限定缺失/I-6 无单位数字校验盲区/I-7 索引计数陈旧。修复=user-guide 九处改写（d94d071）+I-1 本报告闭合；M-1（急停竞态）/M-2（锁下限口径已补注）/M-4（测试 docstring 陈旧句）/M-5（lint 根目录值）/M-6（裁决行证据语义）留档注明。正向面：七页操控台逐字可用、双域考卷/真机 9/10/CV 双口径全部独立复算逐位吻合、从零复建环境实测过、B 组命令本机跑通（真机发射段按安全契约未执行）。
-第 2 轮（scoped 复走查）：7I 中 6 过+I-1 待报告闭合+新抓 I-7 拆数双计（229≠222）——当场一句话修（空壳 111 含 replay 7）后清零；双锁亲跑 2 passed。
+## 6 目录清点（scratch 逐目录去向 | vendor 逐件六字段+SHA | 数据源登记核对）
+```
+$ ls -d fn_work/.scratch → 不存在（无主暂存零）
+$ ls fn_docs/vendor     → 不存在（vendor 无件——vue.global.prod.js 经 /assets/vendor 路由托管，
+                           sha 在 requirements 外部依赖行在册；c18 同册口径）
+$ ls fn_work/requirements.txt fn_work/.venv/bin/python → 两者在位（依赖清单入库+环境可复建）
+$ runs/ 在位（gitignore 运行时域，盘上 427 轮+dataset/index.json 183 条全活）
+```
+参考资料节：10 项登记齐（含历史参考标注 2 项+重建正本注记 1 项）；外部依赖节 7 行齐（B210 USB3 约束已随授权轮② Ruling 入册）。B94 四清单 JSON+授权轮三 JSON+实施 txt×6 全部入库。
 
-## 未完成项（如实登记，非假完成）
-- **R139 真机轮降级判据未跑**（沿 c15 在册）：监测轴真机读数（音调标签落注入频率±1 bin、双影消失）待真机在场授权执行——执行方案已落档 fn_docs/方案-R139真机判据-20261108.md（c18 入库）。
-- 历史错误轴数据（235 轮）不迁移（用户裁决沿册）；R140 query 直调双锚矛盾=R140 面另立轮（B85 F3 限界登记）；build_report 按 result.backend 推域通道保守留注（B84 Ruling，维持裁决在案）。
-- sim 域考卷口径=同轴单旋钮变体插值/外推检验（非全新波形结构泛化）+置信度未校准——user-guide 18 ①②如实承载；pb fraction<1.0 采集限制沿册（范围外）。
+## 走查环记录（清零出门）
+- 第 1 轮：3 Important（①校准数字与在库模型不符——F3 堵口验证误写整池 T，已专池重校写回 T=0.0384；②181017 邻信道腿 dut_freq_hz 键 sed 误伤——物理频差成立论证+档案勘正；③索引结构口径过期——183/B21036/sim147 回填）+3 Minor；修复后**全量 4717 重跑绿**；复走查 ①②③ 全过+新 2 Minor（手册残句）当场清零。
+- 残留 Minor 留档：probe_b54_corpus.py 无进度输出（体验项，后续）；git 工作区领先（本报告随收口 commit 落库）。
 
 以上为终检事实，验收与否由用户判定。
