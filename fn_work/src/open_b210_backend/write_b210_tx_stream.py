@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Iterable, Sequence
+
+import numpy as _np  # 快速路径批量化（授权轮 2026-11-17）——库内既有依赖
 from typing import Any, Callable
 
 # BackendError 单一事实源在注册表包（与 open_replay_backend / read_sigmf_timeline 同源同类）。
@@ -128,13 +130,29 @@ def write_b210_tx_stream(
             start()
             start_ok = True
         for block in iq_blocks:
+            # 快速路径（授权轮 2026-11-17 批量化）：numpy 复数 dtype 数组直接
+            # 切片 send——真句柄 send 本身 np.asarray(iq_chunk) 零拷贝兼容，
+            # 而逐样本 _normalize_iq 规整循环 ~3M 样本/s，56MHz 宽带场景喂不上
+            # 硬件消费（持续欠载→辐射断流，宽带轮读数不可信的根因）；切片为
+            # memcpy 级。非 numpy/非复数 dtype（含 list/元组/垃圾元素序列）走
+            # 既有逐样本路径——防御规整语义逐字不变，invalid_zeroed 如实计
+            # （快速路径输入已是复数数组，规整零命中恒 0）。
+            fast_block = (
+                _np is not None
+                and getattr(stream_handle, "accepts_numpy", False)
+                and isinstance(block, _np.ndarray)
+                and block.dtype.kind == "c"
+            )
             for offset in range(0, len(block), chunk_size):
-                chunk: list[complex] = []
-                for element in block[offset : offset + chunk_size]:
-                    sample, invalid = _normalize_iq(element)
-                    if invalid:
-                        invalid_zeroed += 1
-                    chunk.append(sample)
+                if fast_block:
+                    chunk = block[offset : offset + chunk_size]
+                else:
+                    chunk = []
+                    for element in block[offset : offset + chunk_size]:
+                        sample, invalid = _normalize_iq(element)
+                        if invalid:
+                            invalid_zeroed += 1
+                        chunk.append(sample)
                 try:
                     result = stream_handle.send(chunk)
                 except Exception as exc:

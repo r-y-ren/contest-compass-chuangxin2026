@@ -487,3 +487,36 @@ def test_r135_partial_tx_stats_on_start_failure_zero():
         "underruns": 0,
         "invalid_zeroed": 0,
     }
+
+
+def test_fast_path_numpy_slices_passed_via_capability_flag():
+    """授权轮批量化：句柄声明 accepts_numpy 时 numpy 复数数组走切片快速路径
+    （逐块透传 ndarray 切片、免逐样本规整）；未声明句柄（B22 契约面）仍走
+    物化纯 complex 的既有路径——两径分派由能力位承载。"""
+    import numpy as np
+
+    class _NumpyCapableStream(FakeStream):
+        accepts_numpy = True
+
+    payload = (0.6 * np.exp(2j * np.pi * 0.1 * np.arange(8))).astype(np.complex64)
+    stream = _NumpyCapableStream()
+    result = write_b210_tx_stream(stream, [payload], chunk_size=3)
+    assert result == {"samples_sent": 8, "blocks": 3, "underruns": 0, "invalid_zeroed": 0}
+    # 切片透传：FakeStream 记录时 list() 物化——以数值与元素类型（np.complex64
+    # 标量原样，未过 Python complex 物化）证明走了快速路径
+    assert len(stream.chunks) == 3
+    for chunk, offset in zip(stream.chunks, (0, 3, 6)):
+        seg = payload[offset : offset + 3]
+        assert len(chunk) == len(seg)
+        assert all(a == b for a, b in zip(chunk, seg))
+    assert all(
+        type(sample) is np.complex64
+        for chunk in stream.chunks for sample in chunk
+    )
+
+    # 未声明能力的同款句柄：走既有物化路径（纯 complex）
+    stream2 = FakeStream()
+    write_b210_tx_stream(stream2, [payload], chunk_size=3)
+    assert all(
+        type(s) is complex for c in stream2.chunks for s in c
+    )

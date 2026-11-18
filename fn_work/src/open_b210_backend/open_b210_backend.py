@@ -163,6 +163,11 @@ class UhdPyTransport:
 
 
 class _UhdPyTxStream:
+    # 能力声明（授权轮 2026-11-17 批量化）：send 原生接受 numpy 复数数组
+    # （内部 np.asarray 零语义损失）——写流层据此走切片快速路径（免逐样本
+    # 规整循环；56MHz 宽带喂速的使能件，详见 write_b210_tx_stream 快速路径注）。
+    accepts_numpy = True
+
     """UHD 发射流适配器：write_b210_tx_stream 的鸭子句柄。
 
     start() 标记下一 send 为 start_of_burst；end() 仅复位标记，不发

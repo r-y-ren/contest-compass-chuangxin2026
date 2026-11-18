@@ -1,0 +1,68 @@
+{
+ "date": "2026-11-18",
+ "leg": "ESP32 WiFi 链路·宽带监督轮（20MHz bln@2412，USB3+快速路径+chunk65536）",
+ "zero_emission_baseline": {
+  "n_frames": 17,
+  "sent_delta": 16,
+  "err_delta": 0,
+  "per": 0.0
+ },
+ "gains": [
+  30.0,
+  40.0,
+  50.0,
+  55.0,
+  60.0
+ ],
+ "dwell_s_per_step": 12.0,
+ "tx_fs_hz": 56000000.0,
+ "tx_bw_hz": 20000000.0,
+ "readings": [
+  {
+   "tx_gain_db": 30.0,
+   "n_frames": 25,
+   "sent_delta": 28,
+   "err_delta": 0,
+   "per": 0.0,
+   "note": ""
+  },
+  {
+   "tx_gain_db": 40.0,
+   "n_frames": 79,
+   "sent_delta": 78,
+   "err_delta": 0,
+   "per": 0.0,
+   "note": ""
+  },
+  {
+   "tx_gain_db": 50.0,
+   "n_frames": 79,
+   "sent_delta": 80,
+   "err_delta": 0,
+   "per": 0.0,
+   "note": ""
+  },
+  {
+   "tx_gain_db": 55.0,
+   "n_frames": 75,
+   "sent_delta": 78,
+   "err_delta": 0,
+   "per": 0.0,
+   "note": ""
+  },
+  {
+   "tx_gain_db": 60.0,
+   "n_frames": 79,
+   "sent_delta": 78,
+   "err_delta": 0,
+   "per": 0.0,
+   "note": ""
+  }
+ ],
+ "link_check": {
+  "pre_frames_6s": 62,
+  "seq_first": 0,
+  "seq_last": 64
+ },
+ "conclusion": "宽带监督轮（USB3+写流快速路径+chunk65536，全程辐射 U≤1/档）：20MHz 满带宽 bln@2412 五档（30/40/50/55/60dB）全 per=0.0（基线 0 自证）——与窄带 500kHz 同增益 50dB 起 S 形对照，物理自洽：同总功率下宽带能量摊薄 40×（每 MHz 密度 1/40），WiFi OFDM 20MHz 每子载波仅受1/40 干扰被交织+FEC 吸收；窄带把全部能量打进信道中心少数子载波（部分带干扰）才是有效打法——部分带 vs 全带干扰效率差定量在案（与干扰机理文献一致）。此前 USB2 轮（'Operating overUSB 2'，448Mbps>USB2 有效带宽）欠载断流读数作废；写流快速路径（numpy 切片+能力位分派）与 chunk 65536 为本轮使能件（库内 in tests 守护）。"
+}

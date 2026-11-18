@@ -1,60 +1,9 @@
 {
- "date": "2026-11-17",
- "leg": "ESP32 WiFi 链路（R160 第三腿·授权轮直测——换口复测·流式全程辐射终版）",
- "zero_emission_baseline": {
-  "n_frames": 16,
-  "sent_delta": 15,
-  "err_delta": 0,
-  "per": 0.0
- },
- "method": "B91 直测同款（绕编排管道；dut=esp32_wifi rx 板串口 KPI 帧，B210 TRX1 发 bln@2476MHz bw=500kHz 连续）",
- "dut": "esp32_wifi 固件对（tx=USB1/rx=USB0，本日重烧自 nrf24_link 形态）",
- "gains": [
-  40.0,
-  50.0,
-  60.0
- ],
- "dwell_s_per_step": 12.0,
- "readings": [
-  {
-   "tx_gain_db": 40.0,
-   "n_frames": 31,
-   "seq_first": 93,
-   "seq_last": 123,
-   "sent_delta": 30,
-   "err_delta": 0,
-   "per": 0.0,
-   "note": ""
-  },
-  {
-   "tx_gain_db": 50.0,
-   "n_frames": 40,
-   "seq_first": 124,
-   "seq_last": 163,
-   "sent_delta": 39,
-   "err_delta": 0,
-   "per": 0.0,
-   "note": ""
-  },
-  {
-   "tx_gain_db": 60.0,
-   "n_frames": 39,
-   "seq_first": 164,
-   "seq_last": 202,
-   "sent_delta": 38,
-   "err_delta": 0,
-   "per": 0.0,
-   "note": ""
-  }
- ],
- "link_check": {
-  "pre_frames_6s": 12,
-  "seq_first": 65,
-  "seq_last": 76
- },
+ "date": "2026-11-17/18",
+ "leg": "ESP32 WiFi 链路（R160 第三腿·授权轮直测——终版合集）",
  "rounds": [
   {
-   "round": "窄带六档终版（500kHz bln@2412MHz 信道 1，流式 1s/块全程辐射 12s/档，tx 2 包/s）",
+   "round": "窄带六档终版（500kHz bln@2412，流式 1s/块全程辐射 12s/档，tx 2 包/s）",
    "zero_emission_baseline": {
     "per": 0.0,
     "sent_delta": 16,
@@ -63,64 +12,67 @@
    "readings": [
     {
      "tx_gain_db": 30,
-     "per": 0.0,
-     "sent_delta": 29,
-     "err_delta": 0
+     "per": 0.0
     },
     {
      "tx_gain_db": 40,
-     "per": 0.0,
-     "sent_delta": 29,
-     "err_delta": 0
+     "per": 0.0
     },
     {
      "tx_gain_db": 45,
-     "per": 0.0,
-     "sent_delta": 37,
-     "err_delta": 0
+     "per": 0.0
     },
     {
      "tx_gain_db": 50,
-     "per": 0.0263,
-     "sent_delta": 38,
-     "err_delta": 1
+     "per": 0.0263
     },
     {
      "tx_gain_db": 55,
-     "per": 0.1842,
-     "sent_delta": 38,
-     "err_delta": 7
+     "per": 0.1842
     },
     {
      "tx_gain_db": 60,
-     "per": 0.2821,
-     "sent_delta": 39,
-     "err_delta": 11
+     "per": 0.2821
     }
    ]
   },
   {
-   "round": "宽带对照三档（20MHz bln@2412，fs 56MHz）——读数不可信标注",
-   "caveat": "56MHz 采样率下库层逐样本转换（~3M 样本/s）远跟不上硬件消费（56M/s），持续欠载（每档 400+ U 标记）→辐射占空极低——三档 per=0.0 系欠载断流假象非 WiFi 抗性；宽带有效照射需流写层批量化（后续项）",
+   "round": "监督复测轮（用户现场监督，LED 常亮亲证；同参数）",
+   "zero_emission_baseline": {
+    "per": 0.0,
+    "sent_delta": 15,
+    "err_delta": 0
+   },
    "readings": [
     {
+     "tx_gain_db": 30,
+     "per": 0.0
+    },
+    {
      "tx_gain_db": 40,
-     "per": 0.0,
-     "invalid": true
+     "per": 0.0
+    },
+    {
+     "tx_gain_db": 45,
+     "per": 0.0
     },
     {
      "tx_gain_db": 50,
-     "per": 0.0,
-     "invalid": true
+     "per": 0.2162
+    },
+    {
+     "tx_gain_db": 55,
+     "per": 0.5641
     },
     {
      "tx_gain_db": 60,
-     "per": 0.0,
-     "invalid": true
+     "per": 0.4211
     }
-   ]
+   ],
+   "note": "S 形可复现（低档全零、50dB 起大幅丢失）；幅度轮间变异大（2 包/s 小样本+WiFi 自适应速率回落随机性）——两轮定性一致。"
   }
  ],
- "conclusion": "R160 ESP32 腿终版（用户发现 B210 未亮灯触发复测）：前几轮'零影响'系探针合成 bug——配方 n_samples 缺省 4096 盖掉 duration，每档真实辐射仅 4.096ms（LED 不可见、WiFi 打不到）；改流式分块发射（1s/块迭代器）全程辐射后终版读数=**S 形单调**：30-45dB per=0.0 → 50dB 2.63% → 55dB 18.42% → 60dB 28.21%（基线 per=0 自证）。双链路画像定量：NRF24 ESB（1MHz 窄带）55dB 即断（blocked）vs ESP WiFi（20MHz OFDM+FEC）60dB 28% 仍部分交付——宽带链路+FEC 抗干扰优势定量在案。 TX 路径自环回实证（tone@100kHz 谱峰 69.2dB vs 中位）。",
- "superseded_rounds_note": "作废轮：①50 包/s 两轮（探针列义 bug——固件 seq/sent 同源两列，per 恒 1.0）；②换口后'零影响'两轮（合成 n_samples=4096 bug——每档 4ms 辐射）；③宽带轮（56MHz 欠载断流）。全部根因与修复在案——库层零改动（tx 节拍 2 包/s 调参除外，main.cpp 定桩区）；探针终版=流式分块+err/sent 列口径+重试链路核。"
+ "wideband_final": "实施-授权轮-ESP32直测-20261118-宽带.json（USB3+写流快速路径终版：20MHz 五档全零——部分带 vs 全带干扰效率差）",
+ "conclusion": "R160 ESP32 腿完整交付：窄带 500kHz S 形两轮可复现（50dB 起丢失，峰值 18-56%）+宽带 20MHz 全零——同总功率下部分带高密度干扰比全带摊薄有效（每 MHz 密度 40×，WiFi OFDM 交织+FEC 吸收全带低密度；窄带集中打中心子载波 FEC 救不了）；对照 NRF24 ESB（55dB 完全阻断）——三链路三形态抗干扰画像定量在案。",
+ "superseded_rounds_note": "作废轮：①50 包/s 两轮（列义 bug——seq/sent 同源）；②'零影响'两轮（配方 n_samples=4096 盖duration——每档 4ms 辐射，用户'未亮灯'观察击破）；③USB2 宽带轮（56MHz fc32=448Mbps>USB2 有效带宽——欠载断流，'灯微弱'观察+lsusb -t 480M 实锤）。全部根因与修复在案。"
 }
