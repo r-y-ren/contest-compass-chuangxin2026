@@ -202,6 +202,8 @@
 - attach_tx_stats ← R135（域三十：TX 发送统计落盘；收尾补写 _attach_* 同款）
 - write_b210_tx_stream（改造承载） ← R135, R136（域三十：异常统计挂载+逐块发送记录）
   - B210Backend.start_tx（改造：异常兜底+log 回调透传）
+- write_b210_tx_stream（改造承载·docstring 收口） ← R170（域四十：numpy 硬依赖宣称如实化——行为与签名零变）
+- probe_b54_corpus ← R171（域四十：树外既有脚本首次入树——批量复算逐行进度输出）
 - execute_scenario / execute_gb42590_protocol（改造：start_tx 调用点传 ctx["log"]） ← R136
 - run_power_ladder（改造承载） ← R137（域三十一：rung_tx_cb 每档发射钩子）
 - execute_gb42590_protocol + execute_scenario（改造承载） ← R137, R138（每档重发接线+时长旋钮接线）
@@ -412,6 +414,9 @@
 | R167 | （数据/过程交付物：demo 场景族轴口径重采——无代码单元，新增非改旧；清单=手册演示章引用集） |
 | R168 | （数据/过程交付物：111 条无录音空壳清理——无代码单元，B80 四断言同构） |
 | R169 | （数据/过程交付物：语料库组合变体扩充 22→约 50——无代码单元，与 R163 同批） |
+| R170 | write_b210_tx_stream（改造承载·docstring 收口：numpy 硬依赖宣称如实化——模块头事实句+`_numpy_complexfloating` docstring 勘正+B22⑥ 测试宣称改写+顶部 import 源码契约锁用例；行为与签名零变） |
+| R171 [P1] | probe_b54_corpus（改造承载：批量复算逐行进度输出——树外既有脚本首次入树；汇总行/单份失败语义零变） |
+| R172 | （数据/过程交付物：复现轮读数 JSON 机读载体——无代码单元，同 R167 先例；R166 面自 11-18 run 一次性机提命令/ESP 面 txt 转录限界标注+txt 回指） |
 
 ## 共享函数（shared/：多顶层共用；矩阵挂全部受益需求）
 
@@ -3008,3 +3013,31 @@
 
 - **R167**〔无代码单元交付物〕：demo 演示场景族重采（清单=手册演示章引用集，divide 定桩：demo_smoke/demo_failure/demo_record+手册 26 章引用的演示场景——实施时按手册索引清点落清单）每场景 1 轮，新轮轴断言+手册引用核对。
 - **R168**〔无代码单元交付物〕：主索引 111 条无录音空壳清理——B80 四断言同构（前后条数对账/零活录音删除/B210 条目不动核验/删后训练 query 零空壳）；runs 录音目录核（result/events 证据保留）。
+
+### 域四十：审计收口（2026-11-18 fn-divide·演进轮⑬；R170–R172；R172 数据交付物并入本域功能块承载）
+
+## 功能块 write_b210_tx_stream（改造承载·docstring 收口）← R170
+
+（R170 缘起：fn-review 审计发现授权轮②快速路径引入的模块顶部 `import numpy as _np` 与 docstring"本模块不得在 import 期硬依赖 numpy"宣称矛盾——纯 Python 环境降级宣称不可达而 B22⑥ 测试仍绿；numpy 为 requirements.txt 声明依赖+同库 8 处模块同型顶部 import，库级硬依赖为既定事实。收口方向=承认硬依赖、宣称如实化，行为与签名零变。）
+
+- **write_b210_tx_stream** [L0|改造]
+  - 职责（改造后目标态）：流写行为零变（分块下发/欠载熔断/四字段 stats/R135 partial_tx_stats 挂载/R136 逐块记录与汇总/授权轮② numpy 快速路径④全沿既有——规约块④已补记 2026-11-18）。本改造单一转变=numpy 依赖宣称与事实对齐（纯文档与测试宣称面）：①模块头 docstring 补"numpy 为库级声明依赖（fn_work/requirements.txt），模块顶部 import"事实句；②`_numpy_complexfloating` docstring 勘正——惰性解析服务面如实化为"sys.modules 被篡改/病态属性场景防架+逐元素重复 import 查询缓存"，撤除"未装 numpy 的环境纯 Python complex/二元组载荷照常工作"不可达宣称；③测试面（tests/open_b210_backend/test_write_b210_tx_stream.py）：B22⑥"numpy 缺席防御"用例改名+注释如实化（其断言的 `_numpy_complexfloating` monkeypatch 单元行为真实保留），新增源码契约用例锁"模块顶部存在 import numpy"（防后续改回惰性 import 时快速路径 `_np is not None` 判定死化而无人察觉）。
+  - 签名意图：沿既有（零签名变更）。
+  - 调用方：B210Backend.start_tx（既有）
+  - tested 策略：自有单测（B22⑥ 改写+新增顶部 import 源码契约用例）
+  - 核验命令：测试: pytest tests/open_b210_backend（继承 R170 验收①全绿）+grep 断言（继承验收②：源文件无"不得在 import 期硬依赖"句）
+
+## 功能块 probe_b54_corpus ← R171
+
+（R171 缘起：acceptance 走查环残留 Minor 在册"体验项，后续"——427 轮量级批量复算全程静默易被误判挂死。树外既有脚本首次入树（probe_serial_ports←R128 先例），改造按现状描述。）
+
+- **probe_b54_corpus** [L0|改造]（树外既有脚本首次入树）
+  - 职责（改造后目标态）：既有语义零变——遍历 runs 根下全部 `*/report.md`，逐份调 verify_report_traceability 数字回查，按 (status, passed) 计数+未通过清单+结尾汇总（R105 可重复证据载体）。本改造单一转变=新增逐行进度输出：每份复算完成后向 stdout 输出一行进度（序号/总数+run 名+该份结论形态），长跑不静默；进度行不吞不改单份复算的失败语义（异常仍按既有路径如实计，汇总行同构保留）。
+  - 签名意图：输入: 可选 runs_root 位置参数（缺省 fn_work/runs，既有）/ 输出: 逐行进度+既有汇总行+退出码（沿既有）/ 错误: 沿既有（进度显示零新增错误路径）。
+  - 调用方：用户手动 CLI（user-guide 复算指引既有）
+  - tested 策略：可观察判据承载（脚本无既有测试面；小样本子集实跑逐行进度可见+汇总行与改前同构）
+  - 核验命令：可观察判据（继承 R171 验收①）+全量 pytest 零回归（继承验收②——verify_report_traceability 既有面承载）
+
+## 功能块 R172（交付物）← R172
+
+- **R172**〔无代码单元交付物〕：复现轮读数机读载体 fn_docs/实施-复现轮读数-20261118.json——R166 面六档差值自 11-18 run（20261118-185716/190344）一次性机提命令提取（档位/复现轮差值/在库轮差值/run_id 溯源字段），ESP 面（74 横幅/180.5s/1.97fps）标注"转录自 txt（串口监听无 run 载体）"限界；机提与 txt 勘正后口径不一致→如实报不硬凑；txt 勘正行回填 JSON 文件名回指。
