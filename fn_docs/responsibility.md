@@ -2605,8 +2605,8 @@
   - tested 策略：自有单测
   - 核验命令：测试: tests/run_demo tx_stats 族（继承 R135 验收：sim 轮 null/假后端 dict 四字段逐项/坏 result.json 容错不抛）
 - **write_b210_tx_stream** [L0|改造]
-  - 职责（改造后目标态）：既有流写语义全部不变（for block 按 chunk 切片 send、sent<len 计欠载、累计超限抛 BackendError、返回四字段 stats）。三面新增：①**逐块记录**（R136）——可选 log 回调在场时每 send 后记一条（块序/请求样本数/sent 数；sent<请求标 underrun）+收尾汇总一条（四字段），level 恒 "WARN"（append_run_log 合法字面量，写 "WARNING" 会被归一+level_rejected 不重蹈）；log 缺省 None=零记录零扰动（既有调用方行为不变）；log 回调自身异常吞掉不扰主流程（记录失败=丢一条日志，不得影响发射）。②**异常统计挂载**（R135）——流写中抛出（欠载超限 BackendError 等）前把已累计 {samples_sent, blocks, underruns, invalid_zeroed} 挂异常对象（partial_tx_stats 属性或等价通道），供上层留痕。③逐块记录与返回 stats 同源一份计数（观察与返回不两算）。
-  - 签名意图：输入: stream+iq_blocks（既有）+可选 log 回调（None）/ 输出: stats dict（既有四字段）/ 错误: 欠载超限→BackendError 携 partial_tx_stats；log 回调异常不外溢。
+  - 职责（改造后目标态）：既有流写语义全部不变（for block 按 chunk 切片 send、sent<len 计欠载、累计超限抛 BackendError、返回四字段 stats）。三面新增：①**逐块记录**（R136）——可选 log 回调在场时每 send 后记一条（块序/请求样本数/sent 数；sent<请求标 underrun）+收尾汇总一条（四字段），level 恒 "WARN"（append_run_log 合法字面量，写 "WARNING" 会被归一+level_rejected 不重蹈）；log 缺省 None=零记录零扰动（既有调用方行为不变）；log 回调自身异常吞掉不扰主流程（记录失败=丢一条日志，不得影响发射）。②**异常统计挂载**（R135）——流写中抛出（欠载超限 BackendError 等）前把已累计 {samples_sent, blocks, underruns, invalid_zeroed} 挂异常对象（partial_tx_stats 属性或等价通道），供上层留痕。③逐块记录与返回 stats 同源一份计数（观察与返回不两算）。④**numpy 快速路径**（授权轮② 2026-11-18 补记·fn-review 审计处置）：句柄能力位 accepts_numpy=True 且块为 numpy 复数 dtype 数组（dtype.kind=='c'）时整块切片直送 send（跳过逐样本规整——56MHz fc32 宽带喂速使能件：逐样本 ~3M 样本/s 持续欠载断流）；非 numpy/非复数 dtype 走既有逐样本路径语义逐字不变（invalid_zeroed 如实计；快速路径输入已是复数数组，规整零命中恒 0）。numpy 为库级声明依赖（fn_work/requirements.txt）——模块顶部 import 属既定事实，源 docstring"纯 Python 环境降级"宣称的勘正随 R170 代码面承载。
+  - 签名意图：输入: stream+iq_blocks（既有）+可选 log 回调（None）+stream_handle 能力位 accepts_numpy 可选（缺省 False=逐样本路径）/ 输出: stats dict（既有四字段）/ 错误: 欠载超限→BackendError 携 partial_tx_stats；log 回调异常不外溢。
   - 调用方：B210Backend.start_tx
   - tested 策略：自有单测
   - 核验命令：测试: tests/open_b210_backend write_b210_tx_stream 族（继承 R136 验收：假流逐块三元组+汇总+sent<请求 WARN 必现+log 缺省行为不变；继承 R135 异常挂载用例）
