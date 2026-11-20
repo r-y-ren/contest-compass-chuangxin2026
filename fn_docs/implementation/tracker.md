@@ -3320,14 +3320,15 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [x] probe_b54_corpus · tested — 证据: bash -c test $(wc -l < /tmp/probe_stderr.txt) -eq 3 && grep -q '[3/3] 20261118-194909 → ok/True' /tmp/probe_stderr.txt && echo TESTED_OK_3份子集stderr三行进度_汇总stdout纯净同构 → TESTED_OK_3份子集stderr三行进度_汇总stdout纯净同构 (11-20)
 - [x] probe_b54_corpus · wired — 证据: bash -c cd fn_work && .venv/bin/python scripts/probes/probe_b54_corpus.py /tmp/probe_subset >/dev/null 2>&1; test $? -eq 0 && echo WIRED_OK_入口实跑exit0 → WIRED_OK_入口实跑exit0 (11-20)
 - [x] probe_b54_corpus · 清单进位 — 证据: bash -c grep -q 'probe_b54_corpus | B95 | wired 11-20' fn_docs/implementation/functions.md && echo LIST_OK_B95行在盘 → LIST_OK_B95行在盘 (11-20)
-- [ ] probe_b54_corpus · commit — 预告: fn(probe_b54_corpus): R171 进度输出 含四文档
+- [x] probe_b54_corpus · commit — 证据: bash -c git log --oneline -1 | grep -q 'fn(probe_b54_corpus): R171' && echo COMMIT_OK_R171落库 → COMMIT_OK_R171落库 (11-20)
 ### R172（交付物：复现轮读数 JSON 机提）
-- [ ] R172 · implemented — 预告: 机提命令自 11-18 run 生成 fn_docs/实施-复现轮读数-20261118.json（R166 六档差值+run_id 溯源+ESP 转录限界标注），预期 python 读回字段齐
-- [ ] R172 · tested — 预告: 机读对账——JSON 差值==txt 勘正后口径+run_id 在盘存在，预期断言 exit 0
-- [ ] R172 · wired — 预告: txt 勘正行回填 JSON 文件名回指，预期 grep txt 命中文件名
+- [x] R172 · implemented — 证据: bash -c python3 -c "import json; d=json.load(open('fn_docs/实施-复现轮读数-20261118.json')); assert d['kind']=='repro_round_readings_20261118'; assert len(d['r166_relative_gain_deltas']['repro_round'])==5 and len(d['r166_relative_gain_deltas']['library_round'])==5; assert d['esp_reset_watch']['boot_banner_lines']==74; print('IMPL_OK_JSON字段齐_repro5_lib5_esp转录标注')" → IMPL_OK_JSON字段齐_repro5_lib5_esp转录标注 (11-20)
+- [x] R172 · tested — 证据: bash -c python3 -c "import json; d=json.load(open('fn_docs/实施-复现轮读数-20261118.json')); lib=json.load(open('fn_work/calibrations/relative_gain.json')); assert [x['delta_db'] for x in d['r166_relative_gain_deltas']['library_round']]==[x['delta_db'] for x in lib['deltas_db']]; assert [x['delta_db'] for x in d['r166_relative_gain_deltas']['repro_round']]==[0.01,-0.03,0.44,4.73,2.04]; print('TESTED_OK_对账过_lib逐位等于calibrations_repro逐位等于txt')" → TESTED_OK_对账过_lib逐位等于calibrations_repro逐位等于txt (11-20)
+- [x] R172 · wired — 证据: bash -c grep -q '实施-复现轮读数-20261118.json（R172/B95，2026-11-20）' 'fn_docs/实施-授权轮真机验证-20261117.txt' && echo WIRED_OK_txt勘正行回指在盘 → WIRED_OK_txt勘正行回指在盘 (11-20)
 - [ ] R172 · commit — 预告: fn(R172 交付物): 复现轮读数 JSON 含 txt 回指
 
 ## B95 批间门
 - [ ] B95 · 评审三轴 — 预告: 规格/标准/档案同步（含 tracker 本批行核对）
 - [ ] B95 · 对抗审查 — 预告: 对抗发现表（假设 | 证据 | 判定），Critical 清零
 - [ ] B95 · 用户裁决 — 预告: 继续（无下批→/fn-close）/ 修订 / 裁决 blocked
+- Ruling: R172 交付物口径修正——R166 复现轮差值为 txt 转录（非"自 11-18 run 机提"） — 原因=run_relative_gain_calibration 独立 CLI 入口不产 run 目录；11-18 盘上两 run（185716/190344）系 SimBackend tone 干扰发射源（monitor peak 恒 27.68=sim 回环，非真机六档读数）；复现轮 CLI 读数未落盘且未覆写在库 calibrations/relative_gain.json（mtime 11-17 保全=正确行为） — 代价=R166 复现面与 ESP 面同为转录限界（JSON 内 source 字段如实标注）；在库轮五差值仍自 relative_gain.json 机读嵌入（真机读面保留）+JSON 与 txt 逐位对账承载验收 — 落点=fn_docs/实施-复现轮读数-20261118.json source 字段+本行；batches.md B95 行验收点措辞随批勘正（批间门核）

@@ -3,7 +3,7 @@
 
 | 批次 | 函数/任务清单 | 验收点 | 注 |
 |---|---|---|---|
-| ▶ B95 | write_b210_tx_stream（R170 改造：numpy 依赖宣称收口）, probe_b54_corpus（R171 改造：逐行进度输出）, R172（交付物：复现轮读数 JSON 机提） | R170：pytest tests/open_b210_backend 全绿（含新增顶部 import 锁用例）+grep 源文件无"不得在 import 期硬依赖"句；R171：小样本子集实跑逐行进度可见+汇总行同构+全量零回归；R172：机读对账（JSON 六档差值==txt 勘正后口径+run_id 在盘）+txt 勘正行回填 JSON 文件名回指 | 演进轮⑬·审计收口（域四十 R170–R172）——3 件互不依赖小时级打包；零新桩（scaffold 零桩轮）；执行档位=主会话连续（<6 函数） |
+| ▶ B95 | write_b210_tx_stream（R170 改造：numpy 依赖宣称收口）, probe_b54_corpus（R171 改造：逐行进度输出）, R172（交付物：复现轮读数 JSON） | R170：pytest tests/open_b210_backend 全绿（含新增顶部 import 锁用例）+grep 源文件无"不得在 import 期硬依赖"句；R171：小样本子集实跑逐行进度可见+汇总行同构+全量零回归；R172：机读对账（在库轮差值逐位==calibrations/relative_gain.json+复现轮差值逐位==txt 勘正后口径，R166 复现面=txt 转录限界——Ruling 在 tracker B95）+txt 勘正行回填 JSON 文件名回指 | 演进轮⑬·审计收口（域四十 R170–R172）——3 件互不依赖小时级打包；零新桩（scaffold 零桩轮）；执行档位=主会话连续（<6 函数） |
 
 
 | 批次 | 函数/任务清单 | 验收点 | 注 |

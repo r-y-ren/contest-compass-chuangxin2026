@@ -1,0 +1,79 @@
+{
+  "kind": "repro_round_readings_20261118",
+  "origin": "R172 交付物（域四十·B95）——复现轮（2026-11-18 用户指令\"问题再复现一遍以防巧合\"）读数机读载体",
+  "r166_relative_gain_deltas": {
+    "source": "repro_round=transcribed_from_txt; library_round=machine_read_from_fn_work/calibrations/relative_gain.json",
+    "source_note": "复现轮 CLI 读数未落盘（run_relative_gain_calibration 独立入口不产 run；11-18 盘上两 run 系 SimBackend tone 干扰源非标定读数；在库 calibrations 未被覆写 mtime 11-17 保全）——Ruling 在 tracker B95",
+    "tx_gains": [
+      30.0,
+      40.0,
+      45.0,
+      50.0,
+      55.0,
+      60.0
+    ],
+    "repro_round": [
+      {
+        "from_gain": 30.0,
+        "to_gain": 40.0,
+        "delta_db": 0.01
+      },
+      {
+        "from_gain": 40.0,
+        "to_gain": 45.0,
+        "delta_db": -0.03
+      },
+      {
+        "from_gain": 45.0,
+        "to_gain": 50.0,
+        "delta_db": 0.44
+      },
+      {
+        "from_gain": 50.0,
+        "to_gain": 55.0,
+        "delta_db": 4.73
+      },
+      {
+        "from_gain": 55.0,
+        "to_gain": 60.0,
+        "delta_db": 2.04
+      }
+    ],
+    "library_round": [
+      {
+        "from_gain": 30.0,
+        "to_gain": 40.0,
+        "delta_db": 2.3940445324260793
+      },
+      {
+        "from_gain": 40.0,
+        "to_gain": 45.0,
+        "delta_db": 0.15029222457972935
+      },
+      {
+        "from_gain": 45.0,
+        "to_gain": 50.0,
+        "delta_db": 0.6261218747991393
+      },
+      {
+        "from_gain": 50.0,
+        "to_gain": 55.0,
+        "delta_db": -2.3892017331162236
+      },
+      {
+        "from_gain": 55.0,
+        "to_gain": 60.0,
+        "delta_db": 1.1982461858639937
+      }
+    ],
+    "reading_basis": "档间差值 delta_db=P(high)-P(low)；断言注记：两轮均无档间接近增益步进（10/5dB）——除复现轮 50→55 档 +4.73 距 5dB 步进 0.27dB（轮间 ±2~4dB 漂移量级内不可区分，见 txt 勘正行）；总结论=该布线下差值表不可信、改布线复标定才可用"
+  },
+  "esp_reset_watch": {
+    "source": "transcribed_from_txt",
+    "source_note": "串口监听（单板 esp rx 静置听窗）无 run 载体——转录自实施 txt 复现轮节 ③",
+    "boot_banner_lines": 74,
+    "listen_window_s": 180.5,
+    "frame_rate_fps": 1.97,
+    "finding": "开窗瞬间连环重启 ~10-15 次（74 条 boot 横幅全聚窗初）后 3 分钟零新增横幅；周期复位未重现（授权轮 ~20s 周期形态系双板+关联活动条件）；brownout 特征指向开串口电源扰动+WiFi 关联突发电流"
+  }
+}
