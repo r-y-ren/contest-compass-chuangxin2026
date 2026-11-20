@@ -3314,12 +3314,12 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [x] write_b210_tx_stream · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/open_b210_backend -q 2>&1 | tail -1 | grep -q '133 passed' && echo TESTED_OK_133等于132加1_R170锁用例绿_B22⑥改名如实化 → TESTED_OK_133等于132加1_R170锁用例绿_B22⑥改名如实化 (11-20)
 - [x] write_b210_tx_stream · wired — 证据: bash -c test $(grep -c write_b210_tx_stream fn_work/src/open_b210_backend/open_b210_backend.py) -ge 3 && echo WIRED_OK_import与流适配器与调用点3处以上_行为签名零变调用面零改 → WIRED_OK_import与流适配器与调用点3处以上_行为签名零变调用面零改 (11-20)
 - [x] write_b210_tx_stream · 清单进位 — 证据: bash -c grep -q 'write_b210_tx_stream | B95 | wired 11-20' fn_docs/implementation/functions.md && echo LIST_OK_B95行在盘 → LIST_OK_B95行在盘 (11-20)
-- [ ] write_b210_tx_stream · commit — 预告: fn(write_b210_tx_stream): R170 宣称收口 含四文档
+- [x] write_b210_tx_stream · commit — 证据: bash -c git log --oneline -1 | grep -q 'fn(write_b210_tx_stream): R170' && echo COMMIT_OK_R170落库 → COMMIT_OK_R170落库 (11-20)
 ### probe_b54_corpus（R171：逐行进度输出）
-- [ ] probe_b54_corpus · implemented — 预告: main 循环体加单行进度 print（序号/总数+run 名+结论形态），预期源码 grep 进度行命中
-- [ ] probe_b54_corpus · tested — 预告: 小样本子集实跑（3 份）逐行进度可见+汇总行与改前同构，预期实跑输出贴证
-- [ ] probe_b54_corpus · wired — 预告: 脚本入口实跑 exit 0（子集），预期 exit code 0
-- [ ] probe_b54_corpus · 清单进位 — 预告: functions.md 追加 B95 行（R171 进度输出）读回
+- [x] probe_b54_corpus · implemented — 证据: bash -c grep -q 'R171 逐行进度' fn_work/scripts/probes/probe_b54_corpus.py && grep -q 'file=sys.stderr' fn_work/scripts/probes/probe_b54_corpus.py && fn_work/.venv/bin/python -m py_compile fn_work/scripts/probes/probe_b54_corpus.py && echo IMPL_OK_进度行stderr_docstring补_编译过 → IMPL_OK_进度行stderr_docstring补_编译过 (11-20)
+- [x] probe_b54_corpus · tested — 证据: bash -c test $(wc -l < /tmp/probe_stderr.txt) -eq 3 && grep -q '[3/3] 20261118-194909 → ok/True' /tmp/probe_stderr.txt && echo TESTED_OK_3份子集stderr三行进度_汇总stdout纯净同构 → TESTED_OK_3份子集stderr三行进度_汇总stdout纯净同构 (11-20)
+- [x] probe_b54_corpus · wired — 证据: bash -c cd fn_work && .venv/bin/python scripts/probes/probe_b54_corpus.py /tmp/probe_subset >/dev/null 2>&1; test $? -eq 0 && echo WIRED_OK_入口实跑exit0 → WIRED_OK_入口实跑exit0 (11-20)
+- [x] probe_b54_corpus · 清单进位 — 证据: bash -c grep -q 'probe_b54_corpus | B95 | wired 11-20' fn_docs/implementation/functions.md && echo LIST_OK_B95行在盘 → LIST_OK_B95行在盘 (11-20)
 - [ ] probe_b54_corpus · commit — 预告: fn(probe_b54_corpus): R171 进度输出 含四文档
 ### R172（交付物：复现轮读数 JSON 机提）
 - [ ] R172 · implemented — 预告: 机提命令自 11-18 run 生成 fn_docs/实施-复现轮读数-20261118.json（R166 六档差值+run_id 溯源+ESP 转录限界标注），预期 python 读回字段齐

@@ -5,6 +5,10 @@
 用于验收「204 份存量：198 完整报告 pass + 6 占位 unverifiable、零误报」——
 不修改任何文件。
 
+R171（2026-11-20）逐行进度：每份复算完成后向 **stderr** 输出一行进度
+（序号/总数+run 名+结论形态）——427 轮量级长跑不静默；汇总 JSON 保持
+stdout 纯净（可 pipe jq）；进度行不吞不改单份复算的失败语义。
+
 用法（fn_work 下）：
     .venv/bin/python scripts/probes/probe_b54_corpus.py [runs_root]
 """
@@ -31,10 +35,18 @@ def main(argv: list[str] | None = None) -> int:
     reports = sorted(glob.glob(os.path.join(runs_root, "*", "report.md")))
     counts: collections.Counter = collections.Counter()
     failures = []
-    for report_path in reports:
+    for index, report_path in enumerate(reports, start=1):
         run_dir = os.path.dirname(report_path)
         result = verify_report_traceability(report_path, run_dir)
         counts[(result["status"], result["passed"])] += 1
+        # R171 逐行进度（stderr——汇总 JSON 保持 stdout 纯净可 pipe）：结论形态与
+        # 汇总 counts 键同构；flush 保证管道/重定向下实时可见。
+        print(
+            f"[{index}/{len(reports)}] {os.path.basename(run_dir)} → "
+            f"{result['status']}/{result['passed']}",
+            file=sys.stderr,
+            flush=True,
+        )
         if not result["passed"] and result["status"] != "unverifiable":
             failures.append(
                 {"run_dir": run_dir, "mismatches": result["mismatches"][:3]}
