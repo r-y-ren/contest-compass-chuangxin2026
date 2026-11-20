@@ -2,8 +2,9 @@
 
 遍历 runs 根下全部 ``*/report.md``，逐份调用 verify_report_traceability，
 按 (status, passed) 计数并列出未通过的完整报告（unverifiable 单独计数）。
-用于验收「204 份存量：198 完整报告 pass + 6 占位 unverifiable、零误报」——
-不修改任何文件。
+R105 时点验收「204 份存量：198 完整报告 pass + 6 占位 unverifiable、零误报」
+（2026-11-20 对抗 M-2 勘正：随 run 增长实测 428 份——405 ok/True+23
+unverifiable/False，历史句过时不删）——不修改任何文件。
 
 R171（2026-11-20）逐行进度：每份复算完成后向 **stderr** 输出一行进度
 （序号/总数+run 名+结论形态）——427 轮量级长跑不静默；汇总 JSON 保持

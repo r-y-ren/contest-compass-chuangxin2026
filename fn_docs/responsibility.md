@@ -3018,7 +3018,7 @@
 
 ## 功能块 write_b210_tx_stream（改造承载·docstring 收口）← R170
 
-（R170 缘起：fn-review 审计发现授权轮②快速路径引入的模块顶部 `import numpy as _np` 与 docstring"本模块不得在 import 期硬依赖 numpy"宣称矛盾——纯 Python 环境降级宣称不可达而 B22⑥ 测试仍绿；numpy 为 requirements.txt 声明依赖+同库 8 处模块同型顶部 import，库级硬依赖为既定事实。收口方向=承认硬依赖、宣称如实化，行为与签名零变。）
+（R170 缘起：fn-review 审计发现授权轮②快速路径引入的模块顶部 `import numpy as _np` 与 docstring"本模块不得在 import 期硬依赖 numpy"宣称矛盾——纯 Python 环境降级宣称不可达而 B22⑥ 测试仍绿；numpy 为 requirements.txt 声明依赖+同库 27 处模块级 import numpy 同型先例（对抗 M-1 勘正 2026-11-20：原"8 处"口径失真），库级硬依赖为既定事实。收口方向=承认硬依赖、宣称如实化，行为与签名零变。）
 
 - **write_b210_tx_stream** [L0|改造]
   - 职责（改造后目标态）：流写行为零变（分块下发/欠载熔断/四字段 stats/R135 partial_tx_stats 挂载/R136 逐块记录与汇总/授权轮② numpy 快速路径④全沿既有——规约块④已补记 2026-11-18）。本改造单一转变=numpy 依赖宣称与事实对齐（纯文档与测试宣称面）：①模块头 docstring 补"numpy 为库级声明依赖（fn_work/requirements.txt），模块顶部 import"事实句；②`_numpy_complexfloating` docstring 勘正——惰性解析服务面如实化为"sys.modules 被篡改/病态属性场景防架+逐元素重复 import 查询缓存"，撤除"未装 numpy 的环境纯 Python complex/二元组载荷照常工作"不可达宣称；③测试面（tests/open_b210_backend/test_write_b210_tx_stream.py）：B22⑥"numpy 缺席防御"用例改名+注释如实化（其断言的 `_numpy_complexfloating` monkeypatch 单元行为真实保留），新增源码契约用例锁"模块顶部存在 import numpy"（防后续改回惰性 import 时快速路径 `_np is not None` 判定死化而无人察觉）。
@@ -3032,7 +3032,7 @@
 （R171 缘起：acceptance 走查环残留 Minor 在册"体验项，后续"——427 轮量级批量复算全程静默易被误判挂死。树外既有脚本首次入树（probe_serial_ports←R128 先例），改造按现状描述。）
 
 - **probe_b54_corpus** [L0|改造]（树外既有脚本首次入树）
-  - 职责（改造后目标态）：既有语义零变——遍历 runs 根下全部 `*/report.md`，逐份调 verify_report_traceability 数字回查，按 (status, passed) 计数+未通过清单+结尾汇总（R105 可重复证据载体）。本改造单一转变=新增逐行进度输出：每份复算完成后向 stdout 输出一行进度（序号/总数+run 名+该份结论形态），长跑不静默；进度行不吞不改单份复算的失败语义（异常仍按既有路径如实计，汇总行同构保留）。
+  - 职责（改造后目标态）：既有语义零变——遍历 runs 根下全部 `*/report.md`，逐份调 verify_report_traceability 数字回查，按 (status, passed) 计数+未通过清单+结尾汇总（R105 可重复证据载体）。本改造单一转变=新增逐行进度输出：每份复算完成后向 **stderr** 输出一行进度（序号/总数+run 名+该份结论形态——汇总 JSON 保持 stdout 纯净可 pipe，对抗 I-1 勘正 2026-11-20：原写 stdout），长跑不静默；进度行不吞不改单份复算的失败语义（异常仍按既有路径如实计，汇总行同构保留）。
   - 签名意图：输入: 可选 runs_root 位置参数（缺省 fn_work/runs，既有）/ 输出: 逐行进度+既有汇总行+退出码（沿既有）/ 错误: 沿既有（进度显示零新增错误路径）。
   - 调用方：用户手动 CLI（user-guide 复算指引既有）
   - tested 策略：可观察判据承载（脚本无既有测试面；小样本子集实跑逐行进度可见+汇总行与改前同构）

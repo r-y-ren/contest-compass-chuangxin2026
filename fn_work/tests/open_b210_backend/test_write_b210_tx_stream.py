@@ -407,12 +407,20 @@ def test_r170_module_level_numpy_import_contract():
     """R170：模块顶部 `import numpy as _np` 源码契约锁——numpy 为库级声明依赖
     （fn_work/requirements.txt），numpy 快速路径依赖模块级 _np 恒绑定；若后续
     改回惰性 import（_np=None 判定复活），快速路径静默失效无人察觉——本用例红。
-    改动该前提须经 fn-divide 快速通道（responsibility 域四十块）。"""
+    锁粒度（对抗 M-3 勘正）：import 行须先于任何 def/class（"顶部"=import 区惯例
+    语义，非仅"模块级存在"）。改动该前提须经 fn-divide 快速通道（域四十块）。"""
     with open(write_module.__file__, encoding="utf-8") as fh:
-        source = fh.read()
-    assert any(
-        line.startswith("import numpy as _np") for line in source.splitlines()
-    ), "write_b210_tx_stream 模块顶部须 import numpy as _np（R170 宣称收口契约）"
+        lines = fh.read().splitlines()
+    import_index = next(
+        (i for i, line in enumerate(lines) if line.startswith("import numpy as _np")),
+        -1,
+    )
+    first_def_index = next(
+        (i for i, line in enumerate(lines) if line.startswith(("def ", "class "))), -1
+    )
+    assert import_index != -1 and (
+        first_def_index == -1 or import_index < first_def_index
+    ), "write_b210_tx_stream 模块顶部须 import numpy as _np（R170 宣称收口契约——import 先于任何 def/class）"
     assert write_module._np is not None  # 顶部 import 下恒成立（防别名绑定被删）
 
 

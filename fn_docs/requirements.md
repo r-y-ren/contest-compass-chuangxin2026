@@ -1161,16 +1161,19 @@
 - 内容：源文件顶部 `import numpy as _np`（授权轮②快速路径引入）与 docstring"本模块不得在 import 期硬依赖 numpy（未装 numpy 的环境纯 Python 载荷照常工作）"矛盾——纯 Python 环境降级宣称已死亡（numpy 为 fn_work/requirements.txt 声明依赖+同库 8 处模块同型顶部 import，库级硬依赖为既定事实）。收口=承认硬依赖：①勘正 `_numpy_complexfloating` docstring（惰性解析的真实服务面=monkeypatch/病态 sys.modules 场景防架，非"numpy 缺席环境"）+模块头 docstring 补 numpy 硬依赖一句；②B22⑥ 测试（test_write_b210_tx_stream.py"numpy 缺席防御"）宣称勘正——测试名/注释改如实（其断言的 `_numpy_complexfloating` monkeypatch 行为真实保留），新增源码断言用例锁"模块顶部 import numpy 存在"（防后续改回惰性 import 时快速路径 `_np` 静默失效）；③与 responsibility 规约块快速路径面（69aafa1 已补）核对一致。输入=源文件+测试文件；输出=勘正后 docstring/测试；错误=无行为变更（纯注释/测试面）。
 - 验收方式：①pytest tests/open_b210_backend → 全绿（含改写后 B22⑥+新增顶部 import 锁用例）；②grep 断言：源文件无"不得在 import 期硬依赖"句。
 - 参考映射：fn-review 审计 Important-4（2026-11-18）；responsibility write_b210_tx_stream 规约块④。
+- 实施注记（2026-11-20 B95，对抗 M-1 勘正）：原文"同库 8 处模块同型顶部 import"口径失真——实测 src 下模块级 `import numpy` 28 处（排除自身 27），方向（库级硬依赖既定事实）不变；实施时 docstring 已按实测口径勘正。
 
 **R171 probe_b54_corpus.py 进度输出 [P1]**
 - 内容：批量复算存量报告脚本无进度显示（acceptance.md 走查环残留 Minor 在册"体验项，后续"）——427 轮长跑静默易被误判挂死。补进度行：每份复算后输出单行进度（n/总数+run_id+passed/mismatch 形态），结尾汇总行保留既有。输入=存量 runs 遍历（既有）；输出=逐行进度+既有汇总；错误=per-report 失败语义零变（进度显示不吞错不改判）。
 - 验收方式：①可观察判据——小样本子集实跑（如 3 份）终端逐行进度可见+汇总行与改前同构；②pytest 既有 b54 族零回归。
 - 参考映射：acceptance.md 走查环"残留 Minor 留档"行。
+- 实施注记（2026-11-20 B95，对抗 M-2 勘正）：原文"427 轮长跑"系立项时点盘面——2026-11-20 全量实测 428 份（405 ok/True+23 unverifiable/False，exit 0 零 failure）；实施进度行走 **stderr**（汇总 JSON 保持 stdout 纯净可 pipe——对抗 I-1 随批勘正 responsibility 块）。
 
 **R172 复现轮读数机读载体补档 [P0]**
 - 内容：复现轮（2026-11-18）②R166 六档差值/③ESP 听窗读数仅 txt 叙述，缺 B91 补审 I5 先例的 JSON 机读载体。补档：①R166 面从 11-18 run 目录（20261118-185716/190344）机提监测读数→差值表 JSON（fn_docs/实施-复现轮读数-20261118.json——档位/复现轮差值/在库轮差值/run_id 溯源字段）；②ESP 面（74 横幅/180.5s/1.97fps）无 run 源——JSON 内如实标注"转录自 txt（串口监听无 run 载体）"限界；③txt 勘正行回填 JSON 文件名。输入=run 目录数据+txt 读数；输出=JSON 载体；错误=机提字段与 txt 勘正后口径不一致→如实报不硬凑。
 - 验收方式：①机读对账命令——python 读 JSON 断言六档差值与 txt 勘正后口径一致+run_id 在盘存在；②grep txt 勘正行含 JSON 文件名回指。
 - 参考映射：B91 补审 I5 先例（实施-授权轮-真机读数-20261117.json 同型）。
+- 实施注记（2026-11-20 B95，对抗 I-4 勘正）：原文①"自 11-18 run 机提+run_id 溯源字段"与验收①"run_id 在盘存在"经实施发现不可达——run_relative_gain_calibration 独立 CLI 不产 run 目录、11-18 盘上两 run（185716/190344）系 SimBackend tone 干扰发射源（monitor peak 恒 27.68）、复现轮 CLI 读数未落盘且在库 calibrations 未被覆写（mtime 11-17 保全）；Ruling 降级口径（tracker B95）：在库轮差值自 calibrations/relative_gain.json 机读嵌入+复现轮差值 txt 转录限界标注，验收①实行为"library 逐位==calibrations+repro 逐位==txt 勘正后口径"（较原文更强）、run_id 判据撤销。原文不回改本注记为真值。
 
 ## 非功能约束
 
