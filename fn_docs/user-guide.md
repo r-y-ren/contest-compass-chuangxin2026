@@ -75,7 +75,7 @@ cd fn_work
 
 ### 置信度校准（R164/B94）与相对增益标定（R166）
 1. **cal_conf**：识别结果行并列 `confidence`（原始 softmax）与 `cal_conf`（温度缩放后）——sim 域在库模型已带 calibration 节（T=0.0384、独立校准集 12 条三方双零交）；T=1 退化时逐位相等。注：T 锐化形态下 MISS 样本 cal_conf 仍可能偏高，小样本（12 条）方差大——引用读数宜注明样本量。
-2. **校准 CLI**：`cd fn_work && .venv/bin/python -m src.calibrate_confidence --model <模型.json> --index <语料索引.json> --domain sim [--train-index …] [--exam-manifest …] [--obs-manifest …]`——缺省排除锚三层（训练索引/考卷/观察考卷，缺失即 fail-closed 拒）；读数 JSON 打印（T/ECE 前后/cal_ids）。
+2. **校准 CLI**：`cd fn_work && .venv/bin/python -m src.calibrate_confidence --model <模型.json> --index <语料索引.json> --domain sim [--train-index …] [--exam-manifest …] [--obs-manifest …]`——缺省排除锚三层（训练索引/考卷/观察考卷，缺失即 fail-closed 拒）；读数 JSON 打印（T/ECE 前后/cal_ids）。**注意（走查 F1 补 2026-11-20）：该命令会把校准结果写回 `--model` 指定文件**（模型 JSON 根级 calibration 节读改写——指向在库模型即覆写其校准节，试验请先拷贝到 /tmp）；**复现在库读数 T=0.0384 须用专池索引 `--index dataset/index_b94_cal.json`**（B94 收口口径——缺省 `dataset/index.json` 整池跑出的是整池口径 T≈0.219，同为真实读数但非在册口径）。
 3. **相对增益标定 CLI**：`.venv/bin/python -m src.run_relative_gain_calibration --backend b210 --rx-channel 1 --tx-gains 30 40 45 50 55 60 --out fn_work/calibrations/relative_gain.json`——TRX1 发→RX2 收自发自收逐档差值表（**非绝对 dBm——档间差值口径**，看板标定段同步呈现）；`--backend sim` 为无硬件演练（环回线性档差恰=设定步进）。**在册限界**：TRX1/RX2 邻近耦合下读数呈 AGC 压缩形态（+10dB 增益步进只见 +2.4dB）——改布线后复标定才可用；`--rx-channel` 缺省 0 向后兼容。
 
 ### 宽带发射约束（授权轮②实证）
@@ -106,7 +106,7 @@ B210 发射采样率 fs≥40MHz（如 20MHz 满带宽干扰）**必须接 USB3 �
 5. **入索→训练→识别闭环**：
    入索 `index_dataset('register', record={'run_id':…, 'path': 'runs/<id>/recordings', 'style':…, 'freq_mhz':2450.0, 'date':…, 'backend':'B210Backend'}, index_path='dataset/index.json')`（**path 必须带 /recordings 层**；在 fn_work 目录下运行防相对路径误写）；
    训练 `train_classifier({}, where='local', hyperparams={'out_path':'models/demo.json','index_path':'dataset/index.json','runs_root':'runs'})`（真机样本计入 n_samples）；
-   识别 `infer_style_entry({'sigmf_path':'runs/<id>/recordings/<id>.sigmf-meta'})`（返回 label/confidence/truth/hit）。
+   识别 `infer_style_entry({'sigmf_path':'runs/<id>/recordings/<id>.sigmf-meta'})`（返回 label/confidence/truth/hit）。**注意（走查 F3 补 2026-11-20）**：sigmf_path 直给形态走真机域缺省模型（无域分派、无 cal_conf——sim 语料可能 MISS，例外口径详见 AI 页节"域分派路径例外如实"句）；sim 语料要获得域分派+cal_conf 请走网页识别页，或 run_id/query 形态（缺省索引按仓库根锚定——CLI 下须 cwd=仓库根或显式 index_path）。
    **索引口径注记**：本节 CLI 用 `dataset/index.json`（**c19 实查口径（2026-11-18）：183 条=B210 36（含授权轮 R162 补采 6）+sim 147（B94 语料三合一后全活，111 空壳已按 R168 清零）**；条数以 `len(json.load(open("dataset/index.json"))["entries"])` 实查为准——空壳已清，历史 111 空壳条目（c18 前口径）不复存在）；AI 页训练按钮缺省用页面侧索引（重建后为 runs 扫描全量，条目更多）——两处口径不同，页面上重新训练得到的 n_samples 可能大于 CLI 口径（如 68 vs 60），以显式 index_path 参数为准。**⚠ 覆写警示（c16 走查 F4）**：AI 页训练**缺省会覆写全局模型 `fn_work/models/style_classifier.json`**——当前在库模型为真机域 **26 条**域分离模板（B82 20+授权轮 R162 pb 补采 6；held-out 9/10 维持，B82/授权轮双收口）；页面侧索引为 runs 扫描全量混合域（c19 实查 418 条、无空壳），一键重训会把它覆写为混合域模型（B82 Ruling：混合模板 b 级 5/10）——如需保留当前模型先备份该文件，或训练时显式指定 out_path。当前真机识别水平（B82 收口）：held-out 10 条留出验证 9/10 命中——见 AI 页节注与 acceptance c16；历史口径（B71 时点 3 条 1/3、录音已于 B80 删除）作废。
 
 ### 台账证据重放工具（R133，2026-11-01 交付）
@@ -173,6 +173,6 @@ cd fn_work
 
 ## 复现轮与审计收口快照（2026-11-18/20，演进轮⑬）
 - **复现轮读数机读载体**（R172）：`fn_docs/实施-复现轮读数-20261118.json`——复现轮（2026-11-18"问题再复现一遍以防巧合"）的 R166 六档差值（复现轮/在库轮两组，在库轮自 calibrations 机读嵌入）与 ESP 复位听窗读数；来源口径在 JSON `source` 字段如实标注（复现轮 CLI 读数未落盘=txt 转录；在库轮=calibrations 机读）。
-- **R166 差值表使用口径**（复现轮双重佐证）：该布线下档间差值与增益步进无关（非线性）且轮间数值漂移大（近场耦合时变）——**差值表仅作压缩形态参考，不可当线性标定用**；需要可信标定时改布线（拉开收发距离/加衰减）后重跑 `run_relative_gain_calibration`。
+- **R166 差值表使用口径**（复现轮双重佐证）：该布线下档间差值与增益步进无关（非线性；保留句走查 F2 补 2026-11-20——复现轮 50→55 档 +4.73dB 距 5dB 步进仅 0.27dB，轮间 ±2~4dB 漂移量级内不可区分）且轮间数值漂移大（近场耦合时变）——**差值表仅作压缩形态参考，不可当线性标定用**；需要可信标定时改布线（拉开收发距离/加衰减）后重跑 `run_relative_gain_calibration`。
 - **ESP rx 板复位排障口径**（复现轮细化）：开串口瞬间电源扰动+WiFi 关联突发电流可致连环重启（brownout 特征——横幅全聚窗初、静置 3 分钟零新增）；处置=换线/换供电口/单独供电，复测判据=关联状态下 3 分钟听窗零横幅。
 - **numpy 依赖口径**（R170）：平台代码库**要求 numpy**（fn_work/requirements.txt 声明依赖，安装命令见环境配置节）；发射模块顶部 import 属既定事实，源码契约有测试锁防回退。
