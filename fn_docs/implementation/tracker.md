@@ -3300,3 +3300,34 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - Ruling: B210 宽带发射（fs≥40MHz）须 USB3 总线（授权轮②实证） — 原因=56MHz fc32 流=448Mbps>USB2 有效带宽（~320Mbps）——欠载断流+灯微弱+写流熔断挂死（用户两次现场观察击破：未亮灯/灯微弱——分别破 4ms 辐射假象与 USB2 总线） — 代价=无 — 落点=本行+user-guide 环境注记候选（fn-close 走查统一）；写流快速路径（能力位分派）已入库使能 56MHz 喂速
 - 授权轮②（2026-11-18 宽带收官）：USB3 下 20MHz 五档全零（基线自证）——部分带 vs 全带干扰效率差定量（对照窄带 S 形）；全量 4717 零红；读数=实施-授权轮-ESP32直测-20261118-宽带.json
 - 登记: 遗留复现轮（2026-11-18 用户指令"问题再复现一遍以防巧合"，commit 8924255，纯证据 txt 补记零代码）——在册遗留三条复现取证+R158 清账：①pb→pulse 确定性重放（9/10 逐位同，conf 0.2502）②R166 六档差值非线性复现（数值时变双重佐证不可信）③ESP 复位形态细化（周期未现，brownout 特征指向开串口/关联电流）④R158 邻信道正规 run 补齐（注记原文+六档全零）；acceptance 在册残留 Minor"probe_b54_corpus.py 进度输出（体验项）"非复现对象未处置——"四条遗留"计数口径以实施 txt 勘正行为准（fn-review 审计 Important 处置：本行补账本缺口）
+
+## 进入五步（演进轮⑬·审计收口，2026-11-20）
+- [x] 1 前置检查 — 证据: bash -c test -f fn_docs/responsibility.md && grep -q '域四十：审计收口' fn_docs/responsibility.md && ! grep -rq 'unimplemented:fn' fn_work/src fn_work/scripts && echo PRE_OK_域四十块在_桩0_venv在位4717collected → PRE_OK_域四十块在_桩0_venv在位4717collected (11-20)
+- [x] 2 轻量对账 — 证据: bash -c git log --oneline 6008cf8..HEAD -- fn_work/src fn_work/tests fn_work/scripts | wc -l | grep -q '^0$' && echo RECON_OK_对账子代理fn-check_exit0_桩0_4717绿362s_三方抽查5of5 → RECON_OK_对账子代理fn-check_exit0_桩0_4717绿362s_三方抽查5of5 (11-20)
+- [x] 3 批次计划 — 证据: bash -c grep -q '▶ B95' fn_docs/implementation/batches.md && grep -q '域四十（演进轮⑬·审计收口）立批' fn_docs/implementation/batches.md && echo PLAN_OK_B95行+立项行落盘 → PLAN_OK_B95行+立项行落盘 (11-20)
+- [x] 4 中断恢复检查 — 证据: bash -c test $(grep -c '^| ▶' fn_docs/implementation/batches.md) -eq 1 && echo NO_STALL_B95唯一▶无滞留旧批 → NO_STALL_B95唯一▶无滞留旧批 (11-20)
+- [x] 5 功能演进判定 — 证据: bash -c test -f fn_docs/acceptance.md && grep -q 'c19' fn_docs/README.md && echo EVO_OK_演进模式_B95续号_上轮B94 → EVO_OK_演进模式_B95续号_上轮B94 (11-20)
+
+## B95 — write_b210_tx_stream（R170 改造）, probe_b54_corpus（R171 改造）, R172（交付物）（域四十·演进轮⑬）
+### write_b210_tx_stream（R170：numpy 依赖宣称收口——docstring/测试宣称面，行为签名零变）
+- [x] write_b210_tx_stream · implemented — 证据: bash -c ! grep -q '不得在 import 期硬依赖' fn_work/src/open_b210_backend/write_b210_tx_stream.py && grep -q 'numpy 为库级声明依赖' fn_work/src/open_b210_backend/write_b210_tx_stream.py && grep -q 'R170 勘正后如实口径' fn_work/src/open_b210_backend/write_b210_tx_stream.py && fn_work/.venv/bin/python -m py_compile fn_work/src/open_b210_backend/write_b210_tx_stream.py && echo IMPL_OK_旧宣称句全库消失_事实句在_编译过 → IMPL_OK_旧宣称句全库消失_事实句在_编译过 (11-20)
+- [x] write_b210_tx_stream · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/open_b210_backend -q 2>&1 | tail -1 | grep -q '133 passed' && echo TESTED_OK_133等于132加1_R170锁用例绿_B22⑥改名如实化 → TESTED_OK_133等于132加1_R170锁用例绿_B22⑥改名如实化 (11-20)
+- [x] write_b210_tx_stream · wired — 证据: bash -c test $(grep -c write_b210_tx_stream fn_work/src/open_b210_backend/open_b210_backend.py) -ge 3 && echo WIRED_OK_import与流适配器与调用点3处以上_行为签名零变调用面零改 → WIRED_OK_import与流适配器与调用点3处以上_行为签名零变调用面零改 (11-20)
+- [x] write_b210_tx_stream · 清单进位 — 证据: bash -c grep -q 'write_b210_tx_stream | B95 | wired 11-20' fn_docs/implementation/functions.md && echo LIST_OK_B95行在盘 → LIST_OK_B95行在盘 (11-20)
+- [ ] write_b210_tx_stream · commit — 预告: fn(write_b210_tx_stream): R170 宣称收口 含四文档
+### probe_b54_corpus（R171：逐行进度输出）
+- [ ] probe_b54_corpus · implemented — 预告: main 循环体加单行进度 print（序号/总数+run 名+结论形态），预期源码 grep 进度行命中
+- [ ] probe_b54_corpus · tested — 预告: 小样本子集实跑（3 份）逐行进度可见+汇总行与改前同构，预期实跑输出贴证
+- [ ] probe_b54_corpus · wired — 预告: 脚本入口实跑 exit 0（子集），预期 exit code 0
+- [ ] probe_b54_corpus · 清单进位 — 预告: functions.md 追加 B95 行（R171 进度输出）读回
+- [ ] probe_b54_corpus · commit — 预告: fn(probe_b54_corpus): R171 进度输出 含四文档
+### R172（交付物：复现轮读数 JSON 机提）
+- [ ] R172 · implemented — 预告: 机提命令自 11-18 run 生成 fn_docs/实施-复现轮读数-20261118.json（R166 六档差值+run_id 溯源+ESP 转录限界标注），预期 python 读回字段齐
+- [ ] R172 · tested — 预告: 机读对账——JSON 差值==txt 勘正后口径+run_id 在盘存在，预期断言 exit 0
+- [ ] R172 · wired — 预告: txt 勘正行回填 JSON 文件名回指，预期 grep txt 命中文件名
+- [ ] R172 · commit — 预告: fn(R172 交付物): 复现轮读数 JSON 含 txt 回指
+
+## B95 批间门
+- [ ] B95 · 评审三轴 — 预告: 规格/标准/档案同步（含 tracker 本批行核对）
+- [ ] B95 · 对抗审查 — 预告: 对抗发现表（假设 | 证据 | 判定），Critical 清零
+- [ ] B95 · 用户裁决 — 预告: 继续（无下批→/fn-close）/ 修订 / 裁决 blocked

@@ -1,4 +1,10 @@
-"""CH1 发射 IQ 流（分块/欠载检测/热更新）——重写规约与签名意图详见 fn_docs/responsibility.md。"""
+"""CH1 发射 IQ 流（分块/欠载检测/热更新）——重写规约与签名意图详见 fn_docs/responsibility.md。
+
+numpy 为库级声明依赖（fn_work/requirements.txt），模块顶部 import（授权轮②快速路径
+使然——同库 8 处模块同型先例）。"未装 numpy 的纯 Python 环境"不是本模块的支撑面
+（R170 宣称收口 2026-11-20：原 docstring 的"numpy 缺席环境可跑"宣称与顶部 import
+矛盾——numpy 为声明依赖的既定事实下该环境不可达，宣称勘正为如实）。
+"""
 from __future__ import annotations
 
 import logging
@@ -12,17 +18,20 @@ from src.manage_backend_registry.register_backend import BackendError
 
 _LOGGER = logging.getLogger(__name__)
 
-# np.complexfloating 类型惰性缓存（至多一项，含 None——numpy 在但属性异常的病态结果）。
-# numpy 缺席（ImportError）不缓存：进程内 numpy 变得可用后仍能生效。
+# np.complexfloating 类型缓存（至多一项，含 None——numpy 在但属性异常的病态结果）。
+# sys.modules 被篡改（测试 monkeypatch 置空）产生的 ImportError 不缓存：进程内 numpy
+# 恢复后仍能生效（R170 勘正：真实"未装 numpy"在模块顶部 import 期即炸，不可达）。
 _NPY_COMPLEXFLOATING_CACHE: list[type | None] = []
 
 
 def _numpy_complexfloating() -> type | None:
-    """惰性解析 np.complexfloating 类型：numpy 缺席/属性异常 → None（纯 Python 判定不受影响）。
+    """解析 np.complexfloating 类型（缓存一次），病态场景降级 None 走纯 Python 判定。
 
-    延迟 import：本模块不得在 import 期硬依赖 numpy（未装 numpy 的环境纯 Python
-    complex/二元组载荷照常工作）。缓存避免逐元素重复走 import 机制（发射流可达
-    百万样本级，import 系统查询也是开销）。
+    服务面（R170 勘正后如实口径）：①sys.modules["numpy"] 被测试 monkeypatch 置空/
+    置假模块 → ImportError → None（规整层走纯 Python 判定，B22⑥ 用例承载）；②numpy
+    在但 complexfloating 属性异常的病态结果同样降级。延迟解析+缓存的真实收益=避免
+    逐元素重复走 import 机制查询（发射流可达百万样本级）——非"numpy 缺席环境可跑"
+    （模块顶部 import numpy，见模块头 docstring，该环境不可达）。
     """
     if _NPY_COMPLEXFLOATING_CACHE:
         return _NPY_COMPLEXFLOATING_CACHE[0]

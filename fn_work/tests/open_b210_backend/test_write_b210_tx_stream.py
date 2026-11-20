@@ -379,8 +379,11 @@ def test_defect_b22_5_float64_bare_reals_still_zeroed_tuple_components_accepted(
     assert stream2.chunks[0] == [1 - 2j]
 
 
-def test_defect_b22_6_numpy_absent_pure_python_path_unaffected(monkeypatch):
-    """B22⑥：numpy 缺席防御——import 失败时规整层走纯 Python 路径，不炸不受影响。"""
+def test_defect_b22_6_sys_modules_tampered_pure_python_path_unaffected(monkeypatch):
+    """B22⑥（R170 勘正 2026-11-20）：sys.modules['numpy'] 被篡改（monkeypatch 置空）
+    → 惰性解析 ImportError → None，规整层走纯 Python 路径不炸不受影响——用例承载
+    的真实面=monkeypatch/病态 sys.modules 防架（非"numpy 缺席环境"：模块顶部
+    import numpy，真实缺席在 import 期即炸、不可达，见被测模块头 docstring）。"""
     monkeypatch.setattr(write_module, "_NPY_COMPLEXFLOATING_CACHE", [])
     monkeypatch.setitem(sys.modules, "numpy", None)  # import numpy → ImportError
     assert write_module._numpy_complexfloating() is None
@@ -398,6 +401,19 @@ def test_defect_b22_6_numpy_absent_pure_python_path_unaffected(monkeypatch):
         "invalid_zeroed": 0,
     }
     assert stream.chunks == [[1 + 2j, 3 + 4j], [5 + 6j]]
+
+
+def test_r170_module_level_numpy_import_contract():
+    """R170：模块顶部 `import numpy as _np` 源码契约锁——numpy 为库级声明依赖
+    （fn_work/requirements.txt），numpy 快速路径依赖模块级 _np 恒绑定；若后续
+    改回惰性 import（_np=None 判定复活），快速路径静默失效无人察觉——本用例红。
+    改动该前提须经 fn-divide 快速通道（responsibility 域四十块）。"""
+    with open(write_module.__file__, encoding="utf-8") as fh:
+        source = fh.read()
+    assert any(
+        line.startswith("import numpy as _np") for line in source.splitlines()
+    ), "write_b210_tx_stream 模块顶部须 import numpy as _np（R170 宣称收口契约）"
+    assert write_module._np is not None  # 顶部 import 下恒成立（防别名绑定被删）
 
 
 # —— 域三十 R135/R136（B75）：逐块发送记录+收尾汇总+异常统计挂载 ——
