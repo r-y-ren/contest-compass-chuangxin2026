@@ -1,0 +1,20 @@
+# 遗留①现场兑现（授权发射 2026-11-21）：victim 带宽多样性——真机域 pb→pulse
+# 误判根因（victim 20k 窄带）扩域样本；r162_pb 族同型改 victim_bw_hz；
+# B210 真发射+RX2 监测录音（判据=重训后 held-out 复判 10/10）。
+style: partial_band
+fs: 1000000
+freq_hz: 2450000000
+power_dbm: -15
+record: true
+record_max_blocks: 350
+dwell_s: 0.5
+baseline_samples: 10
+ladder_params: {max_steps: 8}
+backend: auto
+rx_channel: 1
+bands: [[2400, 2483.5]]
+shielded_box: true
+dut_scope: self_built
+fraction: 0.7
+victim_bw_hz: 400000
+bandwidth_hz: 400000

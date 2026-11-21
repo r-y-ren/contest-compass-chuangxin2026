@@ -1,0 +1,31 @@
+# 遗留①现场兑现轮（2026-11-21 用户授权发射）——pb victim 带宽多样性试采
+
+## 缘起与路径
+范围外登记①（演进轮⑬ requirements/tracker 在册）：pb→pulse 未翻正，根因=victim 20k 窄带；登记路径="先 sim 预演验可分性再上真机省发射"，判据=held-out 10/10 或 pb 类命中。
+
+## sim 预演（不成立，如实）
+- 方法：synthesize_style 合成 victim 20k/200k/400k/800k pb+纯 pulse 对照（7 形态×1M 样本）→predict_style 显式真机域模型判别。
+- 结果：7 条**全部 label=partial_band**（conf 0.19-0.26 平铺）——纯 pulse 阳性对照也判 pb。
+- 结论：**合成域阳性对照失效**——sim 干净波形与真机域模板的域差淹没 victim 带宽效应，合成预演不能代表真机判别（预演方法在此不通，直接真机直采）。
+
+## 真机采集（4 条，发射合计 ~3 分钟）
+- 场景入库：scenarios/r163_pb_v200k_f0.7 / v200k_f0.5 / v400k_f0.7 / v400k_f0.5.yaml（r162 族同型，victim_bw_hz=bandwidth_hz=200k/400k——干扰≥链路校验过）。
+- run 读数：20261121-121542（v200k f0.7）/ 121629（v200k f0.5）/ 121709（v400k f0.7）/ 121749（v400k f0.5）——四轮全 status=completed、failure_levels=0、traceability=passed；录音各 ~183MB sigmf。
+- 索引事故与修复（如实）：index_dataset('rebuild') 误用缺省 runs_root（相对路径锚仓库根，B91 坑同款）零命中→显式传参后 rebuild 全量重扫**复活 223 条空壳**（R168 清理态被打破）→修剪回 201 条全活（B210 44+sim 157；历史漏册活条 14 条随 rebuild 归位——索引条数动态语义沿册）+4 新条补 batch_key=r163_pb/fraction 元数据。
+
+## 重训与复判（判据未达，如实）
+- 重训：真机域 26+4=**30 条**（train_meta n_samples=30，per_class pb=13）。
+- held-out 复判（B81 清单 10 条逐条）：**9/10 维持**——231611 pb→pulse 未翻正（conf 0.2431 vs 26 条版 0.2502，同型边缘混判）。
+- in-sample 判定（4 条 r163 新样本）：**全部 label=bandlimited_noise**（conf 0.23；26 条备份模型对照判定**同样全 bln**——两版等价该样本面）。
+
+## 结论（三重实证+物理解释）
+- **pb 类在 256-bin 时均谱模板框架下是 pulse↔bln 的过渡带**：victim 20k 的 pb 谱≈窄线（pulse 侧失分，231611 三轮未翻正：R162 fraction 扩域✗/R163 victim 扩域✗）；victim ≥200k 的 pb 谱≈宽平台（bln 侧，in-sample 两版同偏 bln）。fraction（占空比）与 victim 带宽把 pb 类沿"谱宽"轴铺满 pulse-bln 之间，**类均值模板对该类天然折衷**——该失分形态在此特征框架内不可修复，收口为已知限界。
+- 中间带宽（~50-100k）或为 pb 可分窗口——未验证，留待（若未来立项：先查该窗口再议 nfft 提升/时域特征强化——须走 fn-grill）。
+- **基线回滚**（保守原则：判据未达+两版等价→不动在册基线）：模型回滚 26 条版（sha256 前 16=637c611ea8904905 与复现轮确定性锚逐位同）；训练索引回滚 83 条；tests/predict_style/test_b82_heldout_regression.py → 1 passed（114.22s，判据原样绿）。
+- **数据资产保留**：4 条录音+4 场景 yaml+主索引 4 条目（batch_key=r163_pb）留库——未来特征框架升级时即用。
+
+## 遗留②状态（同轮授权范围）
+ESP rx 板换供电复测：**硬件处置（换线/换口/单独供电）归用户**未见执行信号——听窗复测未跑，登记触发条件不变（硬件处置后，判据=关联状态 3 分钟零横幅）。
+
+## 终态
+发射合计 ~3 分钟（4 轮×~40s）；B210/NRF 板终态无变更（无烧录操作）；主索引 201 条全活。

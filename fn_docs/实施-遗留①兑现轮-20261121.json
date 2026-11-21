@@ -1,0 +1,153 @@
+{
+  "kind": "legacy1_fulfillment_20261121",
+  "authorization": "用户授权发射 2026-11-21（范围外登记①）",
+  "sim_rehearsal": {
+    "verdict": "inapplicable",
+    "detail": "7 形态全 label=partial_band（含纯 pulse 阳性对照）——合成域域差淹没带宽效应，预演方法不通"
+  },
+  "captures": [
+    {
+      "run_id": "20261121-121542",
+      "victim_bw_hz": 200000,
+      "bandwidth_hz": 200000,
+      "fraction": 0.7,
+      "status": "completed",
+      "traceability": "passed"
+    },
+    {
+      "run_id": "20261121-121629",
+      "victim_bw_hz": 200000,
+      "bandwidth_hz": 200000,
+      "fraction": 0.5,
+      "status": "completed",
+      "traceability": "passed"
+    },
+    {
+      "run_id": "20261121-121709",
+      "victim_bw_hz": 400000,
+      "bandwidth_hz": 400000,
+      "fraction": 0.7,
+      "status": "completed",
+      "traceability": "passed"
+    },
+    {
+      "run_id": "20261121-121749",
+      "victim_bw_hz": 400000,
+      "bandwidth_hz": 400000,
+      "fraction": 0.5,
+      "status": "completed",
+      "traceability": "passed"
+    }
+  ],
+  "retrain": {
+    "n_samples": 30,
+    "per_class_partial_band": 13,
+    "then_rolled_back": true
+  },
+  "heldout_rejudge": {
+    "score": "9/10",
+    "criterion_met": false,
+    "miss": {
+      "run_id": "20261106-231611",
+      "truth": "partial_band",
+      "label": "pulse",
+      "conf_30model": 0.2431,
+      "conf_26model_prior": 0.2502
+    },
+    "rows": [
+      {
+        "run_id": "20261106-225424",
+        "truth": "sweep",
+        "label": "sweep",
+        "conf": 0.2533
+      },
+      {
+        "run_id": "20261106-225653",
+        "truth": "sweep",
+        "label": "sweep",
+        "conf": 0.2531
+      },
+      {
+        "run_id": "20261106-225735",
+        "truth": "sweep",
+        "label": "sweep",
+        "conf": 0.254
+      },
+      {
+        "run_id": "20261106-230020",
+        "truth": "tone",
+        "label": "tone",
+        "conf": 0.4244
+      },
+      {
+        "run_id": "20261106-230101",
+        "truth": "tone",
+        "label": "tone",
+        "conf": 0.351
+      },
+      {
+        "run_id": "20261106-230423",
+        "truth": "chirp",
+        "label": "chirp",
+        "conf": 0.3214
+      },
+      {
+        "run_id": "20261106-230504",
+        "truth": "chirp",
+        "label": "chirp",
+        "conf": 0.3168
+      },
+      {
+        "run_id": "20261106-230959",
+        "truth": "bandlimited_noise",
+        "label": "bandlimited_noise",
+        "conf": 0.2555
+      },
+      {
+        "run_id": "20261106-231611",
+        "truth": "partial_band",
+        "label": "pulse",
+        "conf": 0.2431
+      },
+      {
+        "run_id": "20261106-232147",
+        "truth": "pulse",
+        "label": "pulse",
+        "conf": 0.2533
+      }
+    ]
+  },
+  "insample_r163": {
+    "model_30": [
+      {
+        "run_id": "20261121-121542",
+        "label": "bandlimited_noise"
+      },
+      {
+        "run_id": "20261121-121629",
+        "label": "bandlimited_noise"
+      },
+      {
+        "run_id": "20261121-121709",
+        "label": "bandlimited_noise"
+      },
+      {
+        "run_id": "20261121-121749",
+        "label": "bandlimited_noise"
+      }
+    ],
+    "model_26_backup": "同样全 bandlimited_noise（两版等价）"
+  },
+  "conclusion": "pb 类在 256-bin 时均谱模板框架下为 pulse↔bln 过渡带——victim 20k 偏 pulse 侧、victim≥200k 偏 bln 侧；三重实证（fraction 扩域/victim 扩域/in-sample 双模型对照）收口为特征框架已知限界；中间带宽窗口未验证留待",
+  "rollback": {
+    "model_sha256_head16": "637c611ea8904905",
+    "train_index_entries": 83,
+    "heldout_lock_test": "1 passed in 114.22s"
+  },
+  "index_incident": "rebuild 误用缺省 runs_root 后全量重扫复活 223 空壳→修剪 201 条全活（B210 44+sim 157）+4 条 r163 元数据补注",
+  "assets_kept": [
+    "4×sigmf 录音（runs/20261121-12*）",
+    "4×场景 yaml（scenarios/r163_pb_*）",
+    "主索引 4 条目 batch_key=r163_pb"
+  ]
+}
