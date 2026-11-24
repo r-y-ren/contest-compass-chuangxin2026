@@ -1,0 +1,36 @@
+# R190 联合采集轮矩阵载体（演进轮⑭ 2026-11-25）——以 b91_optimized.yaml 为模板：
+# NRF24 同信道 2476 MHz（dut_freq_hz＝freq_hz，信道 76）、带限噪声 400 kHz、
+# S 形曲线精扫阶梯原样（档位表不动）。
+# R173 window 口径：emission_span=window——每档发射贯穿整个判据窗（判据回调结束后才
+# 停本档发射，档间停留改为窗内 tick）；dwell_s 5.0 秒＝judge_min_samples 缺省 10 帧
+# × 0.5 秒（串口链 KPI 帧 2 帧/秒，等号通过）；record: true 留联合采集轮的监测/录制。
+# 相对模板只改三处：dwell_s 2.0→5.0、新增 emission_span、record false→true；
+# 其余（含 dut 与 serial_config）原样。
+# 原模板头注（B91）：优化阶梯（S 形曲线精扫）——基于 A/B 对照实验发现：
+# 30-40dB 无效 → 50dB 严重丢包 → 60dB 完全阻断；新阶梯 33-54dB，3dB 步进，2s 驻留
+style: bandlimited_noise
+fs: 1000000.0
+freq_hz: 2476000000.0
+dut_freq_hz: 2476000000.0
+power_dbm: 0.0
+bandwidth_hz: 400000.0
+duration_s: 0.01
+duty_cycle: 0.5
+repeats: 1
+backend: auto
+judge_per_threshold: 0.1
+record: true
+emission_span: window
+dwell_s: 5.0
+baseline_samples: 10
+rx_channel: 1
+bands:
+- - 2400
+  - 2483.5
+shielded_box: true
+dut_scope: self_built
+dut:
+  source: nrf24
+  serial_config:
+    port: /dev/ttyUSB1
+    baud: 115200

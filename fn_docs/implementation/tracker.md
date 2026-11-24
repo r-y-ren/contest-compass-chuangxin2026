@@ -3404,6 +3404,11 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - 登记: 波 C1 首版（未提交）按原责任块实现了“window 不排空”，已由上一条 Ruling 纠正——首版 12 个用例中的“window 模式不排空”用例随纠正改写；首版报告 /tmp/fnanalyze-1124/b97/waveC1.report.md
 - Ruling: 上条纠正的实现口径细化——window 模式窗前排空以**等待时长**判新旧（即刻可取＝旧帧、丢弃；首个须等待才返回的帧＝新鲜帧，保留并入判据窗；阈值 _WINDOW_DRAIN_FRESH_WAIT_S=0.05 秒，上限 _WINDOW_DRAIN_CAP_FRAMES=1000），不以 StopIteration 为界 — 原因=波 C1 子代理用真实 serial_queue_lines 探针坐实：其 __next__ 为 queue.get(timeout=0.5)，队列空时等帧，而帧周期恰为 0.5 秒，“取到空为止”在真机上永不停（探针里 6 帧新鲜帧全被吃掉，持续到达会吃到上限约 500 秒）；测试用的类串口流是“积压取尽即报空”的理想形态，故首版用例未暴露 — 代价=保守口径，最坏把一帧刚到的新鲜帧当旧帧丢弃（窗顺延一帧），绝不会把旧帧留在窗里；B98/B99 落帧到达时刻后可改为按到达时刻精确判旧 — 落点=本行＋responsibility _drain_queue 块第二条勘正注＋波 C2 派发词
 - 登记: 方法教训——涉及真实串口流语义（阻塞等帧、per_tick_idle）的行为，测试替身必须复刻“旧帧即刻可取、新鲜帧须等”的节奏，或直接用真实 serial_queue_lines 配 queue.Queue 造积压；理想形态的替身会让真机缺陷全绿通过 — 落点=本节，后续 B98/B99/B101 的串口流用例同此
+- Ruling: sim 的 window 发射须做“预算泵出”——块数上限（max_blocks）只是上界；SimBackend 惰性拉取，短块场景（如 duration_s: 0.01）每档只被拉走约 4×judge_min_samples 块（10 毫秒块折合 0.4 秒，窗 5 秒），不满足 R173“window 下 sim 发射样本数=窗时长×fs”；改法=发射代理内计数产出块数，判据回调在拉帧之后持续 tap_tick 直到预算拉完（循环上限 budget×4+64）；B210 等不设上限的后端不走 — 原因=波 C2 子代理实测 — 代价=window 分支多一段泵出，sim 短块场景每档多几百次 tick — 落点=本行＋_make_failure_cb 与 execute_gb42590_protocol
+- Ruling: 发射前窗长复核被拒的轮次补终止事件——复核段挪入调用阶梯的 try，使 ValueError 走既有 except（尽力补 protocol_stop status=aborted）与 finally 防御性收尾 — 原因=波 C2 首版把复核放在前一个 try 里，被拒轮次的 events.jsonl 有 protocol_start 而无 protocol_stop，下游报告与溯源会不一致 — 代价=无 — 落点=本行
+- 登记: 既有缺口（非本批引入）——python -m src.run_demo 跑不起来：src/run_demo/__main__.py 不存在（未跟踪、也不在盘）；手册调法为 python -c 调 run_demo([...]) — 归属=B112（R193 命令行回放入口修通）核查是否补 __main__.py；本批 sim 实跑用函数入口 — 落点=本节＋batches.md B112 行注
+- 注: 波 C2 子代理口径（主会话认可）——有效 dwell_s 不含 bool/NaN/±inf/负数（留给阶梯既有校验报错）；fs 取 scenario→meta→_resolve_fs 三级回落；window 档有发射时不论有无 tap 都传空操作停留回调；钩子返回值变为发射句柄（阶梯不消费）；白名单外的拒绝点在合成之前，不落 protocol_start；测试①的区间终点取发射终点（停旗后 start_tx 返回），不取末块发送时刻
+- 证据补记: 波 C2 首版 sim 实跑（demo_smoke.yaml 副本＋emission_span: window＋dwell 5.0）退出码 0、23 秒；事件计数 protocol_start×1／baseline×1／attenuation×6／power_step×6／ladder_stop×1／protocol_stop×1，run.log 全 INFO；对照轮（去新键、dwell 同 5.0）退出码 0、54 秒，计数相同；命令行 --dwell 0.1 覆盖被发射前复核拒绝（退出码 1，含标记，零发射），短 dwell 写进场景文件则为装载期校验拒绝（退出码 2）——报告 /tmp/fnanalyze-1124/b97/waveC2.report.md
 ### repeating_tx_blocks（新增 shared：stop_event 未置位期间循环产出同一 IQ 块）
 - [x] repeating_tx_blocks · implemented — 证据: bash -c F=fn_work/src/shared/repeating_tx_blocks.py; grep -q "yield iq" $F && ! grep -q "unimplemented:fn:repeating_tx_blocks" $F && echo IMPL_OK_桩已消_循环产出同一块 → IMPL_OK_桩已消_循环产出同一块 (11-25)
 - [x] repeating_tx_blocks · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/shared/test_start_repeating_tx.py -q → 14 passed in 0.11s (11-25)
@@ -3425,9 +3430,9 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 ### start_level_emission（新增：按 emission_span 启动本档发射——burst 走既有单发、window 走循环发射）
 - [x] start_level_emission · implemented〔R173〕 — 证据: bash -c F=fn_work/src/execute_gb42590_protocol/start_level_emission.py; ! grep -q "unimplemented:fn:start_level_emission" $F && grep -q "except ValueError:" $F && grep -q "record_emission_span" $F && echo IMPL_OK_桩已消_宽限检查与ValueError透传在位 → IMPL_OK_桩已消_宽限检查与ValueError透传在位 (11-25)
 - [x] start_level_emission · tested〔R173〕 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/execute_gb42590_protocol/test_start_level_emission.py -q → 25 passed in 0.20s (11-25)
-- [ ] start_level_emission · wired〔R173〕 — 证据: （待执行）
-- [ ] start_level_emission · 清单进位〔R173〕 — 证据: （待执行）
-- [ ] start_level_emission · commit〔R173〕 — 证据: （待执行）
+- [x] start_level_emission · wired〔R173〕 — 证据: bash -c test $(grep -c ' = start_level_emission(' fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py) -eq 1 && echo WIRED_OK_调用点_execute_gb42590_protocol每档发射钩子一处 → WIRED_OK_调用点_execute_gb42590_protocol每档发射钩子一处 (11-25)
+- [x] start_level_emission · 清单进位〔R173〕 — 证据: bash -c grep -q "| start_level_emission | B97 | wired 11-25" fn_docs/implementation/functions.md && echo LIST_OK_B97行由tested进位wired → LIST_OK_B97行由tested进位wired (11-25)
+- [x] start_level_emission · commit〔R173〕 — 证据: bash -c git log --oneline --grep="fn(start_level_emission)" -1 | grep -q implemented && echo COMMIT_OK_39870b2落库 → COMMIT_OK_39870b2落库 (11-25)
 ### stop_level_emission（新增：置停旗→join→取发射终点）
 - [x] stop_level_emission · implemented〔R173〕 — 证据: bash -c F=fn_work/src/execute_gb42590_protocol/stop_level_emission.py; ! grep -q "unimplemented:fn:stop_level_emission" $F && grep -q "stop_result" $F && grep -q "tx_aborted_in_window" $F && echo IMPL_OK_桩已消_幂等缓存与中断标记在位 → IMPL_OK_桩已消_幂等缓存与中断标记在位 (11-25)
 - [x] stop_level_emission · tested〔R173〕 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/execute_gb42590_protocol/test_stop_level_emission.py -q → 6 passed in 0.08s (11-25)
@@ -3444,14 +3449,14 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [x] _make_failure_cb · implemented〔R173〕 — 证据: bash -c F=fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py; grep -q emission_mode $F && grep -q tap_tick $F && grep -q "keep=0))" $F && echo IMPL_OK_window分支与state三键在位 → IMPL_OK_window分支与state三键在位 (11-25)〔勘误重记〕
 - 勘误: _make_failure_cb·implemented 勾行证据重记（行尾标“勘误重记”） — 原因=首记的核验命令含转义方括号与引号（反斜杠），被 fn-step-done 的 awk -v 写行吞掉后读回报假阴性；主会话违反了自己在进入五步记下的“核验命令不含反斜杠”纪律 — 代价=证据命令改为不含反斜杠的等价判据 — 落点=本行
 - [x] _make_failure_cb · tested〔R173〕 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/execute_gb42590_protocol/test_make_failure_cb_window.py tests/execute_gb42590_protocol/test_execute_gb42590_protocol.py -q → 70 passed in 2.91s (11-25)
-- [ ] _make_failure_cb · wired〔R173〕 — 证据: （待执行）
-- [ ] _make_failure_cb · 清单进位〔R173〕 — 证据: （待执行）
+- [x] _make_failure_cb · wired〔R173〕 — 证据: bash -c test $(grep -c 'failure_cb=_make_failure_cb(state)' fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py) -eq 1 && echo WIRED_OK_调用点execute_gb42590_protocol一处_既有 → WIRED_OK_调用点execute_gb42590_protocol一处_既有 (11-25)
+- [x] _make_failure_cb · 清单进位〔R173〕 — 证据: bash -c grep -q "| _make_failure_cb | B97 | wired 11-25" fn_docs/implementation/functions.md && echo LIST_OK_B97行在盘 → LIST_OK_B97行在盘 (11-25)
 - [ ] _make_failure_cb · commit〔R173〕 — 证据: （待执行）
 ### execute_gb42590_protocol（改造承载：emission_span 模式下传、每档发射贯穿判据窗）
-- [ ] execute_gb42590_protocol · implemented〔R173〕 — 证据: （待执行）
-- [ ] execute_gb42590_protocol · tested〔R173〕 — 证据: （待执行）
-- [ ] execute_gb42590_protocol · wired〔R173〕 — 证据: （待执行）
-- [ ] execute_gb42590_protocol · 清单进位〔R173〕 — 证据: （待执行）
+- [x] execute_gb42590_protocol · implemented〔R173〕 — 证据: bash -c grep -q emission_mode fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py && grep -q dwell_shorter_than_window fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py && grep -q _window_no_dwell fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py && grep -q emit_budget_blocks fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py && echo IMPL_OK_模式读取_钩子_窗长复核_空操作停留_sim预算泵出在位 → IMPL_OK_模式读取_钩子_窗长复核_空操作停留_sim预算泵出在位 (11-25)
+- [x] execute_gb42590_protocol · tested〔R173〕 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/execute_gb42590_protocol tests/run_demo/test_r173_runtime_window_guard.py -q → 178 passed in 11.10s (11-25)
+- [x] execute_gb42590_protocol · wired〔R173〕 — 证据: bash -c cd fn_work && .venv/bin/python /tmp/fnanalyze-1124/b97/run_window_sim.py → WINDOW_SIM_OK_exit0_status=completed_traceability=passed (11-25)
+- [x] execute_gb42590_protocol · 清单进位〔R173〕 — 证据: bash -c grep -q "| execute_gb42590_protocol | B97 | wired 11-25" fn_docs/implementation/functions.md && echo LIST_OK_B97行在盘 → LIST_OK_B97行在盘 (11-25)
 - [ ] execute_gb42590_protocol · commit〔R173〕 — 证据: （待执行）
 - 注: 随批落盘 NRF 同信道 bln window 场景 1 件（R173 ② sim 实跑载体＝R190 矩阵载体首件；其余两件随 B111）
 - 注: start_level_emission 的 watchdog_limits 形参在 B100 接入看门狗；R173 ② 的 exposed_frames 断言随 B99 收口

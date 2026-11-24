@@ -65,15 +65,21 @@ from __future__ import annotations
 import csv
 import math
 import os
+import threading
 import time
 from numbers import Real
 
 from .check_failure import check_failure
 from .record_failure_level import record_failure_level
 from .resolve_tx_n_samples import check_explicit_n_samples, resolve_tx_n_samples
+from .start_level_emission import start_level_emission
 from .stop_level_emission import stop_level_emission
 from src.drive_esp32_link.drive_esp32_link import drive_esp32_link
 from src.drive_nrf24_link.drive_nrf24_link import drive_nrf24_link
+from src.load_scenario.validate_scenario_schema import (
+    _KPI_FRAME_PERIOD_S,
+    EMISSION_SPAN_WHITELIST,
+)
 from src.lookup_jsr.lookup_jsr import lookup_jsr
 from src.normalize_kpi.compute_per import compute_per
 from src.normalize_kpi.normalize_kpi import normalize_kpi
@@ -640,7 +646,7 @@ def _make_failure_cb(state: dict):
 
     R173（演进轮⑭ 2026-11-25）window 模式：本档发射贯穿整个判据窗（每档发射
     钩子经 start_level_emission 起循环发射，句柄挂 state['level_handle']），
-    拉帧段与 burst 的差异三点——
+    拉帧段与 burst 的差异四点——
     ① 窗前排空到当下（主会话勘正）：state['drain_backlog'] 在位（真串口积压
     源）时先 _drain_queue(keep=0) 旧帧一帧不留——发射起点之后队列里已有的帧
     全是起点之前入队的，没有暴露在本档干扰下；以等待时长判新旧，排空时等来
@@ -653,17 +659,26 @@ def _make_failure_cb(state: dict):
     state['level_handle']) 后置 state['level_handle']=None——窗凑齐与拉帧
     抛错都先停发射，原异常继续上抛；停发射自身抛错（窗内发射中断）按
     Python 默认语义从 finally 上抛。
+    ④ 预算泵出（B97 波 C2 裁决②）：拉帧循环之后、仍在 try/finally 之内，
+    state['emit_budget_blocks']（本档块数上限）与 state['emitted_blocks']（计数
+    代理的 {"n": 已产出块数}）都在位且 state['tap_tick'] 可调用时，循环调
+    tap_tick 直到已产出块数达到上限——sim 惰性后端的发射样本只有被监测拉取
+    才算产出，判据窗只拉 judge_min_samples 轮、短块场景远不到上限，须把本档
+    预算拉完，发射样本数才等于窗时长×fs；循环次数上限取上限×4＋64（防后端
+    不拉取时死循环）。B210 等不设上限的后端两键为 None、无 tap 装配时 tap_tick
+    不可调用——都不走这段。
     停发射之后走与 burst 同一段落账→聚合→判定→返回（回调返回形状不变）。
     state 三键：'emission_mode'（"burst"/"window"，strip().lower() 后比对，
     缺键＝burst——既有调用方零变）、'level_handle'（本档 window 发射句柄，
-    burst 恒 None）、'tap_tick'（可调用或 None）。judge_window 事件、可判帧
+    burst 恒 None）、'tap_tick'（可调用或 None）；预算泵出另读 'emit_budget_blocks'
+    与 'emitted_blocks'（缺键或 None＝不泵出）。judge_window 事件、可判帧
     门槛、失效仅首次记录归后续批次，本波不做。
     """
 
     def failure_cb(step_record: dict) -> dict:
         pulled: list[dict] = []
         # R173（演进轮⑭ 2026-11-25）window 模式判据窗：本档发射贯穿整个窗（每档
-        # 发射钩子起循环发射，句柄挂 state['level_handle']），拉帧段差异三点：
+        # 发射钩子起循环发射，句柄挂 state['level_handle']），拉帧段差异四点：
         # ① 窗前排空到当下（主会话勘正）——真串口积压源（drain_backlog）先
         #    _drain_queue(keep=0) 旧帧一帧不留、等来的那一帧新鲜帧计入窗；
         #    sim/lines 静态注入流不排空；
@@ -671,6 +686,8 @@ def _make_failure_cb(state: dict):
         #    的那一轮与空等重试的那一轮都算，监测/录制在窗内照常推进；
         # ③ 先停发射——拉帧段整体 try/finally：finally 里 stop_level_emission 后
         #    置 state['level_handle']=None，拉帧抛错同样先停发射、原异常继续上抛。
+        # ④ 预算泵出（B97 波 C2 裁决②）——拉帧循环之后、仍在 try/finally 之内，
+        #    把 sim 本档的发射预算拉完（口径见下方注记）；不设上限的后端不走。
         # 模式键缺键＝burst（非字符串等其余取值同按 burst 走，既有调用方零变）；
         # 停发射之后与 burst 共用下方同一段落账→聚合→判定→返回。
         _mode = state.get("emission_mode", "burst")
@@ -700,6 +717,22 @@ def _make_failure_cb(state: dict):
                         if time.monotonic() >= _deadline:
                             break
                         time.sleep(0.05)
+                # R173 预算泵出（B97 波 C2 裁决②）：sim 惰性后端的发射样本只有被监测
+                # 拉取才算产出——判据窗只拉了 judge_min_samples 轮、每轮至多一批，短块
+                # 场景远不到本档块数上限（state['emit_budget_blocks']）；须把预算拉完，
+                # 发射样本数才等于窗时长×fs。已产出块数记在计数代理的 state['emitted_blocks']
+                # （{"n": …}）。每轮 tick 至多拉一批（tap 每 tick 块数上限 4），循环次数
+                # 上限取 budget×4＋64（后端不拉取时防死循环）。B210 等不设上限的后端两键
+                # 为 None、无 tap 装配时 tap_tick 不可调用——都不走这段。仍在 try/finally
+                # 之内：泵完才轮到 finally 停本档发射，tick 抛错同样先停发射再上抛。
+                _budget = state.get("emit_budget_blocks")
+                _emitted = state.get("emitted_blocks")
+                if _budget is not None and _emitted is not None and callable(_tap_tick):
+                    _pump_limit = _budget * 4 + 64
+                    _pump_rounds = 0
+                    while _emitted["n"] < _budget and _pump_rounds < _pump_limit:
+                        _tap_tick()
+                        _pump_rounds += 1
             finally:
                 stop_level_emission(state.get("level_handle"))
                 state["level_handle"] = None
@@ -891,6 +924,39 @@ def execute_gb42590_protocol(ctx: dict, scenario: dict | None = None) -> dict:
         ValueError 族）按各编排函数「先停发射再透传」语义原样透传；其中阶梯段
         （含判据回调）异常透传前尽力补 protocol_stop 事件（status='aborted'+
         error 摘要；append_event 失败不再二次抛——B13 复审低#3）。
+
+    R173（演进轮⑭ 2026-11-25）每档发射跨度——scenario['emission_span']（缺键＝
+        burst；取 'burst'/'window'，大小写与首尾空白不敏感——场景里的值不归一，
+        归一归本层；白名单外抛 ProtocolError：发射前、场景形状错口径，此刻尚未
+        合成、未落事件、不触碰后端）：
+        - burst（缺省）：每档一次性发射逐字沿旧（start_tx([iq], **tx_kwargs)，
+          R136 的 log 回调透传形态不变），只多「该次突发的起止登记」——不带新键
+          时事件序列与读数逐位不变（sim 与 replay 路径同）。
+        - window：每档发射贯穿整个判据窗——每档发射钩子经 start_level_emission
+          起循环发射（每档新建一个停旗，返回句柄挂判据状态 level_handle），
+          判据回调结束时 stop_level_emission；传给阶梯的停留回调改为立即返回的
+          空操作（监测/录制的 tick 已在判据回调的拉帧循环里逐轮推进，不再单独
+          停留一个 dwell_s）。发射后端经函数内的薄代理转交（burst 下 tx_kwargs
+          为空时直接用原后端）。sim 惰性后端的循环发射设块数上限
+          ceil(judge_min_samples × 0.5 秒 × fs ÷ len(iq))——那是发射样本数＝窗
+          时长×fs 的上界；sim 的发射样本只有被监测拉取才算产出，故每档另以
+          带计数器的代理记已产出块数、把预算与计数挂进判据状态，判据回调在
+          拉帧循环之后把本档预算拉完（预算泵出，见 _make_failure_cb；B97 波
+          C2 裁决②）——任意块长下发射样本数都等于窗时长×fs。其余后端（B210
+          同步发送）不设上限、不泵出。
+        - 发射前窗长复核（B96 批间门移交项）：window 下有效 dwell_s 须不小于
+          judge_min_samples × 0.5 秒（串口链 KPI 帧 2 帧/秒，等号通过），不足抛
+          ValueError（消息含 dwell_shorter_than_window，写明窗时长、帧数与实际
+          值）——命令行 --dwell 与 run_scenario(dwell_s=…) 在场景校验之后改写
+          dwell_s，装载期的窗长检查被绕过时由此把关；复核放在调用阶梯的那个
+          try 内、紧贴调用之前，被拒时尽力补 protocol_stop(status='aborted')
+          并走 finally 的防御性收尾（B97 波 C2 裁决③）；dwell_s 形状错（转不了
+          float／bool／NaN／±inf／负）不在本处抛，仍归 run_power_ladder 既有的
+          发射前校验。
+        - 错误面：循环发射线程启动失败／窗内发射中断 → BackendError 透传
+          （reason=tx_thread_start_failed／tx_aborted_in_window；先停发射，阶梯
+          段异常口径同前补 protocol_stop aborted）；阶梯收尾的 finally 另做一次
+          幂等的防御性停本档发射（停发射自身抛错不掩盖在途异常）。
     """
     if not isinstance(ctx, dict):
         raise ProtocolError(f"ctx 必须为 dict，收到 {type(ctx).__name__}")
@@ -913,6 +979,21 @@ def execute_gb42590_protocol(ctx: dict, scenario: dict | None = None) -> dict:
             f"ctx['link_power_db'] 须为有限实数（被测链路发射功率 dBm），"
             f"收到 {link_power_db!r}"
         )
+
+    # R173（演进轮⑭ 2026-11-25）每档发射跨度读入：缺键（或 None）＝burst（现行为
+    # 逐位不变）。场景里的值不归一（" Window " 原样传到本层）——归一归本层
+    # （strip().lower()，与装载校验 _check_envelope_keys 同口径）；白名单外→
+    # ProtocolError（发射前、场景形状错口径：此刻尚未合成、未落事件、不触碰
+    # 后端）。枚举与装载校验同源（EMISSION_SPAN_WHITELIST，协议侧不另抄）。
+    raw_span = scenario.get("emission_span")
+    emission_mode = "burst"
+    if raw_span is not None:
+        emission_mode = str(raw_span).strip().lower()
+        if emission_mode not in EMISSION_SPAN_WHITELIST:
+            raise ProtocolError(
+                f"scenario['emission_span'] 应为 {sorted(EMISSION_SPAN_WHITELIST)} 之一"
+                f"（大小写不敏感），收到 {raw_span!r}"
+            )
 
     # ---------- ① 样式合成 + 带宽校验（发射前，ProtocolError 域） ----------
     canonical, params = _build_style_params(scenario)
@@ -1028,18 +1109,87 @@ def execute_gb42590_protocol(ctx: dict, scenario: dict | None = None) -> dict:
     start_tx = getattr(backend, "start_tx", None) if backend is not None else None
     tap_kit = None  # R88 交错缝装配结果：None=不接线（ladder 调用不传 dwell_cb）
     rung_tx_cb = None  # R137（域三十一）每档发射钩子：None=无可发射后端（零发射现状）
+    # R173（演进轮⑭ 2026-11-25）：交给 start_level_emission 的发射后端——带固定
+    # tx_kwargs 的薄代理，或（tx_kwargs 为空时）原后端本身。
+    emission_backend = backend
+    # R173：window＋sim 的循环发射块数上限（None＝不设上限；下方按模式与后端能力定）。
+    max_blocks = None
     if callable(start_tx):
         # R136（域三十）：log 观察回调透传——仅对有 last_tx_stats 的后端（b210
         # 鸭子判据，R96 get_tx_gain 同构机制）；sim/replay 恒不传=零扰动。
         log_cb = ctx.get("log") if hasattr(backend, "last_tx_stats") else None
         tx_kwargs = {"log": log_cb} if log_cb is not None else {}
+
+        # R173（演进轮⑭ 2026-11-25）发射后端薄代理：只包 start_tx，其余属性经
+        # __getattr__ 透传。start_level_emission 只调 backend.start_tx——burst 调
+        # start_tx(list)、window 调 start_tx(iterable)，R136 的 log 观察回调两种
+        # 模式都不能丢，故 tx_kwargs 非空时经代理固定带上；tx_kwargs 为空（sim/
+        # replay 等无 last_tx_stats 的后端）burst 不包，直接用原后端（零关键字，
+        # 逐字沿旧）。
+        # B97 波 C2 裁决②（sim 预算泵出）：代理另带计数器 emitted（{"n": 已产出
+        # 块数}；None＝不计数）——window 档 start_tx 把收到的块迭代器包一层计数
+        # 生成器再交后端，后端每取走一块 n 加一；burst 分支不涉及。sim 无
+        # last_tx_stats、tx_kwargs 为空，上面那条规则下本不会有代理，故 window＋sim
+        # 的计数代理由每档发射钩子现建（见 _per_rung_start_tx）。
+        class _LevelTxProxy:
+            """R173 发射后端薄代理（函数内嵌套小类，口径见上方注释）。"""
+
+            def __init__(self, emitted=None) -> None:
+                self.emitted = emitted  # {"n": 本档已产出块数} 或 None（不计数）
+
+            def __getattr__(self, name):
+                return getattr(backend, name)
+
+            def start_tx(self, iq_blocks):
+                if emission_mode == "window":
+                    if self.emitted is None:
+                        return start_tx(iq_blocks, **tx_kwargs)
+                    emitted = self.emitted
+
+                    def _counting(blocks):
+                        for block in blocks:
+                            emitted["n"] += 1  # 取走一块即计一块（先计后交，计数不滞后）
+                            yield block
+
+                    return start_tx(_counting(iq_blocks), **tx_kwargs)
+                return start_tx([iq], **tx_kwargs)
+
+        if tx_kwargs:
+            emission_backend = _LevelTxProxy()
+
         # R137（域三十一）每档重发：开场单次 start_tx 移除——iq 仍只合成一次
         # （波形与档无关，功率由每档衰减档承担），发射动作改经 rung_tx_cb 闭包
         # 由 ladder 每档「set_channel_attenuation 之后、power_step 事件之前」执行
         # 一次；每档发射异常经钩子透传→ladder「先停发射再透传」链兜底（本函数
         # 开场 try/except 兜底随单次发射一并移除，收尾次序零改）。
+        # R173（演进轮⑭ 2026-11-25）每档发射改经 start_level_emission 按模式启动：
+        # burst＝一次性 start_tx([iq], **tx_kwargs) 逐字沿旧（只多该次突发的起止
+        # 登记，异常原样上抛）；window＝起循环发射线程、持续到判据回调 finally 停
+        # 发射。每档新建一个停旗——上一档的停旗已置位，复用会让本档一块都发不出。
+        # 返回句柄挂 state['level_handle']（burst 恒 None 照写——判据回调按它停本档
+        # 发射）。state 在下方 try 内才定义：闭包按调用时解析，钩子只经
+        # run_power_ladder 调用、必在 state 赋值之后。阶梯调用钩子的次序不变。
         def _per_rung_start_tx():
-            return start_tx([iq], **tx_kwargs)
+            stop_event = threading.Event()
+            # B97 波 C2 裁决②（sim 预算泵出）：window＋sim（max_blocks 不为 None）每档
+            # 现建一个带新计数器的代理，并把「本档块数预算／已产出块数」两个引用挂进
+            # state 供判据回调拉完预算；其余情形（burst、不设上限的 B210 等）两键置
+            # None——判据回调不走泵出。
+            emitted = None
+            if emission_mode == "window" and max_blocks is not None:
+                emitted = {"n": 0}
+            state["emit_budget_blocks"] = max_blocks if emitted is not None else None
+            state["emitted_blocks"] = emitted
+            handle, _tx_start_ts = start_level_emission(
+                emission_mode,
+                _LevelTxProxy(emitted) if emitted is not None else emission_backend,
+                iq,
+                stop_event,
+                watchdog_limits=None,
+                max_blocks=max_blocks,
+            )
+            state["level_handle"] = handle
+            return handle
 
         rung_tx_cb = _per_rung_start_tx
 
@@ -1079,7 +1229,42 @@ def execute_gb42590_protocol(ctx: dict, scenario: dict | None = None) -> dict:
             # 走查环 F2：判据窗样本归一留痕（sink 在位时镜像给 run_demo 采集后重追加）。
             "kpi_rows": [],
             "kpi_sink": ctx.get("judge_kpi_sink"),
+            # R173（演进轮⑭ 2026-11-25）判据回调的 window 契约三键（口径见
+            # _make_failure_cb docstring）：emission_mode（"burst"/"window"）、
+            # level_handle（本档 window 发射句柄，每档发射钩子写入；burst 恒 None）、
+            # tap_tick（窗内 tick：一次「停检→(tick)」即返回——sim 拉一块监测数据，
+            # B210 只停检；无 tap 装配则 None）。
+            "emission_mode": emission_mode,
+            "level_handle": None,
+            "tap_tick": (lambda: tap_kit["dwell_cb"](0.0)) if tap_kit is not None else None,
+            # B97 波 C2 裁决②（sim 预算泵出）两键：'emit_budget_blocks'（window＋sim＝
+            # 本档块数上限，其余 None）、'emitted_blocks'（同情形＝计数代理的计数器
+            # {"n": 已产出块数}，其余 None）——每档发射钩子逐档写入；两者在位且
+            # tap_tick 可调用时，判据回调在拉帧循环之后把本档预算拉完。
+            "emit_budget_blocks": None,
+            "emitted_blocks": None,
         }
+        # R173（演进轮⑭ 2026-11-25）sim 惰性后端的循环发射块数上限：SimBackend 的
+        # start_tx 只登记迭代器，发射样本数取决于窗内拉了多少监测块——给块迭代器
+        # 设上限才能钉住「发射样本数＝窗时长×fs」。窗时长＝judge_min_samples ×
+        # _KPI_FRAME_PERIOD_S（与装载校验同源常量），一块 len(iq) 样本。fs 取
+        # scenario['fs']，取不到（缺失/非正/非有限）再看合成 meta（顶层 fs →
+        # params.fs），再无则回落合成实际用的 _resolve_fs。其余模式/后端不设
+        # （None＝不设上限，B210 同步发送行为零变）。本段在进阶梯前的那段 try 内：
+        # 能力探测若抛错同走「先停发射再关采集」既有兜底。
+        if emission_mode == "window" and backend is not None:
+            _caps_getter = getattr(backend, "capabilities", None)
+            _caps = _caps_getter() if callable(_caps_getter) else None
+            if isinstance(_caps, dict) and _caps.get("kind") == "sim":
+                _meta_params = meta.get("params") if isinstance(meta.get("params"), dict) else {}
+                fs_hz = _resolve_fs(scenario)
+                for _candidate in (scenario.get("fs"), meta.get("fs"), _meta_params.get("fs")):
+                    if _finite_number(_candidate) and float(_candidate) > 0.0:
+                        fs_hz = float(_candidate)
+                        break
+                max_blocks = max(
+                    1, math.ceil(min_samples * _KPI_FRAME_PERIOD_S * fs_hz / len(iq))
+                )
         ladder_params = (
             scenario.get("ladder") if isinstance(scenario.get("ladder"), dict) else None
         )
@@ -1090,12 +1275,24 @@ def execute_gb42590_protocol(ctx: dict, scenario: dict | None = None) -> dict:
             dwell_s = ctx.get("dwell_s")
         if dwell_s is None:
             dwell_s = _DEFAULT_DWELL_S
+        # R173 发射前窗长复核（B96 批间门移交项）不在此处：放在下方调用 run_power_ladder
+        # 的那个 try 内、紧贴调用之前（B97 波 C2 裁决③——被拒时补 protocol_stop aborted）。
         # R88 交错缝：装配非 None → ladder 传 dwell_cb（dwell 分片停检+逐 tick 拉
         # read_samples 入 ctx['tx_window_blocks']）；None → 不传（现状调用不变）。
         # R137（域三十一）：每档发射钩子接线——有可发射后端即传（None=零发射现状）。
         ladder_kwargs: dict = {}
         if tap_kit is not None:
             ladder_kwargs["dwell_cb"] = tap_kit["dwell_cb"]
+        # R173（演进轮⑭ 2026-11-25）window 模式且有每档发射：停留回调改为立即
+        # 返回的空操作——监测/录制的 tick 已在判据回调的拉帧循环里逐轮推进
+        # （state['tap_tick']），不再单独停留一个 dwell_s（burst 与无发射能力的
+        # 路径——replay／无 backend——沿既有，逐位不变）。
+        if emission_mode == "window" and rung_tx_cb is not None:
+
+            def _window_no_dwell(_dwell_s: float) -> None:
+                return None
+
+            ladder_kwargs["dwell_cb"] = _window_no_dwell
         if rung_tx_cb is not None:
             ladder_kwargs["rung_tx_cb"] = rung_tx_cb
     except BaseException:
@@ -1116,6 +1313,40 @@ def execute_gb42590_protocol(ctx: dict, scenario: dict | None = None) -> dict:
 
     # ladder 收尾（失效/走完/异常）均自停发射；判据回调异常同走先停发射再透传。
     try:
+        # R173（演进轮⑭ 2026-11-25，B96 批间门移交项）发射前窗长复核：window 模式
+        # 下每档发射须贯穿整个判据窗，有效 dwell_s 不得短于窗时长（judge_min_samples
+        # × _KPI_FRAME_PERIOD_S，等号通过）。装载校验已查同一关系，但命令行 --dwell
+        # 与 run_scenario(dwell_s=…) 是在场景校验**之后**改写 dwell_s（两级回落的
+        # 最高层），会绕过装载期检查——故在进阶梯之前再核一次。只对「有效」dwell
+        # 复核（口径同装载校验的 dwell_s_effective）：转不了 float／bool／NaN／±inf／
+        # 负数不在此抛，留给 run_power_ladder 既有的发射前校验报它自己的错。
+        # B97 波 C2 裁决③：复核放在调用阶梯的这个 try 内、紧贴调用之前——被拒时走
+        # 本 try 的 except 尽力补 protocol_stop(status='aborted')，并走 finally 的
+        # 防御性收尾（此刻尚无发射，均为幂等空操作）。
+        if emission_mode == "window":
+            try:
+                window_s = min_samples * _KPI_FRAME_PERIOD_S
+            except OverflowError:  # 天文 int 超 float 范围：窗时长必大于任何有限 dwell
+                window_s = math.inf
+            try:
+                _dwell_value = float(dwell_s)
+            except (TypeError, ValueError, OverflowError):
+                _dwell_value = None
+            if (
+                isinstance(dwell_s, bool)
+                or _dwell_value is None
+                or not math.isfinite(_dwell_value)
+                or _dwell_value < 0.0
+            ):
+                _dwell_value = None
+            if _dwell_value is not None and _dwell_value < window_s:
+                raise ValueError(
+                    f"dwell_s 短于判据窗（dwell_shorter_than_window）：emission_span=window "
+                    f"下须不小于 judge_min_samples × {_KPI_FRAME_PERIOD_S} 秒（串口链 KPI 帧 "
+                    f"2 帧/秒），窗时长 {window_s} 秒（{min_samples} 帧），"
+                    f"实际 dwell_s {_dwell_value!r} 秒（发射前复核：--dwell 覆盖发生在"
+                    f"场景校验之后）"
+                )
         ladder = run_power_ladder(
             ctx,
             ladder_params,
@@ -1143,6 +1374,18 @@ def execute_gb42590_protocol(ctx: dict, scenario: dict | None = None) -> dict:
             pass
         raise
     finally:
+        # R173（演进轮⑭ 2026-11-25）防御性收尾：本档循环发射若仍在途先停掉——正常
+        # 路径判据回调已逐档停过并把句柄置 None，这里是幂等空操作；只有「钩子已起
+        # 发射、判据回调的 finally 没走到」（如钩子与判据之间的 power_step 落盘抛错）
+        # 才由这里兜底。先于下方 stop_transmit_safely：B210 的 stop_tx 不可依赖，
+        # 停发射靠停旗＋join。停发射自身抛错（窗内发射中断）在此吞掉、不掩盖在途
+        # 异常——窗内中断的正常上报路径是判据回调 finally 里的那次停发射（那里
+        # 抛过之后结果已缓存，这里重复调用不再抛）。
+        try:
+            stop_level_emission(state.get("level_handle"))
+        except Exception:  # noqa: BLE001 - 防御性收尾：绝不掩盖在途异常
+            pass
+        state["level_handle"] = None
         # R98②：ladder 结束/异常/急停路径均已先停发射（ladder 收尾/except 路径
         # 调 stop_transmit_safely）——finally 在此之后置停止旗并 join B210 采集
         # 线程（close 内部 ≤1s；sim 为空操作）。RX 流句柄交接顺序由此保证：
