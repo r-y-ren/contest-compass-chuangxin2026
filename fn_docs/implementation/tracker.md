@@ -3451,13 +3451,13 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [x] _make_failure_cb · tested〔R173〕 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/execute_gb42590_protocol/test_make_failure_cb_window.py tests/execute_gb42590_protocol/test_execute_gb42590_protocol.py -q → 70 passed in 2.91s (11-25)
 - [x] _make_failure_cb · wired〔R173〕 — 证据: bash -c test $(grep -c 'failure_cb=_make_failure_cb(state)' fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py) -eq 1 && echo WIRED_OK_调用点execute_gb42590_protocol一处_既有 → WIRED_OK_调用点execute_gb42590_protocol一处_既有 (11-25)
 - [x] _make_failure_cb · 清单进位〔R173〕 — 证据: bash -c grep -q "| _make_failure_cb | B97 | wired 11-25" fn_docs/implementation/functions.md && echo LIST_OK_B97行在盘 → LIST_OK_B97行在盘 (11-25)
-- [ ] _make_failure_cb · commit〔R173〕 — 证据: （待执行）
+- [x] _make_failure_cb · commit〔R173〕 — 证据: bash -c git log --oneline --grep="fn(execute_gb42590_protocol + _make_failure_cb" -1 | grep -q wired && echo COMMIT_OK_e20ce8b与后续合并提交 → COMMIT_OK_e20ce8b与后续合并提交 (11-25)
 ### execute_gb42590_protocol（改造承载：emission_span 模式下传、每档发射贯穿判据窗）
 - [x] execute_gb42590_protocol · implemented〔R173〕 — 证据: bash -c grep -q emission_mode fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py && grep -q dwell_shorter_than_window fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py && grep -q _window_no_dwell fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py && grep -q emit_budget_blocks fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py && echo IMPL_OK_模式读取_钩子_窗长复核_空操作停留_sim预算泵出在位 → IMPL_OK_模式读取_钩子_窗长复核_空操作停留_sim预算泵出在位 (11-25)
 - [x] execute_gb42590_protocol · tested〔R173〕 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/execute_gb42590_protocol tests/run_demo/test_r173_runtime_window_guard.py -q → 178 passed in 11.10s (11-25)
 - [x] execute_gb42590_protocol · wired〔R173〕 — 证据: bash -c cd fn_work && .venv/bin/python /tmp/fnanalyze-1124/b97/run_window_sim.py → WINDOW_SIM_OK_exit0_status=completed_traceability=passed (11-25)
 - [x] execute_gb42590_protocol · 清单进位〔R173〕 — 证据: bash -c grep -q "| execute_gb42590_protocol | B97 | wired 11-25" fn_docs/implementation/functions.md && echo LIST_OK_B97行在盘 → LIST_OK_B97行在盘 (11-25)
-- [ ] execute_gb42590_protocol · commit〔R173〕 — 证据: （待执行）
+- [x] execute_gb42590_protocol · commit〔R173〕 — 证据: bash -c git log --oneline --grep="fn(execute_gb42590_protocol + _make_failure_cb" -1 | grep -q wired && echo COMMIT_OK_B97协议接线落库 → COMMIT_OK_B97协议接线落库 (11-25)
 - 注: 随批落盘 NRF 同信道 bln window 场景 1 件（R173 ② sim 实跑载体＝R190 矩阵载体首件；其余两件随 B111）
 - 注: start_level_emission 的 watchdog_limits 形参在 B100 接入看门狗；R173 ② 的 exposed_frames 断言随 B99 收口
 ## B97 批间门
