@@ -3437,12 +3437,13 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 ### _drain_queue（改造：window 模式不排空——既有子函数首次入树）
 - [x] _drain_queue · implemented — 证据: bash -c grep -q '_WINDOW_DRAIN_FRESH_WAIT_S' fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py && grep -q 'if keep == 0:' fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py && echo IMPL_OK_keep0口径在位_等待时长判新旧 → IMPL_OK_keep0口径在位_等待时长判新旧 (11-25)
 - [x] _drain_queue · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/execute_gb42590_protocol/test_make_failure_cb_window.py tests/execute_gb42590_protocol/test_execute_gb42590_protocol.py -q → 70 passed in 2.91s (11-25)
-- [ ] _drain_queue · wired — 证据: （待执行）
-- [ ] _drain_queue · 清单进位 — 证据: （待执行）
-- [ ] _drain_queue · commit — 证据: （待执行）
+- [x] _drain_queue · wired — 证据: bash -c test $(grep -c "_drain_queue(state" fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py) -eq 2 && echo WIRED_OK_调用点_make_failure_cb两处 → WIRED_OK_调用点_make_failure_cb两处 (11-25)
+- [x] _drain_queue · 清单进位 — 证据: bash -c grep -q "| _drain_queue | B97 | wired 11-25" fn_docs/implementation/functions.md && echo LIST_OK_B97行在盘 → LIST_OK_B97行在盘 (11-25)
+- [x] _drain_queue · commit — 证据: bash -c git log --oneline --grep="fn(_drain_queue + _make_failure_cb)" -1 | grep -q wired && echo COMMIT_OK_e20ce8b合并提交 → COMMIT_OK_e20ce8b合并提交 (11-25)
 ### _make_failure_cb（改造：window 模式窗内 tick、finally 停发射——既有子函数首次入树）
-- [x] _make_failure_cb · implemented〔R173〕 — 证据: bash -c grep -q 'emission_mode' fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py && grep -q 'tap_tick' fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py && grep -q 'pulled.extend(_drain_queue(state["dut_iter"], keep=0))' fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py && echo IMPL_OK_window分支与state三键在位 → IMPL_OK_window分支与state三键在位 (11-25)
-- [ ] _make_failure_cb · tested〔R173〕 — 证据: （待执行）
+- [x] _make_failure_cb · implemented〔R173〕 — 证据: bash -c F=fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py; grep -q emission_mode $F && grep -q tap_tick $F && grep -q "keep=0))" $F && echo IMPL_OK_window分支与state三键在位 → IMPL_OK_window分支与state三键在位 (11-25)〔勘误重记〕
+- 勘误: _make_failure_cb·implemented 勾行证据重记（行尾标“勘误重记”） — 原因=首记的核验命令含转义方括号与引号（反斜杠），被 fn-step-done 的 awk -v 写行吞掉后读回报假阴性；主会话违反了自己在进入五步记下的“核验命令不含反斜杠”纪律 — 代价=证据命令改为不含反斜杠的等价判据 — 落点=本行
+- [x] _make_failure_cb · tested〔R173〕 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/execute_gb42590_protocol/test_make_failure_cb_window.py tests/execute_gb42590_protocol/test_execute_gb42590_protocol.py -q → 70 passed in 2.91s (11-25)
 - [ ] _make_failure_cb · wired〔R173〕 — 证据: （待执行）
 - [ ] _make_failure_cb · 清单进位〔R173〕 — 证据: （待执行）
 - [ ] _make_failure_cb · commit〔R173〕 — 证据: （待执行）
