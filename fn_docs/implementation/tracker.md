@@ -3507,6 +3507,7 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - 勘误: 两个链路驱动的 wired 行首记未过——主会话把核验判据写成“含 函数名( 的文件数≥3”，而协议模块经 driver = drive_esp32_link if … else drive_nrf24_link 间接调用、录制模块仅 import，按该写法只数到定义文件 1 个；判据本身写错（调用点一直存在），改为按调用点文本命中后重记 — 原因=主会话未先核实调用形态 — 代价=这两行的 wired 记账晚于其 commit（记账脚本未在失败处中止、提交照常进行）；提交内容不受影响 — 落点=本行＋两行重记
 - 注: fn-step-done 的读回打印的是文件里第一条同名已勾行（如 B89 轮的 start_serial_line_reader 旧行），不是本次改动的行——每次记账后须另读本轮所在节确认；B98 节 15 行已逐行读回核对
 - 注: 子代理回报的限界与观察——StampedLine 不可 copy／pickle（__new__ 必填 arrival_ts；现有消费链无复制行的路径，未加 __getnewargs__）；既有键集断言的改写点比派发词列的多（NRF 另一处、ESP32 五处），只改键集表达式并加注；drive_esp32_link 函数 docstring 的 per_note 清单原本就漏 blocked／counter_reset（未动，登记）
+- 证据补记: B98 批内收尾全量=4943 passed / 0 failed / 4 warnings（366.56s；=4935+8 新用例）；日志 /tmp/fnanalyze-1124/b98/full_suite_after_b98.log；批收口文档动作=批表 B98 行移出、▶ 移至 B98+、history.md 尾部追加 B98 行
 ## B98 批间门
 - [ ] B98 · 评审三轴 — 证据: （待执行）
 - [ ] B98 · 对抗审查 — 证据: （待执行）
