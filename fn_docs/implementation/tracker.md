@@ -3509,8 +3509,8 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - 注: 子代理回报的限界与观察——StampedLine 不可 copy／pickle（__new__ 必填 arrival_ts；现有消费链无复制行的路径，未加 __getnewargs__）；既有键集断言的改写点比派发词列的多（NRF 另一处、ESP32 五处），只改键集表达式并加注；drive_esp32_link 函数 docstring 的 per_note 清单原本就漏 blocked／counter_reset（未动，登记）
 - 证据补记: B98 批内收尾全量=4943 passed / 0 failed / 4 warnings（366.56s；=4935+8 新用例）；日志 /tmp/fnanalyze-1124/b98/full_suite_after_b98.log；批收口文档动作=批表 B98 行移出、▶ 移至 B98+、history.md 尾部追加 B98 行
 ## B98 批间门
-- [ ] B98 · 评审三轴 — 证据: （待执行）
-- [ ] B98 · 对抗审查 — 证据: （待执行）
+- [x] B98 · 评审三轴 — 证据: bash -c grep -q "B98 门处置（评审三轴）" fn_docs/implementation/tracker.md && test -s /tmp/fnanalyze-1124/b98/gate/three_axes_report.md && echo REVIEW_OK_三轴PASS_0C0I_处置在案 → REVIEW_OK_三轴PASS_0C0I_处置在案 (11-25)
+- [x] B98 · 对抗审查 — 证据: bash -c grep -q "B98 门处置（对抗审查）" fn_docs/implementation/tracker.md && test -s /tmp/fnanalyze-1124/b98/gate/adversarial_report.md && cd fn_work && .venv/bin/python -m pytest tests/shared/test_start_serial_line_reader.py -q -k "round_trip or integration" -p no:cacheprovider → 2 passed, 15 deselected in 1.02s (11-25)
 - [ ] B98 · 用户裁决 — 证据: （待执行）
 - B98 门处置（评审三轴）: PASS——8 项全过，0C／0I／Minor 3。Minor 1（共享函数节 start_serial_line_reader 签名意图无补注交叉引用）→已补；Minor 2（模块新增 import time 请裁定）→见下方 Ruling；Minor 3（responsibility NRF 驱动块写“三分类”，代码为四类）→已勘正（ESP32 块同类漏项一并勘正为五类） — 报告 /tmp/fnanalyze-1124/b98/gate/three_axes_report.md（子代理 214 万 token／12 分钟／13 条命令）
 - B98 门处置（对抗审查）: 0C／0I／Minor 6（成立 6、否证 4）——S1 StampedLine docstring“与停发射同一个钟”不实（停发射的 ts 是 UTC ISO 串）→改如实；S2 到达时刻在读线程受压制时偏晚、可同戳，用例①“单调不减”断言在该情形无判别力→限界已归档（responsibility 补注）；S3 实现方自查句“normalize_kpi 只取具名键”不实（meta.source_fields＝sorted(sample) 随新键变，仅真链路样本、无落盘影响）→见登记；S4 NRF docstring per_note 枚举漏 blocked 却写“四分类”、ESP32 函数 docstring 漏 blocked／counter_reset、responsibility 两处同类→三处均已对齐代码；S5“不可 pickle”措辞不准（可序列化、反序列化失败）→加 __getnewargs__ 并补往返用例；S6 history 行“下游消费方 285 passed”未载命令→见勘误；建议⑥（真读线程→驱动的集成路径无用例）→已补一例（消费方迟到 0.5 秒取第二帧，样本 frame_ts 仍是到线时刻）；对抗方实测旁证——消费方迟到 200 毫秒取帧，frame_ts 与真实到达相差 ≤0.105 毫秒 — 报告 /tmp/fnanalyze-1124/b98/gate/adversarial_report.md（子代理 441 万 token／18 分钟／18 条命令）
@@ -3521,6 +3521,7 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - 登记: B99 提醒（对抗审查）——流首样本的 sent_delta 是计数器绝对读数（驱动流首基线取 0）、blocked 窗 lost_delta>sent_delta、counter_reset 窗增量为负；judge_window 以 Σsent_delta 计包级 n 时须排除或标注这几类样本（summarize_judge_window／_aggregate_window 落实时处理） — 落点=batches.md B99 行注
 - 勘误: history.md B98 行“下游消费方 285 passed”未载命令——命令＝pytest tests/execute_gb42590_protocol tests/run_demo/test_r173_runtime_window_guard.py tests/normalize_kpi tests/record_run_streams -q（对抗审查复算 285 passed in 11.89s）；实现方 waveA 报告的自查句“normalize_kpi 只取具名键，增键不触”不实（见上方登记）
 - 证据补记: B98 门处置后复跑=tests/shared＋tests/drive_nrf24_link＋tests/drive_esp32_link 444 passed（442+2）；全量见下一行
+- 证据补记: B98 门处置后全量=4945 passed / 0 failed / 4 warnings（366.67s；=4943+2 新用例）；日志 /tmp/fnanalyze-1124/b98/full_suite_after_b98_gate.log；门处置修复提交 eb1c307
 
 ## B98+ — kpi 行层：frame_exposed+current_emission_span（shared 新增 2）+normalize_kpi+_advance+append_kpi_rows+append_distance_kpi_rows+record_run_streams（改造 5）（域四十一·演进轮⑭）
 ### frame_exposed（新增 shared：帧时间区间与发射区间是否重叠——纯函数）
@@ -4279,5 +4280,5 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [ ] B117 · 评审三轴 — 证据: （待执行）
 - [ ] B117 · 对抗审查 — 证据: （待执行）
 - [ ] B117 · 用户裁决 — 证据: （待执行）
-- X2: 预授权连做 | 范围: 剩余全部 | 对象: fn-implement·批间门 | 原因: 用户字面「批间自动继续」（2026-11-25 会话原话；B96 批间门两道审查进行中下达）——含义=演进轮⑭剩余批次的批间门不停人；评审三轴与对抗审查照跑、对抗 Critical 仍须批内清零、证据纪律（核验绿才改／读回断言／失败不记账）不豁免；不可逆外发四类（Zenodo 公开、arXiv 上传、会议投稿、SigMF issue）与需用户物理动作的真机步骤仍停等明批 | 剩余: 21（B96、B97 门已分别于 2026-11-25 放行；B98、B98+、B99–B117 各一道批间门，条件批 B117 未触发则不计） | 状态: active
+- X2: 预授权连做 | 范围: 剩余全部 | 对象: fn-implement·批间门 | 原因: 用户字面「批间自动继续」（2026-11-25 会话原话；B96 批间门两道审查进行中下达）——含义=演进轮⑭剩余批次的批间门不停人；评审三轴与对抗审查照跑、对抗 Critical 仍须批内清零、证据纪律（核验绿才改／读回断言／失败不记账）不豁免；不可逆外发四类（Zenodo 公开、arXiv 上传、会议投稿、SigMF issue）与需用户物理动作的真机步骤仍停等明批 | 剩余: 20（B96、B97、B98 门已分别于 2026-11-25 放行；B98+、B99–B117 各一道批间门，条件批 B117 未触发则不计） | 状态: active
 - Ruling: X2 豁免记账不落 JOURNAL、不用 fn-commit.sh — 原因=fn_docs/JOURNAL.md 已于 2026-11-21 整理轮停更（头注“历史流水不回改”）；fn-commit.sh 会 git add -A 并尝试 push，与用户 2026-11-24 批表门口裁决（每函数本地提交、不推送）冲突 — 代价=豁免痕只在 tracker，第二真值由本地提交 git log 承载 — 落点=本行＋紧随的本地提交
