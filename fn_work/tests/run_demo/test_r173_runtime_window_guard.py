@@ -17,12 +17,12 @@
 """
 from __future__ import annotations
 
+import importlib
 import json
 import os
 import re
 
 from src.load_scenario.load_scenario import load_scenario
-from src.open_sim_backend.open_sim_backend import SimBackend
 from src.run_demo.run_demo import run_demo
 
 #: window 场景模板：judge_min_samples=2 → 窗时长 1.0 秒；dwell_s 注入参数化值。
@@ -70,14 +70,20 @@ def _power_steps(run_dir: str) -> list[dict]:
 
 
 def test_cli_dwell_override_cannot_bypass_window_guard(tmp_path, monkeypatch, capsys):
+    # 探针打在**运行期**取到的类对象上（B97 全量首跑的测试隔离修复，2026-11-25）：同一
+    # 套件里 tests/open_sim_backend 有一条既有用例会 importlib.reload 本模块——类对象随之
+    # 重建；收集期导入的旧类引用上打的探针照不到新类的实例，于是本文件单跑全绿、全量跑
+    # 时第③步"每档恰一次发射"假红（探针计数恒 0）。第③步的 6 次断言同时保证前两步的
+    # "零发射"不是探针失效下的空过。
+    sim_cls = importlib.import_module("src.open_sim_backend.open_sim_backend").SimBackend
     tx_calls: list[int] = []  # SimBackend.start_tx 被调次数的流水（每次一行）
-    real_start_tx = SimBackend.start_tx
+    real_start_tx = sim_cls.start_tx
 
     def _probe(self, iq_blocks, effects=None, **kwargs):
         tx_calls.append(1)
         return real_start_tx(self, iq_blocks, effects, **kwargs)
 
-    monkeypatch.setattr(SimBackend, "start_tx", _probe)
+    monkeypatch.setattr(sim_cls, "start_tx", _probe)
 
     scenario_path = _write_yaml(tmp_path / "window.yaml", _FILE_DWELL_S)
     # 前提：场景文件本身合法——装载期窗长检查等号通过（校验确实放行了它）。

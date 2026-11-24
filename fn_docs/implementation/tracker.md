@@ -3460,6 +3460,11 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [x] execute_gb42590_protocol · commit〔R173〕 — 证据: bash -c git log --oneline --grep="fn(execute_gb42590_protocol + _make_failure_cb" -1 | grep -q wired && echo COMMIT_OK_B97协议接线落库 → COMMIT_OK_B97协议接线落库 (11-25)
 - 注: 随批落盘 NRF 同信道 bln window 场景 1 件（R173 ② sim 实跑载体＝R190 矩阵载体首件；其余两件随 B111）
 - 注: start_level_emission 的 watchdog_limits 形参在 B100 接入看门狗；R173 ② 的 exposed_frames 断言随 B99 收口
+- 登记: 真机链路现状观察（2026-11-25；sim 预演前的串口侦听——两口各开两次，分别听 3 秒与 12 秒；全程零发射，用的是仓内 probe_serial_ports 即 B69 非侵入配方：构造不连口→rts/dtr 置 False→open）——①开串口即复位：/dev/ttyUSB1（CP2102）上的 NRF 链路板两次都在打开串口后立即输出启动横幅（先一段乱码、后 ets Jul 29 2019…），约 10 秒后恢复出 KPI 帧（NRF,501,501,0,20,0 → NRF,576,576,0,29,0：帧间发包增量约 25＝50 包/秒，丢包 0；计数自 0 起亦佐证刚复位）；/dev/ttyUSB0 上的 ESP32 peer 板两次均只输出上电复位横幅（rst:0x1 POWERON_RESET … [peer] ESB 通道 76（2476 MHz）RX 管已开，纯接收排空） — 与非功能约束“板卡计数不被扰动”（B69 实证：开/关串口不得使板卡复位）不一致 ②含义：现行编排开串口后立即查基线，会撞上复位后的静默期而拒收——R182 的 ESP32 编排面基线拒收现象与此吻合，可能是其根因之一；R181 的链路连通等待（缺省 20 秒）正是对症设计 ③处置：本批不做 sim 后端＋真串口预演（R181 落地前必撞基线拒收，无信息量），改排在 B110（R190 之前）；是否复核非侵入配方（USB 转串口芯片／自动复位电路差异）并入 R182 排查面 — 证据=本行所引探针原文（会话内两次 probe_serial_ports 输出）— 落点=本节＋batches.md B101/B105 行注
+- 登记: 既有测试隔离隐患（未改）——tests/open_sim_backend/test_open_sim_backend.py 的 test_backend_sim_import_idempotent_reload 会 importlib.reload 模块 src.open_sim_backend.open_sim_backend（SimBackend 类对象随之重建）；此后任何在收集期持有旧类引用并给类属性打补丁的用例都会照不到新实例（B97 守卫用例全量首跑因此假红，已改为运行期取类对象） — 落点=本节，B97 批间门上报
+- 登记: sim 预算泵出的两个限界（未改）——①泵出轮数上限（budget×4+64）兜底触发时静默退出、不留痕（可并入 B99 的 judge_window 事件体）；②sim 短块 window 场景每档监测块数＝块数上限（10 毫秒块、10 帧窗＝500 块），六档共 3000 块，采集泵缺省上限 1000 会把 run 目录的监测数据截到前两档（发射侧已拉满；要看全须场景带 record_max_blocks）——R190 的 sim 预演场景与 R188/B109 录制相关用例须留意 — 落点=本节＋batches.md B99/B109/B110 行注
+- Ruling: 测试隔离小修由主会话直做（2026-11-25）——守卫用例 tests/run_demo/test_r173_runtime_window_guard.py 的探针改为运行期取 SimBackend 类对象（三行改动＋注释），全量首跑 1 failed／4932 passed 系该用例假红 — 原因=再派子代理的成本（≥百万 token、数分钟）远高于改动本身 — 代价=无 — 落点=本行＋修复提交
+- 证据补记: B97 批内收尾全量——首跑 1 failed／4932 passed／4 warnings（362.09s；失败=上述守卫用例假红），修复后复跑 4933 passed／0 failed／4 warnings（364.53s）；日志 /tmp/fnanalyze-1124/b97/full_suite_after_b97.log 与 full_suite_after_b97_r2.log；=4809+B97 新增 124
 ## B97 批间门
 - [ ] B97 · 评审三轴 — 证据: （待执行）
 - [ ] B97 · 对抗审查 — 证据: （待执行）
