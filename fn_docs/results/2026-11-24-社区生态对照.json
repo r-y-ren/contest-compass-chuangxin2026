@@ -1,0 +1,791 @@
+{
+ "snapshot_date": "2026-11-24",
+ "purpose": "社区生态对照(fn-analyze)",
+ "incomplete": false,
+ "queries": [
+  {
+   "topic": "1-数据集-无人机RF",
+   "query": "WebSearch: DroneRFb-DIR dataset arXiv; CageDroneRF dataset arXiv; drone RF dataset 2025 2026; 并逐条打开旧引用",
+   "hits": [
+    {
+     "title": "CageDroneRF: A Large-Scale RF Benchmark and Toolkit for Drone Perception (arXiv abs 页)",
+     "url": "https://arxiv.org/abs/2601.03302",
+     "verified": true,
+     "checked_at": "2026-11-24T08:38Z/2026-11-24T09:15Z",
+     "key_fact": "arXiv:2601.03302 = CageDroneRF(CDRF)；Rostami, Faysal, Xia, Kasasbeh, Gao, Wang；v1 2026-01-06，v2 2026-03-19；标注=无人机型号/类别(分类、开集识别、目标检测)；数据来自校园+RF 屏蔽笼实采，并叠加合成增强(SNR 受控、注入干扰源、频移)；无 PER/吞吐/时延等链路层标签。旧报告把它与 DroneRF 共用 arXiv 号属错。"
+    },
+    {
+     "title": "CageDroneRF (arXiv HTML v1 页，旧引用原样)",
+     "url": "https://arxiv.org/html/2601.03302v1",
+     "verified": true,
+     "checked_at": "2026-11-24T10:27Z",
+     "key_fact": "curl 打开(HTTP 200)，<title> 为 CageDroneRF: A Large-Scale RF Benchmark and Toolkit for Drone Perception——旧引用的 URL 本身正确，对应的是 CageDroneRF 而非 DroneRF；错在旧报告把 DroneRF 与它共用了同一 arXiv 号。"
+    },
+    {
+     "title": "DroneRFb-DIR: An RF Signal Dataset for Non-cooperative Drone Individual Identification (SciDB 页)",
+     "url": "https://www.scidb.cn/en/detail?dataSetId=84cf9101e739402784b1396783881202",
+     "verified": true,
+     "checked_at": "2026-11-24T08:38Z/2026-11-24T09:15Z",
+     "key_fact": "页面为 JS 渲染，WebFetch 仅取到标题：确认该 SciDB 链接对应 DroneRFb-DIR(个体识别)，不是 ESP32-BlueJammer(旧报告错链)。DOI/许可/体量/是否含干扰或链路层标签未能从页面读出(trafilatura 取空)。"
+    },
+    {
+     "title": "A Multi-Scenario UAV RF Dataset with Real-World Acquisition and Signal Processing Benchmarking (DRFF-R2)",
+     "url": "https://arxiv.org/abs/2603.00106",
+     "verified": true,
+     "checked_at": "2026-11-24T08:38Z/2026-11-24T09:15Z",
+     "key_fact": "Zheng, Gao, Zhu, Huang, Jin, Matthaiou；v1 2026-02-18，v2 2026-10-09；eess.SP(+cs.CR)；26 架/8 型号，7 个子集；面向 RF 指纹、型号识别、飞行状态；摘要提到 interference-aware processing，但无 PER/吞吐/时延标签。"
+    },
+    {
+     "title": "Rogue Drone Detection: A Machine Learning Approach (arXiv:1805.05138)",
+     "url": "https://arxiv.org/abs/1805.05138",
+     "verified": true,
+     "checked_at": "2026-11-24T08:38Z/2026-11-24T09:15Z",
+     "key_fact": "反证：该 arXiv 号不是 DroneRF 数据集论文，而是 Ericsson 作者的流氓无人机检测短文(Rydén, Redhwan, Lin, 2018-05-14)。不得当作 DroneRF 引用。"
+    },
+    {
+     "title": "DroneRF dataset: A dataset of drones for RF-based detection, classification and identification (Data in Brief)",
+     "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6727013/",
+     "verified": true,
+     "checked_at": "2026-11-24T08:38Z/2026-11-24T09:15Z",
+     "key_fact": "Allahham, Al-Sa'd, Al-Ali, Mohamed, Khattab, Erbad；Data in Brief 26:104313 (2019)，DOI 10.1016/j.dib.2019.104313；3 型无人机(BeBop/AR/Phantom)+背景，227 段，>40 GB；标注=型号+模式(编码在文件名)；USRP-2943R 被动采集；数据在 Mendeley Data DOI 10.17632/f4c2b4n755.1；无干扰条件、无链路层标签。"
+    },
+    {
+     "title": "RFUAV (Hugging Face 数据集 kitofrank/RFUAV)",
+     "url": "https://huggingface.co/datasets/kitofrank/RFUAV",
+     "verified": true,
+     "checked_at": "2026-11-24T08:38Z/2026-11-24T09:15Z",
+     "key_fact": "HF API：创建 2025-02-24，最后修改 2026-07-27，license apache-2.0，标签含 arXiv:2503.09033、drone-detection/identification；任务为信号分类，无链路层标签。(GitHub kitofrank/RFUAV 返回 404，搜索摘要给的 kitoweeknd/RFUAV 未核。)"
+    }
+   ]
+  },
+  {
+   "topic": "1-数据集-干扰×链路KPI",
+   "query": "WebSearch: RF jamming dataset with packet error rate throughput; IEEE DataPort jamming dataset; Zenodo API 多组关键词(见 key_fact)",
+   "hits": [
+    {
+     "title": "RF Jamming Dataset for Vehicular Wireless Networks (IEEE DataPort)",
+     "url": "https://ieee-dataport.org/documents/rf-jamming-dataset-vehicular-wireless-networks",
+     "verified": true,
+     "checked_at": "2026-11-24T09:23Z",
+     "key_fact": "DOI 10.21227/4zwk-yw78，2023-10-27；特征含 VRS/RSSI/SINR/PDR + 干扰/ jamming 真值标签；三场景=无攻击(无意干扰)/反应式/恒定；正文写明为仿真(simulation parameters)。即：有“jamming×PDR”配对，但是仿真特征表，不是 IQ 录音。配套论文 Kosmanos 等 2021(SCN, DOI 10.1155/2021/9959310)。"
+    },
+    {
+     "title": "A Dataset of IQ samples in Indoor Jamming Scenarios (Zenodo)",
+     "url": "https://doi.org/10.5281/zenodo.7119040",
+     "verified": true,
+     "checked_at": "2026-11-24T09:24Z",
+     "key_fact": "Alhazbi, Sciancalepore, Oligeri；2022-10-02；CC-BY-4.0；32 文件 118.45 GB；7 台 USRP X310，办公室 NLoS；干扰样式=无声/单音/高斯噪声，多距离多干扰功率；发端发已知 BPSK 比特序列，收端存原始 IQ。描述中未见 PER/吞吐标签(理论上可离线解调重算)。"
+    },
+    {
+     "title": "WiFi 2.4 GHz Jamming attack scenario P2 measurements using ADALM Pluto and Maia SDR (Zenodo)",
+     "url": "https://doi.org/10.5281/zenodo.10456777",
+     "verified": true,
+     "checked_at": "2026-11-24T10:13Z",
+     "key_fact": "Rugeles, Guillen, Sampaio Cardoso；2024-01-03；CC-BY-4.0；23 文件 13.46 GB；SigMF 格式(cf IQ)；JAMMER/NORMAL 两组各 165 文件，15 测点×11 个 WiFi 信道，15 Msps×1 s；单一干扰样式(L-STF jammer，静态点)。描述中无 PER/吞吐标签——格式上最接近的先例，但 KPI 配对缺。"
+    },
+    {
+     "title": "Mitigating RF Jamming Attacks at the Physical Layer with Machine Learning Dataset (Zenodo)",
+     "url": "https://doi.org/10.5281/zenodo.6304194",
+     "verified": true,
+     "checked_at": "2026-11-24T09:24Z",
+     "key_fact": "Jacovic, Rivas Rey；2022-02-25；CC-BY-4.0；171 MB；OTA SDR 日志(dragonradio)，按干扰类型+正常/拥塞/弱链路状态；面向分类器训练。"
+    },
+    {
+     "title": "Cross-Layer Packet Error Rate Dataset for Vehicular Communications Generated with SUMO and ns-3 (Zenodo)",
+     "url": "https://doi.org/10.5281/zenodo.22661719",
+     "verified": true,
+     "checked_at": "2026-11-24T09:24Z",
+     "key_fact": "2026-09-08；纯仿真(SUMO+ns-3, 802.11p)；有 PDR/PER 窗口级观测，但非 RF 录音、非受控干扰。"
+    },
+    {
+     "title": "Raw IQ dataset for GNSS GPS jamming signal classification (Zenodo)",
+     "url": "https://doi.org/10.5281/zenodo.4629685",
+     "verified": true,
+     "checked_at": "2026-11-24T09:24Z",
+     "key_fact": "Swinney, Woods；2021-03-24；CC-BY-4.0；1.89 GB；MATLAB 生成的 GNSS 干扰 IQ(DME/窄带/AM/chirp/FM/无干扰)；合成，无链路 KPI。"
+    },
+    {
+     "title": "Jamming Dataset (Zenodo 22093725) 与 Python project for Benchmarking Frequency Hopping Algorithms for Resilient Wireless Communications (Zenodo 22668121)",
+     "url": "https://zenodo.org/records/22093725",
+     "verified": true,
+     "checked_at": "2026-11-24T12:15Z/2026-11-24T12:25Z",
+     "key_fact": "Zenodo API 读取超时，后改取记录网页(HTTP 200)核对。22093725：题名 Jamming Dataset，2026-08-25 发布，类型 Image，页面无实质描述。22668121(https://zenodo.org/records/22668121)：2026-09-09 发布，CC-BY，自述为软件仿真器——实现 6 种 FHSS 算法、5 种干扰模型，用蒙特卡洛按 BER、EVM、归一化吞吐做统计评估。二者均非实测数据。"
+    }
+   ]
+  },
+  {
+   "topic": "1-数据集-无人机RF(续)",
+   "query": "打开 JEIT 数据集论文页、HF API、arXiv HTML 以逐条重核 DroneRF 系成员",
+   "hits": [
+    {
+     "title": "DroneRFb-DIR：用于非合作无人机个体识别的射频信号数据集 (电子与信息学报)",
+     "url": "https://jeit.ac.cn/cn/article/doi/10.11999/JEIT240804",
+     "verified": true,
+     "checked_at": "2026-11-24T10:25Z/2026-11-24T10:45Z",
+     "key_fact": "任俊宇, 俞宁宁, 周成伟, 史治国, 陈积明；电子与信息学报 2025, 47(3): 573-581；DOI 10.11999/JEIT240804。摘要：SDR 采集无人机与遥控器间通信射频信号，城市场景 6 类无人机(每类 3 个个体)+1 类背景；原始 I/Q，每类≥40 片段、每片段≥400 万采样；2.4～2.48 GHz，“包含无人机飞控信号、图传信号以及周围干扰设备的信号”；标注=个体编号+视距/非视距。无受控干扰实验条件、无链路层 KPI。即 DroneRFb 家族=浙江大学组的 DroneRFa/DroneRFb-DIR(JEIT)，与 Qatar 的 DroneRF(2019) 不是同一谱系。"
+    },
+    {
+     "title": "DroneRFa：用于侦测低空无人机的大规模无人机射频信号数据集 (电子与信息学报)",
+     "url": "https://jeit.ac.cn/cn/article/doi/10.11999/JEIT230570",
+     "verified": true,
+     "checked_at": "2026-11-24T10:25Z/2026-11-24T10:45Z",
+     "key_fact": "俞宁宁, 毛盛健, 周成伟, 孙国威, 史治国, 陈积明；2024, 46(4): 1147-1156；DOI 10.11999/JEIT230570。城市户外运动无人机信号 9 类+室内 15 类+背景 1 类；每类≥12 片段、每片段≥1 亿采样；覆盖 3 个 ISM 频段；标注=户外飞行距离+工作频段。无干扰条件、无链路层 KPI。"
+    }
+   ]
+  },
+  {
+   "topic": "1-数据集-干扰×链路KPI(续)",
+   "query": "WebSearch: IEEE DataPort JamShield; Hugging Face RF jamming dataset; Kaggle RF jamming dataset；HF API search=jamming/rf-jamming/drone-rf/interference；Zenodo API 定向 AND 检索",
+   "hits": [
+    {
+     "title": "JamShield Dataset (IEEE DataPort)",
+     "url": "https://ieee-dataport.org/documents/jamshield-dataset",
+     "verified": true,
+     "checked_at": "2026-11-24T10:25Z/2026-11-24T10:45Z",
+     "key_fact": "DOI 10.21227/5hzf-w161；创建 2024-10-26、更新 2024-12-05；格式 *.csv；许可 Creative Commons Attribution；下载需登录(LOGIN TO ACCESS DATASET FILES)。OTA 802.11；干扰机=constant/random/reactive，不同输出功率与不同干扰信号(AWGN、单音、脉冲)，GNU Radio 实现；LOS/NLOS 两种布置；特征为站点统计量(tx/rx 包数、tx_failures、重传、retry_exhausted、每天线 RSSI、noise floor、SINR)。即“干扰样式×链路层统计量”有配对，但无 IQ 录音。"
+    },
+    {
+     "title": "A Dataset of physical-layer measurements in indoor wireless jamming scenarios (Data in Brief)",
+     "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC9720428/",
+     "verified": true,
+     "checked_at": "2026-11-24T10:25Z/2026-11-24T10:45Z",
+     "key_fact": "Alhazbi, Sciancalepore, Oligeri；Data in Brief 2022-11-23; 46:108773；DOI 10.1016/j.dib.2022.108773；CC BY。31 个 .MAT，每个含 Sine/Gaussian/No jamming 三矩阵；中心频率 900 MHz、1 Msps、GNU Radio 3.8；自变量=干扰设备(5 台)、相对干扰功率 0.1–0.8、收发距离 3–21 m。只有 I/Q，论文未给 PER/吞吐标签。"
+    },
+    {
+     "title": "WiFiSpectralJam (Kaggle)",
+     "url": "https://www.kaggle.com/datasets/daniaherzalla/radio-frequency-jamming",
+     "verified": false,
+     "checked_at": "2026-11-24T10:25Z/2026-11-24T10:45Z",
+     "key_fact": "仅见搜索摘要(称 Wi-Fi 频谱扫描、受控干扰、RF 屏蔽箱采集)；页面被 reCAPTCHA 拦截，未能打开核对。"
+    },
+    {
+     "title": "FelixOtt/fraunhoferIIS_jammertest2025 (Hugging Face)",
+     "url": "https://huggingface.co/datasets/FelixOtt/fraunhoferIIS_jammertest2025",
+     "verified": true,
+     "checked_at": "2026-11-24T10:25Z/2026-11-24T10:45Z",
+     "key_fact": "数据卡：挪威 Andøya Jammertest 2025 官方管控户外 GNSS 干扰实验的 GNSS 干扰数据集，HDF5；用途含 receiver-aware impact assessment。领域=GNSS，非 2.4 GHz 链路。"
+    },
+    {
+     "title": "haider2107/rf-interference-rejection (Hugging Face)",
+     "url": "https://huggingface.co/datasets/haider2107/rf-interference-rejection",
+     "verified": true,
+     "checked_at": "2026-11-24T10:25Z/2026-11-24T10:45Z",
+     "key_fact": "数据卡：全合成(RRC-QPSK 信号+宽带 OFDM 同频干扰+AWGN)，CC0；面向信源分离任务，非实测、无链路 KPI。"
+    },
+    {
+     "title": "Hugging Face 数据集检索 jamming / rf-jamming / drone-rf / interference (HF API search)",
+     "url": "https://huggingface.co/api/datasets?search=jamming&limit=40",
+     "verified": true,
+     "checked_at": "2026-11-24T10:25Z/2026-11-24T10:45Z",
+     "key_fact": "jamming 命中 8 个(gnss-jamming-spoofing-detection、Jamming-lora、radar_jamming_and_communication_modulation_dataset 等，下载量≤124)；rf-jamming 0 个；drone-rf 4 个(Goorm-AI-04/DroneRF、SICEAI/Drone_RFUAV_train/test、todemko/dronerf，均无许可声明)。未见任何“受控干扰×链路层 KPI”的数据集。Cjamaica/Jamming-lora 无 README，内容未核。"
+    },
+    {
+     "title": "Zenodo API 定向检索(type=dataset，AND 组合)",
+     "url": "https://zenodo.org/api/records?q=%22jamming%22%20AND%20%22SigMF%22&type=dataset",
+     "verified": true,
+     "checked_at": "2026-11-24T10:25Z/2026-11-24T10:45Z",
+     "key_fact": "逐条命中数：\"packet error rate\" AND jamming AND dataset=0；jamming AND throughput AND testbed=0；jamming AND SigMF=1(即 10456777)；interference AND SigMF=2(10456777 + 一个声学链路 known-bit 数据集 10.5281/zenodo.23343762)；blocking AND receiver AND dataset AND RF=1(无关)；jamming AND LoRa AND dataset=0；jamming AND IEEE 802.11 AND dataset=0；link-layer AND jamming AND measurement=0；\"nRF24\" 与 \"ESP32\" AND jamming 请求读超时未得结果(22093725、22668121 两条记录的详情也超时)。"
+    }
+   ]
+  },
+  {
+   "topic": "1-数据集-干扰×链路KPI(DataCite 横向复核)",
+   "query": "DataCite API(resource-type-id=dataset)：jamming AND SigMF；jamming AND packet delivery ratio；jamming AND packet error rate；interference AND packet loss AND 2.4 GHz",
+   "hits": [
+    {
+     "title": "DataCite 数据集检索(跨 Zenodo/IEEE DataPort/Harvard Dataverse 等)",
+     "url": "https://api.datacite.org/dois?query=jamming%20AND%20SigMF&resource-type-id=dataset",
+     "verified": true,
+     "checked_at": "2026-11-24T11:35Z/2026-11-24T12:05Z",
+     "key_fact": "命中数：jamming AND SigMF=2(同一数据集 10456776/10456777 的概念 DOI 与版本 DOI)；jamming AND \"packet delivery ratio\"=3；jamming 标题 AND 描述含 packet error rate=1；\"interference\" AND \"packet loss\" AND \"2.4 GHz\"=1(CRAWDAD cu/antenna)。逐条打开 3 个候选后均不是“IQ+受控干扰参数+链路 KPI”三者齐备(见下)。"
+    },
+    {
+     "title": "LoRa Physical-Layer Link Quality and Telemetry Dataset (Harvard Dataverse)",
+     "url": "https://doi.org/10.7910/dvn/1gaoi6",
+     "verified": true,
+     "checked_at": "2026-11-24T11:35Z/2026-11-24T12:05Z",
+     "key_fact": "DataCite 元数据：2026；Shayan 等(NED University)；CC0；804 条时间序列遥测(419 个成功收包+385 个超时/丢包事件)，每条 9 个数值特征(RSSI、pktRSSI 等)；含 severe packet-loss/interference regimes。只有链路层统计，无受控干扰机、无 IQ。"
+    },
+    {
+     "title": "Single_cell_multirun and multi_cell_multirun dataset (IEEE DataPort)",
+     "url": "https://doi.org/10.21227/1kn4-sw92",
+     "verified": true,
+     "checked_at": "2026-11-24T11:35Z/2026-11-24T12:05Z",
+     "key_fact": "DataCite 元数据：2026；CC-BY-4.0；NS-3+mmWave 模块仿真(28/73 GHz)，4 种 jamming 场景×11 个特征(含 PDR、吞吐、时延、抖动)。纯仿真。"
+    },
+    {
+     "title": "Jamming Scheme (IEEE DataPort)",
+     "url": "https://doi.org/10.21227/q6fr-h656",
+     "verified": true,
+     "checked_at": "2026-11-24T11:35Z/2026-11-24T12:05Z",
+     "key_fact": "DataCite 元数据：2024；Miao, Weijian；CC-BY-4.0；博弈论/DQN 干扰策略的仿真结果。"
+    }
+   ]
+  },
+  {
+   "topic": "2-台架生态",
+   "query": "GitHub API(repo/search/issues)+raw README；WebSearch: open-source jamming resilience testbed USRP B210 link in the loop; nRF24L01 jamming measurement packet loss",
+   "hits": [
+    {
+     "title": "ESP32-BlueJammer (GitHub, 真实地址)",
+     "url": "https://github.com/EmenstaNougat/ESP32-BlueJammer",
+     "verified": true,
+     "checked_at": "2026-11-24T08:59Z",
+     "key_fact": "GitHub API：EmenstaNougat/ESP32-BlueJammer，8992 star/941 fork，创建 2024-07-07，最近 push 2026-03-29，许可 NOASSERTION(非标准许可)。README 自述：用 ESP32+nRF24 模块对整个 2.4 GHz 宽带制造噪声与多余包(DoS)，覆盖蓝牙/WiFi/RC 无人机/IoT，并声明 Jamming is ILLEGAL! Educational purposes only!。这是干扰器项目而非测量台架，无 KPI、无录音、无标注格式。旧报告把它链到 SciDB 数据集页，属错链；现更正。"
+    },
+    {
+     "title": "Implementation and Analysis of ExpressLRS Under Interference Using GNU Radio (GRCon 2025 论文 PDF)",
+     "url": "https://events.gnuradio.org/event/26/contributions/771/attachments/238/622/GabrielGarcia-FAUCAAI-Grcon25.pdf",
+     "verified": true,
+     "checked_at": "2026-11-24T10:50Z/2026-11-24T11:30Z",
+     "key_fact": "Gabriel Garcia, Georgios Sklivanitis, Dimitris A. Pados(Florida Atlantic University)；Proceedings of the 15th GNU Radio Conference, Copyright 2025。首个已知的 ELRS 开源 GNU Radio 实现(基于 gr-lora sdr，自研 FHSS 块)；干扰韧性评估主要是 SITL：多台仿真 ELRS 发射机叠加形成同频干扰，PER 按每 5000 包丢包计；变量=并发发射机数 1–5、信道数 10/20/30/40、SF7–10。HITL 仅用单台 Pluto 在 914.7 MHz 做收发环回的连通性验证(a proof-of-concept rather than to capture detailed performance metrics)。作者把 band-specific jamming 的定量分析列为 future work。"
+    },
+    {
+     "title": "Diamond-D0gs/GNU_Radio_ExpressLRS (GitHub)",
+     "url": "https://github.com/Diamond-D0gs/GNU_Radio_ExpressLRS",
+     "verified": true,
+     "checked_at": "2026-11-24T10:50Z/2026-11-24T11:30Z",
+     "key_fact": "GitHub API：15 star，创建 2025-08-11，最近 push 2025-09-07，无许可文件。即上文的配套代码，社区复用面尚小。"
+    },
+    {
+     "title": "OpenIPC/devourer docs/jammer-resilience.md (GitHub)",
+     "url": "https://github.com/OpenIPC/devourer/blob/master/docs/jammer-resilience.md",
+     "verified": true,
+     "checked_at": "2026-11-24T10:50Z/2026-11-24T11:30Z",
+     "key_fact": "最接近“链路在环干扰台架”的公开先例：数据 TX=RTL8812AU、RX=RTL8812CU、jammer=USRP B210(5 GHz 信道 36/40/44/48)；KPI=fec_delivery(恢复包/发送包)；实验 1=驻留窄带干扰(CW 音 vs 20 MHz 噪声)，静态链路在受扰信道 fec_delivery≈0.00，跳频≈0.95；实验 2=跟随式干扰机，B210 调谐(set_tx_freq)约 3.5 ms 是反应下限；脚本 tests/run_jammer_resilience.sh、tests/sdr_follower_jammer.py。文档强调台架需先压低数据 TX 功率造出可被干扰争夺的链路余量。未发布 IQ 录音/数据集，仅给 KPI 表。仓库 75 star，GPL-2.0，2026-11-24 仍有 push。"
+    },
+    {
+     "title": "muneer85/gr-benchmark (GitHub)",
+     "url": "https://github.com/muneer85/gr-benchmark",
+     "verified": true,
+     "checked_at": "2026-11-24T10:50Z/2026-11-24T11:30Z",
+     "key_fact": "GitHub API：7 star，GPL-3.0，创建 2024-08-22，最近 push 2026-08-27；GNU Radio OTA 基准测试模块，评估多种 SDR 无线系统的空口性能指标。属通用收发基准工具，不含受控干扰源。"
+    },
+    {
+     "title": "tiiuae/jamrf (GitHub)",
+     "url": "https://github.com/tiiuae/jamrf",
+     "verified": true,
+     "checked_at": "2026-11-24T10:50Z/2026-11-24T11:30Z",
+     "key_fact": "GitHub API：211 star，创建 2021-07-06，最近 push 2024-09-11，无许可文件；SDR-based Jamming using GNU Radio(干扰发生器，非台架)。"
+    },
+    {
+     "title": "bastibl/gr-ieee802-11 issue #137 Calculating Packet Error Rate",
+     "url": "https://github.com/bastibl/gr-ieee802-11/issues/137",
+     "verified": true,
+     "checked_at": "2026-11-24T10:50Z/2026-11-24T11:30Z",
+     "key_fact": "用户在 USRP N210 上跑通 gr-ieee802-11 收发后询问如何计算 PER/BER(5 条评论，已关闭)——SDR 链路缺现成 PER 测量工具的需求信号。"
+    },
+    {
+     "title": "GitHub issue 检索：nrf24 jamming / jamming drone RC link test / ELRS 2.4 GHz 干扰",
+     "url": "https://api.github.com/search/issues?q=nrf24+jamming",
+     "verified": true,
+     "checked_at": "2026-11-24T10:50Z/2026-11-24T11:30Z",
+     "key_fact": "nrf24 jamming 总命中 101，高评论量为干扰器使用类(BruceDevices/firmware #2475 NRF jammer failure to function 48 条、W0rthlessS0ul/nRF24_jammer #65 36 条、nRF24/RF24 #995 FHSS 27 条)；ExpressLRS #3178 XR4 RX noise causing GPS fix loss or reduced performance(77 条，open)；ExpressLRS PR #1243 Add Listen Before Talk for 2.4GHz band - EU compliance(67 条)。即社区讨论集中在“怎么干扰/合规”，缺少“怎么量化测抗干扰”的公认方法。USRP B210 jamming testbed packet error rate 检索 0 命中。"
+    },
+    {
+     "title": "ExpressLRS 官方文档 Signal Health",
+     "url": "https://www.expresslrs.org/info/signal-health/",
+     "verified": true,
+     "checked_at": "2026-11-24T10:50Z/2026-11-24T11:30Z",
+     "key_fact": "官方只给指标口径：RSSI(dBm)与 LQI(收到包的百分比，100%=每包都收、0%=全丢)；Interference is the clobbering of our packets by outside sources, such as WiFi on 2.4GHz；提高 TX 功率通常不是抗干扰的办法。页面不含任何测试流程——社区测抗干扰是经验式(飞 WiFi 密集区看 LQI)。"
+    }
+   ]
+  },
+  {
+   "topic": "3-SigMF",
+   "query": "GitHub API(repos/releases/contents/search)+raw README；WebFetch sigmf.org",
+   "hits": [
+    {
+     "title": "sigmf/SigMF (GitHub，官方规范仓)",
+     "url": "https://github.com/sigmf/SigMF",
+     "verified": true,
+     "checked_at": "2026-11-24T08:54Z",
+     "key_fact": "README(已读原文)：规范在 sigmf.github.io/SigMF；许可 CC-BY-SA-4.0；Changes to the specification only occur through Pull Requests；讨论走 issue tracker、GNU Radio Matrix 聊天室、每月第三个周一 11:30 ET 的 SigMF call(邮件 marc@gnuradio.org 索取)。"
+    },
+    {
+     "title": "SigMF releases (GitHub API)",
+     "url": "https://api.github.com/repos/sigmf/SigMF/releases",
+     "verified": true,
+     "checked_at": "2026-11-24T08:54Z",
+     "key_fact": "现行版本 v1.2.6(2025-12-21T22:07:40Z 发布)；其前为 v1.2.5(2025-05-16)、v1.2.3(2024-11-22)、v1.2.0(2024-04-14)。"
+    },
+    {
+     "title": "sigmf.org",
+     "url": "https://sigmf.org/",
+     "verified": true,
+     "checked_at": "2026-11-24T08:55Z",
+     "key_fact": "页面标题 SigMF Specification Version v1.2.6；并注明 Tuples will be removed in SigMF version 2.0。"
+    },
+    {
+     "title": "sigmf/community-extensions (GitHub，社区扩展仓)",
+     "url": "https://github.com/sigmf/community-extensions",
+     "verified": true,
+     "checked_at": "2026-11-24T08:57Z",
+     "key_fact": "README 仅一句 Central location for SigMF users to make their extensions publicly available to all；仓库内只有 adsb 与 wifi 两个扩展目录；创建 2024-02-21、最近 push 2024-09-16、3 star、无许可文件。"
+    },
+    {
+     "title": "扩展提案流程 (SigMF README 原文)",
+     "url": "https://github.com/sigmf/SigMF/blob/main/README.md#extensions",
+     "verified": true,
+     "checked_at": "2026-11-24T08:54Z",
+     "key_fact": "原文：In general, extension publication pull requests should go into the Community Extension repository. Occasionally there is an extension that is so general purpose that it may be warranted to include it in the core SigMF Repository extensions directory. Opening an issue in this repository for discussion (or noting this in a pull request in the Community Extension repository), or discussing on the SigMF Matrix Chat room is the best way to make that happen. 即：一般扩展=向 community-extensions 提 PR；极通用者先在主仓开 issue 讨论。v1.2.6 主仓 extensions/ 目录内含 capture_details、signal、spatial、traceability(+antenna-schema.json)。"
+    },
+    {
+     "title": "SigMF 仓内 jamming/interference 检索 (GitHub search API)",
+     "url": "https://api.github.com/search/issues?q=repo:sigmf/SigMF+jamming",
+     "verified": true,
+     "checked_at": "2026-11-24T08:57Z",
+     "key_fact": "repo:sigmf/SigMF jamming=0；interference 仅命中 PR #87 Extension Namespace: Modulation(无关)；blocking 仅命中 issue #236(无关)；community-extensions 仓 jamming/interference/blocking=0。结论：未见任何已提出的干扰/阻塞测量元数据扩展。注意该检索只覆盖标题/正文关键词，不覆盖全部第三方仓。"
+    }
+   ]
+  },
+  {
+   "topic": "3-标准侧-国内",
+   "query": "WebSearch: GB 42590-2023 条款；GB/T 38909-2020 标准名称；并下载政府网站托管的 PDF 扫描件逐页目视核对",
+   "hits": [
+    {
+     "title": "GB 42590-2023 民用无人驾驶航空器系统安全要求 (国家标准全文公开系统)",
+     "url": "https://openstd.samr.gov.cn/bzgk/std/newGbInfo?hcno=0DC41035BA23EF2C5B94E6482492AF1E",
+     "verified": true,
+     "checked_at": "2026-11-24T10:50Z/2026-11-24T11:30Z",
+     "key_fact": "标准号 GB 42590-2023；中文名 民用无人驾驶航空器系统安全要求；英文名 Safety requirements for civil unmanned aircraft system；状态 现行；发布日期 2023-05-23；实施日期 2024-06-01；CCS V35；ICS 49.020；主管/归口部门 工业和信息化部。"
+    },
+    {
+     "title": "GB 42590-2023 全文 PDF(武汉东湖高新区政府网站托管的扫描件，38 页)",
+     "url": "https://www.wehdz.gov.cn/2022/ztzl_75799/dkjjfw/zcfg/202410/P020241115632830052170.pdf",
+     "verified": true,
+     "checked_at": "2026-11-24T10:50Z/2026-11-24T11:30Z",
+     "key_fact": "目视核对印刷页 1、2、6、20、21。4.3 应急处置：轻型和小型…在飞行过程中遇到数据链中断或丢失、电量/油量不足等突发状况时，应具有悬停/空中盘旋、返航、降落、开伞等一种或多种处置能力。4.11 数据链保护：轻型和小型…应采用信息安全技术手段进行防护，防止链路非授权访问。4.12 电磁兼容性：应能在其使用运行的电磁环境下保证安全工作，且不对公共电磁信号产生干扰，电磁兼容性应符合表1要求；表1=辐射发射满足 GB/T 38909—2020 中 5.1 限值，工频电磁场/射频电磁场辐射/静电放电抗扰度性能判据不低于 B 级并满足 GB/T 38909—2020 中 6.1。5.11 的试验方法是链路加密协议机密性/完整性/防重放核验与密码模块证书检查；5.12 的四项 EMC 试验分别按 GB/T 38909—2020 的 5.1/6.2/6.3/6.4 执行。全文未见“无人机链路在有意同频干扰下的韧性与丢包率门限”条款。"
+    },
+    {
+     "title": "GB/T 38909-2020 民用轻小型无人机系统电磁兼容性要求与试验方法",
+     "url": "https://openstd.samr.gov.cn/bzgk/std/newGbInfo?hcno=CF57A2CECBB73738CD61BE7FBF28FFC0",
+     "verified": true,
+     "checked_at": "2026-11-24T12:15Z/2026-11-24T12:25Z",
+     "key_fact": "国家标准全文公开系统页(HTTP 200)：GB/T 38909-2020，中文名 民用轻小型无人机系统电磁兼容性要求与试验方法，英文名 Electromagnetic compatibility requirements and test methods for civil small and light unmanned aircraft system；状态 现行；发布 2020-07-21；实施 2021-02-01；主管/归口部门 国家标准委；CCS L06；ICS 49.020。只核到题录，标准正文未读；它作为 GB 42590 4.12 的引用件出现。"
+    }
+   ]
+  },
+  {
+   "topic": "3-标准侧-国际",
+   "query": "WebSearch: ASTM F3411 scope; RTCA DO-362 MOPS; EU 2021/664 C2 link interference；并打开 ETSI EN 300 328 原文",
+   "hits": [
+    {
+     "title": "ASTM F3411-22a Standard Specification for Remote ID and Tracking (ASTM 商店页)",
+     "url": "https://store.astm.org/f3411-22a.html",
+     "verified": true,
+     "checked_at": "2026-11-24T10:50Z/2026-11-24T11:30Z",
+     "key_fact": "状态 F3411-22A Active。Scope 1.1：covers the performance requirements for remote identification (Remote ID) of unmanned aircraft systems (UAS)；1.2：defines message formats, transmission methods, and minimum performance standards for two forms of Remote ID: broadcast and network。范围是远程识别，不是 C2 链路抗干扰测试方法。"
+    },
+    {
+     "title": "RTCA January 2021 Digest (DO-362A 条目)",
+     "url": "https://www.rtca.org/news/rtca-january-2021-digest",
+     "verified": true,
+     "checked_at": "2026-11-24T10:50Z/2026-11-24T11:30Z",
+     "key_fact": "DO-362A – Command and Control (C2) Data Link Minimum Operational Performance Standards (MOPS) (Terrestrial)，SC-228 提出，内容为 UAS C2 数据链(CNPC 地面链路系统)的 MOPS。该页不含干扰/阻塞相关条款；DO-362A 正文为付费件，未取得，其抗干扰指标(有无、如何测)未核到。"
+    },
+    {
+     "title": "Commission Implementing Regulation (EU) 2021/664 on a regulatory framework for the U-space (EUR-Lex)",
+     "url": "https://eur-lex.europa.eu/eli/reg_impl/2021/664/oj/eng",
+     "verified": true,
+     "checked_at": "2026-11-24T10:50Z/2026-11-24T11:30Z",
+     "key_fact": "2021-04-22 通过，2023-01-26 起适用，全文已读。通篇没有 C2 链路抗干扰要求或测试方法：interference 只出现在第 7(4) 条(处理空管数据不得 discrimination, restriction or interference)与第 10(10) 条(unlawful interference)；与链路相关的只有第 6(8) 条 UAS operators shall provide for contingency measures and procedures，以及第 3(4) 条由成员国按 Annex I 确定 UAS 能力与性能要求。"
+    },
+    {
+     "title": "ETSI EN 300 328 V2.2.2 (2019-07) Wideband transmission systems; Data transmission equipment operating in the 2,4 GHz band; Harmonised Standard for access to radio spectrum",
+     "url": "https://www.etsi.org/deliver/etsi_en/300300_300399/300328/02.02.02_60/en_300328v020202p.pdf",
+     "verified": true,
+     "checked_at": "2026-11-24T10:50Z/2026-11-24T11:30Z",
+     "key_fact": "唯一核到的“2.4 GHz 接收机抗阻塞+链路层判据”标准测试方法：4.3.1.12(FHSS)与 4.3.2.11(非 FHSS) Receiver Blocking，5.4.11 为试验方法。定义：receive a wanted signal on its operating channel without exceeding a given degradation due to the presence of an unwanted input signal (blocking signal) on frequencies other than those of the operating band and spurious responses；判据：For equipment that supports a PER or FER test to be performed, the minimum performance criterion shall be a PER or FER less than or equal to 10 %。以 Receiver Category 1 的表 6 为例：阻塞信号为 CW、-34 dBm，频点在 2.4 GHz 工作带之外(2300/2330/2360/2380/2504/2524/2584/2674 MHz)，有用信号电平按 (-133 dBm+10·log10(OCBW)) 或 -68 dBm 取小。局限：只测带外单音阻塞，不含带内/邻信道有意干扰样式(脉冲、部分频带等)；接收机项目只有 Receiver Blocking 与 Receiver spurious emissions，带内共存只靠 Adaptivity/Medium Utilization 约束发射端。"
+    }
+   ]
+  },
+  {
+   "topic": "4-会议主题契合度",
+   "query": "curl 官网 CFP 页并摘主题与规则",
+   "hits": [
+    {
+     "title": "IEEE I2MTC 2027 Call for Papers",
+     "url": "https://i2mtc.ieee-ims.org/2027/authors/call-for-papers",
+     "verified": true,
+     "checked_at": "2026-11-24T11:35Z/2026-11-24T12:05Z",
+     "key_fact": "CFP 页与首页一致：Full Paper Submission Deadline Dec 04, 2026；1st Round Notification 2027-01-22；Revised 2027-02-12；Final Manuscript 2027-03-19；投稿系统 EDAS。主题含 Measurement Theory and Metrology、Data Acquisition Systems、Real-time Measurement Systems、Digitalization/ML and Big Data for Instrumentation and Measurement，以及 Instrumentation and Measurement Systems and techniques for: Aerospace and Space Systems / Communications and IoT / Physical and Electromagnetic Quantities。"
+    },
+    {
+     "title": "IEEE I2MTC 2027 Invitation for Presentation of Published IEEE TIM/OJIM Journal Papers",
+     "url": "https://i2mtc.ieee-ims.org/2027/authors/invitation-for-presentation-of-published-ieee-timojim-journal-papers",
+     "verified": true,
+     "checked_at": "2026-11-24T11:35Z/2026-11-24T12:05Z",
+     "key_fact": "前一年内在 IEEE TIM 或 OJIM 发表(含 e-published)的论文可申请在 I2MTC 2027 宣讲；只做筛选不再评审；需按常规注册(全款注册费)；提交截止 2027-03-12。即“TIM 期刊+I2MTC 宣讲”是一条并行的期刊路径。"
+    }
+   ]
+  },
+  {
+   "topic": "4-arXiv 分类",
+   "query": "curl arXiv archive 页摘类目说明",
+   "hits": [
+    {
+     "title": "arXiv eess(Electrical Engineering and Systems Science)归档页",
+     "url": "https://arxiv.org/archive/eess",
+     "verified": true,
+     "checked_at": "2026-11-24T11:35Z/2026-11-24T12:05Z",
+     "key_fact": "eess.SP - Signal Processing：Theory, algorithms, performance analysis and applications of signal and data analysis, including physical modeling, processing, detection and parameter estimation, learning, mining, retrieval, and information extraction。适合放干扰识别/信号处理与数据集类稿件(同类先例：DRFF-R2 即 eess.SP)。"
+    },
+    {
+     "title": "arXiv cs(Computer Science)归档页",
+     "url": "https://arxiv.org/archive/cs",
+     "verified": true,
+     "checked_at": "2026-11-24T11:35Z/2026-11-24T12:05Z",
+     "key_fact": "cs.CR - Cryptography and Security：Covers all areas of cryptography and security including authentication, public key cryptosytems, proof-carrying code, etc.；cs.NI - Networking and Internet Architecture：covers ... communication ...。适合放链路损伤测量/抗干扰评估视角。"
+    }
+   ]
+  },
+  {
+   "topic": "4-期刊范围",
+   "query": "curl 期刊官网范围页",
+   "hits": [
+    {
+     "title": "IEEE Transactions on Instrumentation and Measurement (IEEE IMS 官网范围页)",
+     "url": "https://ieee-ims.org/publication/ieee-tim",
+     "verified": true,
+     "checked_at": "2026-11-24T11:35Z/2026-11-24T12:05Z",
+     "key_fact": "Scope 原文要点：publishes papers that address innovative solutions to the development and use of electrical and electronic instruments and equipment to measure, monitor and/or record physical phenomena ...；(1) theory, methodology, and practice of measurement；(2) design, development and evaluation of instrumentation and measurement systems and components used in generating, acquiring, conditioning and processing signals；(3) analysis, representation, display, and preservation of the information obtained from a set of measurements；(4) ... support to establishment and maintenance of technical standards。并提示：A large number of submissions are immediately rejected at first screening stage, because not well aligned to TIM's scope；要求在摘要/引言写清对测量方法/仪器或测量理论(不确定度、校准)的新贡献并置于 I&M 文献语境。TIM 为纯在线、按卷连续出版。"
+    },
+    {
+     "title": "《电子测量与仪器学报》投稿须知(官网)",
+     "url": "http://jemi.cnjournals.com/jemi/site/menu/20150415023454001",
+     "verified": true,
+     "checked_at": "2026-11-24T11:35Z/2026-11-24T12:05Z",
+     "key_fact": "中国电子学会主办、中国科协主管；EI 中文期刊、北大核心 2023 版。本刊刊登电子信息与感知测试测量交叉研究领域具有重要影响力的优秀论文；栏目含 电子测量基础理论与前沿技术、信息处理技术、精密仪器与测量、电子测量仪器、传感器技术、基于网络的测量技术、电磁兼容测试与仪器、校准与溯源、人工智能检测与识别、交叉与前沿。双盲审。契合点：干扰/链路损伤属于“测量方法+测量系统”，且有“电磁兼容测试与仪器”栏目。"
+    },
+    {
+     "title": "《仪器仪表学报》官网首页",
+     "url": "http://femt.cnjournals.com/yqyb/home",
+     "verified": true,
+     "checked_at": "2026-11-24T11:35Z/2026-11-24T12:05Z",
+     "key_fact": "官网可访问(杂志简介/作者须知/在线阅读)；首页新闻显示入选中国科技期刊卓越行动计划二期中文领军期刊、机械工程领域高质量科技期刊分级目录(第二版)T1 级。收稿范围正文(杂志简介页)未读，契合度不下结论。"
+    }
+   ]
+  },
+  {
+   "topic": "4-数据/论文规范",
+   "query": "curl Zenodo/Hugging Face/IEEE DataPort 官方帮助页；Crossref 与 arXiv 核 Datasheets 出处",
+   "hits": [
+    {
+     "title": "Datasheets for Datasets (Crossref 记录)",
+     "url": "https://doi.org/10.1145/3458723",
+     "verified": true,
+     "checked_at": "2026-11-24T11:35Z/2026-11-24T12:05Z",
+     "key_fact": "Crossref：Gebru, Morgenstern, Vecchione, Vaughan, Wallach, Daumé III, Crawford；Communications of the ACM 64(12): 86–92；DOI 10.1145/3458723；出版日期 2021-11-19(2021 年 12 月号)。"
+    },
+    {
+     "title": "Datasheets for Datasets (arXiv 预印本)",
+     "url": "https://arxiv.org/abs/1803.09010",
+     "verified": true,
+     "checked_at": "2026-11-24T11:35Z/2026-11-24T12:05Z",
+     "key_fact": "arXiv:1803.09010；v1 2018-03-23，v8 2021-12-01；页面注明 Published in CACM in December, 2021。"
+    },
+    {
+     "title": "Zenodo 帮助页 Manage files / Licenses and rights / About records 与 Policies",
+     "url": "https://help.zenodo.org/docs/deposit/manage-files/",
+     "verified": true,
+     "checked_at": "2026-11-24T11:35Z/2026-11-24T12:05Z",
+     "key_fact": "容量：You can upload up to a 100 files and a total volume of 50GB (50,000,000,000 bytes)；支持到 200GB 需按 Manage storage quota 申请(https://help.zenodo.org/docs/deposit/manage-files/ ；政策页 https://about.zenodo.org/policies 写 Total files size limit per record is 50GB)。许可：The license field is a required field，默认 CC-BY 4.0(https://help.zenodo.org/docs/deposit/describe-records/licenses/)；政策：Users must specify a license for all publicly available files；元数据 CC0。DOI：Zenodo will automatically register a Digital Object Identifier (DOI) for a record once you publish it(https://help.zenodo.org/docs/deposit/about-records/)，即发布即注册、无人工等待；每个新版本是独立记录带独立 DOI。"
+    },
+    {
+     "title": "Hugging Face Hub 存储限制",
+     "url": "https://huggingface.co/docs/hub/storage-limits",
+     "verified": true,
+     "checked_at": "2026-11-24T11:35Z/2026-11-24T12:05Z",
+     "key_fact": "Storage limits and policies apply to all types of repositories (models, datasets, ...)；免费用户/组织：Public storage 为 Best-effort，Private storage 100GB；PRO：Public 最高 10TB included；并提示防滥用、大体积数据集需体现社区价值。即公开数据集托管免费但属尽力而为，无 SLA。"
+    },
+    {
+     "title": "IEEE DataPort Submit a Dataset",
+     "url": "https://ieee-dataport.org/submit-dataset",
+     "verified": true,
+     "checked_at": "2026-11-24T11:35Z/2026-11-24T12:05Z",
+     "key_fact": "三种方式：Standard Dataset——免费，个人 2TB/机构订阅者 10TB 云存储，Must be IEEE Paid DataPort Subscriber to Access Files，Automatic DOI；Open Access Dataset——$1,950，All Users May Access Files，Automatic DOI；Data Competition——免费但只限数据竞赛。即：免费投稿=只有付费订阅者能下载；要开放获取需付费。"
+    }
+   ]
+  },
+  {
+   "topic": "5-可对标工作",
+   "query": "Crossref/Semantic Scholar 核书目；INFOCOM2008、INFOCOM2021、ICC2025 取原文 PDF 摘实验段；其余取摘要",
+   "hits": [
+    {
+     "title": "On the Performance of IEEE 802.11 under Jamming (IEEE INFOCOM 2008)",
+     "url": "https://doi.org/10.1109/infocom.2008.183",
+     "verified": true,
+     "checked_at": "2026-11-24T11:35Z/2026-11-24T12:05Z",
+     "key_fact": "Bayraktaroglu, King, Liu, Noubir, Rajaraman, Thapa(Northeastern)；DOI 10.1109/infocom.2008.183(2008-04)。方法=离散时间马尔可夫链推导饱和吞吐+Qualnet 仿真+原型实测。实测规模：三节点(发、收、干扰机)，1 Mbps 802.11b ad hoc，UDP；干扰机为 GNU Radio 3.0.3 + USRP v.4(RFX2400 子板，2.4–2.5 GHz)，增益开到最大；只做了 memoryless 与 periodic 两种信道无感干扰机，脉宽 22 µs；变量=包长 100–1400 字节、干扰率 0.0018–0.022，每配置 5 s×10 次取平均吞吐。没做到：无邻信道/部分频带样式，无干扰功率扫描，信道感知干扰机只停在仿真，无录音与数据发布。"
+    },
+    {
+     "title": "Experimental Evaluation of Jamming Threat in LoRaWAN (IEEE VTC2019-Spring)",
+     "url": "https://doi.org/10.1109/vtcspring.2019.8746374",
+     "verified": true,
+     "checked_at": "2026-11-24T11:35Z/2026-11-24T12:05Z",
+     "key_fact": "Huang, Lin, Cheng, Yang, Sheu；2019-04。摘要：在商用 LoRa 设备上改开源固件实现 LoRa 干扰机，用三个场景找干扰机的合适设置并评估 LoRa 传输配置(含非正交性)对干扰效果的影响，并给缓解措施。属“链路损伤 vs 干扰配置”的实测，但干扰机是同类商用波形，无宽带/脉冲样式族，摘要未提数据发布。"
+    },
+    {
+     "title": "Jamming of LoRa PHY and Countermeasure (IEEE INFOCOM 2021；扩展版 ACM TOSN 2023)",
+     "url": "https://doi.org/10.1109/infocom42981.2021.9488774",
+     "verified": true,
+     "checked_at": "2026-11-24T11:35Z/2026-11-24T12:05Z",
+     "key_fact": "Ningning Hou, Xianjin Xia, Yuanqing Zheng(香港理工大学)；INFOCOM 2021-05，TOSN 版 DOI 10.1145/3583137(2023)。原文实验：用 COTS LoRa 与 USRP N210+GNU Radio 测 PRR 随 SINR 的变化，覆盖高斯噪声、干扰包、同步 chirp 三类干扰，并给出检测/保护方法。没做到：单制式(LoRa)，只报 PRR-vs-SINR 曲线，未发布配对 IQ+KPI 数据集(我所读的摘要与实验段未见发布声明)。"
+    },
+    {
+     "title": "LoRaWAN Performance Evaluation and Resilience under Jamming Attacks (SSPD 2022)",
+     "url": "https://doi.org/10.1109/sspd54131.2022.9896225",
+     "verified": true,
+     "checked_at": "2026-11-24T11:35Z/2026-11-24T12:05Z",
+     "key_fact": "Kalokidou, Nair, Beach；2022 Sensor Signal Processing for Defence Conference (SSPD)，2022-09。摘要：测 LoRa 的 BER 与 PER 在连续干扰和反应式干扰下的表现，结论为性能取决于发射功率、SF、CR，且攻击是否与帧同步对 BER/PER 影响相近；再叠加检测方法。属 OTA 小规模测量，摘要未提数据发布。"
+    },
+    {
+     "title": "Experimentation framework for wireless communication systems under jamming scenarios (IET Cyber-Physical Systems, 2022)",
+     "url": "https://doi.org/10.1049/cps2.12027",
+     "verified": true,
+     "checked_at": "2026-11-24T11:35Z/2026-11-24T12:05Z",
+     "key_fact": "Jacovic, Liston, Pano, Mainland, Dandekar；2022-01-28；CC-BY-4.0。摘要：提出 site-specific ray-tracing 仿真/信道仿真器框架，动机是分区许可、FAA 无人机驾驶员认证、FCC 执照使 OTA 干扰实验难以开展；给出被测设备、真实干扰源、信道建模与信道仿真的架构，含移动、车载、无人机案例。配套数据 Zenodo 6304194 是 OTA SDR 日志。对标意义：说明“受控 OTA 干扰实测”受合规约束，是社区痛点。没做到：不发布受控干扰下的链路 KPI+IQ 配对。"
+    },
+    {
+     "title": "JamShield: A Machine Learning Detection System for Over-the-Air Jamming Attacks (IEEE ICC 2025)",
+     "url": "https://doi.org/10.1109/icc52391.2025.11161395",
+     "verified": true,
+     "checked_at": "2026-11-24T11:35Z/2026-11-24T12:05Z",
+     "key_fact": "Panitsas, Yigit, Tassiulas, Maglaras, Canberk(Yale/Edinburgh Napier)；2025-06；arXiv:2507.11483。原文实验：多部手机+1 个 AP+1 台 USRP X310(GNU Radio)作干扰机；constant/random/reactive 三类，USRP 增益 10–30 dB 可调；业务 1 Mbps、1000 字节包；LOS/NLOS。发布的是 CSV 站点统计特征(IEEE DataPort 10.21227/5hzf-w161)，不含 IQ。没做到：无频域录音，无法事后重放或复算 KPI。"
+    },
+    {
+     "title": "Jamming of UAV remote control systems using software defined radio (ICMCIS 2018)——书目已核，摘要未核",
+     "url": "https://doi.org/10.1109/icmcis.2018.8398711",
+     "verified": true,
+     "checked_at": "2026-11-24T12:15Z/2026-11-24T12:25Z",
+     "key_fact": "书目两处核对一致(Crossref 与 TalTech 研究门户 https://ws.lib.ttu.ee/publikatsioonid/en/publ/item/1054a82c-b79d-4f11-ad98-4f97694f2aa4)：Pärlin, K., Alam, M.M., Le Moullec, Y.；2018 International Conference on Military Communications and Information Systems (ICMCIS)，2018-05-22~23；IEEE，p. 173–178；DOI 10.1109/ICMCIS.2018.8398711。题名与“无人机遥控链路干扰”最贴。摘要仅见搜索片段(称提出并用开源 SDR 实现了 protocol-aware 的无人机遥控干扰系统)，IEEE Xplore 与门户页均未取得摘要正文，方法、规模、结论未核。"
+    },
+    {
+     "title": "When the UE Turns Adversary: Real-Time Uplink Jamming from Within 5G Networks (arXiv)",
+     "url": "https://arxiv.org/abs/2606.14465",
+     "verified": true,
+     "checked_at": "2026-11-24T11:35Z/2026-11-24T12:05Z",
+     "key_fact": "Alaimo, Dino, Tinnirello, Garlisi；2026-06-12 提交。SDR 反应式干扰框架(对齐 PUSCH 资源块)；全文含 USRP-B210 与 N310 的重调谐时延对比(B210 做 1000 次改频的 DSP retuning delay 分布)。属 5G 制式，可作“B210 反应式干扰时延”的旁证。"
+    }
+   ]
+  }
+ ],
+ "venues": [
+  {
+   "name": "IEEE I2MTC 2027 (IEEE Instrumentation and Measurement Technology Conference)",
+   "track": "full paper",
+   "location_dates": "重庆，2027-05-17~20；主题 Smart Instrumentation for a Connected World",
+   "deadline": "2026-12-04",
+   "url": "https://i2mtc.ieee-ims.org/2027",
+   "verified": true,
+   "key_fact": "官网 Important Dates：Full Paper Submission Deadline Dec 04, 2026；1st Round Notification 2027-01-22；Revised 2027-02-12；Final Manuscript 2027-03-19。CFP 页另有 PDF(i2mtc27-cfp_web-06.pdf)未读。 CFP 页(另经 curl 复核)同列 Dec 04, 2026；主题含 Aerospace and Space Systems、Communications and IoT、Physical and Electromagnetic Quantities。另设 TIM/OJIM 已发表论文宣讲通道(提交截止 2027-03-12)。",
+   "cfp_url": "https://i2mtc.ieee-ims.org/2027/authors/call-for-papers",
+   "checked_at": "2026-11-24T09:05Z；CFP 页复核 2026-11-24T11:40Z"
+  },
+  {
+   "name": "IEEE VTC2027-Spring",
+   "track": "workshop paper",
+   "location_dates": "德国汉堡，2027-06-20~23",
+   "deadline": "2026-12-20",
+   "url": "https://events.vtsociety.org/vtc2027-spring",
+   "verified": true,
+   "key_fact": "首页：Workshop Paper Submission Deadline 20 December 2026。正刊 Regular Paper 最终延期 2026-10-14 已截止(CFP 页标 CLOSED)。",
+   "checked_at": "2026-11-24T09:02Z/2026-11-24T09:14Z"
+  },
+  {
+   "name": "IEEE VTC2027-Spring",
+   "track": "recent results",
+   "location_dates": "德国汉堡，2027-06-20~23",
+   "deadline": "2027-02-01",
+   "url": "https://events.vtsociety.org/vtc2027-spring",
+   "verified": true,
+   "key_fact": "首页：Recent Results Submission Deadline 1 February 2027；录用 2027-03-15；终稿 2027-04-15。",
+   "checked_at": "2026-11-24T09:02Z/2026-11-24T09:14Z"
+  },
+  {
+   "name": "IEEE DySPAN 2027",
+   "track": "full paper",
+   "location_dates": "加拿大渥太华，2027-05-17~20",
+   "deadline": "2026-12-07",
+   "url": "https://dyspan2027.ieee-dyspan.org/call-papers",
+   "verified": true,
+   "key_fact": "CFP：Paper Submission Deadline 7 December 2026；录用 2027-02-15；终稿 2027-03-05。主题含 Spectrum Testbeds(实验/仿真平台与工具的设计经验)、AI/ML 的 datasets for community use、Impact of emerging radio technologies on spectrum management/interference。站点对 WebFetch 返回 418，用 curl 取到正文。",
+   "checked_at": "2026-11-24T09:02Z/2026-11-24T09:14Z"
+  },
+  {
+   "name": "IEEE DySPAN 2027",
+   "track": "poster/demo abstract",
+   "location_dates": "加拿大渥太华，2027-05-17~20",
+   "deadline": "2027-01-15",
+   "url": "https://dyspan2027.ieee-dyspan.org/call-for-papers/call-postersdemos",
+   "verified": true,
+   "key_fact": "Poster 摘要 2–3 页、Demo 摘要 1 页；Submission Deadline 15 January 2027；录用 2027-02-15；终稿 2027-03-05。",
+   "checked_at": "2026-11-24T09:02Z/2026-11-24T09:14Z"
+  },
+  {
+   "name": "IEEE ICC 2027",
+   "track": "main symposium paper",
+   "location_dates": "美国华盛顿，2027-05-30~06-03",
+   "deadline": "2026-10-30 (已截止, 不列为可用)",
+   "url": "https://icc2027.ieee-icc.org/authors/call-symposium-papers",
+   "verified": true,
+   "key_fact": "官网：Paper Submission Deadline 30 October 2026, Firm Deadline；录用 2027-01-15；终稿 2027-02-19。",
+   "checked_at": "2026-11-24T09:02Z/2026-11-24T09:14Z"
+  },
+  {
+   "name": "IEEE ICC 2027",
+   "track": "workshop paper",
+   "location_dates": "美国华盛顿，2027-05-30~06-03",
+   "deadline": "未查到",
+   "url": "https://icc2027.ieee-icc.org/authors/call-workshop-papers",
+   "verified": true,
+   "key_fact": "官方 workshop 论文 CFP 页正文仅 Coming soon；搜索摘要给出的 2027-01-17 无官方页佐证，不采。",
+   "checked_at": "2026-11-24T09:02Z/2026-11-24T09:14Z"
+  },
+  {
+   "name": "IEEE GLOBECOM 2027",
+   "track": "main + workshop",
+   "location_dates": "未核(搜索摘要称阿布扎比 2027-12)",
+   "deadline": "未查到",
+   "url": "https://globecom2027.ieee-globecom.org/",
+   "verified": false,
+   "key_fact": "官网 curl 返回 HTTP 401，响应头 WWW-Authenticate: Basic realm=\"Hello, this site is password protected!\"——站点存在但密码保护，未见已发布 CFP；按往年节奏估计 2027 春，属推测不采。www 子域无法解析。",
+   "checked_at": "2026-11-24T09:08Z；复核 2026-11-24T12:00Z"
+  },
+  {
+   "name": "IEEE LCN 2027 (52nd)",
+   "track": "full/short paper",
+   "location_dates": "美国 Daytona Beach，2027-10-18~21",
+   "deadline": "2027-05-02 (注册 2027-04-25)",
+   "url": "https://www.ieeelcn.org/LCN2027-CfP.pdf",
+   "verified": true,
+   "key_fact": "官方 Preliminary CFP PDF：Paper Registration April 25, 2027；Paper Submission May 2, 2027；录用 2027-07-11；终稿 2027-08-08。主题含 Cognitive radio and opportunistic networking、Cyber-physical/embedded/IoT、Performance evaluation and measurements、Network security and privacy。",
+   "checked_at": "2026-11-24T09:02Z/2026-11-24T09:14Z"
+  },
+  {
+   "name": "GRCon 2027 (GNU Radio Conference)",
+   "track": "all",
+   "location_dates": "未发布",
+   "deadline": "未查到",
+   "url": "https://events.gnuradio.org/e/grcon26",
+   "verified": true,
+   "key_fact": "events.gnuradio.org/e/grcon27 返回 404；GRCon26(2026-09-21~24, Raleigh)的 CfP 2026-04-03 开、2026-06-26 关。2027 截止日尚未发布。",
+   "checked_at": "2026-11-24T09:02Z/2026-11-24T09:14Z"
+  },
+  {
+   "name": "ACM WiSec 2027 (20th)",
+   "track": "main paper, first cycle",
+   "location_dates": "新加坡，2027-06-29~07-02",
+   "deadline": "2026-11-30 (AoE)",
+   "url": "https://ntu-dtc.github.io/wisec2027/",
+   "verified": true,
+   "key_fact": "官网：First Cycle Submission November 30, 2026 (AOE)；录用 2027-01-11；终稿 2027-02-01。Second Cycle 2027-02-15 (AoE)；Posters/Demo 2027-04-05 (AoE)。Workshop 论文截止 TBD。",
+   "checked_at": "2026-11-24T09:02Z/2026-11-24T09:14Z"
+  },
+  {
+   "name": "ACM WiSec 2027 (20th)",
+   "track": "main paper, second cycle",
+   "location_dates": "新加坡，2027-06-29~07-02",
+   "deadline": "2027-02-15 (AoE)",
+   "url": "https://ntu-dtc.github.io/wisec2027/",
+   "verified": true,
+   "key_fact": "官网：Second Cycle Submission February 15, 2027 (AOE)；录用 2027-04-12；终稿 2027-05-03。",
+   "checked_at": "2026-11-24T09:02Z/2026-11-24T09:14Z"
+  },
+  {
+   "name": "ACM WiSec 2027 (20th)",
+   "track": "posters/demo",
+   "location_dates": "新加坡，2027-06-29~07-02",
+   "deadline": "2027-04-05 (AoE)",
+   "url": "https://ntu-dtc.github.io/wisec2027/",
+   "verified": true,
+   "key_fact": "官网：Posters/Demo Submission April 5, 2027 (AOE)；录用 2027-04-19；终稿 2027-05-03。",
+   "checked_at": "2026-11-24T09:02Z/2026-11-24T09:14Z"
+  },
+  {
+   "name": "ACM MobiCom 2027",
+   "track": "main paper winter round / workshop",
+   "location_dates": "2027-10-18~22",
+   "deadline": "未查到 (winter round 标 TBD)",
+   "url": "https://www.sigmobile.org/mobicom/2027/cfp.html",
+   "verified": true,
+   "key_fact": "官方 CFP：Summer round 截稿 2026-09-02(已过)；Winter round 各日期 TBD；workshop CFP 未发布。",
+   "checked_at": "2026-11-24T09:02Z/2026-11-24T09:14Z"
+  }
+ ],
+ "gap_assessment": {
+  "verdict_summary": "“受控干扰参数 × 同窗链路层 KPI × IQ 录音”三者齐备并公开的数据集，在本轮检索范围内没有找到；三者两两组合的邻近工作都存在。空白真实但范围有限：社区已有 B210 干扰台架(OpenIPC)、SigMF 干扰录音(Zenodo)、干扰×链路统计特征(JamShield)，缺的是把三者绑在一起并标准化发布。",
+  "G1_配对空白": {
+   "finding": "未找到同时含(a)IQ 录音、(b)干扰样式/参数标注、(c)同窗链路层 KPI 的公开数据集。无人机 RF 数据集(DroneRF 2019、DroneRFa 2024、DroneRFb-DIR 2025、CageDroneRF 2026、DRFF-R2 2026)全部面向检测/识别，无受控干扰实验条件，无链路 KPI。",
+   "neighbors": [
+    "IQ+干扰参数、无 KPI：Zenodo 10.5281/zenodo.7119040(900 MHz，3 种样式×功率×距离)；Zenodo 10.5281/zenodo.10456777(2.4 GHz WiFi，SigMF，单一 L-STF 干扰)",
+    "干扰样式×链路统计、无 IQ：IEEE DataPort JamShield 10.21227/5hzf-w161(CSV 站点统计量)",
+    "B210 干扰机×投递率 KPI、无 IQ 发布：OpenIPC/devourer docs/jammer-resilience.md",
+    "仿真/合成的 KPI：IEEE DataPort 10.21227/4zwk-yw78、10.21227/1kn4-sw92；Zenodo 10.5281/zenodo.22661719；Zenodo 10.5281/zenodo.22668121(FH/干扰模型仿真器)"
+   ],
+   "searched": "Zenodo API(先 7 组混合词检索，再 10 组 type=dataset 的 AND 精确检索，其中 2 组超时)；DataCite API(4 组，type=dataset)；Hugging Face API(search=jamming/rf-jamming/drone-rf/interference)；WebSearch(RF jamming dataset packet error rate/throughput；IEEE DataPort jamming dataset；Hugging Face RF jamming；Kaggle RF jamming)；并逐条打开候选页",
+   "not_searched": "IEEE DataPort 站内检索；Kaggle 站内检索(reCAPTCHA 拦截)；SciDB 站内检索；Mendeley Data/figshare 站内检索；Google Dataset Search；Papers with Code；GitHub 代码检索；中文库(国家地球系统科学数据中心、科学数据银行检索页)",
+   "confidence": "中高——四个独立检索面(Zenodo/DataCite/HF/WebSearch)结果一致；未覆盖面见 not_searched，“没找到”不等于“不存在”"
+  },
+  "G2_台架生态": {
+   "finding": "没有找到“通用、开源、带受控干扰源与 KPI 采集”的链路在环抗干扰测试台架。现有物分三类：干扰器项目(ESP32-BlueJammer，8992 star，无 KPI/录音)；专用台架脚本(OpenIPC devourer：B210 作干扰机，KPI=fec_delivery，无 IQ 发布，5 GHz)；基准/干扰工具(gr-benchmark、jamrf、gr-ieee802-11)。RC 链路侧只有 GRCon25 的 ELRS 论文做了干扰下 PER，但主体是 SITL。",
+   "demand_signals": "gr-ieee802-11 #137(USRP 链路如何算 PER)；ELRS 官方文档只给 LQI/RSSI 口径不给测试流程；GitHub 上 nrf24 jamming 相关 101 条 issue 偏“怎么干扰”；OpenIPC 的 jammer-resilience 文档；Jacovic 2022 指出 OTA 干扰实验受 FAA/FCC 合规约束。",
+   "confidence": "中——GitHub 以关键词检索为主，未做系统性仓库名/主题枚举"
+  },
+  "G3_格式与标准": {
+   "SigMF": "现行 v1.2.6(2025-12-21)；社区扩展仓 sigmf/community-extensions 只有 adsb、wifi 两项且 2024-09 后无提交；提案路径=向 community-extensions 提 PR(通用性极强者先在主仓开 issue)；主仓与社区仓 issue 检索未见 jamming/interference/blocking 扩展提案。",
+   "GB_42590_2023": "4.11 数据链保护=信息安全(防非授权访问)，5.11 为加密协议与密码模块核验；4.12 电磁兼容性=通用 EMC(GB/T 38909—2020，抗扰度判据不低于 B 级)；4.3 要求数据链中断/丢失时的应急处置能力。没有“链路在有意干扰下的韧性与丢包率门限”条款或试验方法。",
+   "international": "ETSI EN 300 328 V2.2.2 有 Receiver Blocking 标准测试(带外 CW，PER/FER≤10%)，不含带内干扰样式；ASTM F3411-22a 范围是 Remote ID；EU 2021/664 全文无 C2 链路抗干扰条款；RTCA DO-362A 是 C2 数据链 MOPS，但其抗干扰条款因付费正文未能核到。",
+   "implication": "“带内受控干扰样式 × 链路层 KPI”的测量方法在公开可核的标准文本中是空位；平台的 jam: 扩展与 KPI 同窗口径可以按“可复现测量方法”来写。"
+  },
+  "G4_渠道": "见 venues。今天之后可用的最近截止：I2MTC 2027 全文 2026-12-04、DySPAN 2027 全文 2026-12-07、VTC2027-Spring workshop 2026-12-20、WiSec 2027 第一轮 2026-11-30；稍后有 DySPAN poster/demo 2027-01-15、VTC Recent Results 2027-02-01、WiSec 第二轮 2027-02-15、LCN 2027 2027-05-02。GLOBECOM 2027 与 GRCon 2027 的 CFP 未发布，ICC 2027 workshop 页面为 Coming soon。期刊：TIM 范围契合“测量系统设计/评估+测量信息保存”但一审即筛掉不合范围者；电子测量与仪器学报有“电磁兼容测试与仪器”栏目；仪器仪表学报范围正文未读。",
+  "G5_对标": "可对标 6 篇已核(见 topic 5)。共同缺口：或只有 KPI 没有 IQ(JamShield、ELRS-SITL)，或只有 IQ 没有 KPI(室内干扰数据集、WiFi SigMF 干扰集)，或单一样式/单制式、无邻信道与部分频带扫描(2008、LoRa 系列)。",
+  "what_platform_can_contribute": [
+   "首个(在本轮检索范围内)把 SigMF IQ 录音、干扰样式/参数标注与同窗协议级丢包率绑在一起发布的 2.4 GHz 数据集",
+   "可复现的 B210 受控干扰测量流程(发射窗与 KPI 窗口对齐)，并以 EN 300 328 Receiver Blocking 的 PER≤10% 判据作为外部锚点",
+   "jam: 元数据扩展提案(社区扩展仓尚无干扰测量类扩展)",
+   "带内干扰样式对比结论(部分频带 vs 全带、同信道 vs 邻信道)——EN 300 328 与 GB 42590 均未覆盖"
+  ],
+  "what_platform_lacks_vs_community": [
+   "无硬件回放后端：OpenIPC 有可重复的台架脚本，平台的可复现性目前只到录音层",
+   "被测链路为自建 NRF24L01/ESP32 WiFi，不是社区主流 RC 协议(ELRS 等)，外部效度有限",
+   "合成域预演在真机上不成立：发布数据时必须标明合成数据不可代替实测",
+   "规模与多样性未知：单台 B210、单一场地，需在数据说明中写清适用边界"
+  ],
+  "recommendations": [
+   {
+    "level": "A",
+    "text": "首选 DySPAN 2027：全文 2026-12-07，兜底投 poster/demo(2027-01-15)——CFP 明列 Spectrum Testbeds、datasets for community use、interference，是主题最对口的出口；若测量不确定度内容更扎实，改投 I2MTC 2027(2026-12-04)。"
+   },
+   {
+    "level": "A",
+    "text": "数据以 Zenodo 为归档主场(单记录≤50GB、≤100 文件、发布即得 DOI)，配 Datasheets；不要只放 IEEE DataPort(免费投稿仅订阅者可下载，开放获取 $1,950)。"
+   },
+   {
+    "level": "B",
+    "text": "把 jam: 扩展整理成 SigMF 社区扩展，向 sigmf/community-extensions 提 PR 并在主仓开 issue 讨论；附 JSON schema 与示例。"
+   },
+   {
+    "level": "B",
+    "text": "论文与数据说明里以 EN 300 328 Receiver Blocking(PER/FER≤10%) 作标准锚点，并明确指出 GB 42590-2023 的数据链条款是信息安全而非抗干扰——这是可 defend 的定位。"
+   },
+   {
+    "level": "C",
+    "text": "重写旧报告引用：BlueJammer 用 github.com/EmenstaNougat/ESP32-BlueJammer；arXiv 2601.03302 只属 CageDroneRF；DroneRF(2019)与 DroneRFa/DroneRFb-DIR 是两个谱系；SigMF 扩展仓名为 community-extensions。"
+   }
+  ]
+ },
+ "notes": [
+  "incomplete=false：五组问题均已查并落盘；未能核到的条目在 hits 的 key_fact 中逐条写明原因。",
+  "verified 口径：hits.verified=true 表示本会话亲自打开该 URL(或其官方元数据 API 记录)并核对了标题/年份/来源；false=仅见搜索摘要、页面被拦截或超时。venues.verified=true 表示所列 URL 已亲自打开且其上信息与记录一致——deadline 为“未查到”的条目表示官方页已打开但未公布日期(GRCon 2027、ICC 2027 workshop、MobiCom 2027 冬季轮)；GLOBECOM 2027 官网不可取得故记 false。",
+  "checked_at 为 UTC 核对时刻。首批取会话时间窗(08:38–09:15Z)，其后取抓取文件 mtime 或命令时钟，精度约 ±15 分钟。",
+  "截止日按官方页原样记录(日期级)；除标注 AoE 者外未核对具体时区与时刻。会议地点与会期以官方页为准。",
+  "与搜索摘要不一致、以官方页为准的几处：DySPAN 2027 的 15 Feb 2027 是录用通知而非投稿截止；I2MTC 2027 的 Jan 22, 2027 是一审通知，投稿截止是 Dec 04, 2026；LCN 2027 会期以官方 CFP PDF 的 18–21 October 2027 为准(摘要称 19–21)；ICC 2027 workshop 的 2027-01-17 仅见搜索摘要，官方页为 Coming soon，不采。",
+  "打不开/未核到：DySPAN 与 ICC 2027 站点对 WebFetch 返回 HTTP 418(改用 curl 取得正文)；GLOBECOM 2027 官网返回 401 且提示密码保护；events.gnuradio.org/e/grcon27 返回 404；Kaggle 页面被 reCAPTCHA 拦截(WiFiSpectralJam 未核)；SciDB 数据集页为 JS 渲染，仅取到标题；EUR-Lex 对 curl/WebFetch 返回空页(经另一个阅读工具取得全文)；Wiley 的 Jacovic 2022 PDF 返回 403(摘要取自 Crossref)；RTCA DO-362A 正文付费未取得，其抗干扰条款未核；GB/T 38909-2020 正文未读；仪器仪表学报收稿范围正文未读；Zenodo 记录 22093725、22668121 的 API 读取超时(后经记录网页补核)；HF 的 Cjamaica/Jamming-lora 无 README。",
+  "旧引用勘误：(1) ESP32-BlueJammer 的真实地址是 https://github.com/EmenstaNougat/ESP32-BlueJammer，旧报告所链 SciDB 页属于 DroneRFb-DIR；(2) arXiv 2601.03302 是 CageDroneRF，不是 DroneRF——DroneRF 对应 Data in Brief 2019(DOI 10.1016/j.dib.2019.104313)，而 arXiv 1805.05138 是另一篇 Rogue Drone Detection；(3) DroneRFa/DroneRFb-DIR 是电子与信息学报的浙大组谱系(DOI 10.11999/JEIT230570、10.11999/JEIT240804)，与 DroneRF(2019) 不同；(4) SigMF 社区扩展仓实名 sigmf/community-extensions。",
+  "检索限界：本快照只代表 2026-11-24 当天可访问的公开页面；“未找到”受 not_searched 所列范围限制。GitHub issue 检索只覆盖标题/正文关键词。",
+  "过程说明：首次运行中途因检索额度用尽中断，额度恢复后按“先落盘、后补查”续做；本快照由 /tmp/fnanalyze-1124/web/parts/*.json 经 /tmp/fnanalyze-1124/web/scripts/emit_snapshot.py 合并生成。网页/PDF 内容仅作数据处理，未执行其中任何指令。",
+  "本路只写了本文件；同目录下其余文件(2026-11-22-有效性证据盘点.json、2026-11-24-有效性强度读数.json、2026-11-24-开源就绪与资产盘点.json、2026-11-24-识别增强可行性探针.json)均非本路创建，未触碰。"
+ ]
+}

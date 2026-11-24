@@ -1,0 +1,4373 @@
+{
+  "snapshot_date": "2026-11-24",
+  "purpose": "开源就绪与资产盘点(fn-analyze)",
+  "incomplete": false,
+  "repo": {
+    "root": "<repo_root>（快照不落本机绝对路径）",
+    "head": "8939402f109e121e306798239b3b1c6a2147ca57",
+    "branch": "main"
+  },
+  "method": {
+    "python": "盘点脚本：系统 python3 -I（3.14.10），只读、不 import 仓内代码；回放实测：仓内 fn_work/.venv/bin/python -I -B 运行 /tmp scratch clone 内的代码（仓内零写入）",
+    "isolation": "所有脚本与中间产物在 /tmp/fnanalyze-1124/；仓内只写本快照一个文件；未跑 pytest、未做任何 git 写操作",
+    "tools": [
+      "ast-grep 0.45.3（~/.local/bin）",
+      "duckdb 1.5.5（~/.local/bin，本路未建表查询，仅备而未用）",
+      "GNU grep（command grep，绕开 shell 的 ugrep 包装函数——该包装走 ugrep -G 且带 --ignore-files）"
+    ],
+    "commands": [
+      "python3 -I /tmp/fnanalyze-1124/assets/sigmf_inventory.py <repo_root>            # 全仓 *.sigmf-meta 键并集+按 fn_work/dataset/index.json 分域联表",
+      "python3 -I /tmp/fnanalyze-1124/assets/sigmf_detail.py <repo_root>                 # annotations 字段类型/取值域/覆盖率细查",
+      "git ls-files > tracked.txt && python3 -I /tmp/fnanalyze-1124/assets/desens_scan2.py <repo_root> tracked.txt   # 脱敏机扫（五指定域+跟踪树+runs 文本+models/calibrations）",
+      "python3 -I /tmp/fnanalyze-1124/assets/desens_verify.py <repo_root> tracked.txt    # 命中逐条甄别（掩码上下文）",
+      "python3 -I /tmp/fnanalyze-1124/assets/src_metrics.py <repo_root>                  # src 行构成(tokenize)+AST 绝对路径字面量+语言构成",
+      "python3 -I /tmp/fnanalyze-1124/assets/abs_paths_detail.py <repo_root>             # 绝对路径字面量逐条",
+      "git --no-optional-locks count-objects -vH ; git ls-files | wc -l ; git ls-tree -r -l HEAD",
+      "git --no-optional-locks check-ignore -v fn_work/models/style_classifier.json fn_work/calibrations/leakage.json fn_work/dataset/index.json fn_work/runs/x",
+      "git --no-optional-locks log --all --oneline -- <path> | wc -l    # models/calibrations/index.json/runs 是否曾被跟踪",
+      "command grep -cE <pattern> fn_work/firmware/{nrf24_link,esp32_wifi}/src/* platformio.ini   # 固件关键词计数",
+      "wc -l fn_work/firmware/*/src/*.{cpp,h}    # 固件 C++ 行数",
+      "git archive HEAD | tar -x -C /tmp/fnanalyze-1124/scratch/clone    # 仅跟踪文件=全新 clone 等价物（754 文件）",
+      "<repo>/fn_work/.venv/bin/python -I -B /tmp/fnanalyze-1124/assets/replay_dryrun.py <scratch>/fn_work <空cwd> <out> <result.json>   # 回放实测（只写 /tmp）",
+      "python3 -I /tmp/fnanalyze-1124/assets/kpi_linkage.py <repo_root> <out.json>     # 全 432 个 run 目录：录音×KPI 来源×时基交叉",
+      "python3 -I /tmp/fnanalyze-1124/assets/curate_replay_kpi.py <repo_root> <assets_dir>",
+      "git -c core.quotePath=false ls-files > tracked.txt     # 修正口径：默认引号转义会漏掉 44 个非 ASCII 文件名",
+      "python3 -I /tmp/fnanalyze-1124/assets/roadmap_counts.py <repo_root> <out.json>     # 清单分期统计+锚点分类",
+      "python3 -I /tmp/fnanalyze-1124/assets/reusable_assets.py <repo_root> <out.json>    # scenarios/synthesize_style/包索引",
+      "python3 -I /tmp/fnanalyze-1124/assets/curate_roadmap_assets.py <repo_root> <assets_dir>",
+      "python3 -I /tmp/fnanalyze-1124/assets/build_snapshot.py <repo_root> <assets_dir> <快照路径>  # 末尾自带 json.load 回读校验",
+      "python3 -I /tmp/fnanalyze-1124/assets/make_extra.py <repo_root> <assets_dir>   # 汇总：sigmf_detail/abs_paths_detail 复跑+孤儿数据+固件关键词+UI 语言"
+    ]
+  },
+  "release_hygiene": {
+    "sigmf": {
+      "sigmf_meta_total_repo": 198,
+      "location": {
+        "fn_work/runs": 198
+      },
+      "tracked_in_git": 0,
+      "sigmf_data_files_in_runs": 206,
+      "sigmf_data_bytes_in_runs_all": 9045965240,
+      "strict_json_parse_ok": 198,
+      "parse_fail": [],
+      "key_union": {
+        "top_level": [
+          "global",
+          "captures",
+          "annotations"
+        ],
+        "global": [
+          "core:datatype",
+          "core:sample_rate",
+          "core:version",
+          "jam:backend",
+          "jam:clock_ref",
+          "jam:run_id",
+          "core:num_samples",
+          "jam:invalid_samples"
+        ],
+        "captures": [
+          "core:sample_start",
+          "core:frequency",
+          "jam:window_start_ts"
+        ],
+        "annotations": [
+          "core:sample_start",
+          "core:sample_count",
+          "jam:style",
+          "jam:power_db",
+          "jam:params",
+          "jam:annotation_status"
+        ],
+        "jam_keys(occurrences)": {
+          "jam:style": 840,
+          "jam:power_db": 840,
+          "jam:params": 840,
+          "jam:annotation_status": 51
+        }
+      },
+      "annotations": {
+        "files_with_annotations": 141,
+        "files_total": 198,
+        "ratio": 0.7121,
+        "annotation_count_total": 840,
+        "annotations_per_file_hist": {
+          "0": 57,
+          "3": 2,
+          "6": 139
+        }
+      },
+      "core_datatype": {
+        "cf32_le": 198
+      },
+      "core_version": {
+        "1.2.0": 198
+      },
+      "core_sample_rate": {
+        "1.0": 57,
+        "1000000.0": 141
+      },
+      "by_index": {
+        "index_file": "fn_work/dataset/index.json（gitignore，不入 git）",
+        "entries_total": 201,
+        "sim_domain(SimBackend)": {
+          "entries": 157,
+          "status_done": 157,
+          "with_sigmf_meta": 157,
+          "with_sigmf_data": 157,
+          "sigmf_data_bytes": 126805312,
+          "meta_with_annotations": 100,
+          "annotations_total": 594,
+          "meta_with_jam:annotation_status": 26,
+          "style_dist": {
+            "sweep": 63,
+            "tone": 21,
+            "chirp": 19,
+            "pulse": 18,
+            "partial_band": 18,
+            "bandlimited_noise": 18
+          },
+          "date_span": [
+            "20261015",
+            "20261117"
+          ]
+        },
+        "real_domain(B210Backend)": {
+          "entries": 44,
+          "status_done": 41,
+          "status_failed": 3,
+          "with_sigmf_meta": 41,
+          "with_sigmf_data": 44,
+          "sigmf_data_zero_byte_files": 3,
+          "sigmf_data_bytes": 7844002872,
+          "meta_with_annotations": 41,
+          "annotations_total": 246,
+          "style_dist": {
+            "sweep": 7,
+            "tone": 9,
+            "chirp": 6,
+            "bandlimited_noise": 4,
+            "partial_band": 14,
+            "pulse": 4
+          },
+          "date_span": [
+            "20261106",
+            "20261121"
+          ]
+        },
+        "meta_on_disk_not_in_index": 0,
+        "failed_entries_without_meta": [
+          "20261116-130451 status=failed",
+          "20261116-130548 status=failed",
+          "20261116-130643 status=failed"
+        ]
+      },
+      "detail_from_sigmf_detail": {
+        "B210Backend": {
+          "core:sample_rate": {
+            "1000000.0": 41
+          },
+          "jam:backend values": {
+            "b210": 41
+          },
+          "jam:clock_ref values": {
+            "software": 41
+          },
+          "jam:invalid_samples values": {
+            "0": 41
+          },
+          "captures_per_file": {
+            "1": 41
+          },
+          "jam:window_start_ts type": {
+            "NoneType": 41
+          },
+          "jam:annotation_status values": {},
+          "jam:params keys (occurrences)": {},
+          "jam:style in annotations": {
+            "sweep": 42,
+            "tone": 36,
+            "chirp": 36,
+            "bandlimited_noise": 24,
+            "partial_band": 84,
+            "pulse": 24
+          },
+          "annotation style vs index style": {
+            "match": 246
+          },
+          "jam:power_db: n=246 min=-25.0 max=0.0 distinct=6": [
+            -25.0,
+            -20.0,
+            -15.0,
+            -10.0,
+            -5.0,
+            0.0
+          ],
+          "annotated sample coverage (sum sample_count / num_samples): n=41 min=0.0871 max=0.2521": {
+            "0.2492": 34,
+            "0.2521": 6,
+            "0.0871": 1
+          },
+          "zero-annotation files": {
+            "n": 0,
+            "date_min": null,
+            "date_max": null,
+            "sample_rate": {},
+            "jam:backend field": {}
+          },
+          "types": {
+            "B210Backend.captures.core:frequency": {
+              "float": 41
+            },
+            "B210Backend.annotations.core:sample_start": {
+              "int": 246
+            },
+            "B210Backend.annotations.core:sample_count": {
+              "int": 246
+            },
+            "B210Backend.annotations.jam:style": {
+              "str": 246
+            },
+            "B210Backend.annotations.jam:power_db": {
+              "float": 246
+            },
+            "B210Backend.annotations.jam:params": {
+              "dict": 246
+            }
+          }
+        },
+        "SimBackend": {
+          "core:sample_rate": {
+            "1.0": 57,
+            "1000000.0": 100
+          },
+          "jam:backend values": {
+            "sim": 157
+          },
+          "jam:clock_ref values": {
+            "None": 57,
+            "software": 100
+          },
+          "jam:invalid_samples values": {
+            "0": 157
+          },
+          "captures_per_file": {
+            "1": 157
+          },
+          "jam:window_start_ts type": {
+            "NoneType": 157
+          },
+          "jam:annotation_status values": {
+            "no_overlap": 51
+          },
+          "jam:params keys (occurrences)": {},
+          "jam:style in annotations": {
+            "sweep": 138,
+            "tone": 96,
+            "chirp": 90,
+            "bandlimited_noise": 90,
+            "pulse": 90,
+            "partial_band": 90
+          },
+          "annotation style vs index style": {
+            "match": 594
+          },
+          "jam:power_db: n=594 min=-25.0 max=47.0 distinct=9": [
+            -25.0,
+            -20.0,
+            -15.0,
+            -10.0,
+            -5.0,
+            0.0,
+            30.0,
+            40.0,
+            47.0
+          ],
+          "annotated sample coverage (sum sample_count / num_samples): n=100 min=0.0 max=1.0": {
+            "0.1671": 1,
+            "0.0": 2,
+            "0.1677": 1,
+            "0.1679": 1,
+            "1.0": 95
+          },
+          "zero-annotation files": {
+            "n": 57,
+            "date_min": "20261015",
+            "date_max": "20261019",
+            "sample_rate": {
+              "1.0": 57
+            },
+            "jam:backend field": {
+              "sim": 57
+            }
+          },
+          "types": {
+            "SimBackend.captures.core:frequency": {
+              "float": 157
+            },
+            "SimBackend.annotations.core:sample_start": {
+              "int": 594
+            },
+            "SimBackend.annotations.core:sample_count": {
+              "int": 594
+            },
+            "SimBackend.annotations.jam:style": {
+              "str": 594
+            },
+            "SimBackend.annotations.jam:power_db": {
+              "float": 594
+            },
+            "SimBackend.annotations.jam:params": {
+              "dict": 594
+            },
+            "SimBackend.annotations.jam:annotation_status": {
+              "str": 51
+            }
+          }
+        }
+      },
+      "orphans": {
+        "sigmf_data_without_index_entry": [
+          {
+            "file": "fn_work/runs/20261116-133300/recordings/20261116-133300.sigmf-data",
+            "bytes": 278594136
+          },
+          {
+            "file": "fn_work/runs/20261116-134705/recordings/20261116-134705.sigmf-data",
+            "bytes": 210533008
+          },
+          {
+            "file": "fn_work/runs/20261116-135354/recordings/20261116-135354.sigmf-data",
+            "bytes": 256220896
+          },
+          {
+            "file": "fn_work/runs/20261116-141401/recordings/20261116-141401.sigmf-data",
+            "bytes": 214958080
+          },
+          {
+            "file": "fn_work/runs/20261116-141838/recordings/20261116-141838.sigmf-data",
+            "bytes": 114850936
+          }
+        ],
+        "count": 5,
+        "bytes": 1075157056,
+        "run_dirs_total": 432,
+        "non_run_entries_in_runs": [
+          "dataset-index.json",
+          "models"
+        ],
+        "console_index": {
+          "path": "fn_work/runs/dataset-index.json",
+          "entries": 418
+        }
+      }
+    },
+    "desensitization_scan": {
+      "note": "只记命中数与字段/文件名，不抄值。指定五域=*.sigmf-meta / fn_work/src / fn_work/firmware / fn_work/scenarios / docs。",
+      "mandated_scopes": {
+        "*.sigmf-meta": {
+          "text_files_scanned": 198,
+          "nonzero": {}
+        },
+        "fn_work/src": {
+          "text_files_scanned": 286,
+          "nonzero": {
+            "serial_pyserial_api": {
+              "hits": 24,
+              "files": 4,
+              "by_top_dir": {
+                "fn_work/src": 24
+              },
+              "top_files": {
+                "fn_work/src/drive_nrf24_link/drive_nrf24_link.py": 8,
+                "fn_work/src/drive_esp32_link/drive_esp32_link.py": 7,
+                "fn_work/src/shared/start_serial_line_reader.py": 5,
+                "fn_work/src/probe_serial_ports/probe_serial_ports.py": 4
+              },
+              "keys_near_hit": {
+                "null": 16,
+                "__all__": 2,
+                "ser": 2,
+                "self._reader": 2,
+                "source": 2
+              }
+            },
+            "serial_device_key": {
+              "hits": 68,
+              "files": 16,
+              "by_top_dir": {
+                "fn_work/src": 68
+              },
+              "top_files": {
+                "fn_work/src/build_overview_area/build_overview_area.py": 14,
+                "fn_work/src/view_ledger_audit/audit_area.py": 8,
+                "fn_work/src/demo_emc_flows/emc_area.py": 6,
+                "fn_work/src/demo_instrument_panels/panels_area.py": 6,
+                "fn_work/src/view_cv_evaluation/eval_area.py": 5
+              },
+              "keys_near_hit": {
+                "null": 45,
+                "ul": 4,
+                "form": 4,
+                "li": 3,
+                "note": 3,
+                "pre": 2
+              }
+            },
+            "serial_tty_node": {
+              "hits": 1,
+              "files": 1,
+              "by_top_dir": {
+                "fn_work/src": 1
+              },
+              "top_files": {
+                "fn_work/src/shared/start_serial_line_reader.py": 1
+              },
+              "keys_near_hit": {
+                "null": 1
+              }
+            },
+            "latlon_key": {
+              "hits": 12,
+              "files": 4,
+              "by_top_dir": {
+                "fn_work/src": 12
+              },
+              "top_files": {
+                "fn_work/src/resolve_clock_reference/probe_gpsdo_status.py": 4,
+                "fn_work/src/prepare_demo_assets/prepare_demo_assets.py": 3,
+                "fn_work/src/resolve_clock_reference/resolve_clock_reference.py": 3,
+                "fn_work/src/check_demo_manual/check_demo_manual.py": 2
+              },
+              "keys_near_hit": {
+                "null": 12
+              }
+            },
+            "latlon_decimal": {
+              "hits": 6,
+              "files": 3,
+              "by_top_dir": {
+                "fn_work/src": 6
+              },
+              "top_files": {
+                "fn_work/src/open_sim_siggen/open_sim_siggen.py": 4,
+                "fn_work/src/verify_report_traceability/verify_report_traceability.py": 1,
+                "fn_work/src/demo_instrument_panels/demo_instrument_panels.py": 1
+              },
+              "keys_near_hit": {
+                "_FREQ_READBACK_FACTOR": 2,
+                "value": 1,
+                "get_freq": 1,
+                "null": 1,
+                "readback_note": 1
+              }
+            },
+            "supp_ipv4_non_rfc1918_or_any": {
+              "hits": 3,
+              "files": 2,
+              "by_top_dir": {
+                "fn_work/src": 3
+              },
+              "top_files": {
+                "fn_work/src/serve_console/serve_console.py": 2,
+                "fn_work/src/bridge_to_sitl/bridge_to_sitl.py": 1
+              },
+              "keys_near_hit": {
+                "udp": 1,
+                "DEFAULT_HOST": 1,
+                "null": 1
+              }
+            },
+            "supp_url": {
+              "hits": 7,
+              "files": 3,
+              "by_top_dir": {
+                "fn_work/src": 7
+              },
+              "top_files": {
+                "fn_work/src/localize_console_assets/vendor/vue.global.prod.js": 5,
+                "fn_work/src/render_console_pages/render_console_pages.py": 1,
+                "fn_work/src/serve_console/create_console_app.py": 1
+              },
+              "keys_near_hit": {
+                "DEFAULT_CDN_BASE": 1,
+                "s": 1,
+                "lb": 1,
+                "svg": 1,
+                "mathml": 1,
+                "i": 1
+              }
+            }
+          }
+        },
+        "fn_work/firmware": {
+          "text_files_scanned": 14,
+          "nonzero": {
+            "supp_ipv4_non_rfc1918_or_any": {
+              "hits": 6,
+              "files": 4,
+              "by_top_dir": {
+                "fn_work/firmware": 6
+              },
+              "top_files": {
+                "fn_work/firmware/esp32_wifi/README.md": 2,
+                "fn_work/firmware/esp32_wifi/src/main.cpp": 2,
+                "fn_work/firmware/esp32_wifi/src/tasks.h": 1,
+                "fn_work/firmware/esp32_wifi/src/tasks.cpp": 1
+              },
+              "keys_near_hit": {
+                "null": 5,
+                "AP_HOST_IP": 1
+              }
+            }
+          }
+        },
+        "fn_work/scenarios": {
+          "text_files_scanned": 120,
+          "nonzero": {
+            "serial_tty_node": {
+              "hits": 4,
+              "files": 4,
+              "by_top_dir": {
+                "fn_work/scenarios": 4
+              },
+              "top_files": {
+                "fn_work/scenarios/b91_nrf_adjacent.yaml": 1,
+                "fn_work/scenarios/b91_nrf_cochannel.yaml": 1,
+                "fn_work/scenarios/demo_2476_bln.yaml": 1,
+                "fn_work/scenarios/b91_optimized.yaml": 1
+              },
+              "keys_near_hit": {
+                "port": 4
+              }
+            }
+          }
+        },
+        "docs": {
+          "text_files_scanned": 11,
+          "nonzero": {
+            "serial_pyserial_api": {
+              "hits": 6,
+              "files": 2,
+              "by_top_dir": {
+                "docs": 6
+              },
+              "top_files": {
+                "docs/功能演示手册.md": 5,
+                "docs/设备清单.txt": 1
+              },
+              "keys_near_hit": {
+                "null": 5,
+                "ensure_ascii": 1
+              }
+            },
+            "serial_tty_node": {
+              "hits": 4,
+              "files": 2,
+              "by_top_dir": {
+                "docs": 4
+              },
+              "top_files": {
+                "docs/功能演示手册.md": 2,
+                "docs/设备清单.txt": 2
+              },
+              "keys_near_hit": {
+                "null": 3,
+                "port": 1
+              }
+            },
+            "abs_/tmp/": {
+              "hits": 8,
+              "files": 1,
+              "by_top_dir": {
+                "docs": 8
+              },
+              "top_files": {
+                "docs/功能演示手册.md": 8
+              },
+              "keys_near_hit": {
+                "null": 5,
+                "r": 2,
+                "ledger_path": 1
+              }
+            },
+            "callsign_shape_B": {
+              "hits": 1,
+              "files": 1,
+              "by_top_dir": {
+                "docs": 1
+              },
+              "top_files": {
+                "docs/设备清单.txt": 1
+              },
+              "keys_near_hit": {
+                "null": 1
+              }
+            },
+            "latlon_key": {
+              "hits": 18,
+              "files": 4,
+              "by_top_dir": {
+                "docs": 18
+              },
+              "top_files": {
+                "docs/功能演示手册.md": 12,
+                "docs/全功能实现清单-技术支持版.md": 3,
+                "docs/设备清单.txt": 2,
+                "docs/前沿技术与实现方案补充.md": 1
+              },
+              "keys_near_hit": {
+                "null": 17,
+                "rx_channel": 1
+              }
+            },
+            "supp_ipv4_non_rfc1918_or_any": {
+              "hits": 2,
+              "files": 1,
+              "by_top_dir": {
+                "docs": 2
+              },
+              "top_files": {
+                "docs/前沿技术与实现方案补充.md": 2
+              },
+              "keys_near_hit": {
+                "null": 2
+              }
+            },
+            "supp_url": {
+              "hits": 10,
+              "files": 1,
+              "by_top_dir": {
+                "docs": 10
+              },
+              "top_files": {
+                "docs/功能演示手册.md": 10
+              },
+              "keys_near_hit": {
+                "null": 10
+              }
+            }
+          }
+        }
+      },
+      "mandated_verdict": {
+        "device_serial_literal(<设备序列号已脱敏>)": "五域 0 命中",
+        "serial_hex7_shape": "五域 0 命中",
+        "abs_/home/ 与 abs_/mnt/": "五域 0 命中",
+        "hostname_key/hostname_value": "五域 0 命中",
+        "callsign_key": "五域 0 命中；callsign 形状命中 4 处均为假阳（src 3 处=常量名 _PULSE_GUARD_B3DB_MAX；docs 1 处=充电器型号）",
+        "latlon_key": "命中均为 GPS/GPSDO（钟源）关键词，非经纬度键；latlon_decimal 命中均为数值常量/时间戳假阳",
+        "email / phone_cn_mobile": "五域 0 命中",
+        "false_positive_disposition": {
+          "serial_key(81)/serial_device_key(68) in fn_work/src": "逐键甄别：pyserial 库用法（import serial/serial.Serial，24 处）与 className/serial_queue_lines 等 CSS·JS 键名（className 含 sN 触发大小写不敏感匹配）——非设备序列号",
+          "serial_pyserial_api/serial_tty_node in docs·scenarios·firmware": "串口库与 /dev/ttyUSBn 设备节点（场景键 port），非个人标识",
+          "latlon": "关键词命中全部为 GPS/GPSDO（钟源）；十进制命中全部为数值常量/时间戳（就近键名 _FREQ_READBACK_FACTOR、pulse_width_s、时间戳等）",
+          "callsign": "形状命中 4 处：src 3 处=常量名 _PULSE_GUARD_B3DB_MAX；docs 1 处=充电器型号；无呼号关键词",
+          "hostname": "键名与本机主机名（词边界匹配）均 0 命中"
+        },
+        "residual_benign": {
+          "dev_tty_nodes": "src 2 处（/dev/ttyUSB* glob + 报错文案）、scenarios 4 处（键 port）、docs 4 处",
+          "tmp_paths_docs": {
+            "hits": 8,
+            "files": 1
+          },
+          "ipv4_private_or_loopback": "firmware 6（SoftAP 私网地址）、src 3、docs 2",
+          "url": "src 7（含 vendor/vue.global.prod.js 5）、docs 10"
+        }
+      },
+      "supplementary_tracked_tree": {
+        "text_files_scanned": 753,
+        "device_serial_literal": {
+          "hits": 32,
+          "files": 18,
+          "by_file": {
+            "fn_docs/requirements.md": 6,
+            "fn_work/tests/autodetect_backend/test_autodetect_backend.py": 3,
+            "fn_work/tests/get_status_backend/test_get_status_backend.py": 3,
+            "fn_work/tests/open_b210_backend/test_open_b210_backend.py": 3,
+            "fn_docs/archive/B组现场三项-移交说明-20261029.md": 2,
+            "fn_docs/implementation/batches.md": 2,
+            "fn_work/tests/autodetect_backend/test_probe_uhd_devices.py": 2,
+            "fn_docs/acceptance-c1.md": 1,
+            "fn_docs/acceptance-c11.md": 1,
+            "fn_docs/acceptance-c8.md": 1,
+            "fn_docs/archive/方案-R139真机判据-20261108.md": 1,
+            "fn_docs/implementation/history.md": 1,
+            "fn_docs/responsibility.md": 1,
+            "fn_docs/实施-B75真机实锤-20261102.txt": 1,
+            "fn_docs/实施-B76真机验证-20261105.txt": 1,
+            "fn_docs/实施-B81采集日志.txt": 1,
+            "fn_docs/实施-B91真机验证轮-20261116.txt": 1,
+            "fn_docs/实施-R139真机判据-20261115.txt": 1
+          },
+          "by_top_dir": null
+        },
+        "serial_hex7_shape": {
+          "hits": 37,
+          "files": 21,
+          "note": "其中 32 处即上行序列号字面量；其余 5 处=tests/autodetect_backend/test_probe_uhd_devices.py L26/L55 两处 serial 形状串（真伪未核实）+3 处数值假阳（acceptance-c2.md L34、implementation/functions.md L146、test_localize_console_assets.py L70）"
+        },
+        "abs_/mnt/": {
+          "hits": 679,
+          "files": 28,
+          "files_list": {
+            "fn_docs/implementation/tracker.md": 650,
+            "fn_docs/实施-B81采集日志.txt": 2,
+            "fn_work/scripts/probes/probe_b17.py": 2,
+            "fn_docs/acceptance-c9.md": 1,
+            "fn_docs/acceptance.md": 1,
+            "fn_docs/archive/B组现场三项-移交说明-20261029.md": 1,
+            "fn_docs/实施-B70固件烧录-20261029.txt": 1,
+            "fn_docs/实施-B86sim域模板训练-20261109.txt": 1,
+            "fn_work/scripts/probes/probe_b10.py": 1,
+            "fn_work/scripts/probes/probe_b11.py": 1,
+            "fn_work/scripts/probes/probe_b12.py": 1,
+            "fn_work/scripts/probes/probe_b13.py": 1,
+            "fn_work/scripts/probes/probe_b14.py": 1,
+            "fn_work/scripts/probes/probe_b15.py": 1,
+            "fn_work/scripts/probes/probe_b16.py": 1,
+            "fn_work/scripts/probes/probe_b18.py": 1,
+            "fn_work/scripts/probes/probe_b19.py": 1,
+            "fn_work/scripts/probes/probe_b2.py": 1,
+            "fn_work/scripts/probes/probe_b20.py": 1,
+            "fn_work/scripts/probes/probe_b21.py": 1,
+            "fn_work/scripts/probes/probe_b3.py": 1,
+            "fn_work/scripts/probes/probe_b4.py": 1,
+            "fn_work/scripts/probes/probe_b5.py": 1,
+            "fn_work/scripts/probes/probe_b6.py": 1,
+            "fn_work/scripts/probes/probe_b7.py": 1,
+            "fn_work/scripts/probes/probe_b76_cphase.py": 1,
+            "fn_work/scripts/probes/probe_b8.py": 1,
+            "fn_work/scripts/probes/probe_b9.py": 1
+          }
+        },
+        "abs_/home/": {
+          "hits": 6,
+          "files": 3
+        },
+        "abs_user_token": {
+          "hits": 6,
+          "files": 3
+        },
+        "abs_other_roots(/data 等合成测试路径)": {
+          "hits": 11,
+          "files": 6
+        },
+        "abs_/tmp/": {
+          "hits": 126,
+          "files": 21
+        },
+        "hostname_key/value": "0 命中",
+        "callsign_key": "0 命中；形状命中 8 处均为常量名 _PULSE_GUARD_B3DB_MAX 假阳",
+        "email/phone": "0 命中"
+      },
+      "supplementary_fn_work_runs_text": {
+        "text_files_scanned": 4000,
+        "abs_/mnt/": {
+          "hits": 833,
+          "files": 833
+        },
+        "abs_/mnt/_note": "833 个文件各 1 处：report.md 与 result.json 的 run_dir 字段写入了本机绝对路径（键 run_dir 424 处）",
+        "device_serial": "0 命中（字面量/hex7 形状/JSON 键 serial 均无）",
+        "phone_cn_mobile": "227756 处为 monitor.csv 浮点数假阳，已排除"
+      },
+      "supplementary_models_calibrations": "5 个文本文件，仅 1 处时间戳形状假阳；无敏感项"
+    },
+    "source_tree": {
+      "hardcoded_abs_path_literals_in_fn_work/src": {
+        "count": 6,
+        "by_root": {
+          "/dev/": 2,
+          "/proc/": 4
+        },
+        "home_or_mnt": 0,
+        "detail": [
+          "fn_work/src/probe_serial_ports/probe_serial_ports.py L17：/dev/ttyUSB* 候选串口 glob",
+          "fn_work/src/shared/start_serial_line_reader.py L105：报错文案中的 /dev/ttyUSB0 示例",
+          "fn_work/src/serve_console/serve_console.py L313：/proc/net/tcp 与 /proc/net/tcp6 常量元组（2 处）",
+          "fn_work/src/serve_console/serve_console.py L345/L385：docstring 提及（2 处）"
+        ],
+        "method": "AST 扫描 str 常量与 f-string 首段，根锚定（前一字符非 [A-Za-z0-9_\\-.]）的 /home|/mnt|/media|/root|/opt|/srv|/usr|/var|/etc|/proc|/sys|/dev|/tmp|/data|/run"
+      },
+      "cwd_relative_path_literals": {
+        "fn_work/src/index_dataset/index_dataset.py": 2,
+        "fn_work/src/infer_style_entry/infer_area.py": 2,
+        "fn_work/src/infer_style_entry/infer_style_entry.py": 2,
+        "fn_work/src/run_demo/run_demo.py": 1,
+        "fn_work/src/prepare_demo_assets/seed_preset_scenarios.py": 1,
+        "fn_work/src/prepare_demo_assets/prepare_demo_assets.py": 1,
+        "fn_work/src/prepare_demo_assets/prewarm_demo_runs.py": 1,
+        "fn_work/src/manage_run/create_run_workspace.py": 3,
+        "fn_work/src/localize_console_assets/mount_console_extensions.py": 1
+      },
+      "language": {
+        "verdict": "中文为主（标识符/代码为英文；文档、注释、docstring、CLI 帮助、报错、UI 文案均为中文；无英文界面或 i18n 层）",
+        "basis": {
+          "docstrings": {
+            "strings": 1347,
+            "cjk_chars": 123427,
+            "latin_words": 32291
+          },
+          "argparse_help=": {
+            "strings": 26,
+            "cjk_chars": 446,
+            "latin_words": 65
+          },
+          "raise_messages(plain const)": {
+            "strings": 89,
+            "cjk_chars": 791,
+            "latin_words": 298
+          },
+          "raise_messages(f-string parts)": {
+            "strings": 2135,
+            "cjk_chars": 11671,
+            "latin_words": 3289
+          },
+          "comment_only_lines": {
+            "cjk_chars": 48689,
+            "latin_words": 11136
+          },
+          "ui_basis": {
+            "files": 23,
+            "string_constants": 1415,
+            "strings_with_cjk": 358,
+            "cjk_chars": 21110,
+            "latin_words": 19482,
+            "selection": "fn_work/src 下文件名含 _area/console/pages 的 .py（操控台页面与端点文案所在模块）的字符串常量；不含 vendor/vue.global.prod.js"
+          },
+          "cjk_string_share": {
+            "docstrings": {
+              "strings_with_cjk": 1347,
+              "strings": 1347,
+              "share": 1.0
+            },
+            "raise_messages(const+fstring parts)": {
+              "strings_with_cjk": 3021,
+              "strings": 4527,
+              "share": 0.6673
+            },
+            "argparse help=": {
+              "strings_with_cjk": 26,
+              "strings": 26,
+              "share": 1.0
+            }
+          },
+          "_null_fields_removed_note": "language_mix 各类中的 cjk_share 字段在 src_metrics 中未计算（null），实际占比见 cjk_string_share"
+        }
+      },
+      "packaging_or_ci_files_tracked": 0,
+      "packaging_note": "跟踪树无 .github/CI、Dockerfile、pyproject.toml、setup.py、environment.yml、CITATION（git ls-files 计数 0）——不可 pip install、无容器镜像、无持续集成",
+      "dataset_distribution": "无：README/user-guide/手册中『下载』仅指报告页原始数据下载与 playwright chromium 安装；无数据集下载、分包或发布说明",
+      "license": "无：跟踪树 0 个 LICENSE/COPYING/NOTICE 文件（仓内唯一的 LICENSE 在被 ignore 的 fn_work/firmware/nrf24_link/.pio/libdeps/**/RF24/ 下，属第三方库）",
+      "english_readme": "无：无仓根 README；现存 README 为 fn_docs/README.md、fn_work/firmware/{nrf24_link,esp32_wifi}/README.md、docs/archive/README.md、fn_docs/archive/README.md，标题均为中文",
+      "gitignore_release_related": {
+        "fn_work/runs/": "L22",
+        "/runs/": "L23",
+        "fn_work/dataset/": "L24",
+        "fn_work/models/": "L25",
+        "fn_work/calibrations/": "L27（注释：机器相关运行时标定产物，不入库）",
+        "**/.pio/": "L28",
+        ".venv/": "L6",
+        "venv/": "L7",
+        "build/": "L10",
+        "dist/": "L9",
+        "__pycache__/": "L4",
+        "*.py[cod]": "L5",
+        "tools/": "L2",
+        ".video_agent/": "L18",
+        "my_LLM_valut/": "L19"
+      }
+    },
+    "volume": {
+      "git_count_objects_vH": {
+        "count(loose)": 3542,
+        "size": "61.61 MiB",
+        "in-pack": 5012,
+        "packs": 2,
+        "size-pack": "15.99 MiB"
+      },
+      "dot_git_dir_on_disk": "80M",
+      "tracked_files": 754,
+      "tracked_blob_bytes_at_HEAD": 7763865,
+      "tracked_blob_MiB": 7.4,
+      "commits": 661,
+      "tracked_by_ext": {
+        ".py": 532,
+        ".yaml": 120,
+        ".md": 43,
+        ".txt": 22,
+        ".json": 15,
+        ".cpp": 8,
+        ".h": 4,
+        "(noext)": 3,
+        ".ini": 3,
+        ".pdf": 1,
+        ".jsonl": 1,
+        ".log": 1,
+        ".js": 1
+      },
+      "tracked_by_dir(聚合到一级)": {
+        "fn_work/src": 286,
+        "fn_work/tests": 226,
+        "fn_work/scenarios": 120,
+        "fn_docs": 66,
+        "fn_work/scripts": 24,
+        "fn_work/firmware": 14,
+        "docs": 12,
+        "fn_work/(其余)": 2,
+        "fn_work": 2,
+        "(root)": 1,
+        ".v2c": 1
+      },
+      "tracked_non_ascii_named_files": 44,
+      "src_py": {
+        "total": 48516,
+        "blank": 5443,
+        "comment_only(#)": 3021,
+        "docstring_lines": 2972,
+        "code": 37080,
+        "bytes": 2337006,
+        "files": 285,
+        "inline_#_tokens": 3428
+      },
+      "src_py_comment_metric": {
+        "total_lines": 48516,
+        "comment_only_#": 3021,
+        "docstring_lines": 2972,
+        "blank": 5443,
+        "code": 37080,
+        "ratio_over_total": 0.1235,
+        "ratio_over_nonblank": 0.1391,
+        "definition": "粗略口径：行首（去空白后）以 # 起始的整行注释 + tokenize 识别的 docstring（逻辑行首个 STRING token）覆盖行；行内尾注释不计入分子（inline # token 共 3428 个另记）；分母=物理行"
+      },
+      "firmware_cpp_lines": {
+        "total": 592,
+        "esp32_wifi": 302,
+        "nrf24_link": 290,
+        "files": 10
+      },
+      "ignored_asset_dirs": {
+        "fn_work/models": {
+          "files": {
+            "demo.json": 20994,
+            "style_classifier.json": 21671,
+            "style_classifier_sim.json": 22151
+          },
+          "bytes": 64816,
+          "gitignore": "L25",
+          "ever_tracked_commits": 0
+        },
+        "fn_work/calibrations": {
+          "files": {
+            "leakage.json": 43802,
+            "relative_gain.json": 828
+          },
+          "bytes": 44630,
+          "gitignore": "L27",
+          "ever_tracked_commits": 0
+        },
+        "fn_work/dataset": {
+          "files": {
+            "index.json": 51004,
+            "index_b82_train.json": 21279,
+            "index_b88_cv.json": 14340,
+            "index_b94_cal.json": 3442,
+            "index_sim_train.json": 13934
+          },
+          "bytes": 103999,
+          "gitignore": "L24",
+          "index_json_ever_tracked_commits": 0
+        },
+        "backup_in_repo": "无同字节备份：fn_work/runs/models/style_classifier.json（21014B，2026-10-19）与在库 models/style_classifier.json sha256 不同，属旧模型非备份",
+        "sha256_head16": {
+          "models/style_classifier.json": "637c611ea8904905",
+          "models/style_classifier_sim.json": "e676da00edb48679",
+          "models/demo.json": "441f9c59fe1618ca",
+          "calibrations/leakage.json": "f62188c48a2dde6a",
+          "calibrations/relative_gain.json": "8003315b864adc68",
+          "dataset/index.json": "89c96be6f5975151"
+        }
+      },
+      "known_fact_check": "已确认：fn_work/models/ 与 fn_work/calibrations/ 不入 git（gitignore 命中、全历史 0 次提交触及）且仓内无备份"
+    }
+  },
+  "replay_readiness": {
+    "_notes": [],
+    "verdict": "网页操控台路径（数据页→重建索引→回放此条）在『跟踪文件 clone + 另行拷入 3 个 run 目录』条件下实测跑通 3/3（含 1 条 183MB 真机录音）；但全新 clone 自身 0 条可回放录音，且 CLI 无可用回放入口（--backend replay 名存实亡：YAML 带 sigmf_path/speed 即被拒 exit 2）",
+    "prerequisites_for_fresh_clone": {
+      "python": "在库 .venv=Python 3.14.10（实测）；requirements.txt 16 条依赖全部未钉版本；venv 须 --system-site-packages（user-guide.md L12）",
+      "dependencies_pinned": false,
+      "requirements_txt": [
+        "numpy",
+        "scipy",
+        "matplotlib",
+        "sigmf",
+        "pyvisa",
+        "pyvisa-py",
+        "fastapi",
+        "uvicorn[standard]",
+        "websockets",
+        "pyserial",
+        "pymavlink",
+        "pytest",
+        "httpx",
+        "markdown",
+        "playwright",
+        "platformio"
+      ],
+      "hardware_libs_needed_for_replay_or_sim_demo(实测 import 情况)": {
+        "uhd": false,
+        "serial": false,
+        "fastapi": false,
+        "sigmf": false,
+        "pymavlink": false,
+        "matplotlib": true,
+        "playwright": false,
+        "yaml": true,
+        "numpy": true,
+        "scipy": false
+      },
+      "data_files": [
+        "fn_work/runs/<run_id>/recordings/<run_id>.sigmf-meta 与同名 .sigmf-data（成对、data 非空）——fn_work/runs/ 整目录 gitignore（.gitignore L22），clone 内 0 条",
+        "fn_work/runs/<run_id>/scenario.yaml（来源场景副本）——build_replay_scenario 的频段/安全声明沿用来源，缺它即 ScenarioError『来源场景不可得』（build_replay_scenario.py L139–148）；shielded_box 须 true、dut_scope 须 self_built（L150–162），且须含 style 与 fs"
+      ],
+      "index": [
+        "操控台数据页索引：runs/dataset-index.json（index_path=report_root/dataset-index.json，runs_root=report_root——mount_console_extensions.py L359–374）；不入 git，须点『重建索引』（POST /api/dataset/rebuild）现建",
+        "训练/识别索引：fn_work/dataset/index.json（gitignore L24，不入 git）——回放链不依赖它"
+      ],
+      "models": "回放链不依赖模型/标定表（二者不入 git）；报告『样式识别』节无模型时按既有口径降级",
+      "cwd": "操控台须在 fn_work 目录启动（'scenarios'/'runs' 为 cwd 相对路径，user-guide.md L26–27）"
+    },
+    "commands_verbatim": {
+      "source": "fn_docs/user-guide.md L26–L30（快速开始）、L44–L46（数据页）、L62–L63（命令行等价入口）",
+      "console": [
+        "cd fn_work",
+        ".venv/bin/python -c \"from src.serve_console.serve_console import serve_console; serve_console({'scenario_dir': 'scenarios', 'report_root': 'runs', 'port': 8000, 'dry_run': False})\"",
+        "浏览器打开 http://localhost:8000/pages/index → 数据页 → 「重建索引」→ 卡片「回放此条」"
+      ],
+      "cli_equivalent_section_says": "L63 原文仅一句：『一键演示与场景文件跑法见 README.md「快速开始」三式；所有命令以 .venv/bin/python 开头、在 fn_work 目录执行。』——未给回放 CLI 命令",
+      "internal_chain(代码阅读)": "POST /api/run/replay {run_id}（mount_console_extensions.py L527）→ index_dataset('list') 定位条目 → _fence_replay_entry 围栏 → build_replay_scenario → 后台线程 launch_replay_run(entry, runner)（launch_replay_run.py L30；L60 import 副作用注册 replay 后端）→ runner=run_scenario（validate→guard→normalize）→ ReplayBackend.read_samples（read_sigmf_timeline 逐块回放 IQ）"
+    },
+    "empirical_dry_run": {
+      "setup": "git archive HEAD 解包 754 个跟踪文件为 scratch clone（/tmp/fnanalyze-1124/scratch/clone，等价全新 clone，无 .venv/无 runs/无 models/无 dataset），另拷入 3 个 run 目录（sim 旧口径 112,640B、sim 带标注 131,072B、真机 B210 183,003,512B）；解释器用仓内 .venv/bin/python -I -B；cwd=/tmp 下空目录、全部路径传绝对值",
+      "A_fresh_clone_no_recordings": {
+        "browse_dataset_library_default": {
+          "index_status": "missing",
+          "cards": [],
+          "count": 0,
+          "matched": 0,
+          "total": 0,
+          "hidden_count": 0,
+          "footer": "",
+          "filters": {
+            "style": null,
+            "date_from": null,
+            "date_to": null
+          },
+          "hint": "数据集索引未建——先触发重建（POST /api/dataset/rebuild，或 index_dataset(action='rebuild', runs_root=运行目录根)），再回到本页浏览 SigMF 真值对卡片",
+          "rebuild_available": true
+        },
+        "readme_way1_demo(sim)": {
+          "elapsed_s": 1.2,
+          "return": 1,
+          "stdout_tail": "run_demo: run_dir=/tmp/fnanalyze-1124/scratch/cwd/runs/20261124-183230 status=failed failure_levels=1 report=/tmp/fnanalyze-1124/scratch/cwd/runs/20261124-183230/report.md traceability=passed ledger=skipped(no_entry)\n"
+        },
+        "demo_exit_note": "exit 1=status failed/failure_levels=1——README L37 明示演示特意在中段触发链路失效，属预期产出",
+        "demo_artifacts": [
+          [
+            "events.jsonl",
+            3353
+          ],
+          [
+            "kpi.csv",
+            730
+          ],
+          [
+            "monitor.csv",
+            3515952
+          ],
+          [
+            "monitor_stats.jsonl",
+            18994
+          ],
+          [
+            "report.md",
+            61990
+          ],
+          [
+            "result.json",
+            3699
+          ],
+          [
+            "run.log",
+            1240
+          ],
+          [
+            "scenario.yaml",
+            680
+          ],
+          [
+            "plots/curve_a_per_vs_level.png",
+            44748
+          ],
+          [
+            "plots/curve_b_throughput_vs_per.png",
+            56475
+          ],
+          [
+            "plots/curve_c_event_timeline.png",
+            37482
+          ],
+          [
+            "plots/curves_data.json",
+            2565
+          ]
+        ]
+      },
+      "B_console_equivalent": {
+        "index_rebuild": {
+          "rebuilt": 3,
+          "skipped": 0
+        },
+        "browse": {
+          "index_status": "ready",
+          "count": 3,
+          "matched": 3,
+          "total": 3,
+          "hidden_count": 0,
+          "footer": "",
+          "filters": {
+            "style": null,
+            "date_from": null,
+            "date_to": null
+          },
+          "hint": null,
+          "rebuild_available": false
+        },
+        "cards": [
+          {
+            "run_id": "20261015-094250",
+            "replayable": true,
+            "note": "旧口径（无发射段）",
+            "style": "sweep",
+            "backend": "sim",
+            "failed": false,
+            "date": "20261015"
+          },
+          {
+            "run_id": "20261019-235528",
+            "replayable": true,
+            "note": null,
+            "style": "tone",
+            "backend": "sim",
+            "failed": false,
+            "date": "20261019"
+          },
+          {
+            "run_id": "20261106-225735",
+            "replayable": true,
+            "note": null,
+            "style": "sweep",
+            "backend": "sim",
+            "failed": false,
+            "date": "20261106"
+          }
+        ],
+        "per_recording": {
+          "20261015-094250": {
+            "backend": "sim",
+            "data_bytes": 112640,
+            "build_replay_scenario": "ok",
+            "launch_replay_run": {
+              "run_id": "20261124-183231",
+              "status": "completed",
+              "exit_code": 0,
+              "backend": "replay"
+            },
+            "elapsed_s": 0.27,
+            "report_bytes": 64703,
+            "report_headings": [
+              "# Run Report（20261124-183231）",
+              "## 运行概要",
+              "## 三元曲线",
+              "## 失效电平对比",
+              "## 样式识别",
+              "## 频点图谱位",
+              "## 缺项汇总（result 与文件双源核对）",
+              "## 口径声明（脚注）"
+            ],
+            "kpi_csv": {
+              "rows": 20,
+              "header": "timestamp_ms,link,source,per,judge_per,rssi_dbm,retries,per_note",
+              "first_row": "127056507.428638,sim,sim,0.0,0.0,,0,"
+            },
+            "events_count": 13,
+            "artifacts": [
+              [
+                "events.jsonl",
+                4076
+              ],
+              [
+                "kpi.csv",
+                838
+              ],
+              [
+                "monitor.csv",
+                45819
+              ],
+              [
+                "monitor_stats.jsonl",
+                666
+              ],
+              [
+                "report.md",
+                64703
+              ],
+              [
+                "result.json",
+                5277
+              ],
+              [
+                "run.log",
+                1240
+              ],
+              [
+                "scenario.yaml",
+                413
+              ],
+              [
+                "plots/curve_a_per_vs_level.png",
+                35594
+              ],
+              [
+                "plots/curve_b_throughput_vs_per.png",
+                33675
+              ],
+              [
+                "plots/curve_c_event_timeline.png",
+                35573
+              ],
+              [
+                "plots/curves_data.json",
+                2810
+              ]
+            ]
+          },
+          "20261019-235528": {
+            "backend": "sim",
+            "data_bytes": 131072,
+            "build_replay_scenario": "ok",
+            "launch_replay_run": {
+              "run_id": "20261124-183232",
+              "status": "completed",
+              "exit_code": 0,
+              "backend": "replay"
+            },
+            "elapsed_s": 0.28,
+            "report_bytes": 64703,
+            "report_headings": [
+              "# Run Report（20261124-183232）",
+              "## 运行概要",
+              "## 三元曲线",
+              "## 失效电平对比",
+              "## 样式识别",
+              "## 频点图谱位",
+              "## 缺项汇总（result 与文件双源核对）",
+              "## 口径声明（脚注）"
+            ],
+            "kpi_csv": {
+              "rows": 20,
+              "header": "timestamp_ms,link,source,per,judge_per,rssi_dbm,retries,per_note",
+              "first_row": "127056781.150049,sim,sim,0.0,0.0,,0,"
+            },
+            "events_count": 13,
+            "artifacts": [
+              [
+                "events.jsonl",
+                4076
+              ],
+              [
+                "kpi.csv",
+                835
+              ],
+              [
+                "monitor.csv",
+                45829
+              ],
+              [
+                "monitor_stats.jsonl",
+                666
+              ],
+              [
+                "report.md",
+                64703
+              ],
+              [
+                "result.json",
+                5277
+              ],
+              [
+                "run.log",
+                1240
+              ],
+              [
+                "scenario.yaml",
+                401
+              ],
+              [
+                "plots/curve_a_per_vs_level.png",
+                35564
+              ],
+              [
+                "plots/curve_b_throughput_vs_per.png",
+                33645
+              ],
+              [
+                "plots/curve_c_event_timeline.png",
+                34988
+              ],
+              [
+                "plots/curves_data.json",
+                2807
+              ]
+            ]
+          },
+          "20261106-225735": {
+            "backend": "sim",
+            "data_bytes": 183003512,
+            "build_replay_scenario": "ok",
+            "launch_replay_run": {
+              "run_id": "20261124-183232-2",
+              "status": "completed",
+              "exit_code": 0,
+              "backend": "replay"
+            },
+            "elapsed_s": 7.65,
+            "report_bytes": 64713,
+            "report_headings": [
+              "# Run Report（20261124-183232-2）",
+              "## 运行概要",
+              "## 三元曲线",
+              "## 失效电平对比",
+              "## 样式识别",
+              "## 频点图谱位",
+              "## 缺项汇总（result 与文件双源核对）",
+              "## 口径声明（脚注）"
+            ],
+            "kpi_csv": {
+              "rows": 20,
+              "header": "timestamp_ms,link,source,per,judge_per,rssi_dbm,retries,per_note",
+              "first_row": "127057066.99076301,sim,sim,0.0,0.0,,0,"
+            },
+            "events_count": 13,
+            "artifacts": [
+              [
+                "events.jsonl",
+                4076
+              ],
+              [
+                "kpi.csv",
+                835
+              ],
+              [
+                "monitor.csv",
+                16319866
+              ],
+              [
+                "monitor_stats.jsonl",
+                107264
+              ],
+              [
+                "report.md",
+                64713
+              ],
+              [
+                "result.json",
+                5279
+              ],
+              [
+                "run.log",
+                1240
+              ],
+              [
+                "scenario.yaml",
+                396
+              ],
+              [
+                "plots/curve_a_per_vs_level.png",
+                35557
+              ],
+              [
+                "plots/curve_b_throughput_vs_per.png",
+                33779
+              ],
+              [
+                "plots/curve_c_event_timeline.png",
+                37288
+              ],
+              [
+                "plots/curves_data.json",
+                2809
+              ]
+            ]
+          }
+        },
+        "outputs_of_one_replay": "新建 run 目录共 12 个文件：events.jsonl、kpi.csv、monitor.csv、monitor_stats.jsonl、report.md（约 64.7KB，8 节：运行概要/三元曲线/失效电平对比/样式识别/频点图谱位/缺项汇总/口径声明）、result.json、run.log、scenario.yaml、plots/curve_a_per_vs_level.png、plots/curve_b_throughput_vs_per.png、plots/curve_c_event_timeline.png、plots/curves_data.json；无 recordings/（回放场景 record=False）"
+      },
+      "C_cli": {
+        "20261015-094250": {
+          "exit_code": 2,
+          "stderr_tail": "run_demo: 场景装载失败（校验失败，exit 2）: 场景字段校验未通过（2 处）: /tmp/fnanalyze-1124/scratch/cwd/replay_20261015-094250.yaml\n  1. 未知键: sigmf_path\n  2. 未知键: speed\n",
+          "new_run_dirs": []
+        },
+        "20261019-235528": {
+          "exit_code": 2,
+          "stderr_tail": "run_demo: 场景装载失败（校验失败，exit 2）: 场景字段校验未通过（2 处）: /tmp/fnanalyze-1124/scratch/cwd/replay_20261019-235528.yaml\n  1. 未知键: sigmf_path\n  2. 未知键: speed\n",
+          "new_run_dirs": []
+        },
+        "20261106-225735": {
+          "exit_code": 2,
+          "stderr_tail": "run_demo: 场景装载失败（校验失败，exit 2）: 场景字段校验未通过（2 处）: /tmp/fnanalyze-1124/scratch/cwd/replay_20261106-225735.yaml\n  1. 未知键: sigmf_path\n  2. 未知键: speed\n",
+          "new_run_dirs": []
+        }
+      },
+      "C_cli_finding_1": "run_demo([yaml,'--backend','replay']) 3/3 exit 2：『场景装载失败：未知键 sigmf_path / speed』——load_scenario 的信封键集不含这两个键（load_scenario.py L38；validate_scenario_schema.py L53），场景文件无法携带回放必需的录音路径",
+      "C_cli_finding_2": "不经 launch_replay_run 直接 run_scenario(backend='replay')（首轮实测）→ BackendError『未知后端名 replay；相近建议 b210, sim, …』——replay 后端仅由 launch_replay_run.py L60 的 import 副作用注册，run_demo 管线不 import（全仓仅此 1 处注册 import）",
+      "scratch_clone_side_writes": [
+        "fn_work/runs/dataset-index.json"
+      ],
+      "fidelity_real_device_183MB": "回放 run 与源 run 的 monitor_stats.jsonl 各 350 行：peak_db 逐行 90 行一致(<1e-6)、最大差 9.82dB、平均差 1.94dB；peak_db 范围 源[-65.45,-41.07] vs 回放[-65.97,-41.07]；差异来源未归因",
+      "kpi_in_replay": "回放 run 的 kpi.csv=20 行、link/source=sim/sim、per 全 0.0（源 run 亦为 sim/sim）——回放只重现 RX IQ 监测路，链路 KPI 不随录音重现"
+    },
+    "blockers_for_outsiders": [
+      {
+        "level": "阻断",
+        "item": "全新 clone 0 条可回放录音：fn_work/runs/（198 对 SigMF、.sigmf-data 共 9,045,965,240 字节）整体 gitignore，仓内/文档无数据下载或分包说明；回放还要求同 run 目录的 scenario.yaml 在场"
+      },
+      {
+        "level": "高",
+        "item": "无 CLI 回放入口：--backend replay 在 CLI 帮助中列出（run_demo.py L260）但场景文件带 sigmf_path/speed 即 exit 2，且后端注册只在操控台链路——无浏览器场景只能走 Python API（launch_replay_run + 自备 runner）"
+      },
+      {
+        "level": "高",
+        "item": "两个索引文件（runs/dataset-index.json、fn_work/dataset/index.json）与 models/、calibrations/ 均不入 git，文档在册的『在库模型 26 条训练 9/10』等读数外人无法复现"
+      },
+      {
+        "level": "中",
+        "item": "依赖未钉版本（requirements.txt 16 条无版本约束），.venv 不入 git；换机须重建 venv 且带 --system-site-packages（UHD/GNU Radio 绑定靠系统 site）；回放与 sim 演示链实测未 import uhd/serial/fastapi/sigmf/pymavlink/playwright，无硬件库也可跑"
+      },
+      {
+        "level": "中",
+        "item": "语言：提示/报错/报告节标题/手册全部中文（实测 A1 提示『数据集索引未建——先触发重建…』、exit 2 报错均为中文），无英文 README 与 i18n"
+      },
+      {
+        "level": "低",
+        "item": "index_dataset 缺省 index_path='fn_work/dataset/index.json'、runs_root='fn_work/dataset/runs' 为 cwd 相对且按仓库根口径（index_dataset.py L28–L29），与『在 fn_work 目录执行』不同 cwd；操控台显式传 report_root、文档 CLI 示例显式传参，故现行用法不触发（代码阅读结论，未实跑）"
+      },
+      {
+        "level": "低",
+        "item": "数据页卡片 backend 取来源 scenario.yaml 的声明值优先（browse_dataset_library.py L487–L489）：41 条带标注真机录音中 31 条声明 sim、10 条声明 auto，卡片不显示 b210（实测卡片 backend='sim'）"
+      }
+    ]
+  },
+  "kpi_recording_linkage": {
+    "_notes": [],
+    "annotation_coverage": {
+      "real_domain(B210Backend) index entries": 44,
+      "metas_with_annotations": "41/41（100%）；其余 3 条为 status=failed、无 meta、.sigmf-data 0 字节",
+      "annotations_per_meta": "每份 6 条（6 个功率档 -25/-20/-15/-10/-5/0 dB），共 246 条",
+      "annotation_keys_real_domain": [
+        "core:sample_start",
+        "core:sample_count",
+        "jam:style",
+        "jam:power_db",
+        "jam:params（空 dict）"
+      ],
+      "jam:style vs index style": "246/246 一致",
+      "annotated_sample_coverage(sum sample_count / num_samples)": "41 份中 34 份≈0.249、6 份≈0.252、1 份≈0.087",
+      "sim_domain": "157 条中 100 份带标注（594 条 annotation，其中 51 条带 jam:annotation_status=no_overlap）；57 份 20261015–20261019 旧录音 sample_rate=1.0、0 标注",
+      "kpi_fields_in_annotations": "无：全仓 annotation 键并集仅 6 个键（core:sample_start/core:sample_count/jam:style/jam:power_db/jam:params/jam:annotation_status）"
+    },
+    "co_existence_of_recording_and_real_link_kpi(全 432 个 run 目录实查)": {
+      "crosstab(result.backend | kpi 来源类 | 录音形态)": {
+        "B210Backend | no_kpi | no_meta": 7,
+        "B210Backend | real_serial | no_meta": 19,
+        "B210Backend | sim_only | annotated": 41,
+        "B210Backend | sim_only | no_meta": 60,
+        "None | no_kpi | no_meta": 8,
+        "ReplayBackend | sim_only | no_meta": 8,
+        "SimBackend | no_kpi | meta_no_ann": 1,
+        "SimBackend | no_kpi | no_meta": 9,
+        "SimBackend | sim_only | annotated": 100,
+        "SimBackend | sim_only | meta_no_ann": 56,
+        "SimBackend | sim_only | no_meta": 123
+      },
+      "kpi_(link,source)_pairs_file_counts": {
+        "sim/sim": 382,
+        "nrf24/nrf24": 17,
+        "distance/sim": 14,
+        "esp32/esp32": 2
+      },
+      "finding": "同时具备『带标注录音』与『真串口链路 KPI』的 run = 0 个：41 条带标注真机录音的 kpi.csv 全部是 sim/sim（链路为模拟源）；19 个真串口 KPI run（nrf24×17、esp32×2）全部无录音",
+      "annotated_B210_runs_kpi_links": {
+        "sim/sim": 41
+      }
+    },
+    "timestamp_bridges": {
+      "events.ts ↔ kpi.timestamp_ms": "同一单调毫秒时基：events.ts（int）与 kpi.timestamp_ms（float）均值均 <1e9（400/407 个文件），378 个同时具备二者的 run 时间范围全部重叠或间隔 <10 分钟（378/378）",
+      "events.ts ↔ wallclock": "存在：power_step 2119、attenuation 2161、protocol_start 378 等事件同时带 ts 与 wallclock(ISO) 字段",
+      "kpi 行 ↔ 发射窗(档)": "隐式可分桶：真串口 run 中同一判据窗的 KPI 行共享同一时间戳（窗末时刻），见 real_serial_bucket_analysis",
+      "录音样本序号 ↔ 单调毫秒": "未持久化：captures[0].jam:window_start_ts 在 198/198 份 meta 中均为 null；写入时用到的块级 (ts, 样本数) 对（tx_window_ts）只用于回填 sample_start/count，未落盘；meta 仅留每档 sample_start/sample_count",
+      "clock_ref": "198 份 meta 的 jam:clock_ref 取值只有 software（141 份：B210 41+sim 100）与 null（57 份旧 sim）——录音均为主机软件时钟，无 gpsdo 取值"
+    },
+    "real_serial_bucket_analysis": [
+      {
+        "run_id": "20261029-181657",
+        "kpi_rows": 350,
+        "links": [
+          [
+            "nrf24",
+            "nrf24"
+          ]
+        ],
+        "power_steps": 0,
+        "distinct_kpi_ts": 350,
+        "bucket_size_hist": {
+          "1": 350
+        },
+        "buckets_within_2ms_before_an_event_ts": 0,
+        "record_key_in_scenario": "true",
+        "recordings_dir": []
+      },
+      {
+        "run_id": "20261029-182522",
+        "kpi_rows": 200,
+        "links": [
+          [
+            "nrf24",
+            "nrf24"
+          ]
+        ],
+        "power_steps": 0,
+        "distinct_kpi_ts": 200,
+        "bucket_size_hist": {
+          "1": 200
+        },
+        "buckets_within_2ms_before_an_event_ts": 0,
+        "record_key_in_scenario": "true",
+        "recordings_dir": []
+      },
+      {
+        "run_id": "20261116-142241",
+        "kpi_rows": 121,
+        "links": [
+          [
+            "nrf24",
+            "nrf24"
+          ]
+        ],
+        "power_steps": 6,
+        "distinct_kpi_ts": 67,
+        "bucket_size_hist": {
+          "1": 61,
+          "10": 6
+        },
+        "buckets_within_2ms_before_an_event_ts": 6,
+        "record_key_in_scenario": "false",
+        "recordings_dir": []
+      },
+      {
+        "run_id": "20261116-145144",
+        "kpi_rows": 121,
+        "links": [
+          [
+            "nrf24",
+            "nrf24"
+          ]
+        ],
+        "power_steps": 6,
+        "distinct_kpi_ts": 67,
+        "bucket_size_hist": {
+          "1": 61,
+          "10": 6
+        },
+        "buckets_within_2ms_before_an_event_ts": 6,
+        "record_key_in_scenario": "false",
+        "recordings_dir": []
+      },
+      {
+        "run_id": "20261116-145345",
+        "kpi_rows": 121,
+        "links": [
+          [
+            "nrf24",
+            "nrf24"
+          ]
+        ],
+        "power_steps": 6,
+        "distinct_kpi_ts": 67,
+        "bucket_size_hist": {
+          "1": 61,
+          "10": 6
+        },
+        "buckets_within_2ms_before_an_event_ts": 6,
+        "record_key_in_scenario": "false",
+        "recordings_dir": []
+      },
+      {
+        "run_id": "20261116-150248",
+        "kpi_rows": 121,
+        "links": [
+          [
+            "nrf24",
+            "nrf24"
+          ]
+        ],
+        "power_steps": 6,
+        "distinct_kpi_ts": 67,
+        "bucket_size_hist": {
+          "1": 61,
+          "10": 6
+        },
+        "buckets_within_2ms_before_an_event_ts": 6,
+        "record_key_in_scenario": "false",
+        "recordings_dir": []
+      },
+      {
+        "run_id": "20261116-150737",
+        "kpi_rows": 121,
+        "links": [
+          [
+            "nrf24",
+            "nrf24"
+          ]
+        ],
+        "power_steps": 6,
+        "distinct_kpi_ts": 68,
+        "bucket_size_hist": {
+          "1": 62,
+          "9": 1,
+          "10": 5
+        },
+        "buckets_within_2ms_before_an_event_ts": 7,
+        "record_key_in_scenario": "false",
+        "recordings_dir": []
+      },
+      {
+        "run_id": "20261116-153437",
+        "kpi_rows": 121,
+        "links": [
+          [
+            "nrf24",
+            "nrf24"
+          ]
+        ],
+        "power_steps": 6,
+        "distinct_kpi_ts": 67,
+        "bucket_size_hist": {
+          "1": 61,
+          "10": 6
+        },
+        "buckets_within_2ms_before_an_event_ts": 6,
+        "record_key_in_scenario": "false",
+        "recordings_dir": []
+      },
+      {
+        "run_id": "20261116-153812",
+        "kpi_rows": 121,
+        "links": [
+          [
+            "nrf24",
+            "nrf24"
+          ]
+        ],
+        "power_steps": 6,
+        "distinct_kpi_ts": 67,
+        "bucket_size_hist": {
+          "1": 61,
+          "10": 6
+        },
+        "buckets_within_2ms_before_an_event_ts": 6,
+        "record_key_in_scenario": "false",
+        "recordings_dir": []
+      },
+      {
+        "run_id": "20261116-153923",
+        "kpi_rows": 121,
+        "links": [
+          [
+            "nrf24",
+            "nrf24"
+          ]
+        ],
+        "power_steps": 6,
+        "distinct_kpi_ts": 68,
+        "bucket_size_hist": {
+          "1": 61,
+          "2": 1,
+          "8": 1,
+          "10": 5
+        },
+        "buckets_within_2ms_before_an_event_ts": 7,
+        "record_key_in_scenario": "false",
+        "recordings_dir": []
+      },
+      {
+        "run_id": "20261116-154034",
+        "kpi_rows": 121,
+        "links": [
+          [
+            "nrf24",
+            "nrf24"
+          ]
+        ],
+        "power_steps": 6,
+        "distinct_kpi_ts": 67,
+        "bucket_size_hist": {
+          "1": 61,
+          "10": 6
+        },
+        "buckets_within_2ms_before_an_event_ts": 6,
+        "record_key_in_scenario": "false",
+        "recordings_dir": []
+      },
+      {
+        "run_id": "20261116-175624",
+        "kpi_rows": 121,
+        "links": [
+          [
+            "nrf24",
+            "nrf24"
+          ]
+        ],
+        "power_steps": 6,
+        "distinct_kpi_ts": 67,
+        "bucket_size_hist": {
+          "1": 61,
+          "10": 6
+        },
+        "buckets_within_2ms_before_an_event_ts": 6,
+        "record_key_in_scenario": "false",
+        "recordings_dir": []
+      },
+      {
+        "run_id": "20261117-175750",
+        "kpi_rows": 121,
+        "links": [
+          [
+            "nrf24",
+            "nrf24"
+          ]
+        ],
+        "power_steps": 6,
+        "distinct_kpi_ts": 67,
+        "bucket_size_hist": {
+          "1": 61,
+          "10": 6
+        },
+        "buckets_within_2ms_before_an_event_ts": 6,
+        "record_key_in_scenario": "false",
+        "recordings_dir": []
+      },
+      {
+        "run_id": "20261117-180012",
+        "kpi_rows": 121,
+        "links": [
+          [
+            "nrf24",
+            "nrf24"
+          ]
+        ],
+        "power_steps": 6,
+        "distinct_kpi_ts": 67,
+        "bucket_size_hist": {
+          "1": 61,
+          "10": 6
+        },
+        "buckets_within_2ms_before_an_event_ts": 6,
+        "record_key_in_scenario": "false",
+        "recordings_dir": []
+      },
+      {
+        "run_id": "20261117-180842",
+        "kpi_rows": 111,
+        "links": [
+          [
+            "nrf24",
+            "nrf24"
+          ]
+        ],
+        "power_steps": 5,
+        "distinct_kpi_ts": 66,
+        "bucket_size_hist": {
+          "1": 61,
+          "10": 5
+        },
+        "buckets_within_2ms_before_an_event_ts": 5,
+        "record_key_in_scenario": "false",
+        "recordings_dir": []
+      },
+      {
+        "run_id": "20261117-181017",
+        "kpi_rows": 121,
+        "links": [
+          [
+            "nrf24",
+            "nrf24"
+          ]
+        ],
+        "power_steps": 6,
+        "distinct_kpi_ts": 67,
+        "bucket_size_hist": {
+          "1": 61,
+          "10": 6
+        },
+        "buckets_within_2ms_before_an_event_ts": 6,
+        "record_key_in_scenario": "false",
+        "recordings_dir": []
+      },
+      {
+        "run_id": "20261117-184605",
+        "kpi_rows": 59,
+        "links": [
+          [
+            "esp32",
+            "esp32"
+          ]
+        ],
+        "power_steps": 0,
+        "distinct_kpi_ts": 59,
+        "bucket_size_hist": {
+          "1": 59
+        },
+        "buckets_within_2ms_before_an_event_ts": 0,
+        "record_key_in_scenario": "false",
+        "recordings_dir": []
+      },
+      {
+        "run_id": "20261117-185017",
+        "kpi_rows": 59,
+        "links": [
+          [
+            "esp32",
+            "esp32"
+          ]
+        ],
+        "power_steps": 0,
+        "distinct_kpi_ts": 59,
+        "bucket_size_hist": {
+          "1": 59
+        },
+        "buckets_within_2ms_before_an_event_ts": 0,
+        "record_key_in_scenario": "false",
+        "recordings_dir": []
+      },
+      {
+        "run_id": "20261118-194909",
+        "kpi_rows": 119,
+        "links": [
+          [
+            "nrf24",
+            "nrf24"
+          ]
+        ],
+        "power_steps": 6,
+        "distinct_kpi_ts": 65,
+        "bucket_size_hist": {
+          "1": 59,
+          "10": 6
+        },
+        "buckets_within_2ms_before_an_event_ts": 6,
+        "record_key_in_scenario": "false",
+        "recordings_dir": []
+      }
+    ],
+    "annotated_runs_kpi_timing(sim 源)": {
+      "kpi_rows_all_after_last_event_ts": 119,
+      "kpi_rows_overlap_event_window": 78
+    },
+    "power_step_dwell_check": {
+      "steps_total": 2047,
+      "steps_with_kpi_in_dwell": 5,
+      "note": "按 [power_step.ts, ts+dwell_s×1000] 判：2047 档中仅 5 档窗内有 KPI 行——KPI 行盖戳在判据窗末（下一 attenuation 事件前约 1ms），名义 dwell_s 不等于实际档时长（实查 run 20261117-180842 档时长 4.6–10.0s 而 dwell_s=1.0）"
+    },
+    "reusable_functions(代码阅读)": {
+      "shared/build_recording_facts.py::build_recording_facts(scenario, selection, clock_ref, events, window=None) L155": "组装录制 facts：style/backend/freq_hz/sample_rate/run_id/clock_ref/params + power_steps（从 events 中 type∈{power_step,distance_step} 取 step/target_db/ts，按 ts 升序，L125–152）+ window（start_ts/end_ts 有限且 end>start 才有效）",
+      "write_sigmf_recording/annotate_truth_labels.py::annotate_truth_labels(facts) L111": "facts→SigMF v1.2 骨架：global 六键、captures 单段（含 jam:window_start_ts=window.start_ts 或 None）、每功率档一条 annotation（线性 ms→样本：start=(ts−window.start_ts)×fs/1000，count=窗长×fs）；不含任何 KPI 字段",
+      "annotate_truth_labels.py::_backfill_annotation_spans(power_steps, num_samples, window=None, tx_blocks=None) L267": "录制后回填标注样本跨度：有 tx_blocks 时按块到达序定位（各档 ts→首个拉取 ts≥档 ts 的窗块，首档回贴 0），否则线性映射；越窗标 no_overlap、夹取标 jam:annotation_clamped",
+      "write_sigmf_recording/write_sigmf_recording.py::write_sigmf_recording(iq_stream, ctx) L261": "磁盘预检→cf32_le 分块流式写→完整性校验→_backfill_annotation_spans 回填→_clamp_annotations→写 .sigmf-meta；ctx={'run_dir','facts','tx_window_ts'}；返回 data_path/meta_path/num_samples/bytes_written",
+      "record_run_streams/record_run_streams.py::record_run_streams(ctx,…) L618 + _recording_ctx L584 + _tx_window_ts L560": "同一函数内落 kpi.csv/monitor.csv/monitor_stats.jsonl 并调用 write_sigmf_recording；facts 缺省由 build_recording_facts 读 run_dir/events.jsonl 重建；tx_window_ts 取 ctx['tx_window_blocks'] 各块 ts（到达序）",
+      "KPI 侧·事后聚合(现成可复用)": "build_link_quality_area/build_link_quality_area.py::collect_link_quality(run_dir) L210——读 kpi.csv 真串口源样本（_read_real_serial_samples L58）+ events.jsonl 的 power_step 档位（_read_power_steps L93），按档聚合出 by_step=[{step,target_db,per_mean,n,…}]（_aggregate_by_step L151）；仅认 link 列非 sim 的样本——对 sim 源 KPI 的 41 条带标注录音不适用",
+      "KPI 侧·运行期": "execute_gb42590_protocol/execute_gb42590_protocol.py：failure_cb 每档拉 judge_min_samples 个样本→normalize_kpi 判据（L12、_aggregate_window L512、_make_failure_cb L582），仅失效档落 failure_level 事件（全库 44 条）；baseline 事件带 per_mean/n_judged；record_run_streams.append_kpi_rows L519 落 kpi.csv（表头 timestamp_ms,link,source,per,judge_per,rssi_dbm,retries,per_note）"
+    },
+    "what_is_missing_to_attach_per_window_PER": [
+      "数据面：尚无一次『真链路 + record:true』的联合采集（0 个 run 同时具备）——需在同一场景同时给 dut 串口链路与 record:true 跑一轮",
+      "落盘面：annotation 无 KPI 键；_span_annotation（annotate_truth_labels.py L217）是唯一的 annotation 构造点，加 jam:per/jam:kpi_window 等键的改动面很小，但 KPI 行此刻尚在 record_run_streams 的另一条流里，需要把『档 ts→判据窗→窗内 KPI 行』的分桶结果传进录制 ctx",
+      "关联面：kpi.csv 无 step/annotation 外键，档↔KPI 仅靠时间戳分桶（隐式）；样本轴↔毫秒轴只在写入时刻存在、未持久化（jam:window_start_ts 全 null）"
+    ]
+  },
+  "roadmap": {
+    "_notes": [],
+    "frontier_doc_planned_vs_done": {
+      "source": "docs/前沿技术与实现方案补充.md §四 L59–87（4.1 可复用工作 11 行 / 4.2 分类学锚点 / 4.3 三方向判断）、§5.5 L137–139（远期仪表申报顺序）",
+      "planned_not_done": [
+        "JSR-GFNet（IQ 流+谱图双流融合、按 JSR 动态门控）识别模型——src 仅 1 处 gfnet 字样（shared，注释级），无实现模块",
+        "AMTIDIN（干扰检测+调制识别+类型识别多任务头）——src 0 处",
+        "One-shot 生成分布匹配增广（自采小样本增广）——src 无增广模块（one-shot 字样 2 处在 synthesize_style，语境未核）",
+        "RFF-LLM→Lite-HRNet 蒸馏与 Jetson 边缘部署（4070 训练→Jetson，参数量/时延/功耗实测）——jetson/hrnet 0 处；现有 run_rff_pipeline/demo_rff_pipeline 为演示管道",
+        "DRFF-R2 式自建 RFF 数据集基准（机型/飞行态/跨日划分）与 DroneRF 基线预训练对比——dronerf 0 处",
+        "Transformer-GAN+MILET 弱监督 RFF——milet 0 处",
+        "RL 跳频同步 / 跳频被测链路（§四.1『若二期做跳频被测链路』）——src『跳频』字样 0 处（见 keyword_presence），固件无跳频（见 firmware）",
+        "D3QN 路径规划、『RL 干扰者』反向用作平台干扰策略的硬件在环小闭环——现有 run_rl_policy 为 numpy Q-learning 演示（d3qn/q-learning 字样各 3 处，同模块），无硬件在环闭环",
+        "§4.3 方向 2（RFF+蒸馏边缘）与方向 3（ESP32 跳频链路+B210 实干扰硬件在环）均未落地；方向 1（受控干扰注入+样式识别、自建受控干扰 SigMF 真值数据集）已建成但数据集未开源/未入 git",
+        "§5.5 远期五件仪表（①程控衰减器→②射频信号源→③实时频谱仪→④EMI 接收机+LISN→⑤混频器 13GHz）：现为模拟仪表占位（open_sim_* 5 个模块）+VISA 驱动槽位，真仪表到位 0 件（清单中标『远期①–⑤』共 14 条纯远期+25 条一期→远期跨期）"
+      ],
+      "planned_and_done": [
+        "按录制分组的评测协议（DroneRF 数据泄漏研究教训）——grouped_cv_evaluate 在位（清单 R7 评测协议）",
+        "六类干扰样式标签体系+composite 合成样式（synthesize_style）",
+        "pymavlink/SITL 链路退化注入桥（bridge_to_sitl，mavlink 字样 25 处）"
+      ],
+      "keyword_presence_in_fn_work/src(case-insensitive)": {
+        "JSR-GFNet": {
+          "hits": 1,
+          "modules": [
+            "shared"
+          ]
+        },
+        "AMTIDIN": {
+          "hits": 0,
+          "modules": []
+        },
+        "One-shot 增广": {
+          "hits": 2,
+          "modules": [
+            "synthesize_style"
+          ]
+        },
+        "DroneRF": {
+          "hits": 0,
+          "modules": []
+        },
+        "Jetson": {
+          "hits": 0,
+          "modules": []
+        },
+        "Lite-HRNet": {
+          "hits": 0,
+          "modules": []
+        },
+        "MILET": {
+          "hits": 0,
+          "modules": []
+        },
+        "D3QN": {
+          "hits": 3,
+          "modules": [
+            "run_rl_policy"
+          ]
+        },
+        "Q-learning": {
+          "hits": 3,
+          "modules": [
+            "run_rl_policy"
+          ]
+        },
+        "蒸馏/distill": {
+          "hits": 4,
+          "modules": [
+            "demo_rff_pipeline",
+            "run_rff_pipeline"
+          ]
+        },
+        "跳频": {
+          "hits": 0,
+          "modules": []
+        },
+        "Sionna": {
+          "hits": 0,
+          "modules": []
+        },
+        "MAVLink": {
+          "hits": 25,
+          "modules": [
+            "bridge_to_sitl",
+            "demo_sitl_bridge"
+          ]
+        },
+        "LISN": {
+          "hits": 5,
+          "modules": [
+            "demo_emc_flows",
+            "run_demo",
+            "run_emc_conduction_sim"
+          ]
+        },
+        "DPX": {
+          "hits": 21,
+          "modules": [
+            "demo_instrument_panels",
+            "open_sim_analyzer"
+          ]
+        },
+        "13GHz": {
+          "hits": 15,
+          "modules": [
+            "demo_instrument_panels",
+            "open_sim_mixer"
+          ]
+        }
+      },
+      "sec4_1_可复用工作11行逐项状态": [
+        {
+          "模块": "R7 识别模型·主选",
+          "工作": "谱图异常信号识别（7 类合成干扰样式标签体系）",
+          "年份": "2022 arXiv",
+          "状态": "已做（六类样式标签体系已采用）"
+        },
+        {
+          "模块": "R7 识别模型·进阶",
+          "工作": "JSR-GFNet：IQ 流+谱图双流融合，按实测干信比动态门控",
+          "年份": "2026 arXiv eess.SP",
+          "状态": "未做"
+        },
+        {
+          "模块": "R7 识别模型·多任务",
+          "工作": "AMTIDIN：干扰检测+调制识别+类型识别联合",
+          "年份": "2026 arXiv",
+          "状态": "未做"
+        },
+        {
+          "模块": "R7 评测协议",
+          "工作": "DroneRF 数据泄漏研究：段级 CV 高估精度，须按录制分组",
+          "年份": "2026 arXiv",
+          "状态": "已做（grouped_cv_evaluate 在位）"
+        },
+        {
+          "模块": "R7 小样本",
+          "工作": "One-shot 生成分布匹配增广（优于 GAN/VAE）",
+          "年份": "2023 arXiv",
+          "状态": "未做"
+        },
+        {
+          "模块": "二期 RFF·边缘",
+          "工作": "RFF-LLM→Lite-HRNet 蒸馏（0.15M 参数、2.74ms、20 架商用机）",
+          "年份": "2025 arXiv",
+          "状态": "未做"
+        },
+        {
+          "模块": "二期 RFF·数据",
+          "工作": "DRFF-R2：26 架/8 型多场景 RFF 数据集+基准",
+          "年份": "2026 arXiv",
+          "状态": "未做"
+        },
+        {
+          "模块": "二期 RFF·弱监督",
+          "工作": "Transformer-GAN+MILET（DroneRF/DroneDetect）",
+          "年份": "2025 arXiv",
+          "状态": "未做"
+        },
+        {
+          "模块": "R10/扩展",
+          "工作": "RL 跳频同步（串行搜索+RL 粗精同步）",
+          "年份": "2025 arXiv",
+          "状态": "未做"
+        },
+        {
+          "模块": "R10/扩展",
+          "工作": "D3QN 抗干扰路径规划（RL 智能干扰者模型）",
+          "年份": "2024 arXiv",
+          "状态": "未做"
+        },
+        {
+          "模块": "基线数据集",
+          "工作": "DroneRF 原始码库（官方 MATLAB/Python 代码+数据，GitHub 195 星）",
+          "年份": "2019–",
+          "状态": "未做"
+        }
+      ],
+      "sec4_1_计数": {
+        "总行数": 11,
+        "未做": 9
+      }
+    },
+    "checklist_phase_stats": {
+      "file": "docs/全功能实现清单-技术支持版.md（208 行，11 个功能域，100 条 A1–L8，全部 ✅ 2026-10-13）",
+      "rows": 100,
+      "rows_with_done_mark": 100,
+      "by_category": {
+        "一期（纯一期标注）": 50,
+        "一期→远期（跨期：一期口径+远期升级）": 25,
+        "纯远期①–⑤": 14,
+        "含二期（纯二期 2 + 二期可选 1 + 一期带二期 5）": 8,
+        "结题轮": 2,
+        "范围外": 1
+      },
+      "远期仪表标签在分期列的出现条数": {
+        "④EMI 接收机+LISN": 9,
+        "二期": 8,
+        "①程控衰减器": 10,
+        "①–⑤(整组)": 4,
+        "②射频信号源": 9,
+        "⑤混频器": 6,
+        "③实时频谱仪": 5
+      },
+      "phase_raw_strings(distinct=57)": {
+        "一期": 28,
+        "远期⑤": 5,
+        "一期（M2）": 5,
+        "一期（M1）": 4,
+        "远期④": 3,
+        "一期→远期①": 2,
+        "二期": 2,
+        "一期（M4）": 2,
+        "一期（合规部分远期④）": 1,
+        "一期（合规远期④）": 1,
+        "一期（Sionna 二期可选）": 1,
+        "一期＋远期①–⑤": 1,
+        "一期收窄（70MHz–6GHz）→远期②": 1,
+        "一期（M0）": 1,
+        "一期／RL 策略二期可选": 1,
+        "一期待实测→远期①": 1,
+        "一期可启用 GPSDO→远期②": 1,
+        "远期②": 1,
+        "5.8G 一期／13GHz 远期⑤": 1,
+        "一期（监测级）→远期③⑤": 1,
+        "远期③⑤": 1,
+        "远期②⑤": 1,
+        "一期／Sionna 二期可选": 1,
+        "一期 30dB→远期①": 1,
+        "一期限程→远期①": 1,
+        "远期①": 1,
+        "一期（CH2）→远期③": 1,
+        "一期（带宽受限口径）": 1,
+        "一期（M3）": 1,
+        "一期（PER 口径）": 1,
+        "一期／MAVLink 二期": 1,
+        "一期（白盒口径）": 1,
+        "一期（M1–M2）": 1,
+        "一期（SITL 桥）／策略二期": 1,
+        "结题轮实测定标": 1,
+        "一期（B210）": 1,
+        "远期④（口径先行）": 1,
+        "一期（传导等效）→远期④": 1,
+        "一期范围外→远期④": 1,
+        "一期（监测级）→远期④": 1,
+        "一期（预研口径）": 1,
+        "一期（监测级）→远期③④": 1,
+        "一期（工作频段）→远期②③⑤": 1,
+        "一期＋远期②③④即插": 1,
+        "结题轮": 1,
+        "一期→远期②⑤": 1,
+        "一期（软同步）→远期②③": 1,
+        "一期（台账）→远期①–⑤": 1,
+        "一期→远期③⑤": 1,
+        "一期（偏离台账）→远期①–⑤": 1,
+        "一期（雏形）→远期①–⑤": 1,
+        "远期②③": 1,
+        "一期（M2–M4）": 1,
+        "一期限频点→远期被测硬件": 1,
+        "一期核心（M3）": 1,
+        "一期（R10 预研）": 1,
+        "二期可选": 1
+      },
+      "section_row_counts": {
+        "A": 8,
+        "B": 10,
+        "C": 9,
+        "D": 9,
+        "E": 4,
+        "F": 15,
+        "G": 11,
+        "H": 5,
+        "I": 8,
+        "J": 6,
+        "K": 7,
+        "L": 8
+      }
+    },
+    "anchor_classification": {
+      "rule": {
+        "模拟锚定": "具名首函数名匹配 open_sim_ / simulate_ / demo_ / *_sim，且其源码包不含硬件令牌",
+        "真机路径": "具名首函数源码包含硬件令牌（uhd/usrp/b210/serial/pyvisa/visa/ttyUSB/esp32/nrf24/rf24），且函数名非模拟样式",
+        "混合": "函数名为模拟样式（demo_/run_rl_policy/run_rff_pipeline/bridge_to_sitl）且源码含硬件令牌",
+        "纯软件": "两者皆无（报告/校验/编排等，无硬件路径）",
+        "hardware_token_regex": "\\buhd\\b|usrp|b210|import serial\\b|serial\\.Serial|start_serial_line_reader|pyvisa|\\bvisa\\b|ttyUSB|esp32|nrf24|rf24"
+      },
+      "limitation": "每条只在册首函数名（fn(name)+commit）与『等 N 函数』计数，其余 N−1 个函数全仓无映射表可查（查了 checklist/batches.md/functions.md/history.md/tracker.md/fn_work/scripts/src）——锚点分类只能按具名首函数做",
+      "等N函数分布": {
+        "1": 20,
+        "2": 46,
+        "3": 20,
+        "4": 8,
+        "9": 5,
+        "null": 1
+      },
+      "class_counts": {
+        "真机路径": 44,
+        "纯软件(无硬件路径)": 33,
+        "模拟锚定": 19,
+        "混合(模拟名+硬件令牌)": 4
+      },
+      "note_4th_bucket": "任务要求三类；另有 33 条的具名首函数既非模拟名、源码也无硬件令牌（报告/校验/编排等纯软件），无法诚实地并入真机或模拟，单列『纯软件』",
+      "sim_anchor_only_count": 19,
+      "sim_anchor_only_ids": [
+        "B10",
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C8",
+        "C9",
+        "D8",
+        "F6",
+        "F7",
+        "G1",
+        "G4",
+        "G5",
+        "G6",
+        "G10",
+        "K2",
+        "L5",
+        "L6",
+        "L7"
+      ],
+      "sim_anchor_only_list(编号+一句话)": [
+        {
+          "id": "B10",
+          "首函数": "open_sim_siggen",
+          "N": 1,
+          "分期": "远期②",
+          "条目": "信号源 1433D"
+        },
+        {
+          "id": "C1",
+          "首函数": "open_sim_mixer",
+          "N": 2,
+          "分期": "5.8G 一期／13GHz 远期⑤",
+          "条目": "混频扩展至 13GHz、前瞻 6G/毫米波"
+        },
+        {
+          "id": "C2",
+          "首函数": "open_sim_mixer",
+          "N": 2,
+          "分期": "远期⑤",
+          "条目": "上变频关系 f_RF=f_LO+f_IF 公式(2)"
+        },
+        {
+          "id": "C3",
+          "首函数": "open_sim_mixer",
+          "N": 2,
+          "分期": "远期⑤",
+          "条目": "本振稳定度控制"
+        },
+        {
+          "id": "C4",
+          "首函数": "open_sim_mixer",
+          "N": 2,
+          "分期": "远期⑤",
+          "条目": "腔体滤波器抑制镜像"
+        },
+        {
+          "id": "C8",
+          "首函数": "open_sim_siggen",
+          "N": 1,
+          "分期": "远期②⑤",
+          "条目": "13GHz 相位噪声 ≤-100dBc/Hz"
+        },
+        {
+          "id": "C9",
+          "首函数": "open_sim_mixer",
+          "N": 2,
+          "分期": "远期⑤",
+          "条目": "外置混频器 ≥13GHz"
+        },
+        {
+          "id": "D8",
+          "首函数": "open_sim_attenuator",
+          "N": 1,
+          "分期": "远期①",
+          "条目": "纳秒级步进控制"
+        },
+        {
+          "id": "F6",
+          "首函数": "run_rl_policy",
+          "N": 2,
+          "分期": "二期",
+          "条目": "干扰对同步/信道估计/跳频机制影响"
+        },
+        {
+          "id": "F7",
+          "首函数": "simulate_link_degradation",
+          "N": 2,
+          "分期": "一期（M1）",
+          "条目": "干扰强度×性能非线性映射、性能悬崖"
+        },
+        {
+          "id": "G1",
+          "首函数": "run_emc_conduction_sim",
+          "N": 1,
+          "分期": "远期④",
+          "条目": "工业标准 EMC 初评体系"
+        },
+        {
+          "id": "G4",
+          "首函数": "run_emc_conduction_sim",
+          "N": 1,
+          "分期": "一期（传导等效）→远期④",
+          "条目": "LISN 传导测试链路、供电线传导发射"
+        },
+        {
+          "id": "G5",
+          "首函数": "run_emc_conduction_sim",
+          "N": 1,
+          "分期": "一期范围外→远期④",
+          "条目": "整机及关键组件摸底"
+        },
+        {
+          "id": "G6",
+          "首函数": "run_emc_radiation_sim",
+          "N": 1,
+          "分期": "一期",
+          "条目": "屏蔽环境标准增益补偿模型"
+        },
+        {
+          "id": "G10",
+          "首函数": "open_sim_emi_receiver",
+          "N": 1,
+          "分期": "远期④",
+          "条目": "EMI 接收机+LISN 独立支路"
+        },
+        {
+          "id": "K2",
+          "首函数": "open_sim_siggen",
+          "N": 1,
+          "分期": "远期②③",
+          "条目": "标准机架集成 1433D＋RSA513A"
+        },
+        {
+          "id": "L5",
+          "首函数": "bridge_to_sitl",
+          "N": 2,
+          "分期": "一期（R10 预研）",
+          "条目": "ArduPilot SITL 链路退化注入"
+        },
+        {
+          "id": "L6",
+          "首函数": "run_rl_policy",
+          "N": 2,
+          "分期": "二期可选",
+          "条目": "RL 干扰策略硬件在环"
+        },
+        {
+          "id": "L7",
+          "首函数": "run_rff_pipeline",
+          "N": 1,
+          "分期": "二期",
+          "条目": "RFF 射频指纹识别+边缘部署"
+        }
+      ],
+      "sim_anchor_only_with_future_instrument_phase(13)": [
+        "B10",
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C8",
+        "C9",
+        "D8",
+        "G1",
+        "G4",
+        "G5",
+        "G10",
+        "K2"
+      ],
+      "mixed(模拟名+源码含硬件令牌)": [
+        {
+          "id": "A5",
+          "首函数": "open_sim_backend",
+          "N": 2,
+          "分期": "一期（Sionna 二期可选）",
+          "条目": "软硬协同、以虚促实"
+        },
+        {
+          "id": "C6",
+          "首函数": "open_sim_analyzer",
+          "N": 1,
+          "分期": "远期⑤",
+          "条目": "最高观测 13GHz"
+        },
+        {
+          "id": "C7",
+          "首函数": "open_sim_analyzer",
+          "N": 1,
+          "分期": "远期③⑤",
+          "条目": "10–13GHz 幅度不确定度 ≤±1.5dB"
+        },
+        {
+          "id": "J4",
+          "首函数": "open_sim_analyzer",
+          "N": 1,
+          "分期": "一期（台账）→远期①–⑤",
+          "条目": "仪表与选型清单一致、原厂校准"
+        }
+      ],
+      "pure_software_ids": [
+        "A4",
+        "A6",
+        "A8",
+        "B3",
+        "B4",
+        "B5",
+        "B6",
+        "B7",
+        "B9",
+        "C5",
+        "D2",
+        "D3",
+        "D4",
+        "D6",
+        "D9",
+        "E2",
+        "E4",
+        "F11",
+        "F12",
+        "G2",
+        "G3",
+        "G8",
+        "G9",
+        "G11",
+        "H1",
+        "H2",
+        "H3",
+        "H4",
+        "H5",
+        "I5",
+        "I6",
+        "K4",
+        "L8"
+      ],
+      "A7": [
+        {
+          "id": "A7",
+          "requirement": "波形注入→协议响应分析的跨越",
+          "first_fn": "drive_esp32_link",
+          "n_fn": 2,
+          "fn_class": "真机路径",
+          "phase": "一期",
+          "path_mentions_future_instrument": false,
+          "hw_tokens": {
+            "esp32": 23,
+            "start_serial_line_reader": 7,
+            "nrf24": 9
+          },
+          "path": "L3 被测双链路 ESP32 WiFi（PER/重传/RSSI）∥NRF24（丢包计数）＋L4 跨层测量（§三 L41–44）",
+          "status": "✅ 10-13 fn(drive_esp32_link) 41aa996 等 2 函数 B11 10-12"
+        }
+      ],
+      "A7_source_requirement": {
+        "源文档要求原文": "实现从「物理波形注入」到「通信协议响应分析」的跨越：链路误码率、吞吐量波动、抗干扰策略生效边界的系统级验证",
+        "出处": "章节导语 L1",
+        "file": "docs/全功能实现清单.md"
+      },
+      "F_section": [
+        {
+          "id": "F1",
+          "requirement": "USRP 全栈监测、采集与协议处理终端",
+          "first_fn": "autodetect_backend",
+          "n_fn": 2,
+          "fn_class": "真机路径",
+          "phase": "一期",
+          "path_mentions_future_instrument": false,
+          "hw_tokens": {
+            "b210": 14,
+            "usrp": 2,
+            "uhd": 3
+          }
+        },
+        {
+          "id": "F2",
+          "requirement": "BER/丢包率/吞吐量波动/信令时延实时捕获",
+          "first_fn": "drive_esp32_link",
+          "n_fn": 2,
+          "fn_class": "真机路径",
+          "phase": "一期（PER 口径）",
+          "path_mentions_future_instrument": false,
+          "hw_tokens": {
+            "esp32": 23,
+            "start_serial_line_reader": 7,
+            "nrf24": 9
+          }
+        },
+        {
+          "id": "F3",
+          "requirement": "BER 公式(5)、IQ 解调码流分析",
+          "first_fn": "drive_esp32_link",
+          "n_fn": 2,
+          "fn_class": "真机路径",
+          "phase": "一期",
+          "path_mentions_future_instrument": false,
+          "hw_tokens": {
+            "esp32": 23,
+            "start_serial_line_reader": 7,
+            "nrf24": 9
+          }
+        },
+        {
+          "id": "F4",
+          "requirement": "软件定义协议解析模块",
+          "first_fn": "normalize_kpi",
+          "n_fn": 2,
+          "fn_class": "真机路径",
+          "phase": "一期／MAVLink 二期",
+          "path_mentions_future_instrument": false,
+          "hw_tokens": {
+            "esp32": 10,
+            "nrf24": 15
+          }
+        },
+        {
+          "id": "F5",
+          "requirement": "私有/标准协议解调重构、多厂家自适应",
+          "first_fn": "normalize_kpi",
+          "n_fn": 2,
+          "fn_class": "真机路径",
+          "phase": "一期（白盒口径）",
+          "path_mentions_future_instrument": false,
+          "hw_tokens": {
+            "esp32": 10,
+            "nrf24": 15
+          }
+        },
+        {
+          "id": "F6",
+          "requirement": "干扰对同步/信道估计/跳频机制影响",
+          "first_fn": "run_rl_policy",
+          "n_fn": 2,
+          "fn_class": "模拟锚定",
+          "phase": "二期",
+          "path_mentions_future_instrument": false,
+          "hw_tokens": {}
+        },
+        {
+          "id": "F7",
+          "requirement": "干扰强度×性能非线性映射、性能悬崖",
+          "first_fn": "simulate_link_degradation",
+          "n_fn": 2,
+          "fn_class": "模拟锚定",
+          "phase": "一期（M1）",
+          "path_mentions_future_instrument": false,
+          "hw_tokens": {}
+        },
+        {
+          "id": "F8",
+          "requirement": "临界干扰功率 P_crit、失效阈值锁定",
+          "first_fn": "execute_gb42590_protocol",
+          "n_fn": 3,
+          "fn_class": "真机路径",
+          "phase": "一期（M2）",
+          "path_mentions_future_instrument": false,
+          "hw_tokens": {
+            "esp32": 14,
+            "nrf24": 13,
+            "b210": 3
+          }
+        },
+        {
+          "id": "F9",
+          "requirement": "高精度时间戳同步、跨层关联",
+          "first_fn": "record_run_streams",
+          "n_fn": 2,
+          "fn_class": "真机路径",
+          "phase": "一期",
+          "path_mentions_future_instrument": false,
+          "hw_tokens": {
+            "esp32": 8,
+            "nrf24": 7,
+            "b210": 5
+          }
+        },
+        {
+          "id": "F10",
+          "requirement": "自动化脚本功率步进",
+          "first_fn": "execute_gb42590_protocol",
+          "n_fn": 3,
+          "fn_class": "真机路径",
+          "phase": "一期（M1–M2）",
+          "path_mentions_future_instrument": false,
+          "hw_tokens": {
+            "esp32": 14,
+            "nrf24": 13,
+            "b210": 3
+          }
+        },
+        {
+          "id": "F11",
+          "requirement": "自动描绘鲁棒性边界曲线",
+          "first_fn": "plot_triple_curves",
+          "n_fn": 2,
+          "fn_class": "纯软件(无硬件路径)",
+          "phase": "一期（M1）",
+          "path_mentions_future_instrument": false,
+          "hw_tokens": {}
+        },
+        {
+          "id": "F12",
+          "requirement": "薄弱环节定位、跳频/纠错优化依据",
+          "first_fn": "compare_failure_boundaries",
+          "n_fn": 1,
+          "fn_class": "纯软件(无硬件路径)",
+          "phase": "一期（SITL 桥）／策略二期",
+          "path_mentions_future_instrument": false,
+          "hw_tokens": {}
+        },
+        {
+          "id": "F13",
+          "requirement": "BER 测量分辨率",
+          "first_fn": "normalize_kpi",
+          "n_fn": 2,
+          "fn_class": "真机路径",
+          "phase": "结题轮实测定标",
+          "path_mentions_future_instrument": false,
+          "hw_tokens": {
+            "esp32": 10,
+            "nrf24": 15
+          }
+        },
+        {
+          "id": "F14",
+          "requirement": "数据刷新周期 <500ms",
+          "first_fn": "record_run_streams",
+          "n_fn": 2,
+          "fn_class": "真机路径",
+          "phase": "一期",
+          "path_mentions_future_instrument": false,
+          "hw_tokens": {
+            "esp32": 8,
+            "nrf24": 7,
+            "b210": 5
+          }
+        },
+        {
+          "id": "F15",
+          "requirement": "USRP N/X 系列",
+          "first_fn": "open_b210_backend",
+          "n_fn": 4,
+          "fn_class": "真机路径",
+          "phase": "一期（B210）",
+          "path_mentions_future_instrument": false,
+          "hw_tokens": {
+            "b210": 81,
+            "uhd": 39,
+            "usrp": 13
+          }
+        }
+      ],
+      "real_path_ids": [
+        "A1",
+        "A2",
+        "A3",
+        "A7",
+        "B1",
+        "B2",
+        "B8",
+        "D1",
+        "D5",
+        "D7",
+        "E1",
+        "E3",
+        "F1",
+        "F2",
+        "F3",
+        "F4",
+        "F5",
+        "F8",
+        "F9",
+        "F10",
+        "F13",
+        "F14",
+        "F15",
+        "G7",
+        "I1",
+        "I2",
+        "I3",
+        "I4",
+        "I7",
+        "I8",
+        "J1",
+        "J2",
+        "J3",
+        "J5",
+        "J6",
+        "K1",
+        "K3",
+        "K5",
+        "K6",
+        "K7",
+        "L1",
+        "L2",
+        "L3",
+        "L4"
+      ]
+    }
+  },
+  "firmware": {
+    "sources_tracked": 14,
+    "cpp_lines": {
+      "total": 592,
+      "per_project": {
+        "nrf24_link": 290,
+        "esp32_wifi": 302
+      }
+    },
+    "keyword_line_counts": {
+      "setChannel": {
+        "lines": 4,
+        "files": {
+          "nrf24_link/src/tasks.cpp": 4
+        }
+      },
+      "RF_CH": {
+        "lines": 5,
+        "files": {
+          "nrf24_link/src/tasks.cpp": 5
+        }
+      },
+      "RF_CHANNEL": {
+        "lines": 0,
+        "files": {}
+      },
+      "setDataRate": {
+        "lines": 0,
+        "files": {}
+      },
+      "setPALevel": {
+        "lines": 0,
+        "files": {}
+      },
+      "setTxPower": {
+        "lines": 0,
+        "files": {}
+      },
+      "RF_POWER": {
+        "lines": 0,
+        "files": {}
+      },
+      "hop|Hop|跳频": {
+        "lines": 0,
+        "files": {}
+      },
+      "afh|AFH": {
+        "lines": 0,
+        "files": {}
+      },
+      "adaptive|自适应": {
+        "lines": 0,
+        "files": {}
+      },
+      "setRetries": {
+        "lines": 1,
+        "files": {
+          "nrf24_link/src/tasks.cpp": 1
+        }
+      },
+      "setAutoAck": {
+        "lines": 2,
+        "files": {
+          "nrf24_link/src/tasks.cpp": 2
+        }
+      },
+      "millis\\(\\)": {
+        "lines": 12,
+        "files": {
+          "esp32_wifi/src/tasks.cpp": 6,
+          "nrf24_link/src/tasks.cpp": 6
+        }
+      },
+      "micros\\(\\)": {
+        "lines": 0,
+        "files": {}
+      },
+      "ping|rtt|RTT|latency|时延": {
+        "lines": 0,
+        "files": {}
+      },
+      "Serial\\.(available|read|readString|parseInt)": {
+        "lines": 0,
+        "files": {}
+      },
+      "softAP": {
+        "lines": 2,
+        "files": {
+          "esp32_wifi/src/tasks.cpp": 2
+        }
+      },
+      "WiFi\\.begin": {
+        "lines": 2,
+        "files": {
+          "esp32_wifi/src/tasks.cpp": 2
+        }
+      },
+      "WiFi\\.channel|esp_wifi_set|esp_wifi_": {
+        "lines": 0,
+        "files": {}
+      },
+      "testRPD": {
+        "lines": 1,
+        "files": {
+          "nrf24_link/src/tasks.cpp": 1
+        }
+      },
+      "NRF24_LINK_ADDRESS": {
+        "lines": 4,
+        "files": {
+          "nrf24_link/src/tasks.cpp": 3,
+          "nrf24_link/src/tasks.h": 1
+        }
+      },
+      "LINK_SSID|LINK_PASS|AP_HOST_IP|LINK_UDP_PORT": {
+        "lines": 10,
+        "files": {
+          "esp32_wifi/src/main.cpp": 2,
+          "esp32_wifi/src/tasks.cpp": 4,
+          "esp32_wifi/src/tasks.h": 4
+        }
+      }
+    },
+    "nrf24_link": {
+      "channel": "编译期常量 kLinkChannel=76（nrf24_link/src/main.cpp L11，2400+76=2476MHz）；esb_traffic_task_begin 把入参钳到 ≤125 后 radio.setChannel（tasks.cpp L82/L99/L117）；运行期唯一一次 setChannel 重写是同值复位 PLOS_CNT（tasks.cpp L72）。无 RF_CHANNEL 宏（0 处）；无串口命令入口（Serial.available/read 0 处）——运行期不可改信道",
+      "rate": "kTxIntervalMs=20ms（≈50 包/秒，main.cpp L12）；定长载荷 32B（前 8 字节 ASCII seq）；KPI 帧周期 500ms；无 setDataRate 调用（0 处，空口速率取 RF24 库缺省，源码未显式设定）",
+      "tx_power": "无 setPALevel/PA_LEVEL 调用（0 处）——发射功率取库缺省，源码未设定",
+      "anti_jam_logic": "仅 ESB 自动应答+自动重传 setRetries(2,15)（500µs×15）、发包间隙 RPD 1bit 监听窗（名义 ~200µs，门限 -64dBm）、PLOS_CNT/ARC_CNT 计数；跳频/AFH/自适应信道 0 处",
+      "kpi_frame": "NRF,<seq>,<sent>,<lost>,<retries>,<rpd>（frame_encoder.cpp L7；seq=已发最后序号，sent=收到 ACK 的发送累计，lost=PLOS_CNT 周期差分累计，retries=ARC_CNT 逐包累计，rpd=1bit 监听窗检出位）；无校验和、无时间戳字段",
+      "topology": "reporter(NODE_ROLE=1)=发送+上报；peer(NODE_ROLE=2)=纯接收排空，不回数据帧"
+    },
+    "esp32_wifi": {
+      "channel": "未显式设定：WiFi.softAP(LINK_SSID, LINK_PASS) 未传 channel 参数（tasks.cpp L131）、无 WiFi.channel/esp_wifi_* 调用（0 处）——取 Arduino-ESP32 核缺省信道；KPI 帧无信道字段",
+      "rate": "kTxIntervalMs=500ms（2 包/秒，main.cpp L10；注记：20ms 节拍下 rx 侧 UDP 栈缓冲丢弃被 gap 口径计为丢包，故降节拍）；定长载荷 256B；KPI 帧周期 500ms",
+      "tx_power": "无 setTxPower 调用（0 处）",
+      "anti_jam_logic": "仅 STA 掉线后 5s 节流重连（tasks.cpp L85–L93）；UDP 无应用层重传；跳频/自适应 0 处",
+      "kpi_frame": "ESP,<seq>,<sent>,<err>,<retries>,<rssi>[*<hex>]（frame_encoder.cpp L7；seq=sent=已见最大 seq，err=seq 缺口累计，retries=重复/回退包累计，rssi=dBm 或 NA，校验=帧体字节和 &0xFF）；无时间戳字段",
+      "hardcoded_credentials": "esp32_wifi/src/tasks.h L8–L9 写死 SoftAP SSID/口令常量（测试链路自建 AP，非个人凭据，开源前宜改为可配置）"
+    },
+    "facts": {
+      "被测链路主动换信道/跳频": "无现成支撑：两条固件信道均为编译期常量或库缺省，无运行期配置入口（串口只出不进），KPI 帧无信道字段",
+      "往返时延测量": "无现成支撑：KPI 帧无时间戳字段，ping/rtt/latency 0 处；NRF24 peer 纯接收不回数据帧、ESP32 为单向 UDP——两端均无带时间戳的回环报文"
+    }
+  },
+  "reusable_assets": {
+    "_notes": [],
+    "scenarios": {
+      "count": 120,
+      "parse_fail": [],
+      "distributions": {
+        "scenario_type": {
+          "<缺省>": 116,
+          "distance": 2,
+          "emc": 1,
+          "gb42590": 1
+        },
+        "style": {
+          "partial_band": 26,
+          "tone": 23,
+          "bandlimited_noise": 20,
+          "sweep": 18,
+          "chirp": 16,
+          "pulse": 16,
+          "composite": 1
+        },
+        "backend": {
+          "sim": 107,
+          "auto": 13
+        },
+        "record": {
+          "True": 110,
+          "<缺省>": 6,
+          "False": 4
+        },
+        "has_dut(串口链路)": {
+          "False": 115,
+          "True": 5
+        },
+        "has_ledger_entry": {
+          "False": 120
+        },
+        "has_distances": {
+          "False": 118,
+          "True": 2
+        },
+        "shielded_box": {
+          "True": 120
+        },
+        "dut_scope": {
+          "self_built": 120
+        },
+        "emc_flow": {
+          "<无>": 120
+        }
+      },
+      "name_prefix_counts": {
+        "b94_": 66,
+        "b88_": 24,
+        "demo_": 9,
+        "r162_": 6,
+        "b71_": 4,
+        "r163_": 4,
+        "b81_": 3,
+        "b91_": 3,
+        "editor_": 1
+      },
+      "top_level_key_frequency": {
+        "style": 120,
+        "fs": 120,
+        "freq_hz": 120,
+        "power_dbm": 120,
+        "dwell_s": 120,
+        "baseline_samples": 120,
+        "backend": 120,
+        "bands": 120,
+        "shielded_box": 120,
+        "dut_scope": 120,
+        "record": 114,
+        "judge_per_threshold": 99,
+        "duration_s": 94,
+        "duty_cycle": 93,
+        "repeats": 93,
+        "bandwidth_hz": 66,
+        "record_max_blocks": 35,
+        "ladder_params": 34,
+        "fraction": 22,
+        "rx_channel": 20,
+        "pulse_width_s": 16,
+        "freq_offset_hz": 15,
+        "repeat_hz": 12,
+        "victim_bw_hz": 11,
+        "f0": 8,
+        "f1": 8,
+        "dut_freq_hz": 6,
+        "dut": 5,
+        "scenario_type": 4,
+        "distances": 2
+      },
+      "source_dir": "fn_work/scenarios（120 个 .yaml 全部 git 跟踪）"
+    },
+    "synthesize_style": {
+      "base_styles(whitelist)": [
+        "tone",
+        "sweep",
+        "chirp",
+        "bandlimited_noise",
+        "partial_band",
+        "pulse"
+      ],
+      "composite_style": "composite",
+      "registered_recipes": [],
+      "generator_modules": [
+        "gen_bandlimited_noise.py",
+        "gen_chirp.py",
+        "gen_partial_band.py",
+        "gen_pulse.py",
+        "gen_sweep.py",
+        "gen_tone.py"
+      ],
+      "recipe_registry": {
+        "file": "src/switch_style/lookup_style_recipe.py::RECIPES",
+        "keys": [
+          "tone",
+          "sweep",
+          "chirp",
+          "bandlimited_noise",
+          "partial_band",
+          "pulse"
+        ]
+      }
+    },
+    "named_assets_entry_modules": {
+      "回放后端": [
+        "src/open_replay_backend/open_replay_backend.py::open_replay_backend(sigmf_path, speed, block_size)",
+        "src/open_replay_backend/read_sigmf_timeline.py::read_sigmf_timeline(sigmf_pair, block_size)",
+        "src/launch_replay_run/launch_replay_run.py::launch_replay_run(entry, runner)",
+        "src/launch_replay_run/build_replay_scenario.py::build_replay_scenario(entry)",
+        "src/browse_dataset_library/browse_dataset_library.py::browse_dataset_library(query, index_path, runs_root)",
+        "src/index_dataset/index_dataset.py::index_dataset(action, …)"
+      ],
+      "make_spectrogram": [
+        "src/make_spectrogram/make_spectrogram.py"
+      ],
+      "grouped_cv_evaluate": [
+        "src/grouped_cv_evaluate/grouped_cv_evaluate.py",
+        "src/grouped_cv_evaluate/make_group_splits.py",
+        "src/grouped_cv_evaluate/make_predict_style_callbacks.py"
+      ],
+      "calibrate_confidence": [
+        "src/calibrate_confidence/calibrate_confidence.py",
+        "src/calibrate_confidence/cli.py",
+        "src/calibrate_confidence/__main__.py（CLI：python -m src.calibrate_confidence）"
+      ],
+      "RL 演示": [
+        "src/demo_rl_policy/demo_rl_policy.py",
+        "src/demo_rl_policy/rl_area.py",
+        "src/run_rl_policy/run_rl_policy.py",
+        "src/run_rl_policy/fallback_fixed_strategy.py"
+      ],
+      "SITL 桥": [
+        "src/bridge_to_sitl/bridge_to_sitl.py",
+        "src/bridge_to_sitl/map_per_to_injection.py",
+        "src/demo_sitl_bridge/demo_sitl_bridge.py",
+        "src/demo_sitl_bridge/sitl_area.py"
+      ],
+      "synthesize_style": [
+        "src/synthesize_style/synthesize_style.py::synthesize_style",
+        "src/synthesize_style/gen_{sweep,tone,chirp,pulse,partial_band,bandlimited_noise}.py",
+        "src/synthesize_style/compose_jamming.py",
+        "src/synthesize_style/check_style_params.py"
+      ]
+    },
+    "src_package_index_summary": {
+      "packages": 92,
+      "packages_with_public_entry": 92,
+      "lines": 48499
+    },
+    "sim_instrument_modules": [
+      "open_sim_analyzer",
+      "open_sim_attenuator",
+      "open_sim_backend",
+      "open_sim_emi_receiver",
+      "open_sim_mixer",
+      "open_sim_siggen"
+    ],
+    "modules_referencing_visa": [
+      "create_visa_driver",
+      "demo_instrument_panels",
+      "localize_console_assets",
+      "serve_console"
+    ],
+    "src_package_index": {
+      "attach_tx_stats": {
+        "lines": 66,
+        "modules": 1,
+        "public": {
+          "attach_tx_stats": [
+            "attach_tx_stats"
+          ]
+        }
+      },
+      "audit_ledger": {
+        "lines": 359,
+        "modules": 2,
+        "public": {
+          "audit_ledger": [
+            "COMMENT_RATIO_TARGET",
+            "audit_ledger"
+          ],
+          "count_comment_ratio": [
+            "count_comment_ratio"
+          ]
+        }
+      },
+      "audit_responsibility_alignment": {
+        "lines": 236,
+        "modules": 1,
+        "public": {
+          "audit_responsibility_alignment": [
+            "audit_responsibility_alignment"
+          ]
+        }
+      },
+      "autodetect_backend": {
+        "lines": 259,
+        "modules": 2,
+        "public": {
+          "autodetect_backend": [
+            "autodetect_backend"
+          ],
+          "probe_uhd_devices": [
+            "probe_uhd_devices"
+          ]
+        }
+      },
+      "bridge_to_sitl": {
+        "lines": 363,
+        "modules": 2,
+        "public": {
+          "bridge_to_sitl": [
+            "SitlWarn",
+            "bridge_to_sitl"
+          ],
+          "map_per_to_injection": [
+            "map_per_to_injection"
+          ]
+        }
+      },
+      "browse_dataset_library": {
+        "lines": 918,
+        "modules": 2,
+        "public": {
+          "browse_dataset_library": [
+            "DATASET_INDEX_FILENAME",
+            "HIDDEN_RECORDS_FOOTER",
+            "LEGACY_RECORDING_NOTE",
+            "UNKNOWN_LABEL",
+            "DateQueryError",
+            "browse_dataset_library"
+          ],
+          "dataset_area": [
+            "build_dataset_area"
+          ]
+        }
+      },
+      "build_gain_calibration": {
+        "lines": 266,
+        "modules": 2,
+        "public": {
+          "build_gain_calibration": [
+            "CalibrationError",
+            "build_gain_calibration"
+          ],
+          "check_monotonicity": [
+            "check_monotonicity"
+          ]
+        }
+      },
+      "build_link_quality_area": {
+        "lines": 412,
+        "modules": 1,
+        "public": {
+          "build_link_quality_area": [
+            "LINK_QUALITY_CARD_CLASS",
+            "build_link_quality_area",
+            "collect_link_quality"
+          ]
+        }
+      },
+      "build_overview_area": {
+        "lines": 365,
+        "modules": 1,
+        "public": {
+          "build_overview_area": [
+            "BACKEND_BLOCK_ID",
+            "BACKEND_ENDPOINT",
+            "CLOCK_BLOCK_ID",
+            "CLOCK_ENDPOINT",
+            "LEDGER_BLOCK_ID",
+            "LEDGER_ENDPOINT"
+          ]
+        }
+      },
+      "build_report": {
+        "lines": 981,
+        "modules": 3,
+        "public": {
+          "assemble_frequency_plots": [
+            "assemble_frequency_plots"
+          ],
+          "build_report": [
+            "build_report"
+          ],
+          "render_disclaimer_sections": [
+            "render_disclaimer_sections"
+          ]
+        }
+      },
+      "calibrate_confidence": {
+        "lines": 633,
+        "modules": 3,
+        "public": {
+          "calibrate_confidence": [
+            "calibrate_confidence"
+          ],
+          "cli": [
+            "DEFAULT_MODEL_PATH",
+            "DEFAULT_SIM_INDEX_PATH",
+            "main"
+          ]
+        }
+      },
+      "calibrate_leakage": {
+        "lines": 185,
+        "modules": 1,
+        "public": {
+          "calibrate_leakage": [
+            "CalibrationWarn",
+            "calibrate_leakage"
+          ]
+        }
+      },
+      "capture_monitor_spectrum": {
+        "lines": 681,
+        "modules": 2,
+        "public": {
+          "capture_monitor_spectrum": [
+            "MonitorError",
+            "capture_monitor_spectrum"
+          ],
+          "enforce_bandwidth_limit": [
+            "MonitorError",
+            "enforce_bandwidth_limit"
+          ]
+        }
+      },
+      "check_demo_manual": {
+        "lines": 450,
+        "modules": 1,
+        "public": {
+          "check_demo_manual": [
+            "check_demo_manual"
+          ]
+        }
+      },
+      "compare_failure_boundaries": {
+        "lines": 207,
+        "modules": 1,
+        "public": {
+          "compare_failure_boundaries": [
+            "compare_failure_boundaries"
+          ]
+        }
+      },
+      "compensate_link_power": {
+        "lines": 164,
+        "modules": 1,
+        "public": {
+          "compensate_link_power": [
+            "compensate_link_power"
+          ]
+        }
+      },
+      "compute_spectrum_stats": {
+        "lines": 677,
+        "modules": 3,
+        "public": {
+          "check_flatness": [
+            "check_flatness"
+          ],
+          "compute_spectrum_stats": [
+            "compute_spectrum_stats"
+          ],
+          "estimate_snr": [
+            "estimate_snr"
+          ]
+        }
+      },
+      "create_visa_driver": {
+        "lines": 329,
+        "modules": 2,
+        "public": {
+          "create_visa_driver": [
+            "MODELS",
+            "VisaDriver",
+            "create_visa_driver"
+          ],
+          "exchange_scpi": [
+            "DriverError",
+            "exchange_scpi"
+          ]
+        }
+      },
+      "demo_emc_flows": {
+        "lines": 506,
+        "modules": 2,
+        "public": {
+          "demo_emc_flows": [
+            "EMC_FLOWS",
+            "demo_emc_flows"
+          ],
+          "emc_area": [
+            "build_emc_area"
+          ]
+        }
+      },
+      "demo_instrument_panels": {
+        "lines": 679,
+        "modules": 2,
+        "public": {
+          "demo_instrument_panels": [
+            "INSTRUMENTS",
+            "IllegalStateError",
+            "demo_instrument_panels",
+            "list_instrument_panels"
+          ],
+          "panels_area": [
+            "build_instrument_panels_area"
+          ]
+        }
+      },
+      "demo_rff_pipeline": {
+        "lines": 350,
+        "modules": 2,
+        "public": {
+          "demo_rff_pipeline": [
+            "DEMO_NFFT",
+            "DEMO_MIN_SAMPLES",
+            "DEMO_K",
+            "RFF_STAGES",
+            "demo_rff_pipeline"
+          ],
+          "rff_area": [
+            "build_rff_pipeline_area"
+          ]
+        }
+      },
+      "demo_rl_policy": {
+        "lines": 311,
+        "modules": 2,
+        "public": {
+          "demo_rl_policy": [
+            "DEMO_ACTIONS",
+            "DEMO_JS_LEVELS_DB",
+            "DEMO_MAX_STEPS",
+            "DEMO_ROUNDS",
+            "demo_rl_policy"
+          ],
+          "rl_area": [
+            "build_rl_policy_area"
+          ]
+        }
+      },
+      "demo_sitl_bridge": {
+        "lines": 325,
+        "modules": 2,
+        "public": {
+          "demo_sitl_bridge": [
+            "demo_sitl_bridge"
+          ],
+          "sitl_area": [
+            "build_sitl_bridge_area"
+          ]
+        }
+      },
+      "drive_esp32_link": {
+        "lines": 559,
+        "modules": 3,
+        "public": {
+          "compose_esp32_frame": [
+            "compose_esp32_frame"
+          ],
+          "drive_esp32_link": [
+            "LinkError",
+            "drive_esp32_link"
+          ],
+          "parse_esp32_frame": [
+            "FrameError",
+            "parse_esp32_frame"
+          ]
+        }
+      },
+      "drive_nrf24_link": {
+        "lines": 525,
+        "modules": 3,
+        "public": {
+          "compose_nrf24_frame": [
+            "compose_nrf24_frame"
+          ],
+          "drive_nrf24_link": [
+            "FrameError",
+            "LinkError",
+            "drive_nrf24_link"
+          ],
+          "parse_nrf24_frame": [
+            "FrameError",
+            "parse_nrf24_frame"
+          ]
+        }
+      },
+      "edit_scenario_ui": {
+        "lines": 545,
+        "modules": 1,
+        "public": {
+          "edit_scenario_ui": [
+            "edit_scenario_ui"
+          ]
+        }
+      },
+      "execute_gb42590_protocol": {
+        "lines": 1404,
+        "modules": 4,
+        "public": {
+          "check_failure": [
+            "check_failure"
+          ],
+          "execute_gb42590_protocol": [
+            "ProtocolError",
+            "execute_gb42590_protocol"
+          ],
+          "record_failure_level": [
+            "record_failure_level"
+          ],
+          "resolve_tx_n_samples": [
+            "MAX_TX_SAMPLES",
+            "check_explicit_n_samples",
+            "resolve_tx_n_samples"
+          ]
+        }
+      },
+      "get_status_backend": {
+        "lines": 139,
+        "modules": 1,
+        "public": {
+          "get_status_backend": [
+            "get_status_backend"
+          ]
+        }
+      },
+      "get_status_clock": {
+        "lines": 196,
+        "modules": 1,
+        "public": {
+          "get_status_clock": [
+            "get_status_clock",
+            "DEFAULT_REPORT_ROOT"
+          ]
+        }
+      },
+      "grouped_cv_evaluate": {
+        "lines": 472,
+        "modules": 3,
+        "public": {
+          "grouped_cv_evaluate": [
+            "grouped_cv_evaluate"
+          ],
+          "make_group_splits": [
+            "make_group_splits"
+          ],
+          "make_predict_style_callbacks": [
+            "make_predict_style_callbacks"
+          ]
+        }
+      },
+      "guard_compliance": {
+        "lines": 484,
+        "modules": 4,
+        "public": {
+          "check_band_whitelist": [
+            "check_band_whitelist"
+          ],
+          "check_env_declarations": [
+            "check_env_declarations"
+          ],
+          "check_power_cap": [
+            "check_power_cap"
+          ],
+          "guard_compliance": [
+            "guard_compliance"
+          ]
+        }
+      },
+      "guard_scenario_update": {
+        "lines": 126,
+        "modules": 1,
+        "public": {
+          "guard_scenario_update": [
+            "guard_scenario_update"
+          ]
+        }
+      },
+      "harden_emergency_stop": {
+        "lines": 124,
+        "modules": 1,
+        "public": {
+          "harden_emergency_stop": [
+            "harden_emergency_stop"
+          ]
+        }
+      },
+      "index_dataset": {
+        "lines": 506,
+        "modules": 2,
+        "public": {
+          "index_dataset": [
+            "IndexConflictError",
+            "IndexEntryError",
+            "IndexFormatError",
+            "IndexWriteError",
+            "index_dataset",
+            "QueryError"
+          ],
+          "query_dataset": [
+            "QueryError",
+            "query_dataset"
+          ]
+        }
+      },
+      "infer_style_entry": {
+        "lines": 428,
+        "modules": 2,
+        "public": {
+          "infer_area": [
+            "build_infer_area"
+          ],
+          "infer_style_entry": [
+            "infer_style_entry"
+          ]
+        }
+      },
+      "launch_classifier_training": {
+        "lines": 394,
+        "modules": 2,
+        "public": {
+          "launch_classifier_training": [
+            "DEFAULT_WHERE",
+            "MODELS_DIRNAME",
+            "get_training_task",
+            "launch_classifier_training",
+            "list_model_files"
+          ],
+          "train_area": [
+            "build_train_area"
+          ]
+        }
+      },
+      "launch_replay_run": {
+        "lines": 268,
+        "modules": 2,
+        "public": {
+          "build_replay_scenario": [
+            "DEFAULT_REPLAY_SPEED",
+            "build_replay_scenario"
+          ],
+          "launch_replay_run": [
+            "ScenarioError",
+            "launch_replay_run"
+          ]
+        }
+      },
+      "list_run_summaries": {
+        "lines": 456,
+        "modules": 2,
+        "public": {
+          "list_run_summaries": [
+            "list_run_summaries",
+            "RESULT_FILENAME",
+            "SCENARIO_FILENAME",
+            "UNKNOWN_LABEL"
+          ],
+          "run_list_area": [
+            "build_run_list_area"
+          ]
+        }
+      },
+      "load_scenario": {
+        "lines": 1048,
+        "modules": 3,
+        "public": {
+          "load_scenario": [
+            "load_scenario"
+          ],
+          "normalize_scenario": [
+            "BACKEND_WHITELIST",
+            "normalize_scenario"
+          ],
+          "validate_scenario_schema": [
+            "BANDWIDTH_HZ_MAX",
+            "BANDWIDTH_REQUIRED_STYLES",
+            "ENVELOPE_KEY_WHITELIST",
+            "SCENARIO_STYLE_WHITELIST",
+            "SCENARIO_TYPE_WHITELIST",
+            "ScenarioError"
+          ]
+        }
+      },
+      "localize_console_assets": {
+        "lines": 1786,
+        "modules": 3,
+        "public": {
+          "localize_console_assets": [
+            "ConsoleAssetError",
+            "PAGE_SLUGS",
+            "VENDOR_SCRIPT_TAG",
+            "localize_console_assets",
+            "replace_cdn_with_vendor"
+          ],
+          "mount_console_extensions": [
+            "mount_console_extensions",
+            "VENDOR_VUE_ROUTE",
+            "VENDOR_VUE_PATH"
+          ],
+          "render_console_navigation": [
+            "render_console_navigation"
+          ]
+        }
+      },
+      "lookup_jsr": {
+        "lines": 165,
+        "modules": 1,
+        "public": {
+          "lookup_jsr": [
+            "lookup_jsr"
+          ]
+        }
+      },
+      "make_spectrogram": {
+        "lines": 201,
+        "modules": 1,
+        "public": {
+          "make_spectrogram": [
+            "make_spectrogram"
+          ]
+        }
+      },
+      "manage_backend_registry": {
+        "lines": 295,
+        "modules": 3,
+        "public": {
+          "lookup_backend": [
+            "BackendError",
+            "lookup_backend"
+          ],
+          "manage_backend_registry": [
+            "BackendError",
+            "manage_backend_registry"
+          ],
+          "register_backend": [
+            "BackendError",
+            "register_backend"
+          ]
+        }
+      },
+      "manage_run": {
+        "lines": 1046,
+        "modules": 4,
+        "public": {
+          "append_run_log": [
+            "buffered_lines",
+            "drain_buffered_lines",
+            "restore_stranded_lines",
+            "append_run_log"
+          ],
+          "create_run_workspace": [
+            "RunDirError",
+            "create_run_workspace"
+          ],
+          "finalize_run": [
+            "finalize_run"
+          ],
+          "manage_run": [
+            "VALID_STATES",
+            "LifecycleError",
+            "RunDirError",
+            "manage_run"
+          ]
+        }
+      },
+      "map_distance_to_loss": {
+        "lines": 224,
+        "modules": 2,
+        "public": {
+          "compute_pathloss": [
+            "compute_pathloss"
+          ],
+          "map_distance_to_loss": [
+            "map_distance_to_loss"
+          ]
+        }
+      },
+      "normalize_kpi": {
+        "lines": 220,
+        "modules": 2,
+        "public": {
+          "compute_per": [
+            "compute_per"
+          ],
+          "normalize_kpi": [
+            "KpiError",
+            "normalize_kpi"
+          ]
+        }
+      },
+      "open_b210_backend": {
+        "lines": 1387,
+        "modules": 4,
+        "public": {
+          "configure_b210_channels": [
+            "BackendError",
+            "configure_b210_channels"
+          ],
+          "open_b210_backend": [
+            "B210Backend",
+            "UhdPyTransport",
+            "open_b210_backend",
+            "probe_b210_available"
+          ],
+          "read_b210_rx_stream": [
+            "BackendError",
+            "read_b210_rx_stream"
+          ],
+          "write_b210_tx_stream": [
+            "write_b210_tx_stream"
+          ]
+        }
+      },
+      "open_replay_backend": {
+        "lines": 301,
+        "modules": 2,
+        "public": {
+          "open_replay_backend": [
+            "ReplayBackend",
+            "open_replay_backend"
+          ],
+          "read_sigmf_timeline": [
+            "BackendError",
+            "read_sigmf_timeline"
+          ]
+        }
+      },
+      "open_sim_analyzer": {
+        "lines": 364,
+        "modules": 1,
+        "public": {
+          "open_sim_analyzer": [
+            "SimRsa513a",
+            "open_sim_analyzer"
+          ]
+        }
+      },
+      "open_sim_attenuator": {
+        "lines": 199,
+        "modules": 1,
+        "public": {
+          "open_sim_attenuator": [
+            "SimAttenuator",
+            "open_sim_attenuator"
+          ]
+        }
+      },
+      "open_sim_backend": {
+        "lines": 480,
+        "modules": 2,
+        "public": {
+          "loopback_sim_stream": [
+            "loopback_sim_stream"
+          ],
+          "open_sim_backend": [
+            "SimBackend",
+            "open_sim_backend"
+          ]
+        }
+      },
+      "open_sim_emi_receiver": {
+        "lines": 435,
+        "modules": 1,
+        "public": {
+          "open_sim_emi_receiver": [
+            "SimEmiReceiver",
+            "open_sim_emi_receiver"
+          ]
+        }
+      },
+      "open_sim_mixer": {
+        "lines": 457,
+        "modules": 2,
+        "public": {
+          "open_sim_mixer": [
+            "SimMixer13G",
+            "open_sim_mixer"
+          ],
+          "upconvert_with_image_rejection": [
+            "upconvert_with_image_rejection"
+          ]
+        }
+      },
+      "open_sim_siggen": {
+        "lines": 369,
+        "modules": 1,
+        "public": {
+          "open_sim_siggen": [
+            "SimSiggen1433D",
+            "open_sim_siggen"
+          ]
+        }
+      },
+      "plot_triple_curves": {
+        "lines": 538,
+        "modules": 2,
+        "public": {
+          "build_curve_frames": [
+            "build_curve_frames"
+          ],
+          "plot_triple_curves": [
+            "CurvesError",
+            "plot_triple_curves"
+          ]
+        }
+      },
+      "predict_style": {
+        "lines": 1109,
+        "modules": 2,
+        "public": {
+          "predict_style": [
+            "SEVEN_STYLE_LABELS",
+            "predict_style"
+          ]
+        }
+      },
+      "prepare_demo_assets": {
+        "lines": 513,
+        "modules": 3,
+        "public": {
+          "prepare_demo_assets": [
+            "DEMO_CHECKLIST",
+            "PREWARM_SCENARIOS",
+            "prepare_demo_assets"
+          ],
+          "prewarm_demo_runs": [
+            "PrewarmDemoRunError",
+            "prewarm_demo_runs"
+          ],
+          "seed_preset_scenarios": [
+            "PRESET_SCENARIOS",
+            "seed_preset_scenarios"
+          ]
+        }
+      },
+      "probe_serial_ports": {
+        "lines": 166,
+        "modules": 2,
+        "public": {
+          "probe_serial_ports": [
+            "probe_serial_ports"
+          ]
+        }
+      },
+      "push_realtime_kpi": {
+        "lines": 390,
+        "modules": 3,
+        "public": {
+          "measure_refresh_latency": [
+            "measure_refresh_latency",
+            "THRESHOLD_MS",
+            "MIN_SAMPLES_FOR_QUANTILE"
+          ],
+          "push_realtime_kpi": [
+            "DEGRADE_DISCONNECT_FLOOR",
+            "DEGRADE_FAIL_RATE",
+            "HISTORY_MAX",
+            "push_realtime_kpi"
+          ],
+          "trigger_emergency_stop": [
+            "trigger_emergency_stop"
+          ]
+        }
+      },
+      "read_scenario": {
+        "lines": 79,
+        "modules": 1,
+        "public": {
+          "read_scenario": [
+            "read_scenario"
+          ]
+        }
+      },
+      "record_run_streams": {
+        "lines": 1045,
+        "modules": 2,
+        "public": {
+          "compute_alignment_error": [
+            "compute_alignment_error"
+          ],
+          "record_run_streams": [
+            "append_kpi_rows",
+            "record_run_streams"
+          ]
+        }
+      },
+      "render_console_pages": {
+        "lines": 653,
+        "modules": 2,
+        "public": {
+          "build_scenario_cards": [
+            "build_scenario_cards"
+          ],
+          "render_console_pages": [
+            "DEFAULT_CDN_BASE",
+            "render_console_pages"
+          ]
+        }
+      },
+      "render_emc_flow_section": {
+        "lines": 294,
+        "modules": 1,
+        "public": {
+          "render_emc_flow_section": [
+            "render_emc_flow_section"
+          ]
+        }
+      },
+      "replay_ledger_evidence": {
+        "lines": 216,
+        "modules": 3,
+        "public": {
+          "__main__": [
+            "main"
+          ],
+          "replay_ledger_evidence": [
+            "replay_ledger_evidence"
+          ]
+        }
+      },
+      "resolve_clock_reference": {
+        "lines": 199,
+        "modules": 2,
+        "public": {
+          "probe_gpsdo_status": [
+            "probe_gpsdo_status"
+          ],
+          "resolve_clock_reference": [
+            "resolve_clock_reference"
+          ]
+        }
+      },
+      "run_baseline_check": {
+        "lines": 223,
+        "modules": 1,
+        "public": {
+          "run_baseline_check": [
+            "run_baseline_check"
+          ]
+        }
+      },
+      "run_demo": {
+        "lines": 2253,
+        "modules": 2,
+        "public": {
+          "execute_scenario": [
+            "ScenarioError",
+            "append_distance_kpi_rows",
+            "append_kpi_rows",
+            "execute_scenario",
+            "record_run_streams",
+            "run_baseline_check"
+          ],
+          "run_demo": [
+            "EmergencyStopRequested",
+            "run_demo",
+            "run_scenario"
+          ]
+        }
+      },
+      "run_emc_conduction_sim": {
+        "lines": 236,
+        "modules": 1,
+        "public": {
+          "run_emc_conduction_sim": [
+            "DBMV_PER_DBM",
+            "run_emc_conduction_sim"
+          ]
+        }
+      },
+      "run_emc_radiation_sim": {
+        "lines": 225,
+        "modules": 1,
+        "public": {
+          "run_emc_radiation_sim": [
+            "DEFAULT_PEAK_DROP_DB",
+            "run_emc_radiation_sim"
+          ]
+        }
+      },
+      "run_emc_sweep": {
+        "lines": 353,
+        "modules": 2,
+        "public": {
+          "plan_frequency_sweep": [
+            "plan_frequency_sweep"
+          ],
+          "run_emc_sweep": [
+            "DEFAULT_SPURIOUS_THRESHOLD_DBM",
+            "SweepError",
+            "run_emc_sweep"
+          ]
+        }
+      },
+      "run_leakage_calibration": {
+        "lines": 787,
+        "modules": 3,
+        "public": {
+          "cli": [
+            "DEFAULT_LEAKAGE_PATH",
+            "main"
+          ],
+          "run_leakage_calibration": [
+            "run_leakage_calibration"
+          ]
+        }
+      },
+      "run_power_ladder": {
+        "lines": 386,
+        "modules": 2,
+        "public": {
+          "plan_ladder_steps": [
+            "PlanError",
+            "plan_ladder_steps"
+          ],
+          "run_power_ladder": [
+            "AttenuationError",
+            "EventWriteError",
+            "PlanError",
+            "run_power_ladder"
+          ]
+        }
+      },
+      "run_relative_gain_calibration": {
+        "lines": 552,
+        "modules": 3,
+        "public": {
+          "cli": [
+            "DEFAULT_RELATIVE_GAIN_PATH",
+            "main"
+          ],
+          "run_relative_gain_calibration": [
+            "run_relative_gain_calibration"
+          ]
+        }
+      },
+      "run_rff_pipeline": {
+        "lines": 283,
+        "modules": 1,
+        "public": {
+          "run_rff_pipeline": [
+            "TrainError",
+            "run_rff_pipeline"
+          ]
+        }
+      },
+      "run_rl_policy": {
+        "lines": 345,
+        "modules": 2,
+        "public": {
+          "fallback_fixed_strategy": [
+            "fallback_fixed_strategy"
+          ],
+          "run_rl_policy": [
+            "PolicyError",
+            "run_rl_policy"
+          ]
+        }
+      },
+      "serve_console": {
+        "lines": 1537,
+        "modules": 2,
+        "public": {
+          "create_console_app": [
+            "AppError",
+            "create_console_app",
+            "DEFAULT_LEDGER_PATH",
+            "FASTAPI_PIP_HINT"
+          ],
+          "serve_console": [
+            "AppError",
+            "ConsoleError",
+            "DEFAULT_HOST",
+            "DEFAULT_PORT",
+            "UVICORN_PIP_HINT",
+            "serve_console"
+          ]
+        }
+      },
+      "serve_run_artifacts": {
+        "lines": 754,
+        "modules": 3,
+        "public": {
+          "render_report_html": [
+            "render_report_html",
+            "REPORT_PLOTS_PREFIX"
+          ],
+          "report_view_area": [
+            "build_report_view_area"
+          ],
+          "serve_run_artifacts": [
+            "serve_run_artifacts",
+            "FILES_WHITELIST",
+            "TRACEABILITY_BADGE_ID"
+          ]
+        }
+      },
+      "set_channel_attenuation": {
+        "lines": 457,
+        "modules": 2,
+        "public": {
+          "plan_attenuator_combo": [
+            "plan_attenuator_combo"
+          ],
+          "set_channel_attenuation": [
+            "AttenuationError",
+            "EventWriteError",
+            "set_channel_attenuation"
+          ]
+        }
+      },
+      "shared": {
+        "lines": 1420,
+        "modules": 14,
+        "public": {
+          "append_event": [
+            "EventWriteError",
+            "append_event"
+          ],
+          "build_joint_feature": [
+            "build_joint_feature"
+          ],
+          "build_recording_facts": [
+            "build_recording_facts"
+          ],
+          "build_track_scalars": [
+            "build_track_scalars"
+          ],
+          "load_calibration_table": [
+            "CalibrationError",
+            "load_calibration_table"
+          ],
+          "make_disclaimer_block": [
+            "make_disclaimer_block"
+          ],
+          "normalize_monitor_block": [
+            "normalize_monitor_block"
+          ],
+          "render_failure_section": [
+            "FAILURE_SECTION_TITLE",
+            "NO_FAILURE_NOTE",
+            "failure_section_body",
+            "sanitize_cell"
+          ],
+          "resolve_base_tx_gain": [
+            "resolve_base_tx_gain"
+          ],
+          "resolve_domain_model": [
+            "resolve_domain_model"
+          ],
+          "resolve_models_dir": [
+            "resolve_models_dir"
+          ],
+          "spectral_template_match": [
+            "spectral_template_match"
+          ],
+          "start_serial_line_reader": [
+            "LinkError",
+            "serial_queue_lines",
+            "start_serial_line_reader"
+          ],
+          "stop_transmit_safely": [
+            "stop_transmit_safely"
+          ]
+        }
+      },
+      "simulate_link_degradation": {
+        "lines": 242,
+        "modules": 2,
+        "public": {
+          "apply_cliff_model": [
+            "apply_cliff_model"
+          ],
+          "simulate_link_degradation": [
+            "simulate_link_degradation"
+          ]
+        }
+      },
+      "stream_realtime_console": {
+        "lines": 912,
+        "modules": 2,
+        "public": {
+          "render_triple_stream_charts": [
+            "CHARTS_SECTION_ID",
+            "render_triple_stream_charts"
+          ],
+          "stream_realtime_console": [
+            "DISCOVERY_TIMEOUT_S",
+            "MAX_FOLLOW_S",
+            "OFFLINE_FILENAME",
+            "POLL_INTERVAL_S",
+            "build_realtime_charts",
+            "stream_realtime_console"
+          ]
+        }
+      },
+      "switch_style": {
+        "lines": 297,
+        "modules": 2,
+        "public": {
+          "lookup_style_recipe": [
+            "RECIPES",
+            "StyleError",
+            "lookup_style_recipe",
+            "register_recipe"
+          ],
+          "switch_style": [
+            "switch_style"
+          ]
+        }
+      },
+      "synthesize_style": {
+        "lines": 1291,
+        "modules": 9,
+        "public": {
+          "check_style_params": [
+            "check_style_params"
+          ],
+          "compose_jamming": [
+            "compose_jamming"
+          ],
+          "gen_bandlimited_noise": [
+            "gen_bandlimited_noise"
+          ],
+          "gen_chirp": [
+            "gen_chirp"
+          ],
+          "gen_partial_band": [
+            "gen_partial_band"
+          ],
+          "gen_pulse": [
+            "gen_pulse"
+          ],
+          "gen_sweep": [
+            "gen_sweep"
+          ],
+          "gen_tone": [
+            "gen_tone"
+          ],
+          "synthesize_style": [
+            "COMPOSITE_STYLE",
+            "DEFAULT_COMPOSITE_MAX_DEPTH",
+            "synthesize_style"
+          ]
+        }
+      },
+      "tap_tx_window_blocks": {
+        "lines": 409,
+        "modules": 1,
+        "public": {
+          "tap_tx_window_blocks": [
+            "tap_tx_window_blocks"
+          ]
+        }
+      },
+      "train_classifier": {
+        "lines": 670,
+        "modules": 2,
+        "public": {
+          "dispatch_remote_training": [
+            "RemoteError",
+            "dispatch_remote_training"
+          ],
+          "train_classifier": [
+            "TrainError",
+            "train_classifier"
+          ]
+        }
+      },
+      "update_ledger": {
+        "lines": 443,
+        "modules": 2,
+        "public": {
+          "locate_ledger_row": [
+            "LedgerError",
+            "locate_ledger_row"
+          ],
+          "update_ledger": [
+            "update_ledger"
+          ]
+        }
+      },
+      "verify_report_traceability": {
+        "lines": 1325,
+        "modules": 2,
+        "public": {
+          "extract_report_numbers": [
+            "extract_report_numbers",
+            "normalize_number_text",
+            "normalize_visible_text",
+            "contains_thousands_number"
+          ],
+          "verify_report_traceability": [
+            "verify_report_traceability"
+          ]
+        }
+      },
+      "view_calibration_status": {
+        "lines": 626,
+        "modules": 2,
+        "public": {
+          "calibration_area": [
+            "build_calibration_status_area"
+          ],
+          "view_calibration_status": [
+            "CALIBRATION_SECTIONS",
+            "view_calibration_status"
+          ]
+        }
+      },
+      "view_cv_evaluation": {
+        "lines": 460,
+        "modules": 2,
+        "public": {
+          "eval_area": [
+            "build_eval_area"
+          ],
+          "view_cv_evaluation": [
+            "EvalError",
+            "view_cv_evaluation"
+          ]
+        }
+      },
+      "view_failure_comparison": {
+        "lines": 390,
+        "modules": 2,
+        "public": {
+          "comparison_area": [
+            "build_comparison_area"
+          ],
+          "view_failure_comparison": [
+            "view_failure_comparison",
+            "NO_FAILURE_NOTE",
+            "NO_RESULT_NOTE"
+          ]
+        }
+      },
+      "view_ledger_audit": {
+        "lines": 241,
+        "modules": 2,
+        "public": {
+          "audit_area": [
+            "build_ledger_audit_area"
+          ],
+          "view_ledger_audit": [
+            "DEFAULT_AUDIT_LEDGER_PATH",
+            "DEFAULT_AUDIT_CODE_ROOT",
+            "view_ledger_audit"
+          ]
+        }
+      },
+      "write_sigmf_recording": {
+        "lines": 855,
+        "modules": 2,
+        "public": {
+          "annotate_truth_labels": [
+            "annotate_truth_labels"
+          ],
+          "write_sigmf_recording": [
+            "StorageError",
+            "write_sigmf_recording"
+          ]
+        }
+      }
+    }
+  },
+  "notes": [
+    "【范围限界·脱敏】指定五域（*.sigmf-meta/fn_work/src/fn_work/firmware/fn_work/scenarios/docs）零序列号、零 /home 与 /mnt 路径；但五域之外的跟踪树（fn_docs/、fn_work/tests/）有设备序列号字面量与本机绝对路径，fn_work/scripts 与 fn_docs/implementation 有 /mnt 路径——已补扫并列于 supplementary_tracked_tree，开源前须处理",
+    "【口径修正】首轮跟踪树扫描用 git ls-files 默认输出，44 个非 ASCII 文件名被引号转义而漏扫（实扫 710/754）；已改 core.quotePath=false 全量重扫，本快照取重扫数字",
+    "【限界·清单锚点】技术支持版清单每条只在册首函数名与『等 N 函数』计数，其余函数全仓无映射表；锚点四分类=具名首函数名样式+其源码包硬件令牌静态扫描，属启发式，不能等同于『该条目是否经真机验证』",
+    "【限界·回放实测】在 /tmp 的 scratch clone（git archive HEAD 的 754 个跟踪文件+另拷 3 个 run 目录）上进行；解释器借用仓内 .venv（非全新 venv）；-I 隔离模式需手工 sys.path.insert（与文档命令的唯一差别）；未启动操控台 HTTP 服务与浏览器 UI，直接调用其等价函数链 launch_replay_run→run_scenario；回放保真度差异（peak_db 逐行最大差 9.82dB）来源未归因",
+    "【限界·两套索引】fn_work/dataset/index.json（201 条，训练/识别用）与操控台数据页索引 fn_work/runs/dataset-index.json（418 条）是两套独立索引，均不入 git；runs/ 共 432 个 run 目录",
+    "【限界·注释率口径】粗略口径：整行 # 注释+tokenize 识别的 docstring 行，行内尾注释不计入分子（inline # token 3428 个另记），分母为物理行；不含 tests/ 与 scripts/",
+    "【限界·KPI 时间窗】power_step_dwell_check 按 [power_step.ts, ts+dwell_s×1000] 判得 5/2047，只说明名义 dwell_s 不等于实际档时长；真串口 run 的逐档 KPI 行可按时间戳分桶（real_serial_bucket_analysis），不代表 KPI 不可归属",
+    "【在册漂移】user-guide L110 在册索引 183 条 vs 实查 201 条（2026-11-22 快照已登记，本次未变）",
+    "【工具】ast-grep 仅试跑一次模式检索（无命中），duckdb 备而未用；grep 一律用 command grep 绕开 shell 的 ugrep 包装（该包装对部分正则口径不同）",
+    "【快照自脱敏】快照内设备序列号字面量、家目录、仓库绝对路径均以占位符替换；同目录其余三份 2026-11-24 快照（有效性强度读数/社区生态对照/识别增强可行性探针）非本路产出，未引用其结论",
+    "【只读声明】本路全程只读：仓内仅新增本快照一个文件；未跑 pytest、未做 git add/commit/checkout/stash/reset；实测运行只写 /tmp/fnanalyze-1124/scratch/"
+  ],
+  "completed_groups": [
+    "release_hygiene",
+    "replay_readiness",
+    "kpi_recording_linkage",
+    "roadmap",
+    "firmware",
+    "reusable_assets"
+  ]
+}

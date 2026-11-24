@@ -1,0 +1,105 @@
+{
+  "snapshot_date": "2026-11-22",
+  "purpose": "12项功能有效性检验读数快照(fn-analyze)",
+  "items": {
+    "01_数据索引条数": {
+      "读数": "fn_work/dataset/index.json entries=201（SimBackend 157 + B210Backend 44；status done 198 / failed 3；日期跨度 20261015–20261121）。在册 c19 口径（2026-11-18 实查）=183（B210 36+sim 147，user-guide.md L110）——2026-11-21 遗留①兑现轮后为 201：新增 r163 pb 4 条（B210）+ 同日 rebuild 误用缺省 runs_root 全量重扫复活空壳后修剪为 201 全活（事件在实施-遗留①兑现轮-20261121.json index_incident 字段在案）",
+      "来源": "机读：python3 -I -c \"import json;...\"（fn_work/dataset/index.json，2026-11-22 实跑）；fn_docs/user-guide.md L110（在册 183 口径）；fn_docs/实施-遗留①兑现轮-20261121.json L147（index_incident）",
+      "证据等级": "机读实查"
+    },
+    "02_R166六档差值": {
+      "读数": "六档 tx_gains=[30,40,45,50,55,60]。在库轮（fn_work/calibrations/relative_gain.json，status=ok，created_at 2026-11-17T10:28:04Z）deltas_db：30→40 +2.3940445324260793、40→45 +0.15029222457972935、45→50 +0.6261218747991393、50→55 -2.3892017331162236、55→60 +1.1982461858639937。复现轮（2026-11-18，txt 转录非落盘）：[0.01,-0.03,0.44,4.73,2.04]。两轮均呈压缩形态（+10dB 步进只见 +2.39dB、在库轮 50→55 反降），轮间 ±2~4dB 漂移",
+      "来源": "机读：fn_work/calibrations/relative_gain.json 全文（L18-44 deltas_db）；fn_docs/实施-复现轮读数-20261118.json L15-68（repro_round/library_round 双数组，library_round 与在库文件逐位一致）",
+      "证据等级": "机读实查"
+    },
+    "03_在库模型指纹": {
+      "读数": "style_classifier.json sha256=637c611ea8904905251e3ffe6b863add9c3c3dd762d9bf838ed1cda377cd36fe（前 8 位 637c611e 与在册一致；遗留①兑现轮回滚锁 model_sha256_head16=637c611ea8904905 同源）。style_classifier_sim.json sha256=e676da00edb4867948c6b63d39174e01689e50316cce96226cb99735cc7819d4，calibration 节：T=0.038446486911211615、ece_before=0.6680874080563791、ece_after=0.10129099082398556、n_cal=12、method=temperature_scaling_nll、ts=2026-11-18T19:30:02（与在册 T=0.0384、ECE 0.668→0.101 一致，专池口径在位）。真机域模型无 calibration 节（R164 校准仅 sim 域，在册设计）",
+      "来源": "机读：sha256sum fn_work/models/style_classifier.json style_classifier_sim.json（2026-11-22 实跑）；python3 -I 读 style_classifier_sim.json calibration 节；fn_docs/实施-遗留①兑现轮-20261121.json L143（回滚 sha 锁）",
+      "证据等级": "机读实查"
+    },
+    "04_自漏标定表": {
+      "读数": "fn_work/calibrations/leakage.json：kind=leakage_coupling_table、status=ok、points=513（标量字段）、table 513 行（freq 2400.0→2420.0 MHz，coupling_db -2.5007→+5.3624，无行级 status）。meta：b210、2026-10-20T13:07:55Z、屏蔽盒、两相位 off/on 差分、continuous_chirp 激励。与在册『513 测点 status=ok（2026-10-20 实测）』相符（status 为文件级）",
+      "来源": "机读：python3 -I 读 fn_work/calibrations/leakage.json 全结构（2026-11-22 实跑）；fn_docs/user-guide.md L135/L56（在册）",
+      "证据等级": "机读实查"
+    },
+    "05_全量测试基线": {
+      "读数": "c20：4718 passed, 4 warnings in 356.61s (0:05:56)；collected 4718 items；4 warnings 均生态告警沿册（StarletteDeprecationWarning×httpx/PytestUnknownMarkWarning×slow）；基线对账 c19=4717→c20=4718（+1=R170 顶部 import 源码契约锁用例）零红",
+      "来源": "fn_docs/acceptance.md L33-L35、L38（在册输出原文粘贴；按任务指令未重跑 pytest）",
+      "证据等级": "在册文档引述"
+    },
+    "06_双域识别": {
+      "读数": "真机域：26 条训练（B82 20+R162 pb 补采 6，六类 131 维联合特征），held-out 10 条 9/10 命中（sweep 3/3、tone 2/2、chirp 2/2；唯一失分 partial_band→pulse——根因 victim 20k 窄带维度未变）；回归锁在仓钉判据下限 ≥7+三类各≥1，实测 9。sim 域：54 条训练（B88 22+ladder 12+组合 C 20，宽带慢扫 4 条剔除），纯 novel 考卷 12 条 10/12（六类各≥1；MISS：慢扫 sweep→pulse、慢 chirp→pulse 各 1；判据下限 ≥8 实测 10）、ladder 考卷 6/6、组合观察考卷 12 条 8/12（不设判据门槛，如实披露）。2026-11-21 遗留①兑现轮 heldout 复判仍 9/10（criterion_met=false，pb→pulse 未翻正，30 条重训模型已回滚）",
+      "来源": "fn_docs/user-guide.md L51、L161、L172；fn_docs/实施-遗留①兑现轮-20261121.json L47-56（heldout_rejudge 机读行）、L141-146（回滚）",
+      "证据等级": "在册文档引述"
+    },
+    "07_PER链路评估": {
+      "读数": "NRF24 ESB 同信道 bln@2476（run 20261117-180842）：55dB 档 per_mean=0.0141（1.41% 首现）、blocked_frames=1、n_frames=71、retries_max=360、failure_levels=[-5.0]，30-50dB 全零——55dB 完全阻断+失效即停。邻信道 26MHz（run 20261117-181017）：六档 30-60dB per 全 0.0（retries≤6）。B91 直测转录（同信道）：30dB per=0.0、50dB 1.16（lost>sent 重传爆炸直测口径）、60dB 7.84（sent 300→25）、70dB 完全阻断。ESP32 WiFi 窄带 500kHz bln@2412：轮1 50dB 0.0263/55dB 0.1842/60dB 0.2821（30-45dB 全零）；监督复测轮 50dB 0.2162/55dB 0.5641/60dB 0.4211——S 形两轮可复现（50dB 起丢失，峰值 18-56%）。ESP32 宽带 20MHz bln@2412（USB3+快速路径，run 2026-11-18）：五档 30/40/50/55/60dB per 全 0.0（基线 0 自证）——部分带干扰效率>全带同功率（每 MHz 密度 40×）",
+      "来源": "fn_docs/user-guide.md L159；fn_docs/实施-授权轮-真机读数-20261117.json L10-59（同信道腿 steps）、L61-123（邻信道腿）、L125-154（B91 直测转录+ESP 未成腿）；fn_docs/实施-授权轮-ESP32直测-20261117.json（窄带两轮 readings）；fn_docs/实施-授权轮-ESP32直测-20261118-宽带.json（宽带五档 readings）",
+      "证据等级": "在册文档引述"
+    },
+    "08_拒识护栏": {
+      "读数": "连续平稳弱信号与底噪物理不可分，识别如实返回『不可识别（无信号）』；拒识判据=块级能量动态（B81 后口径）——对发射占比极低（<2%）且幅度弱于 +7dB 的录音可能拒识；B81 实测最低 6.96dB 过线，余量约 2dB",
+      "来源": "fn_docs/user-guide.md L172（限界⑤句）、L51（『识别链无信号如实拒识（B81 后判据=块级能量动态）』）",
+      "证据等级": "在册文档引述"
+    },
+    "09_功率标定现状": {
+      "读数": "功率档位 dBm=GB 42590 口径名义值、未标定——物理发射=基准−实达衰减的换算值（报告脚注自动标『未标定换算』），标定三件实测前绝对功率不可信、跨实验 dB 标度不通约（判据一律实验内自对照）。标定表现状：自漏表已实测（513 测点 ok）；增益表/link_loss/antenna 仍【待实测】占位（仓内无自动标定流程，增益表需手工建表）。R166 差值表仅压缩形态参考、不可当线性标定用：TRX1/RX2 邻近耦合 AGC 压缩（+10dB 步进只见 +2.39dB），复现轮 50→55 档 +4.73dB 距 5dB 步进 0.27dB（轮间 ±2~4dB 漂移量级内不可区分），需可信标定须改布线后重跑",
+      "来源": "fn_docs/user-guide.md L147（功率档位名义值）、L135（标定表实测状态）、L56（看板【待实测】）、L176（R166 差值表使用口径）、L79（在册限界）；fn_work/calibrations/relative_gain.json 机读佐证（deltas 实值）",
+      "证据等级": "在册文档引述"
+    },
+    "10_复现轮读数": {
+      "读数": "F1 两索引校准读数：专池 dataset/index_b94_cal.json → T=0.038446486911211615（引述 0.03845）；整池 dataset/index.json → T=0.21875496768814198（引述 0.21875）——c20 复走查『F1 两索引读数 0.03845/0.21875 精确复现+在库模型 git 干净未动』。复现轮 JSON source 口径：repro_round=transcribed_from_txt; library_round=machine_read_from_fn_work/calibrations/relative_gain.json（复现轮 CLI 读数未落盘、在库 calibrations 未被覆写 mtime 11-17 保全）。在库 sim 模型 T 实测=0.038446486911211615（专池口径在位；授权轮走查曾误写整池 T=0.2188 已重校写回）",
+      "来源": "fn_docs/acceptance.md L95（复走查）；fn_docs/acceptance-c19.md L36（原始全精度读数+ECE 0.668→0.101）；fn_docs/实施-复现轮读数-20261118.json L5（source 字段）、L6（source_note）；fn_docs/实施-授权轮-真机读数-20261117.json L208（误写恢复记载）；机读复核 style_classifier_sim.json calibration.T",
+      "证据等级": "在册文档引述"
+    },
+    "11_EMC读数回查与报告重生成": {
+      "读数": "报告数字两类校验：①失效电平对比节（表+结论）由 events 事件整节重新生成逐字比对——中位数/最小值/最大值/有效条目数/最薄弱样式/频点任一字符被改当场点名（行号+上下文）；节锚只认顶层唯一定义形标题，代码块/HTML 块/零宽字符/行分隔符等伪装形态同样判红。②节外每个带单位数字（含 EMC 模拟读数）回查原始数据文件原文——改节名为『## EMC …』不能跳过；普通数字只保证同值有出处、不绑定字段归属/单位（如 -7.0 dBm 可命中 -7.0 dB）",
+      "来源": "docs/功能演示手册.md L272（第 8 章『数字溯源校验』功能说明节）",
+      "证据等级": "在册文档引述"
+    },
+    "12_校准c14收口与4718基线": {
+      "读数": "acceptance-c14.md 终检一览：①桩+全量测试+镜像『全部通过（桩 0 / 4451 passed / 0 skipped）』，全量输出原文『4451 passed, 2 warnings in 225.13s (0:03:45)』，基线对账 c13=4380→c14=4451（+71=B76 批 61+批间修复 F1/F2/F3 与生产路径 E2E+占位转正，skip 归零）。现行基线 acceptance.md（c20）终检一览：『三项全过（桩 0/4718 passed/镜像 WARN 级在册族）』，全量 4718 passed, 4 warnings in 356.61s",
+      "来源": "fn_docs/acceptance-c14.md L9、L27、L34；fn_docs/acceptance.md L8、L33-L35",
+      "证据等级": "在册文档引述"
+    }
+  },
+  "machine_checks": {
+    "executed_at": "2026-11-22",
+    "commands": [
+      {
+        "cmd": "python3 -I -c \"import json;d=json.load(open('fn_work/dataset/index.json'));...\"",
+        "result": "entries=201；backend 分布 SimBackend 157 / B210Backend 44；status done 198 / failed 3；>20261118 日期条目 4 条（20261121-121542/121629/121709/121749，均 B210Backend partial_band done=r163 补采）；failed 条目 3 条（20261116-130451/130548/130643，B210，在册 B91 时代形态）"
+      },
+      {
+        "cmd": "sha256sum fn_work/models/style_classifier.json fn_work/models/style_classifier_sim.json",
+        "result": "637c611ea8904905251e3ffe6b863add9c3c3dd762d9bf838ed1cda377cd36fe style_classifier.json；e676da00edb4867948c6b63d39174e01689e50316cce96226cb99735cc7819d4 style_classifier_sim.json"
+      },
+      {
+        "cmd": "python3 -I 读 style_classifier_sim.json calibration 节",
+        "result": "T=0.038446486911211615, ece_before=0.6680874080563791, ece_after=0.10129099082398556, n_cal=12, cal_size_requested=12, method=temperature_scaling_nll, ts=2026-11-18T19:30:02"
+      },
+      {
+        "cmd": "python3 -I 读 fn_work/calibrations/leakage.json",
+        "result": "kind=leakage_coupling_table, status=ok, points=513（int）, table=list 513 行（2400.0→2420.0 MHz）, meta.b210, created_at=2026-10-20T13:07:55Z"
+      },
+      {
+        "cmd": "读 fn_work/calibrations/relative_gain.json 全文",
+        "result": "deltas_db=[2.394,0.150,0.626,-2.389,1.198]（30→60 六档五差值），status=ok，created_at=2026-11-17T10:28:04Z；与实施-复现轮读数-20261118.json library_round 逐位一致"
+      },
+      {
+        "cmd": "git status --porcelain / git check-ignore",
+        "result": "工作区仅 fn_docs/requirements.md 一处 M（本任务未触碰）；fn_work/dataset/index.json 与 fn_work/calibrations/leakage.json 均 gitignore（calibrations 不入 git 为在册设计）"
+      }
+    ]
+  },
+  "notes": [
+    "路径口径：任务描述的 dataset/index.json 在仓根不存在——实际索引在 fn_work/dataset/index.json（CLI 须 cwd=fn_work，user-guide L63 在册口径）；dataset/ 与 fn_work/ 无权限问题，读取均成功",
+    "索引条数 201≠在册 183（c19 口径，user-guide L110）：183+18 的构成=2026-11-21 遗留①兑现轮 r163 pb 新采 4 条（B210）+同日 rebuild 误用缺省 runs_root 全量重扫复活 223 空壳后修剪为 201 全活（B210 44+sim 157）——事件在实施-遗留①兑现轮-20261121.json index_incident 字段在案；user-guide L110 的 183 读数未随 11-21 事件更新（文档滞后）",
+    "relative_gain.json 实际结构无任务预期的 library_round 数组——在库文件仅单一 deltas_db（11-17 在库轮）；library_round/repro_round 双数组的载体是 fn_docs/实施-复现轮读数-20261118.json。机读复核两者在库轮数值逐位一致，无矛盾",
+    "F1 两索引读数 0.03845/0.21875 不在实施-复现轮读数-20261118.json 内（该文件仅含 R166 差值+ESP 复位听窗）——实际载体为 acceptance.md L95（c20 复走查）与 acceptance-c19.md L36（原始全精度读数）；已按正确出处引述并机读复核在库 sim 模型 T=专池口径在位",
+    "leakage.json 的 points 为标量 513（非数组）、status 为文件级 ok（table 行无行级 status）——与在册『513 测点 status=ok』口径相符，结构如实记录",
+    "style_classifier.json（真机域模型）无 calibration 节——calibration 仅 sim 域模型有（R164 校准只做 sim 域，user-guide L172 限界②在册设计，非缺陷）",
+    "真机域 9/10 的判据口径注意：遗留①兑现轮 JSON heldout_rejudge.criterion_met=false（pb→pulse 未翻正），结论为特征框架已知限界收口（victim≥200k 偏 bln 侧、20k 偏 pulse 侧）；30 条重训模型已回滚，在库模型保持 26 条版（sha 实测与回滚锁一致）",
+    "索引内 3 条 failed 条目（20261116 三条 B210）为在册历史形态，非本次异常；本任务全程只读+仅写本快照文件，未改动其他文件"
+  ]
+}
