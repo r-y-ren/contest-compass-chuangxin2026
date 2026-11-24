@@ -3361,11 +3361,13 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 
 ## B96 — 场景信封新键：_check_envelope_keys+validate_scenario_schema（R173 窗长校验＋R180 dut.link_ready_timeout_s）（域四十一·演进轮⑭）
 ### _check_envelope_keys（改造：emission_span 与 dut.link_ready_timeout_s 新键形状校验——既有子函数首次入树）
-- [ ] _check_envelope_keys · implemented〔R173/R180〕 — 证据: （待执行）
-- [ ] _check_envelope_keys · tested〔R173/R180〕 — 证据: （待执行）
-- [ ] _check_envelope_keys · wired〔R173/R180〕 — 证据: （待执行）
-- [ ] _check_envelope_keys · 清单进位〔R173/R180〕 — 证据: （待执行）
+- [x] _check_envelope_keys · implemented〔R173/R180〕 — 证据: bash -c F=fn_work/src/load_scenario/validate_scenario_schema.py; grep -q "dwell_shorter_than_window" $F && grep -q "link_ready_timeout_s" $F && grep -q "EMISSION_SPAN_WHITELIST = frozenset" $F && cd fn_work && .venv/bin/python -m py_compile src/load_scenario/validate_scenario_schema.py && echo IMPL_OK_三项检查加常量枚举在位 → IMPL_OK_三项检查加常量枚举在位 (11-25)
+- [x] _check_envelope_keys · tested〔R173/R180〕 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/load_scenario -q → 250 passed in 0.19s (11-25)
+- [x] _check_envelope_keys · wired〔R173/R180〕 — 证据: bash -c test $(grep -c "_check_envelope_keys(raw, errors)" fn_work/src/load_scenario/validate_scenario_schema.py) -eq 1 && echo WIRED_OK_调用点validate_scenario_schema一处_既有 → WIRED_OK_调用点validate_scenario_schema一处_既有 (11-25)
+- [x] _check_envelope_keys · 清单进位〔R173/R180〕 — 证据: bash -c grep -q "| _check_envelope_keys | B96 | wired 11-25" fn_docs/implementation/functions.md && echo LIST_OK_B96行在盘 → LIST_OK_B96行在盘 (11-25)
 - [ ] _check_envelope_keys · commit〔R173/R180〕 — 证据: （待执行）
+- 注: B96① 子代理下游提醒——B97 协议模块须 import EMISSION_SPAN_WHITELIST 并自行 strip().lower() 归一；B97 须核实 run_demo 的信封透传把 emission_span 送到 execute_scenario；B101 的 _open_dut_source 读 dut.link_ready_timeout_s 须自行 float()（校验层宽容数字 str，normalize_scenario 不数值化）
+- 登记: B96① 子代理发现两处既有潜伏问题（未改——属计划外现有代码改动，待批间门裁决是否立为新任务）——①_envelope_number(10**400) 抛 OverflowError：场景 distances: [10**400] 使 validate_scenario_schema 抛异常而非返回错误清单；②_number_field 的消息称“数字 str 将被规范化为数值”，但 normalize_scenario 对信封键与 dut 子键原样透传（不数值化） — 证据=B96① 子代理报告 /tmp/fnanalyze-1124/b96/_check_envelope_keys.report.md — 落点=本节，B96 批间门上报
 ### validate_scenario_schema（改造承载：emission_span 枚举＋window 模式 dwell_s 须≥判据窗时长否则 dwell_shorter_than_window＋dut.link_ready_timeout_s）
 - [ ] validate_scenario_schema · implemented〔R173/R180〕 — 证据: （待执行）
 - [ ] validate_scenario_schema · tested〔R173/R180〕 — 证据: （待执行）

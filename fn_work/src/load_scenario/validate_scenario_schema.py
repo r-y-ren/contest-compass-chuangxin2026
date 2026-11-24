@@ -10,6 +10,7 @@ from src.guard_compliance.check_band_whitelist import BAND_WHITELIST
 __all__ = [
     "BANDWIDTH_HZ_MAX",
     "BANDWIDTH_REQUIRED_STYLES",
+    "EMISSION_SPAN_WHITELIST",
     "ENVELOPE_KEY_WHITELIST",
     "SCENARIO_STYLE_WHITELIST",
     "SCENARIO_TYPE_WHITELIST",
@@ -43,8 +44,25 @@ BANDWIDTH_HZ_MAX = 56e6
 # 在册场景类型（execute_scenario 分派白名单；strip().lower() 归一后比对）。
 SCENARIO_TYPE_WHITELIST = frozenset({"gb42590", "distance", "custom", "emc"})
 
+# 发射区间枚举（R173 演进轮⑭ 2026-11-24）：信封键 emission_span 取值白名单
+# 'burst'（缺省=现行为逐位不变）｜'window'（每档发射贯穿判据窗）；大小写不
+# 敏感——strip().lower() 后比对。公开名：供 execute_gb42590_protocol import 做
+# 同源枚举（单一真值，不在协议侧另抄一份）。
+EMISSION_SPAN_WHITELIST = frozenset({"burst", "window"})
+
 # 台账条目号形状（update_ledger 在册条目 'A1'..'L99'）。
 _LEDGER_ENTRY_RE = re.compile(r"^[A-L]\d{1,2}$")
+
+# R173 window 模式判据窗时长口径——校验层不得 import 协议模块（分层：协议模块
+# 将反向 import 本层枚举，本层再正向 import 即成环），故本地落常量、与
+# execute_gb42590_protocol 的缺省同值，由测试锁对拍（协议缺省一改锁即红）。
+# 判据窗缺省帧数：对应 execute_gb42590_protocol._DEFAULT_JUDGE_MIN_SAMPLES，由测试锁对拍。
+# 档间停留缺省（秒）：对应 execute_gb42590_protocol._DEFAULT_DWELL_S，由测试锁对拍。
+_WINDOW_JUDGE_MIN_SAMPLES_DEFAULT = 10
+_WINDOW_DWELL_S_DEFAULT = 1.0
+# 串口链 KPI 帧周期（秒，2 帧/秒）——需求 R173 原文口径「judge_min_samples × 0.5 s」；
+# 协议/驱动侧无同名常量，由测试锁对需求文本。
+_KPI_FRAME_PERIOD_S = 0.5
 
 # 执行信封键（B21 高#1）：run_demo/execute_scenario 消费的编排参数随场景文件
 # 进出——此前一律按未知键拒掉，场景文件路线整条死路。此处只做形状级检查
@@ -258,13 +276,20 @@ def _check_envelope_keys(raw: dict, errors: list) -> None:
 
     - scenario_type: str 且 strip().lower() 落 {'gb42590','distance','custom',
       'emc'}（大小写不敏感，分派归一归 execute_scenario）；
+    - emission_span（R173）: str 且 strip().lower() 落 {'burst','window'}（缺省
+      burst=现行为）；取 'window' 时另查 dwell_s ≥ judge_min_samples × 0.5 秒
+      （串口链 KPI 帧 2 帧/秒；等号通过），不足即报 dwell_shorter_than_window
+      ——judge_min_samples 缺失/非法取缺省 10 帧、dwell_s 缺失取缺省 1.0 秒参与
+      判定，二者自身的形状错各只报一条，dwell_s 非法时不查窗长；
     - judge_min_samples/baseline_samples: 正 int（bool/float 拒，整数 str 宽容）；
     - dwell_s: 数值 ≥0（正 float 或 0；数字 str 宽容）；
     - ledger_entry: str 匹配 ^[A-L]\\d{1,2}$（台账条目号形状）；
     - distances: list 且逐元素数值>0（深度域如非空/map 参数形状归
       map_distance_to_loss）；
     - model_params/ladder/ladder_params: dict（内部键形状归各消费方）；
-    - record: bool；sim_events: list（元素形状归 simulate_link_degradation）。
+    - record: bool；sim_events: list（元素形状归 simulate_link_degradation）；
+    - dut.link_ready_timeout_s（R180）: dut 为 dict 且含该键时须为正有限数
+      （数字 str 宽容；缺省归协议侧，dut 容器与其余子键形状归各消费方）。
     """
     if "scenario_type" in raw:
         raw_type = raw["scenario_type"]
@@ -273,16 +298,66 @@ def _check_envelope_keys(raw: dict, errors: list) -> None:
                 f"scenario_type 应为 str 四值 {sorted(SCENARIO_TYPE_WHITELIST)} 之一"
                 f"（大小写不敏感），实际值 {raw_type!r}"
             )
+    # R173（演进轮⑭ 2026-11-24）：emission_span 枚举（缺省 burst=现行为逐位不变；
+    # 归一口径同 scenario_type——strip().lower() 后比对）。非 str 置 None；白名单外
+    # 只报枚举错——此时 span_key 不为 'window'，下方窗长检查自然不触发（不叠报）。
+    span_key: str | None = None
+    if "emission_span" in raw:
+        raw_span = raw["emission_span"]
+        if isinstance(raw_span, str):
+            span_key = raw_span.strip().lower()
+        if span_key not in EMISSION_SPAN_WHITELIST:
+            errors.append(
+                f"emission_span 应为 str 二值 {sorted(EMISSION_SPAN_WHITELIST)} 之一"
+                f"（大小写不敏感），实际值 {raw_span!r}"
+            )
     if "judge_min_samples" in raw:
         _int_field(raw, "judge_min_samples", errors)
     if "baseline_samples" in raw:
         _int_field(raw, "baseline_samples", errors)
     if "record_max_blocks" in raw:
         _int_field(raw, "record_max_blocks", errors)
+    # R173：window 窗长检查取用的有效 dwell（秒）——键缺失取协议缺省；键在但
+    # 非法/负值置 None（上面已报错，窗长检查跳过不重复报）。
+    dwell_s_effective: float | None = _WINDOW_DWELL_S_DEFAULT
     if "dwell_s" in raw:
         dwell = _number_field(raw, "dwell_s", errors)
         if dwell is not None and dwell < 0:
             errors.append(f"dwell_s 须为非负（正秒数或 0），实际值 {dwell!r}")
+        dwell_s_effective = dwell if dwell is not None and dwell >= 0 else None
+    # R173：window 模式判据窗长检查——判据窗时长 = 有效 judge_min_samples（缺失/
+    # 非法→缺省 10 帧：形状错已由上方 _int_field 报过，不重复报）× 帧周期 0.5 秒；
+    # 有效 dwell_s 须 ≥ 窗时长（等号通过），否则拒收并报 dwell_shorter_than_window
+    # （每档发射须贯穿整个判据窗，dwell 短于窗则帧凑不齐）。
+    if span_key == "window" and dwell_s_effective is not None:
+        judge_samples = raw.get("judge_min_samples", _WINDOW_JUDGE_MIN_SAMPLES_DEFAULT)
+        if isinstance(judge_samples, str):
+            # 整数 str 宽容口径同 _int_field（'3'/'3.0'）；小数/非数字 str 置 None
+            # 落下方缺省。
+            try:
+                candidate = float(judge_samples.strip())
+            except ValueError:
+                candidate = float("nan")
+            judge_samples = (
+                int(candidate) if math.isfinite(candidate) and candidate.is_integer() else None
+            )
+        if (
+            isinstance(judge_samples, bool)
+            or not isinstance(judge_samples, Integral)
+            or judge_samples <= 0
+        ):
+            judge_samples = _WINDOW_JUDGE_MIN_SAMPLES_DEFAULT
+        try:
+            window_s = judge_samples * _KPI_FRAME_PERIOD_S
+        except OverflowError:  # 天文 int 超 float 范围：窗时长必大于任何有限 dwell
+            window_s = math.inf
+        if dwell_s_effective < window_s:
+            errors.append(
+                f"dwell_s 短于判据窗（dwell_shorter_than_window）：emission_span=window "
+                f"下须不小于 judge_min_samples × {_KPI_FRAME_PERIOD_S} 秒（串口链 KPI 帧 "
+                f"2 帧/秒），窗时长 {window_s} 秒（{judge_samples} 帧），"
+                f"实际 dwell_s {dwell_s_effective!r} 秒"
+            )
     if "ledger_entry" in raw:
         entry = raw["ledger_entry"]
         if not isinstance(entry, str) or not _LEDGER_ENTRY_RE.match(entry.strip()):
@@ -320,6 +395,20 @@ def _check_envelope_keys(raw: dict, errors: list) -> None:
             f"sim_events 应为 list（sim 注入事件序列），"
             f"实际为 {type(raw['sim_events']).__name__}: {raw['sim_events']!r}"
         )
+    # R180（演进轮⑭ 2026-11-24）：dut.link_ready_timeout_s 数值形状——dut 为 dict
+    # 且含该键时须为正有限数（缺省 20 归协议侧，本层不落缺省；dut 非 dict 与其余
+    # 子键形状归各消费方）；数字 str 宽容沿 _envelope_number 既有语义（B17 中#4）。
+    dut = raw.get("dut")
+    if isinstance(dut, dict) and "link_ready_timeout_s" in dut:
+        try:
+            timeout = _envelope_number(dut["link_ready_timeout_s"])
+        except OverflowError:  # 天文 int 超 float 范围：按非法数值报错（本函数不抛出）
+            timeout = None
+        if timeout is None or timeout <= 0:
+            errors.append(
+                f"dut.link_ready_timeout_s 须为正有限数（秒；bool/NaN/inf/非正/非数字拒，"
+                f"数字 str 如 '20' 可宽容），实际值 {dut['link_ready_timeout_s']!r}"
+            )
 
 
 def validate_scenario_schema(raw: dict) -> list:

@@ -511,3 +511,283 @@ def test_r158_dut_freq_hz_band_whitelist_same_source_as_guard():
     from src.load_scenario.validate_scenario_schema import BAND_WHITELIST as LOCAL
 
     assert LOCAL is BAND_WHITELIST
+
+
+# ---- R173（演进轮⑭ 2026-11-24）：emission_span 枚举与 window 模式判据窗长 ----
+# 本段行为用例直接调信封形状子函数 _check_envelope_keys（import 私有名先例见上文
+# _KNOWN_KEYS/BAND_WHITELIST 两处）：emission_span 入册（_ENVELOPE_KEYS/
+# _KNOWN_KEYS，键数 68→69 对账针）属后续步骤，入册前经 validate_scenario_schema
+# 公开入口会另出一条「未知键: emission_span」——故此处绕开入册，只锁本函数自身
+# 的行为事实（错误是否含 dwell_shorter_than_window 字面标记等，不依赖未知键行为）。
+
+
+def _envelope_errors(envelope: dict) -> list:
+    """只跑信封形状子函数，返回其就地追加的错误清单（不带 style/fs 等场景字段）。"""
+    from src.load_scenario.validate_scenario_schema import _check_envelope_keys
+
+    errors: list = []
+    _check_envelope_keys(dict(envelope), errors)
+    return errors
+
+
+def test_r173_window_constants_match_protocol_module_defaults():
+    """R173：校验层不得 import 协议模块（分层：B97 协议模块反向 import 本层枚举
+    EMISSION_SPAN_WHITELIST，正向 import 即成环，且会把 60+ 模块拖进场景校验），
+    故窗长口径本地落常量——与 execute_gb42590_protocol 缺省同值对拍锁（协议
+    缺省一改本用例即红）；帧周期 0.5 秒与需求 R173 原文口径一致。"""
+    from src.execute_gb42590_protocol.execute_gb42590_protocol import (
+        _DEFAULT_DWELL_S,
+        _DEFAULT_JUDGE_MIN_SAMPLES,
+    )
+    from src.load_scenario.validate_scenario_schema import (
+        _KPI_FRAME_PERIOD_S,
+        _WINDOW_DWELL_S_DEFAULT,
+        _WINDOW_JUDGE_MIN_SAMPLES_DEFAULT,
+    )
+
+    assert _WINDOW_JUDGE_MIN_SAMPLES_DEFAULT == _DEFAULT_JUDGE_MIN_SAMPLES == 10
+    assert _WINDOW_DWELL_S_DEFAULT == _DEFAULT_DWELL_S == 1.0
+    # 需求 R173 原文：judge_min_samples × 0.5 s（串口链 KPI 帧 2 帧/秒）
+    assert _KPI_FRAME_PERIOD_S == 0.5
+
+
+def test_r173_validator_does_not_import_protocol_module():
+    """R173 分层锁：validate_scenario_schema 源码零 import execute_gb42590_protocol
+    （ast 扫描 import 语句）——窗长口径只经上条对拍锁与协议缺省同步。"""
+    import ast
+    from pathlib import Path
+
+    import src.load_scenario.validate_scenario_schema as mod
+
+    imported: list = []
+    for node in ast.walk(ast.parse(Path(mod.__file__).read_text(encoding="utf-8"))):
+        if isinstance(node, ast.Import):
+            imported.extend(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            imported.append(node.module or "")
+    assert imported, "ast 扫描应有 import 语句（扫不到则本锁失效）"
+    assert not any("execute_gb42590_protocol" in name for name in imported)
+
+
+def test_r173_emission_span_whitelist_exported_two_values():
+    """R173：发射区间枚举单一真值 EMISSION_SPAN_WHITELIST = {'burst','window'}
+    （frozenset，入 __all__——B97 协议模块 import 本名做同源枚举）。"""
+    import src.load_scenario.validate_scenario_schema as mod
+
+    assert isinstance(mod.EMISSION_SPAN_WHITELIST, frozenset)
+    assert mod.EMISSION_SPAN_WHITELIST == frozenset({"burst", "window"})
+    assert "EMISSION_SPAN_WHITELIST" in mod.__all__
+
+
+@pytest.mark.parametrize("ok", ["burst", "window", " Window ", "BURST"])
+def test_r173_emission_span_legal_values_pass(ok):
+    """R173：枚举二值大小写不敏感（strip().lower() 归一）——不报枚举错（window
+    另给足 dwell，使窗长检查也过——单独锁枚举形状）。"""
+    assert _envelope_errors({"emission_span": ok, "dwell_s": 5.0}) == []
+
+
+@pytest.mark.parametrize(
+    "bad",
+    ["quantum", "", "windows", 42, True, None, ["window"], {"span": "window"}],
+)
+def test_r173_emission_span_bad_values_rejected(bad):
+    """R173：白名单外/非 str → 恰一条错误，点名键、写明允许值与实际值（scenario_type
+    同款写法）；枚举已错则不叠报窗长（归一失败不进 window 分支）。"""
+    errors = _envelope_errors({"emission_span": bad, "judge_min_samples": 10, "dwell_s": 0.0})
+    assert len(errors) == 1, errors
+    assert "emission_span" in errors[0]
+    assert "'burst'" in errors[0] and "'window'" in errors[0]
+    assert repr(bad) in errors[0]
+
+
+def test_r173_emission_span_absent_zero_behavior_change():
+    """R173 缺省 burst=现行为逐位不变：无 emission_span 键时不进窗长检查
+    （dwell 0.0 配大 judge_min_samples 这类旧场景合法组合照旧零错）。"""
+    assert _envelope_errors({}) == []
+    assert _envelope_errors({"judge_min_samples": 100, "dwell_s": 0.0}) == []
+
+
+@pytest.mark.parametrize(
+    "judge,dwell",
+    [
+        (10, 5.0),  # 缺省帧数 × 0.5 秒 = 5.0 秒，dwell 等于窗时长（R180 场景族取值）
+        (10, 5.5),  # 大于窗时长
+        (4, 2.0),  # 等号通过
+        (1, 0.5),  # 最小窗
+        (4, "2.0"),  # 数字 str 宽容（B17 中#4 同口径）
+        ("4", 2),
+        ("10", "5.0"),
+    ],
+)
+def test_r173_window_dwell_not_shorter_passes(judge, dwell):
+    """R173：window 下 dwell_s ≥ judge_min_samples × 0.5 秒（含等号）→ 零错。"""
+    raw = {"emission_span": "window", "judge_min_samples": judge, "dwell_s": dwell}
+    assert _envelope_errors(raw) == []
+
+
+@pytest.mark.parametrize(
+    "judge,dwell,window_s",
+    [
+        (10, 4.9, "5.0"),  # 窗时长之下
+        (10, 0.0, "5.0"),
+        (4, 1.9, "2.0"),
+        (11, 5.0, "5.5"),
+    ],
+)
+def test_r173_window_dwell_shorter_rejected_reports_marker(judge, dwell, window_s):
+    """R173：window 下 dwell_s < judge_min_samples × 0.5 秒 → 恰一条错误，含字面
+    标记 dwell_shorter_than_window，并写明窗时长、帧数与实际 dwell。"""
+    raw = {"emission_span": "window", "judge_min_samples": judge, "dwell_s": dwell}
+    errors = _envelope_errors(raw)
+    assert len(errors) == 1, errors
+    assert "dwell_shorter_than_window" in errors[0]
+    assert f"{window_s} 秒" in errors[0]
+    assert f"{judge} 帧" in errors[0]
+    assert f"{float(dwell)!r} 秒" in errors[0]
+
+
+def test_r173_window_dwell_absent_uses_protocol_default():
+    """R173：dwell_s 键缺失取协议缺省 1.0 秒——缺省帧数 10 → 窗 5.0 秒 > 1.0 秒
+    → 拒（消息写明缺省 dwell 1.0）；显式给足 dwell 即过。"""
+    errors = _envelope_errors({"emission_span": "window"})
+    assert len(errors) == 1, errors
+    assert "dwell_shorter_than_window" in errors[0]
+    assert "5.0 秒" in errors[0] and "10 帧" in errors[0] and "1.0 秒" in errors[0]
+    assert _envelope_errors({"emission_span": "window", "dwell_s": 5.0}) == []
+
+
+def test_r173_window_judge_min_samples_absent_uses_default():
+    """R173：judge_min_samples 键缺失取缺省 10 帧（窗 5.0 秒）——dwell 4.9 拒。"""
+    errors = _envelope_errors({"emission_span": "window", "dwell_s": 4.9})
+    assert len(errors) == 1, errors
+    assert "dwell_shorter_than_window" in errors[0] and "10 帧" in errors[0]
+
+
+@pytest.mark.parametrize("bad", [0, -3, 2.5, True, "abc", "2.5", None])
+def test_r173_window_invalid_judge_uses_default_without_duplicate_error(bad):
+    """R173：judge_min_samples 本身不合法——形状错由 _int_field 报恰一条（不重复），
+    窗长按缺省 10 帧（5.0 秒）续判：dwell 5.0 等号过；dwell 4.0 另出窗长一条。"""
+    raw = {"emission_span": "window", "judge_min_samples": bad, "dwell_s": 5.0}
+    errors = _envelope_errors(raw)
+    assert len(errors) == 1, errors
+    assert errors[0].startswith("judge_min_samples")
+    raw["dwell_s"] = 4.0
+    errors = _envelope_errors(raw)
+    assert len(errors) == 2, errors
+    assert sum(e.startswith("judge_min_samples") for e in errors) == 1
+    assert any("dwell_shorter_than_window" in e and "10 帧" in e for e in errors)
+
+
+@pytest.mark.parametrize("bad", ["abc", "", "nan", "inf", True, None, [1.0], -1.0])
+def test_r173_window_invalid_dwell_skips_window_check(bad):
+    """R173：dwell_s 本身不合法（非数值/NaN/inf/bool/负值）——只报既有那一条
+    dwell_s 错误，不叠报窗长（同一字段不双重报错）。"""
+    errors = _envelope_errors({"emission_span": "window", "dwell_s": bad})
+    assert len(errors) == 1, errors
+    assert errors[0].startswith("dwell_s")
+
+
+def test_r173_burst_mode_never_checks_window():
+    """R173：burst（缺省=现行为）不做窗长检查——旧场景 dwell 0.0 照旧合法。"""
+    raw = {"emission_span": "burst", "judge_min_samples": 100, "dwell_s": 0.0}
+    assert _envelope_errors(raw) == []
+    assert _envelope_errors({"emission_span": " Burst ", "dwell_s": 0.0}) == []
+
+
+def test_r173_window_huge_judge_min_samples_reports_instead_of_raising():
+    """R173：天文 int（超出 float 范围）帧数——_int_field 视其为合法正 int，窗时长
+    必大于任何有限 dwell；校验「永不抛出」契约下报窗长错误而不抛 OverflowError。"""
+    raw = {"emission_span": "window", "judge_min_samples": 10**400, "dwell_s": 5.0}
+    errors = _envelope_errors(raw)
+    assert len(errors) == 1, errors
+    assert "dwell_shorter_than_window" in errors[0]
+
+
+def test_r173_legacy_envelope_errors_unchanged_without_new_keys():
+    """R173 非功能（sim 零回归）：不带 emission_span/dut.link_ready_timeout_s 的
+    旧信封——坏形状错误逐条不变（条数与点名键的先后次序=改造前金标），不夹带
+    窗长错误。"""
+    raw = {
+        "scenario_type": "quantum",
+        "judge_min_samples": 0,
+        "baseline_samples": 2.5,
+        "dwell_s": -1.0,
+        "ledger_entry": "M1",
+        "distances": [1.0, 0.0],
+        "model_params": "x",
+        "record": 1,
+        "sim_events": "x",
+    }
+    errors = _envelope_errors(raw)
+    assert [e.split()[0] for e in errors] == [
+        "scenario_type",
+        "judge_min_samples",
+        "baseline_samples",
+        "dwell_s",
+        "ledger_entry",
+        "distances[1]",
+        "model_params",
+        "record",
+        "sim_events",
+    ]
+
+
+# ---- R180（演进轮⑭ 2026-11-24）：dut.link_ready_timeout_s 数值形状 ----
+
+
+@pytest.mark.parametrize("ok", [20, 20.0, 0.5, 120, "20", " 30 ", "2e1"])
+def test_r180_dut_link_ready_timeout_s_positive_finite_passes(ok):
+    """R180：正有限数通过（缺省 20 归协议侧，本层不落缺省）；数字 str 宽容沿
+    _envelope_number 既有语义（B17 中#4 PyYAML 口径）。"""
+    raw = {"dut": {"source": "esp32", "link_ready_timeout_s": ok}}
+    assert _envelope_errors(raw) == []
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        0,
+        0.0,
+        -1,
+        True,
+        False,
+        None,
+        "abc",
+        "",
+        "nan",
+        "inf",
+        "-inf",
+        float("nan"),
+        float("inf"),
+        [20],
+        {"s": 20},
+    ],
+)
+def test_r180_dut_link_ready_timeout_s_non_positive_or_non_finite_rejected(bad):
+    """R180：非正/bool/NaN/inf/非数字 → 恰一条错误，点名 dut.link_ready_timeout_s
+    与实际值。"""
+    errors = _envelope_errors({"dut": {"link_ready_timeout_s": bad}})
+    assert len(errors) == 1, errors
+    assert "dut.link_ready_timeout_s" in errors[0]
+    assert repr(bad) in errors[0]
+
+
+@pytest.mark.parametrize("dut", ["esp32", None, ["esp32"], 3])
+def test_r180_dut_non_dict_skips_link_ready_timeout_s_check(dut):
+    """R180：dut 非 dict 不在本函数查（dut 容器形状归消费方）——不报本键错误。"""
+    assert not any("link_ready_timeout_s" in e for e in _envelope_errors({"dut": dut}))
+
+
+def test_r180_dut_without_link_ready_timeout_s_zero_behavior_change():
+    """R180 缺省零变：dut dict 不含本键（既有 nrf24/esp32 场景形态）→ 零错；
+    其余 dut 子键形状不归本函数。"""
+    raw = {"dut": {"source": "nrf24", "port": "/dev/ttyUSB0", "foo": [1]}}
+    assert _envelope_errors(raw) == []
+    assert _envelope_errors({"dut": {}}) == []
+
+
+def test_r180_dut_link_ready_timeout_s_huge_int_reports_instead_of_raising():
+    """R180：天文 int（超出 float 范围）→ 报错不抛 OverflowError（「永不抛出」契约）。"""
+    errors = _envelope_errors({"dut": {"link_ready_timeout_s": 10**400}})
+    assert len(errors) == 1, errors
+    assert "dut.link_ready_timeout_s" in errors[0]
