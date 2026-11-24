@@ -11,6 +11,8 @@ stop_event 置位自然收尾真耗尽/留档异常原样上抛）；
 from __future__ import annotations
 
 import math
+import copy
+import pickle
 import queue
 import sys
 import threading
@@ -393,3 +395,64 @@ def test_stamped_line_is_plain_str_and_survives_serial_queue_lines(fake_serial):
     assert line == "ESP,7,300,4,0,-60\n" and len(line) == len("ESP,7,300,4,0,-60\n")
     assert isinstance(line.arrival_ts, float) and math.isfinite(line.arrival_ts)
     assert parse_esp32_frame(line) == parse_esp32_frame("ESP,7,300,4,0,-60\n")
+
+
+def test_stamped_line_copy_and_pickle_round_trip():
+    """B98 批间门处置（对抗审查 #5）：StampedLine 可 copy／deepcopy／pickle 往返——
+    类型、内容与 arrival_ts 原样（加 __getnewargs__ 之前：copy 即抛，pickle 可序列化
+    但反序列化失败）。"""
+    original = StampedLine("NRF,1,10,0,0,0\n", 1234.5)
+    clones = (
+        ("copy", copy.copy(original)),
+        ("deepcopy", copy.deepcopy(original)),
+        ("pickle", pickle.loads(pickle.dumps(original))),
+    )
+    for label, clone in clones:
+        assert type(clone) is StampedLine, label
+        assert clone == original and len(clone) == len(original), label
+        assert clone.arrival_ts == 1234.5, label
+        assert clone is not original, label
+
+
+def test_reader_to_driver_integration_frame_ts_is_arrival_not_dequeue(fake_serial):
+    """B98 批间门处置（对抗审查建议⑥）——真读线程→serial_queue_lines→NRF 驱动的集成
+    路径，不在驱动处打桩（批内串口源用例以假句柄喂预打戳行，这一段此前无用例）。
+    两帧相隔 0.2 秒到线；消费方取到首帧后闲置 0.5 秒才取第二帧——第二帧样本的
+    frame_ts 仍是它的到线时刻（与首帧相差约 0.2 秒），早于取走时刻 timestamp_ms
+    0.15 秒以上：取走时刻没有冒充到达时刻。"""
+    from src.drive_nrf24_link.drive_nrf24_link import drive_nrf24_link
+
+    def _line(seq: int, sent: int, lost: int, retries: int, rpd: int) -> bytes:
+        return f"NRF,{seq},{sent},{lost},{retries},{rpd}\n".encode()
+
+    gen = drive_nrf24_link({"source": "serial", "port": "/dev/ttyFAKE0"})
+    scheduled: list[bool] = []
+
+    def pull():
+        """取一帧样本；驱动首次被拉才开串口——假串口实例出现后立刻排时刻表。"""
+        while True:
+            try:
+                return next(gen)
+            except StopIteration:
+                if not getattr(gen, "per_tick_idle", False):
+                    raise
+                if _FakeSerial.instances and not scheduled:
+                    _last_serial().set_schedule([
+                        (0.0, _line(1, 100, 5, 3, 1)),
+                        (0.2, _line(2, 125, 8, 9, 0)),
+                    ])
+                    scheduled.append(True)
+
+    try:
+        first = pull()
+        time.sleep(0.5)  # 消费方闲置：第二帧在 0.2 秒时到线、此刻才被取走
+        second = next(gen)
+    finally:
+        gen.close()  # 协作停收尾：读线程 stop→join→关串口
+
+    assert first["sent_delta"] == 100 and first["lost_delta"] == 5
+    assert second["sent_delta"] == 25 and second["lost_delta"] == 3
+    gap_ms = second["frame_ts"] - first["frame_ts"]
+    assert 150.0 <= gap_ms <= 350.0  # 到达时刻相差约 0.2 秒（留时序余量）
+    assert first["timestamp_ms"] >= first["frame_ts"]
+    assert second["timestamp_ms"] - second["frame_ts"] >= 150.0  # 取走明显晚于到达

@@ -608,7 +608,7 @@
   - 核验命令：测试: pytest tests/shared（自有单测）+上游覆盖: train_classifier
 - **start_serial_line_reader**（调用方：drive_nrf24_link, drive_esp32_link）〔新增·演进轮⑫ 2026-11-15；受益需求 R156〕
   - 职责：串口行流读取基建——probe 非侵入配方开串口（timeout 构造+rts/dtr=False 后 open）+后台读线程分块读（timeout 逐块+手工切行）+线程安全行队列（界内丢旧+drop 计数）+停止句柄（stop 事件→join→close，关失败吞错）。详见域三十六功能块。
-  - 签名意图：输入: serial_config+max_queue / 输出: 句柄（queue/stop_event/dropped/join/port+**error/alive 两键**——B89 Ruling：drive 双语义零变的异常/存活读数通道；模块另导出 `serial_queue_lines(handle, timeout_s=0.5)` tick 排空迭代器类） / 错误: LinkError（缺库/缺 port 不停发射）/serial_config 形状错 ValueError（M-3 括注）/打开失败原异常。
+  - 签名意图：输入: serial_config+max_queue / 输出: 句柄（queue/stop_event/dropped/join/port+**error/alive 两键**——B89 Ruling：drive 双语义零变的异常/存活读数通道；模块另导出 `serial_queue_lines(handle, timeout_s=0.5)` tick 排空迭代器类） / 错误: LinkError（缺库/缺 port 不停发射）/serial_config 形状错 ValueError（M-3 括注）/打开失败原异常。〔演进轮⑭ 补注（到达时刻打戳 StampedLine.arrival_ts）见文末功能块 drive_nrf24_link + drive_esp32_link 下的 start_serial_line_reader 条目——B98 批间门评审补交叉引用〕
   - tested 策略：自有单测（合成行源三断言：不阻塞/join 次序/drop 计数）
   - 核验命令：测试: pytest tests/shared（继承 R156 验收①）
 - **resolve_domain_model**（调用方：predict_style, train_classifier, launch_classifier_training, infer_style_entry, view_cv_evaluation, build_report；serve_console 经 B84 实施勘正**无运行期消费**——:607 系装配注释非硬编码，三端点路径物理承载于 launch/infer/view 三语义函数）〔新增·演进轮⑪ 2026-11-08；受益需求 R151, R152〕
@@ -3034,7 +3034,7 @@
 ## 功能块 drive_nrf24_link + drive_esp32_link（改造承载：帧流读线程接入）+ shared start_serial_line_reader ← R156
 
 - **start_serial_line_reader** [shared|新增]（调用方：drive_nrf24_link, drive_esp32_link）
-  - 演进轮⑭ 补注（2026-11-25 B98·结构性快速通道；受益需求 R176）：入队行由 str 改为 str 子类 StampedLine——多一个属性 arrival_ts（该行被读线程读完入队时的主机单调毫秒，即帧到达时刻）；serial_queue_lines 原样透出（仍是 str，相等比较与解析零变），两个链路驱动经 getattr(line, "arrival_ts", None) 取作样本 frame_ts；读线程其余语义零变。〔原因：帧到达时刻只有在读线程入队时才取得到——驱动在取到帧时才构造样本，burst 模式下帧在发射结束后成批取走，以取走时刻充当到达时刻会让 exposed 把所有帧判成未暴露〕
+  - 演进轮⑭ 补注（2026-11-25 B98·结构性快速通道；受益需求 R176）：入队行由 str 改为 str 子类 StampedLine——多一个属性 arrival_ts（该行被读线程读完入队时的主机单调毫秒，即帧到达时刻）；serial_queue_lines 原样透出（仍是 str，相等比较与解析零变），两个链路驱动经 getattr(line, "arrival_ts", None) 取作样本 frame_ts；读线程其余语义零变。〔原因：帧到达时刻只有在读线程入队时才取得到——驱动在取到帧时才构造样本，burst 模式下帧在发射结束后成批取走，以取走时刻充当到达时刻会让 exposed 把所有帧判成未暴露〕限界（B98 批间门处置，对抗审查实测）：到达时刻是上界——戳取在读线程醒来入队之时，常态偏差在数毫秒内；读线程被长持 GIL 的线程压制时偏晚量可达压制时长、相邻两行可能同戳。StampedLine 自 B98 门处置起可 copy／pickle 往返（__getnewargs__）。
   - 职责：串口行流读取基建纯函数（单一真值）：按 probe 非侵入配方开串口（先构造 serial.Serial(baudrate=115200,8N1,timeout=…) 不连口→rts=False/dtr=False→open——防板卡自动复位清计数）→起后台读线程分块读（timeout 逐块+手工切行——readline 无换行挂死防线沿 probe）→行入线程安全队列（界内丢弃策略：队列满丢最旧行+计 drop 计数如实）；返回读取句柄（queue/stop 事件/drop 计数/join）。停止语义=置 stop 事件→线程收尾→join→关串口（关失败吞错不掩盖主错）。sim/合成源（source='lines'）不经过本函数零变。
   - 签名意图：输入: serial_config（port/baud 缺省 115200/read_timeout_s 可选）+max_queue 缺省 / 输出: 句柄 dict（queue, stop_event, dropped, join, port） / 错误: pyserial 缺失/缺 port→LinkError（不停发射沿既有口径）；打开失败原异常上抛。
   - tested 策略：自有单测（合成行源注入线程——帧间隔>消费 tick 不阻塞断言+stop/join 次序+drop 计数；无真串口环境 mock serial 设备层）
@@ -3369,13 +3369,13 @@
 （R176 的上游：两个驱动都已算出发包与丢包增量，但组装样本时即弃（drive_nrf24_link.py 第 269–271 行算、第 305–311 行不带；drive_esp32_link.py 第 131–132 行算、第 133–142 行不带）。新键用 delta 后缀，不占用 sample["sent"] 与 sample["err"]，_aggregate_window 的既有分流零变。）
 
 - **drive_nrf24_link** [L0|改造]
-  - 职责（改造后目标态）：NRF24 帧流消费：既有三分类（counter_reset、blocked、no_delta）与比值计算零变；样本 dict 增带 `sent_delta`、`lost_delta`（算出后不再即弃）与 `frame_ts`（本帧到达的主机单调毫秒）。〔2026-11-25 B98 勘正：frame_ts＝读线程入队时打的到达时刻（StampedLine.arrival_ts，见 start_serial_line_reader 演进轮⑭ 补注）；lines 源无该属性→样本不带 frame_ts 键〕
+  - 职责（改造后目标态）：NRF24 帧流消费：既有三分类（counter_reset、blocked、no_delta）与比值计算零变〔2026-11-25 B98 批间门勘正：实为四类——另含 delta_overflow（lost 增量>sent 增量）〕；样本 dict 增带 `sent_delta`、`lost_delta`（算出后不再即弃）与 `frame_ts`（本帧到达的主机单调毫秒）。〔2026-11-25 B98 勘正：frame_ts＝读线程入队时打的到达时刻（StampedLine.arrival_ts，见 start_serial_line_reader 演进轮⑭ 补注）；lines 源无该属性→样本不带 frame_ts 键〕
   - 签名意图：沿既有（样本 dict 增三键）。
   - 调用方：execute_gb42590_protocol._open_dut_source（沿既有）
   - tested 策略：自有单测
   - 核验命令：测试: drive_nrf24_link（继承 R176 键集钉住）
 - **drive_esp32_link** [L0|改造]
-  - 职责（改造后目标态）：ESP32 帧流消费：既有分类（delta_overflow、counter_reset_err、blocked、no_delta）与比值计算零变；样本 dict 增带 `sent_delta`、`err_delta` 与 `frame_ts`。〔2026-11-25 B98 勘正：frame_ts＝读线程入队时打的到达时刻（StampedLine.arrival_ts）；lines 源无该属性→样本不带 frame_ts 键〕
+  - 职责（改造后目标态）：ESP32 帧流消费：既有分类（delta_overflow、counter_reset_err、blocked、no_delta）与比值计算零变〔2026-11-25 B98 批间门勘正：另含 counter_reset（sent 计数回退）——共五类〕；样本 dict 增带 `sent_delta`、`err_delta` 与 `frame_ts`。〔2026-11-25 B98 勘正：frame_ts＝读线程入队时打的到达时刻（StampedLine.arrival_ts）；lines 源无该属性→样本不带 frame_ts 键〕
   - 签名意图：沿既有（样本 dict 增三键）。
   - 调用方：execute_gb42590_protocol._open_dut_source（沿既有）
   - tested 策略：自有单测

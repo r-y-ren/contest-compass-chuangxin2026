@@ -341,10 +341,12 @@ def drive_esp32_link(serial_config: dict, ctx: dict | None = None) -> Iterator[d
     输出: 样本流迭代器，逐帧产出样本
           {'timestamp_ms': time.monotonic()*1000, 'link': 'esp32', 'seq',
            'per_raw': 增量 PER（本帧 err−上帧 err / 本帧 sent−上帧 sent；首帧以 0 为
-                      基线；不可比窗为 None 并附 'per_note'——sent 增量<=0（含回退）
-                      →'no_delta'，err 增量>sent 增量（物理不可能）→'delta_overflow'，
+                      基线；不可比窗为 None 并附 'per_note'——共五类：sent 增量<0
+                      （计数回退=设备复位/回绕）→'counter_reset'；sent 增量=0 时
+                      err 增量>0→'blocked'（完全阻断，per_raw=1.0），否则→
+                      'no_delta'；err 增量>sent 增量（物理不可能）→'delta_overflow'；
                       err 增量<0 而 sent 增量>0（err 计数回退=设备复位/回绕）→
-                      'counter_reset_err'，后续窗按新基线正常），
+                      'counter_reset_err'；后续窗按新基线正常），
            'per_cum': 累计 PER（本帧 err/sent；sent=0→0.0；>1 同窗附
                       'cum_overflow': True），
            'retries': int, 'rssi_dbm': float|None（'NA'→None 透传）, 'source': 'esp32'}；

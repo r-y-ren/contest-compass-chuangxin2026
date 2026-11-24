@@ -52,9 +52,14 @@ class LinkError(RuntimeError):
 class StampedLine(str):
     """带到达时刻的行字符串（演进轮⑭ B98·R176）：str 子类，只多一个属性
     arrival_ts（float——该行被读线程完整读完、即将入队那一刻的主机单调毫秒
-    time.monotonic()*1000.0，与停发射/发射区间登记同一个钟，即帧到达时刻）。
+    time.monotonic()*1000.0，与发射区间登记 record_emission_span 同一个钟，
+    即帧到达时刻；stop_transmit_safely 结果里的 ts 是 UTC ISO 串、不是这个钟）。
     作为 str：相等比较、len、解析、拼接零变；属性经行队列与 serial_queue_lines
-    原样透出。不在 __all__ 内（消费方按需显式 import）。
+    原样透出。不在 __all__ 内（消费方按需显式 import）。可 copy／pickle 往返
+    （__getnewargs__——B98 批间门处置）。
+    到达时刻是上界（B98 批间门处置，对抗审查实测）：戳取在读线程醒来入队之时，
+    常态偏差在数毫秒内；读线程被长持 GIL 的线程压制时会偏晚——偏晚量可达压制
+    时长，相邻两行可能同戳。
     """
 
     __slots__ = ("arrival_ts",)
@@ -63,6 +68,10 @@ class StampedLine(str):
         obj = super().__new__(cls, line)
         obj.arrival_ts = arrival_ts
         return obj
+
+    def __getnewargs__(self) -> tuple[str, float]:
+        """copy／pickle 的重建实参（str 内容与到达时刻原样）。"""
+        return (str(self), self.arrival_ts)
 
 
 def _resolve_params(serial_config: dict, max_queue: int) -> tuple[object, int, float]:

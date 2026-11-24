@@ -373,9 +373,11 @@ def drive_nrf24_link(serial_config: dict, ctx: dict | None = None) -> Iterator[d
           串口源另带 'frame_ts': float（该行到达时刻——读线程入队时打的
           StampedLine.arrival_ts，主机单调毫秒；lines 源普通字符串行无此属性，
           不带该键）；
-          不可比窗另附 'per_note': 'no_delta'（sent 增量为 0——0/0 不可比，交下游
-          按不可用样本处理）、'counter_reset'（计数回退——设备复位/寄存器回绕，
-          重定基线不硬算负增量，该窗重传按 0 计）或 'delta_overflow'（lost 增量>
+          不可比窗另附 'per_note'——共四类：'no_delta'（sent 增量为 0 且 lost
+          增量为 0——0/0 不可比，交下游按不可用样本处理）、'blocked'（sent 增量
+          为 0 而 lost 增量>0——完全阻断，per_raw=1.0，B91 真机实证）、
+          'counter_reset'（计数回退——设备复位/寄存器回绕，
+          重定基线不硬算负增量，该窗重传按 0 计）、'delta_overflow'（lost 增量>
           sent 增量——物理不可能，不杀流、如实标注，重传增量照实透出）。流首基线
           取 0（首帧增量即其绝对读数）；行流真耗尽自然结束（serial 源读线程无错
           收尾；流对象具 close() 供协作停收尾——stop→join 次序）。

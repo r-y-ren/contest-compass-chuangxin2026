@@ -3512,6 +3512,15 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [ ] B98 · 评审三轴 — 证据: （待执行）
 - [ ] B98 · 对抗审查 — 证据: （待执行）
 - [ ] B98 · 用户裁决 — 证据: （待执行）
+- B98 门处置（评审三轴）: PASS——8 项全过，0C／0I／Minor 3。Minor 1（共享函数节 start_serial_line_reader 签名意图无补注交叉引用）→已补；Minor 2（模块新增 import time 请裁定）→见下方 Ruling；Minor 3（responsibility NRF 驱动块写“三分类”，代码为四类）→已勘正（ESP32 块同类漏项一并勘正为五类） — 报告 /tmp/fnanalyze-1124/b98/gate/three_axes_report.md（子代理 214 万 token／12 分钟／13 条命令）
+- B98 门处置（对抗审查）: 0C／0I／Minor 6（成立 6、否证 4）——S1 StampedLine docstring“与停发射同一个钟”不实（停发射的 ts 是 UTC ISO 串）→改如实；S2 到达时刻在读线程受压制时偏晚、可同戳，用例①“单调不减”断言在该情形无判别力→限界已归档（responsibility 补注）；S3 实现方自查句“normalize_kpi 只取具名键”不实（meta.source_fields＝sorted(sample) 随新键变，仅真链路样本、无落盘影响）→见登记；S4 NRF docstring per_note 枚举漏 blocked 却写“四分类”、ESP32 函数 docstring 漏 blocked／counter_reset、responsibility 两处同类→三处均已对齐代码；S5“不可 pickle”措辞不准（可序列化、反序列化失败）→加 __getnewargs__ 并补往返用例；S6 history 行“下游消费方 285 passed”未载命令→见勘误；建议⑥（真读线程→驱动的集成路径无用例）→已补一例（消费方迟到 0.5 秒取第二帧，样本 frame_ts 仍是到线时刻）；对抗方实测旁证——消费方迟到 200 毫秒取帧，frame_ts 与真实到达相差 ≤0.105 毫秒 — 报告 /tmp/fnanalyze-1124/b98/gate/adversarial_report.md（子代理 441 万 token／18 分钟／18 条命令）
+- Ruling: B98 门处置的小改由主会话直做（2026-11-25）——①StampedLine docstring 改如实并加 __getnewargs__（可 copy／pickle 往返）；②NRF／ESP32 两个驱动的函数 docstring 把 per_note 枚举对齐代码（四类／五类）；③新增两条用例（copy／deepcopy／pickle 往返；真读线程→serial_queue_lines→NRF 驱动的集成路径） — 原因=再派子代理的成本远高于改动本身 — 代价=无 — 落点=本行＋修复提交
+- Ruling: start_serial_line_reader 模块新增的 import time 不构成违例（评审 Minor 2） — 原因=打到达时刻戳所需的标准库导入，不是常量或全局状态，属实现该改造的必要导入 — 代价=无 — 落点=本行
+- 登记: 限界——帧到达时刻是上界（只偏晚）：常态偏差数毫秒内；读线程被长持 GIL 的线程压制时偏晚量可达压制时长、相邻两行可能同戳（对抗审查以压力模型坐实，不代表默认工况）；真机读线程延迟未量化 — 落点=responsibility start_serial_line_reader 补注＋本行
+- 登记: B98+ 提醒——真链路样本经 normalize_kpi 时 meta.source_fields（＝sorted(sample)）将含 sent_delta／lost_delta／frame_ts 新键，sim 样本无此变化；kpi.csv 仍只写 meta.per_note；属预期，不是回归 — 落点=B98+ 节
+- 登记: B99 提醒（对抗审查）——流首样本的 sent_delta 是计数器绝对读数（驱动流首基线取 0）、blocked 窗 lost_delta>sent_delta、counter_reset 窗增量为负；judge_window 以 Σsent_delta 计包级 n 时须排除或标注这几类样本（summarize_judge_window／_aggregate_window 落实时处理） — 落点=batches.md B99 行注
+- 勘误: history.md B98 行“下游消费方 285 passed”未载命令——命令＝pytest tests/execute_gb42590_protocol tests/run_demo/test_r173_runtime_window_guard.py tests/normalize_kpi tests/record_run_streams -q（对抗审查复算 285 passed in 11.89s）；实现方 waveA 报告的自查句“normalize_kpi 只取具名键，增键不触”不实（见上方登记）
+- 证据补记: B98 门处置后复跑=tests/shared＋tests/drive_nrf24_link＋tests/drive_esp32_link 444 passed（442+2）；全量见下一行
 
 ## B98+ — kpi 行层：frame_exposed+current_emission_span（shared 新增 2）+normalize_kpi+_advance+append_kpi_rows+append_distance_kpi_rows+record_run_streams（改造 5）（域四十一·演进轮⑭）
 ### frame_exposed（新增 shared：帧时间区间与发射区间是否重叠——纯函数）
