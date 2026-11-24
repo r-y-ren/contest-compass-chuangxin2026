@@ -12,6 +12,8 @@
 > **台账加固轮（2026-11-01）**：域二十九 R133–R134（B72 对抗 F5+F6 裁决"立即立项"兑现）——R133 新功能块 replay_ledger_evidence（台账证据重放工具，一顶一叶）见文末；R134 历史证据行全量回改为数据交付物（矩阵括注+文末交付物节条目，同 R126 先例；验收经 R133 工具承载，环境依赖行豁免标注）。
 > **演进轮⑪（2026-11-08）**：域三十五 R151–R155（sim 域识别域分离部署）——识别链功能块+交付物节见文末；新 shared resolve_domain_model（域解析单一真值，七处消费）；旧块不动（predict_style/train_classifier 既有块的改造以域三十五新块承载——演进模式只增不改）。
 > **演进轮⑫（2026-11-15）**：域三十六至三十九 R156–R169（协议级评估链+识别语料深化+监测深化+数据清理）——功能块与交付物节见文末；新 shared start_serial_line_reader（串口行流读取基建，两 drive 共用）+新顶层 build_link_quality_area/calibrate_confidence/run_relative_gain_calibration；旧块不动（drive_*/run_baseline_check/guard_compliance/validate_scenario_schema/build_report/execute_gb42590_protocol/predict_style/open_b210_backend/capture_monitor_spectrum/view_calibration_status 的改造以⑫新块承载）。
+> **演进轮⑭（2026-11-24）**：域四十一至四十四 R173–R200（阶梯测法修正、识别发射段口径与离线评测、配对数据资产与联合采集、社区发布与短文）——功能块、共享函数与交付物批见文末；新顶层 tx_watchdog／wait_for_link_ready／esp32_leg_direct／cv_realdevice／verify_capture_round／freeze_artifacts／export_release／build_dataset_release／validate_dataset_release／verify_note_numbers；新 shared start_repeating_tx（含叶 repeating_tx_blocks）／record_emission_span／frame_exposed／wilson_interval／judge_cells_from_events；旧块不动——run_power_ladder、execute_gb42590_protocol、run_baseline_check、validate_scenario_schema、esp32_wifi_firmware、normalize_kpi、drive_nrf24_link、drive_esp32_link、record_run_streams、execute_scenario、build_report、build_link_quality_area、verify_report_traceability、predict_style、train_classifier、write_sigmf_recording、run_demo、load_scenario 的改造，以及 shared failure_section_body（模块 render_failure_section）／build_joint_feature／build_recording_facts 的改造，均以演进轮⑭新块承载（演进模式只增不改）。九个既有子函数此前未入树，随本轮改造登记：_drain_queue、_aggregate_window、_open_dut_source、_check_envelope_keys、_advance、_measured_link_md、_failure_md、_read_power_steps、_aggregate_by_step。承载方式例外：R187 由 cv_realdevice 的子函数 logreg_arm 承载；R182、R191、R192、R195、R198 为无代码单元交付物。**勘正**：需求 R175"内容"所引 recompute_failure_aggregates 已于 B54 删除——逐档窗边界实际在 build_report._measured_link_md 与 build_link_quality_area._read_power_steps／_aggregate_by_step，本文件按实际函数划分。
+> **演进轮⑭进入门口快速通道（2026-11-24，fn-implement 批表门口用户批准"批准，子代理逐函数"）**：①补列 shared 读取口 current_emission_span（record_emission_span 之叶——原划分只写了"读取入口"未立函数；normalize_kpi 判 exposed 必需）；②脚本型新顶层的入口路径按仓内先例定为 `src/<名>/`＋`__main__.py`（`python -m src.<名>`；先例＝run_leakage_calibration／run_relative_gain_calibration／calibrate_confidence／replay_ledger_evidence），文末八个"脚本入口：scripts/…"括注就地勘正；③attach_kpi_to_annotations 的返回形状勘正为 (标注列表, 写入条数)。三处均不改职责与调用关系，属勘正而非结构重划；台账见 implementation/tracker.md 进入五步（演进轮⑭）节 Ruling 行。
 
 ## 结构概览（纯结构，不带职责）
 
@@ -240,6 +242,99 @@
   - _predict_one（改造：domain 透传进结果行）
   - _rule_decision（改造：pulse 首判据谱平坦护栏——R153）
   - launch_classifier_training / infer_style_entry / view_cv_evaluation / build_report / serve_console（改造：模型路径五消费点经 resolve_domain_model 按域解析——R152）
+- run_power_ladder（改造承载：失效不中断，走完全部档位）← R200（域四十一）
+- execute_gb42590_protocol（改造承载：判据窗与发射窗对齐+判据数据入账+可判帧门槛+链路连通等待+失效仅首次记录）← R173, R174, R176, R181, R200
+  - _make_failure_cb（改造：window 模式不排空/窗内 tick/finally 停发射/judge_window 事件/失效仅首次记录）
+    - start_level_emission（新增：按 emission_span 启动本档发射）
+      - start_repeating_tx（新增 shared：循环发射线程——与自漏标定 _start_tx_thread 同构，标定模块的私有实现不动）
+        - repeating_tx_blocks（新增 shared：同一 IQ 块循环产出的迭代器）
+      - record_emission_span（新增 shared：登记当前发射区间起止——stop_level_emission 亦调用）
+        - current_emission_span（新增 shared：读取当前发射区间或 None——normalize_kpi 直接读取；_make_failure_cb 读取后传给 summarize_judge_window）
+    - stop_level_emission（新增：停本档循环发射并取发射终点）
+    - summarize_judge_window（新增：判据窗汇总——judge_window 事件体）
+      - frame_exposed（新增 shared：帧是否暴露——normalize_kpi 亦调用）
+      - wilson_interval（新增 shared：Wilson 95% 区间——judge_cells_from_events、collect_link_quality 亦调用）
+    - _drain_queue（改造：window 模式不排空——既有子函数首次入树）
+    - _aggregate_window（改造：计可判帧数与发包/丢包增量——既有子函数首次入树）
+    - check_failure（改造：可判帧不足→不可比，不判失效）
+  - _open_dut_source（改造：dut.link_ready_timeout_s 读取与校验——既有子函数首次入树）
+- run_baseline_check（改造承载：可判帧门槛+insufficient_baseline_judged）← R174
+- tx_watchdog（新增：单档 20 秒/单轮累计 240 秒发射看门狗）← R178
+  - arm_level_watchdog（新增：单档计时器——到期置停旗并回调记事件）
+  - check_run_emission_budget（新增：单轮累计发射时长判定）
+- wait_for_link_ready（新增：基线前等链路连通，超时 link_not_ready 且零发射）← R181
+- validate_scenario_schema（改造承载：emission_span/sigmf_path/speed 信封键与 dwell_s 窗长校验）← R173, R180, R193
+  - _check_envelope_keys（改造：新键形状校验——既有子函数首次入树）
+- esp32_wifi_firmware（改造承载：发包节拍 500→100 ms）← R179
+  - udp_stream_task（改造：kTxIntervalMs 常量）
+- normalize_kpi（改造承载：kpi 行追加 sent_delta/lost_delta/err_delta/exposed）← R176
+- drive_nrf24_link + drive_esp32_link（改造承载：样本 dict 携带原始增量与帧到达时刻）← R176
+- record_run_streams（改造承载：KPI_HEADER 与行写入含新四列；录制起点经 facts.window 透出）← R176, R188
+  - _advance（改造：表头与行序列化——既有子函数首次入树）
+  - append_kpi_rows（改造：重追加行含新四列）
+- execute_scenario（改造承载：距离档 kpi 行写入含新四列）← R176
+  - append_distance_kpi_rows（改造）
+- build_report（改造承载：逐档窗上界取 ladder_stop 或 protocol_stop+失效节与实测对照节逐格增列）← R175, R177
+  - _measured_link_md（改造：窗上界截断+逐格增列——既有子函数首次入树）
+  - _failure_md（改造：失效节格数据经 shared 同源——既有子函数首次入树）
+    - judge_cells_from_events（新增 shared：events→逐格单元——verify_report_traceability、collect_link_quality、attach_kpi_to_annotations 亦调用）
+    - failure_section_body（改造 shared：模块 render_failure_section——失效节逐格增列，节体仍单一来源）
+- build_link_quality_area（改造承载：窗上界截断+逐格区间）← R175, R177
+  - _read_power_steps（改造：窗上界——既有子函数首次入树）
+  - _aggregate_by_step（改造：逐格增计数与区间——既有子函数首次入树）
+  - collect_link_quality（改造：新 run 取 judge_window 事件、存量回退帧级区间）
+- verify_report_traceability（改造承载：失效节重生成同步新列）← R177
+  - _failure_entries_from_events（改造：经 judge_cells_from_events 取格）
+- predict_style（改造承载：块功率加滞回门控+按特征版本取特征）← R184, R185
+  - _signal_features（改造：门控改块掩码并透出门控状态）
+    - _block_power_gate（新增：块对数功率+分位底噪+滞回开合掩码）
+  - _extract_gate_segments（改造：三态 gated/contiguous/fallback_full）
+  - _predict_one（改造：结果行 gate/gate_duty；按 feature_version 取特征）
+  - _load_model（改造：透出 feature_version）
+- train_classifier（改造承载：门控同源消费+特征版本登记+两类新特征）← R184, R185
+  - _scoped_profile（改造：train_meta.feature_version）
+  - build_joint_feature（改造 shared：追加占用带宽与帧间谱相关）
+    - occupied_bandwidth_feature（新增 shared 叶：−10 dB 占用带宽与占比）
+    - frame_spectral_correlation（新增 shared 叶：相邻帧功率谱相关中位数）
+- write_sigmf_recording（改造承载：标注跨度按实际发射起止+逐档 KPI 写入标注）← R188, R189
+  - annotation_span_from_tx（新增：发射区间→样本跨度+质量标注）
+  - _backfill_annotation_spans（改造：有发射区间则优先，无则沿旧法）
+  - attach_kpi_to_annotations（新增：逐档 KPI 并入标注）
+  - build_recording_facts（改造 shared：window 落实+携带发射区间与逐档 KPI）
+- run_demo（改造承载：replay 后端延迟注册）← R193
+  - _execute_pipeline（改造：backend=replay 时显式导入注册）
+- load_scenario（改造承载：_ENVELOPE_KEYS 增 sigmf_path/speed）← R193
+- esp32_leg_direct（新增：ESP32 直测兜底脚本，条件触发）← R183 [P1]
+  - stream_level_emission（新增：持续辐射——复用 shared start_repeating_tx）
+  - collect_level_kpi（新增：读窗内 KPI 帧并汇总——复用 summarize_judge_window）
+  - write_probe_run_dir（新增：产出与正式 run 同构目录）
+- cv_realdevice（新增：真机域离线交叉验证脚本）← R186, R187
+  - leave_one_out_evaluate（新增：录音级/配置级留一）
+  - bootstrap_interval（新增：录音级自助区间）
+  - gate_fallback_counts（新增：六类 fallback_full 计数与 in-sample 命中）
+  - logreg_arm（新增：numpy 逻辑回归对照臂）← R187
+    - fit_logreg（新增）
+    - predict_logreg（新增）
+- verify_capture_round（新增：联合采集轮机读对账）← R190
+  - paired_runs_by_link（新增）
+  - exposure_check（新增）
+  - config_signature_count（新增）
+  - verify_annotation_kpi（新增：标注 KPI 对 judge_window 事件逐条对账——R189 验收命令的载体）
+- freeze_artifacts（新增：模型与标定表受跟踪副本+SHA256SUMS）← R194 [P1]
+  - write_sha_manifest（新增）
+- export_release（新增：精简发布仓导出与自检）← R196 [P1]
+  - collect_whitelist_files（新增）
+  - scan_release_for_secrets（新增：设备序列号字面量与本机绝对路径机扫——R195 验收的载体）
+  - write_release_manifest（新增）
+- build_dataset_release（新增：数据集精简子集+索引）← R197 [P1]
+  - trim_to_annotations（新增）
+  - write_dataset_index（新增）
+- validate_dataset_release（新增：数据集本地校验）← R197 [P1]
+  - check_pairs_and_hashes（新增）
+  - check_index_fields（新增）
+  - check_paired_kpi（新增）
+- verify_note_numbers（新增：短文数字→快照复算对照）← R199 [P1]
+- 交付物批：R180（ESP32 场景族两件）/R182（ESP32 基线根因排查与修复）/R190（联合采集轮）/R191（在册口径勘正包）/R192（旧 run 口径标签）/R195（清洗·双许可·英文 README）/R197（datasheet 与 Zenodo 发布）/R198（jam: 扩展 issue）/R199（短文）——无代码单元（规格=需求条目；R182 的修复落点待根因明确后经快速通道回本阶段登记）
 
 ## 需求覆盖矩阵（P1 在 R 号后标注；非功能约束不进矩阵，fn-close 终检对照 requirements 非功能节）
 
@@ -417,6 +512,34 @@
 | R170 | write_b210_tx_stream（改造承载·docstring 收口：numpy 硬依赖宣称如实化——模块头事实句+`_numpy_complexfloating` docstring 勘正+B22⑥ 测试宣称改写+顶部 import 源码契约锁用例；行为与签名零变） |
 | R171 [P1] | probe_b54_corpus（改造承载：批量复算逐行进度输出——树外既有脚本首次入树；汇总行/单份失败语义零变） |
 | R172 | （数据/过程交付物：复现轮读数 JSON 机读载体——无代码单元，同 R167 先例；R166 面自 11-18 run 一次性机提命令/ESP 面 txt 转录限界标注+txt 回指） |
+| R173 | execute_gb42590_protocol（改造承载：emission_span=window——start_level_emission/stop_level_emission 接入每档发射与判据回调；_drain_queue 窗内不排空）+validate_scenario_schema（改造：emission_span 信封键与 dwell_s 窗长校验） |
+| R174 | run_baseline_check（改造承载：可判帧门槛与 insufficient_baseline_judged）+check_failure（改造承载：可判帧不足→comparable=false，不判失效——execute_gb42590_protocol 子函数） |
+| R200 | run_power_ladder（改造承载：失效不中断，走完全部档位，返回 levels_scanned/stopped_early）+execute_gb42590_protocol（改造承载：failure_level 仅首次触发记录、result 增三键、状态词汇沿既有） |
+| R175 | build_report（改造承载：_measured_link_md 逐档窗上界取 ladder_stop 或 protocol_stop）+build_link_quality_area（改造承载：_read_power_steps 窗上界截断）。〔勘正：需求"内容"所引 recompute_failure_aggregates 已于 B54 删除，窗边界实际在上述两处〕 |
+| R176 | normalize_kpi（改造承载：kpi 行追加四列）+drive_nrf24_link、drive_esp32_link（改造承载：样本 dict 携带原始增量与帧到达时刻）+record_run_streams（改造承载：KPI_HEADER 与 _advance/append_kpi_rows 行写入）+execute_scenario（改造：append_distance_kpi_rows 列序同步）+execute_gb42590_protocol（改造承载：summarize_judge_window 每档与基线发 judge_window 事件）+current_emission_span（新增 shared：读取当前发射区间——2026-11-24 门口快速通道补列） |
+| R177 | build_report（改造承载：失效节与实测对照节逐格增列）+build_link_quality_area（改造承载：卡片与逐格区间）+failure_section_body（改造承载 shared：模块 render_failure_section——节体增列，单一来源）+verify_report_traceability（改造承载：_failure_entries_from_events 经 judge_cells_from_events 同源） |
+| R178 | tx_watchdog（新增：单档 20 秒/单轮累计 240 秒发射看门狗——一顶两叶） |
+| R179 | esp32_wifi_firmware（改造承载：udp_stream_task 的 kTxIntervalMs 500→100） |
+| R180 | validate_scenario_schema（改造承载：dut.link_ready_timeout_s 形状校验；emission_span 键随 R173）+场景族两件（交付物：esp32_2412_bln_500k.yaml、esp32_2412_bln_20m.yaml） |
+| R181 | wait_for_link_ready（新增：基线前等链路连通——叶子顶层）+execute_gb42590_protocol（改造：_open_dut_source 读取 dut.link_ready_timeout_s；基线前调用并记 link_ready 事件） |
+| R182 | （排查与修复交付物：ESP32 编排面基线拒收根因——修复落点待根因明确后经快速通道回本阶段登记；验收=ESP32 经正式编排过基线并扫完阶梯） |
+| R183 [P1] | esp32_leg_direct（新增：按在册配方重建的直测兜底脚本——一顶三叶；条件触发=R182 时间盒到期） |
+| R184 | predict_style（改造承载：_signal_features 门控改块功率加滞回、_extract_gate_segments 三态、_predict_one 结果行 gate/gate_duty）+train_classifier（改造承载：训练取数经同一门控函数，同源） |
+| R185 | train_classifier（改造承载：build_joint_feature 追加两类特征、_scoped_profile 登记 feature_version）+predict_style（改造承载：_load_model/_predict_one 按 feature_version 取特征） |
+| R186 | cv_realdevice（新增：真机域离线交叉验证脚本——一顶三叶） |
+| R187 | cv_realdevice（**承载方式例外**：子函数 logreg_arm——同一脚本内的对照臂，不另立顶层；验收=R187 的"两臂同口径表+识别链零 diff"） |
+| R188 | write_sigmf_recording（改造承载：annotation_span_from_tx、_backfill_annotation_spans 优先用发射区间、window_start_ts 落盘）+record_run_streams（改造承载：录制起点经 facts.window 透出）+build_recording_facts（改造承载 shared：window 落实、携带发射区间） |
+| R189 | write_sigmf_recording（改造承载：attach_kpi_to_annotations——逐档 KPI 写入标注；验收命令的载体=verify_capture_round.verify_annotation_kpi） |
+| R190 | verify_capture_round（新增：联合采集轮机读对账——一顶四叶）+联合采集轮（交付物：无代码单元，判据预先钉死） |
+| R191 | （在册口径勘正包——文档交付物，无代码单元；验收=逐项 grep 勘正标记） |
+| R192 | （旧 run 口径标签——交付物，无代码单元：19 个 run 目录各加 LEGACY_NOTE.md，由一条 shell 命令批量写入；验收=机读对账命令） |
+| R193 [P1] | run_demo（改造承载：_execute_pipeline 在 backend=replay 时显式导入注册）+validate_scenario_schema、load_scenario（改造承载：sigmf_path/speed 信封键） |
+| R194 [P1] | freeze_artifacts（新增：模型与标定表受跟踪副本+SHA256SUMS——一顶一叶） |
+| R195 [P1] | （清洗·双许可·英文 README——交付物，无代码单元；导出集扫描经 export_release.scan_release_for_secrets 承载） |
+| R196 [P1] | export_release（新增：精简发布仓导出与自检——一顶三叶） |
+| R197 [P1] | build_dataset_release（新增：精简子集+索引——一顶两叶）+validate_dataset_release（新增：本地校验——一顶三叶）+datasheet 与 Zenodo 发布（交付物） |
+| R198 [P1] | （jam: 扩展提案 issue——对外提交交付物，无代码单元；验收=字段表与写入器键集机读对照） |
+| R199 [P1] | verify_note_numbers（新增：短文数字→快照复算对照——叶子顶层）+短文（交付物：arXiv 预印与 DySPAN poster/demo 投稿） |
 
 ## 共享函数（shared/：多顶层共用；矩阵挂全部受益需求）
 
@@ -493,6 +616,41 @@
   - 签名意图：输入: backend（str|None）+models_dir 可选注入（测试隔离用，缺省 resolve_models_dir）+target_path 可选（仅跨域校验时传）/ 输出: (domain: str, model_path: Path)——domain∈{'sim','b210','undetermined'}，undetermined 时 model_path=真机域缺省 / 错误: target_path 与 domain 推出的域不一致→ValueError（消息含两域名与路径）；backend 未知不抛（undetermined 如实）。
   - tested 策略：自有单测（两形 backend 映射/None 与未知→undetermined/路径锚定 cwd 无关/跨域校验正负）
   - 核验命令：测试: pytest tests/shared（继承 R151 验收①域映射族+R152 验收跨域覆写拒绝）
+- **start_repeating_tx**（调用方：execute_gb42590_protocol.start_level_emission, esp32_leg_direct.stream_level_emission）〔新增·演进轮⑭ 2026-11-24；受益需求 R173, R183——与 run_leakage_calibration 的 _start_tx_thread 同构；标定模块的私有实现不动，是否收编另议〕
+  - 职责：起循环发射线程：把"同一 IQ 块循环产出、直到 stop_event 置位"的块迭代器交给后端的 start_tx，在后台线程执行（B210 的 start_tx 同步发送整段，须后台跑）；等待线程启动，超时即置停旗并 join 后抛错，不让 worker 继续消费；worker 内异常存入句柄，供停发射时上抛。返回句柄 {thread, state, stop_event}。本函数不停发射——停由调用方置 stop_event 并 join。
+  - 签名意图：输入: 后端（具备 start_tx(iterable) 的鸭子后端）、一维复 IQ 块、stop_event、启动等待超时秒 / 输出: 句柄 {thread, state, stop_event} / 错误: 启动超时→BackendError（reason=tx_thread_start_failed，已置停旗并 join）。
+  - tested 策略：自有单测（假流句柄）
+  - 核验命令：测试: start_repeating_tx（继承 R173 验收①"假流句柄下 window 场景每档 send 覆盖整个判据窗；发射中断路径先停发射后抛"）
+  - **repeating_tx_blocks**（调用方：start_repeating_tx）〔新增·演进轮⑭ 2026-11-24；受益需求 R173〕
+    - 职责：块迭代器：stop_event 未置位期间循环产出同一 IQ 块（每块可 len、可切片，满足写流契约）；置位即停止产出。
+    - 签名意图：输入: IQ 块、stop_event / 输出: 块迭代器 / 错误: 无。
+    - tested 策略：上游覆盖: start_repeating_tx
+    - 核验命令：上游覆盖: start_repeating_tx
+- **record_emission_span**（调用方：execute_gb42590_protocol.start_level_emission、stop_level_emission；读取方 normalize_kpi、summarize_judge_window）〔新增·演进轮⑭ 2026-11-24；受益需求 R173, R176〕
+  - 职责：登记当前发射区间（线程安全的进程内单一状态）：记起点（tx_start_ts，终点暂空表示发射中）或记终点（tx_stop_ts）；只存"当前这一档"的区间，下一档的起点覆盖上一档。读取入口＝current_emission_span（下一条；2026-11-24 门口补列），返回当前区间或 None，供 frame_exposed 判定帧是否落在发射区间内。
+  - 签名意图：输入: 边缘（start 或 stop）与主机单调毫秒 / 输出: 无（更新状态）；读取委托 current_emission_span / 错误: 无。
+  - tested 策略：上游覆盖: execute_gb42590_protocol
+  - 核验命令：上游覆盖: execute_gb42590_protocol（继承 R173 验收①）
+- **current_emission_span**（调用方：normalize_kpi——直接读取；execute_gb42590_protocol._make_failure_cb——读取后传给 summarize_judge_window）〔新增·演进轮⑭ 2026-11-24；2026-11-24 fn-implement 门口快速通道补列（原划分只写"读取入口"未立函数，属漏列勘正）；受益需求 R173, R176〕
+  - 职责：读取当前发射区间（与 record_emission_span 同一把锁、同一份状态的只读入口）：返回 {tx_start_ts, tx_stop_ts} 的副本——tx_stop_ts 为 None 表示发射中；本进程尚无登记→None。只读不改。
+  - 签名意图：输入: 无 / 输出: dict 副本或 None / 错误: 无。
+  - tested 策略：自有单测（读写往返：未登记→None；登记起点→终点为 None；登记终点→闭合区间；返回值为副本——改动它不影响状态）
+  - 核验命令：测试: current_emission_span（继承 R176 ①"exposed=该帧时间区间与实际发射区间有重叠"）
+- **frame_exposed**（调用方：normalize_kpi, summarize_judge_window）〔新增·演进轮⑭ 2026-11-24；受益需求 R176〕
+  - 职责：帧是否暴露（纯函数）：帧的时间区间（上一帧到达时刻到本帧到达时刻，缺上一帧则按标称帧周期 500 ms 回推）与发射区间 [tx_start_ts, tx_stop_ts 或此刻] 有重叠→True；无发射区间→False；样本无帧到达时刻（sim）→window 模式视为 True、burst 模式视为 False。
+  - 签名意图：输入: 帧到达时刻、上一帧到达时刻（可空）、发射区间（可空）、模式 / 输出: bool / 错误: 无。
+  - tested 策略：自有单测（纯函数）
+  - 核验命令：测试: frame_exposed（继承 R173 验收②③"exposed_frames == n_frames"与 R176 键集钉住）
+- **wilson_interval**（调用方：summarize_judge_window, judge_cells_from_events, collect_link_quality）〔新增·演进轮⑭ 2026-11-24；受益需求 R176, R177〕
+  - 职责：Wilson 95% 得分区间（纯函数）：给定命中数 k 与样本数 n，返回 [下限, 上限]；n=0→[None, None]。
+  - 签名意图：输入: k、n、置信水平（缺省 0.95） / 输出: [lo, hi] / 错误: k>n 或 n<0→ValueError。
+  - tested 策略：自有单测（纯函数，含已知值对照）
+  - 核验命令：测试: wilson_interval（继承 R177"逐格等于事件值"）
+- **judge_cells_from_events**（调用方：build_report._failure_md, verify_report_traceability._failure_entries_from_events, build_link_quality_area.collect_link_quality, write_sigmf_recording.attach_kpi_to_annotations）〔新增·演进轮⑭ 2026-11-24；受益需求 R177, R189——四个消费点同源，失效节"整节重生成逐字比对"的格数据单一出处〕
+  - 职责：由 events.jsonl 的事件列表生成逐档格单元（纯函数）：按档序号取 judge_window 事件，输出每档 {level_index, level_db, per_mean, n_frames, n_judged, n_sent, n_lost, wilson95, ci_basis, comparable, incomparable_reason}；没有 judge_window 事件的档（存量 run）不出数字并标注 cells_absent，不回算。
+  - 签名意图：输入: 事件列表 / 输出: 逐档格单元列表（按档序号升序）与 skipped 计数 / 错误: 事件缺档序号→跳过该事件并计入 skipped（不抛）。
+  - tested 策略：自有单测（纯函数）
+  - 核验命令：测试: judge_cells_from_events（继承 R177"篡改任一区间数字→fail 并点名行号"与 R189 对账命令）
 
 ## 功能块 load_scenario ← R1
 
@@ -3041,3 +3199,658 @@
 ## 功能块 R172（交付物）← R172
 
 - **R172**〔无代码单元交付物〕：复现轮读数机读载体 fn_docs/实施-复现轮读数-20261118.json——R166 面六档差值自 11-18 run（20261118-185716/190344）一次性机提命令提取（档位/复现轮差值/在库轮差值/run_id 溯源字段），ESP 面（74 横幅/180.5s/1.97fps）标注"转录自 txt（串口监听无 run 载体）"限界；机提与 txt 勘正后口径不一致→如实报不硬凑；txt 勘正行回填 JSON 文件名回指。
+
+### 域四十一：阶梯测法修正（2026-11-24 fn-divide·演进轮⑭；R173–R183、R200——旧块不动，既有函数的改造以本域新块承载；九个既有子函数此前未入树，随本轮改造登记并标"首次入树"）
+
+## 功能块 run_power_ladder（改造承载·失效不中断）← R200
+
+（R200：任何后端下功率阶梯都走完全部档位。存量：判据回调返回 failed 后在第 201 行 break，再走第 237 行统一收尾。本条只去掉"中断"，收尾路径（先停发射、再记 ladder_stop）原样保留。R11 与 R23 原文的"失效即停"自本条起失效，勘正注随 R191 落。）
+
+- **run_power_ladder** [L0|改造]
+  - 职责（改造后目标态）：执行功率阶梯：plan_ladder_steps 生成档位计划→逐档下发（后端增益与衰减组合）→每档经 append_event 记录→征询判据回调——每档都征询，回调返回 failed 不再中断阶梯，继续下一档→走完计划全部档位后统一收尾（先停发射，再记 ladder_stop）。档位执行记录每档保留 failed 标记，另附汇总 {levels_scanned（实际下发并征询过的档数）, stopped_early（恒 False——供上层落 result.json，并供存量早停 run 回读区分）}。零变部分：档位不可达先停发射再报错；判据回调异常先停发射再上抛；收尾路径唯一。失效电平何时记录由协议侧（execute_gb42590_protocol）决定，不在本函数。
+  - 签名意图：输入: 运行上下文+梯度参数+失效判据回调（沿既有）/ 输出: 档位执行记录列表（每档含 failed 标记）+汇总 {levels_scanned, stopped_early} / 错误: 后端增益不可达→LadderError（已停发射）；判据回调异常→同停发射语义。
+  - 调用方：execute_gb42590_protocol；run_demo（非国标自定义梯度）——两处同步变为全程扫描
+  - tested 策略：自有单测（既有 power_ladder 族改写：失效后继续）
+  - 核验命令：测试: power_ladder（继承 R200 验收：第 3 档超阈→ladder_stop 在第 6 档之后、levels_scanned=6、stopped_early=false；从未超阈→走完全程；全量回归绿）
+
+## 功能块 execute_gb42590_protocol（改造承载·判据窗与发射窗对齐+判据数据入账）← R173, R174, R176, R181, R200
+
+（五条需求落在这一个功能块上，按每档的时间顺序串起来就是改造后的流程：协议起点→[真串口链] wait_for_link_ready（R181）→基线窗→基线 judge_window 事件（R176）→逐档：设衰减→start_level_emission（R173，window 模式起循环发射）→power_step 事件→判据窗（_make_failure_cb：拉帧、finally 停发射、summarize_judge_window 发 judge_window 事件、check_failure 判定、失效仅首次记录）→下一档→末档后收尾（R200，不再中断）。存量事实：帧从 state["dut_iter"] 取（_open_dut_source），拉窗前排空只留最近 5 帧；发射由每档发射钩子同步 start_tx([iq]) 一次性送完；power_step 记在突发之后。）
+
+- **execute_gb42590_protocol** [L0|改造]
+  - 职责（改造后目标态）：国标测法编排，在既有流程上增五处、其余零变：①读 `emission_span`（缺省 burst）——window 模式下每档发射改走 start_level_emission（循环发射），判据回调结束后 stop_level_emission，传给阶梯的停留回调改为"窗内 tick"（不再单独停留一个 dwell_s）；②协议起点之后、基线窗之前，真串口链调用 wait_for_link_ready；③基线窗后与每档窗后各发一条 `judge_window` 事件（summarize_judge_window 生成事件体、append_event 落盘）；④可判帧门槛（check_failure 改造）——不可比档不判失效；⑤失效判据首次触发即记 `failure_level`（仅一次），阶梯继续到末档。result 协议字典新增 `levels_scanned`、`stopped_early`、`comparable_levels`；状态词汇沿既有（触发过即 failed，含义是链路在某一档失效）。sim 与 replay 路径：不带新键时事件序列与读数逐位不变，唯一有意变更是④⑤带来的全程扫描。
+  - 签名意图：输入: 运行上下文（场景可含 emission_span、dut.link_ready_timeout_s 等新键，均可缺省）/ 输出: 协议结果字典（既有键加 levels_scanned、stopped_early、comparable_levels）与事件流 / 错误: 链路未通→baseline_rejected（stop_reason=link_not_ready，全程零发射）；发射线程启动失败或窗内中断→BackendError（reason=tx_thread_start_failed 或 tx_aborted_in_window），先停发射；其余沿既有。
+  - 调用方：execute_scenario._run_gb42590（沿既有）
+  - tested 策略：自有单测（合成串口流与 sim 双口径）
+  - 核验命令：测试: execute_gb42590_protocol 族（继承 R173 验收①②、R174 合成串口流三项、R176 键集钉住、R181 两项、R200 第 3 档超阈用例）+sim 实跑带 emission_span: window 的场景 exit 0 且每档 exposed_frames == n_frames（继承 R173 验收②）
+  - **_make_failure_cb** [L1|改造]
+    - 职责（改造后目标态）：构造每档判据回调。window 模式：不排空队列（_drain_queue 改造），从 dut 迭代器拉帧至 min_samples，拉帧循环每帧之间调用 tap tick 让监测与录制照常推进；窗凑齐后先 stop_level_emission（放在 finally，拉帧异常同样先停发射），再交 _aggregate_window 汇总、check_failure 判定；随后经 summarize_judge_window 生成事件体并 append_event；判定失败且尚未记录过时调用 record_failure_level 记 `failure_level`（仅首次）。burst 模式：流程沿既有（排空、拉帧、聚合、判定），只增"发 judge_window 事件"与"失效仅首次记录"两点。
+    - 签名意图：输入: 运行状态（含 dut_iter、模式、当前档发射句柄、tap tick、是否已记失效）/ 输出: 回调函数 (step_record) → {failed, detail, comparable, incomparable_reason} / 错误: 拉帧或聚合异常先停本档发射再上抛。
+    - 调用方：execute_gb42590_protocol（构造）→run_power_ladder（每档调用）
+    - tested 策略：自有单测
+    - 核验命令：测试: execute_gb42590_protocol 族（继承 R173 验收①、R174 合成串口流三项、R176 键集钉住、R200 第 3 档超阈用例）
+    - **start_level_emission** [L2|新增]
+      - 职责：按模式启动本档发射。burst：沿既有一次性 start_tx([iq])（行为零变），把该次突发的起止登记到 record_emission_span。window：经 start_repeating_tx 起循环发射（持续到判据窗凑齐），登记发射起点，并为看门狗上弦（tx_watchdog）。返回发射句柄（burst 为 None）。
+      - 签名意图：输入: 模式、后端、本档 IQ 块、stop_event、看门狗参数 / 输出: (句柄或 None, tx_start_ts) / 错误: 启动失败→BackendError（reason=tx_thread_start_failed）。
+      - 调用方：每档发射钩子（execute_gb42590_protocol 内，经 run_power_ladder 逐档调用）
+      - tested 策略：上游覆盖: execute_gb42590_protocol
+      - 核验命令：上游覆盖: execute_gb42590_protocol（继承 R173 验收①③）
+    - **stop_level_emission** [L2|新增]
+      - 职责：停本档发射并取发射终点。句柄为 None（burst 模式）→空操作；否则置 stop_event、join 发射线程（超时也返回但如实标 joined=False），worker 内异常上抛，最后把发射终点登记到 record_emission_span、撤看门狗。幂等：重复调用无副作用。
+      - 签名意图：输入: 发射句柄或 None / 输出: {tx_stop_ts, joined} / 错误: worker 异常→BackendError（reason=tx_aborted_in_window）。
+      - 调用方：_make_failure_cb（窗凑齐后，及异常 finally）；execute_gb42590_protocol（协议异常收尾）
+      - tested 策略：上游覆盖: execute_gb42590_protocol
+      - 核验命令：上游覆盖: execute_gb42590_protocol（继承 R173 验收①"发射中断路径先停发射后抛"）
+    - **summarize_judge_window** [L2|新增]
+      - 职责：把一个判据窗（基线窗或某档窗）的样本列表汇总为 `judge_window` 事件体（纯函数，不落盘）：n_frames（帧数）、n_judged（可判帧，per_note 为空或 blocked）、n_sent 与 n_lost（发包与丢包增量的和，无原始增量时为 None）、per_mean（可判帧比值的均值，口径沿既有）、exposed_frames（经 frame_exposed）、wilson95（经 wilson_interval——有包级计数用包级并标 ci_basis=packets，否则帧级 ci_basis=frames）、comparable 与 incomparable_reason（可判帧不足→insufficient_judged_frames；发射中断→tx_aborted；看门狗触发→tx_watchdog）、tx_start_ts 与 tx_stop_ts。
+      - 签名意图：输入: 窗内样本列表+档位信息（level_index、level_db、窗类别 baseline 或 level）+发射区间+门槛 min_judged / 输出: 事件体 dict / 错误: 无（空窗也返回 n_frames=0、comparable=false，不抛）。
+      - 调用方：execute_gb42590_protocol（基线窗后）；_make_failure_cb（每档窗后）；esp32_leg_direct.collect_level_kpi
+      - tested 策略：自有单测（纯函数）
+      - 核验命令：测试: summarize_judge_window（继承 R176 键集钉住：judge_window 键集精确 set）
+    - **_drain_queue** [L2|改造]（既有子函数首次入树）
+      - 职责（现状→目标态）：现状：拉判据窗前排空 dut 队列、只留最近 5 帧（_DRAIN_KEEP_FRAMES）。改造：window 模式不排空（发射贯穿窗，排空会丢暴露帧）；burst 模式沿现状。
+      - 签名意图：输入: dut 迭代器与队列、模式 / 输出: 无（消费队列）/ 错误: 沿既有。
+      - 调用方：_make_failure_cb
+      - tested 策略：上游覆盖: execute_gb42590_protocol
+      - 核验命令：上游覆盖: execute_gb42590_protocol（继承 R173 验收①）
+    - **_aggregate_window** [L2|改造]（既有子函数首次入树）
+      - 职责（现状→目标态）：现状：窗内样本聚合——样本带 sent 与 err 计数走计数路，否则走比值路；串口样本从不带计数，恒走比值路。改造：串口样本新增的 sent_delta、lost_delta、err_delta 用新键名承载（不占用 sample["sent"] 与 sample["err"]，既有分流零变），本函数在比值均值之外另计 n_judged、n_sent、n_lost，供 summarize_judge_window 与判定使用；per_mean 口径不变。
+      - 签名意图：输入: 窗内样本列表 / 输出: 聚合结果（既有键加 n_judged、n_sent、n_lost）/ 错误: 沿既有。
+      - 调用方：_make_failure_cb
+      - tested 策略：上游覆盖: execute_gb42590_protocol
+      - 核验命令：上游覆盖: execute_gb42590_protocol（继承 R174、R176）
+    - **check_failure** [L1|改造]
+      - 职责（改造后目标态）：失效判据。真串口链帧数口径：窗可判帧 n_judged ≥ min_judged（=ceil(0.8×min_frames)）且 per_mean ≥ threshold（缺省 0.10）→failed；可判帧不足→不判失效，返回 comparable=false、incomparable_reason=insufficient_judged_frames；可判帧够而未超阈→comparable=true、failed=false。sim 样本数口径沿既有判定。
+      - 签名意图：输入: per_result（聚合结果，含 n_judged 或样本数）、threshold / 输出: {failed, comparable, incomparable_reason} / 错误: 无（不抛）。
+      - 调用方：_make_failure_cb
+      - tested 策略：自有单测
+      - 核验命令：测试: check_failure（继承 R174：某档仅 6 帧可判→comparable=false、阶梯继续、后续可比档仍可判失效；sim 读数逐位相同）
+  - **_open_dut_source** [L1|改造]（既有子函数首次入树）
+    - 职责（现状→目标态）：现状：按 dut.source 选驱动并建 dut 迭代器。改造：读取并校验 `dut.link_ready_timeout_s`（正有限数秒，缺省 20；非法→ProtocolError），随数据源信息透出，供 execute_gb42590_protocol 调 wait_for_link_ready 使用。
+    - 签名意图：输入: 运行上下文（场景 dut 节）/ 输出: dut 迭代器与源信息（含 link_ready_timeout_s）/ 错误: 配置非法→ProtocolError（沿既有）。
+    - 调用方：execute_gb42590_protocol
+    - tested 策略：上游覆盖: execute_gb42590_protocol
+    - 核验命令：上游覆盖: execute_gb42590_protocol（继承 R181）
+
+## 功能块 run_baseline_check（改造承载·可判帧门槛）← R174
+
+（R174：真串口链帧数口径下，基线放行须可判帧达到门槛。存量：基线放行 15 次里 12 次凭单帧（2026-11-24 快照）。既有原因码 insufficient_baseline_frames 与 insufficient_baseline_samples 语义不变。）
+
+- **run_baseline_check** [L0|改造]
+  - 职责（改造后目标态）：基线健康判定。真串口链帧数口径：帧数不足→insufficient_baseline_frames（沿既有）；帧数够而可判帧 n_judged < min_judged（=ceil(0.8×min_frames)）→passed=false、stop_reason=insufficient_baseline_judged（新原因码）；可判帧够且 per_mean < 基线阈值（0.05）→放行，否则 baseline_per_exceeded（沿既有）。返回值增 n_judged 与 n_frames。sim 样本数口径逐位不变。
+  - 签名意图：输入: 基线窗行或样本、min_frames、min_judged、基线阈值 / 输出: {passed, per_mean, n_judged, n_frames, stop_reason} / 错误: 无（结论以返回值表达）。
+  - 调用方：execute_gb42590_protocol（沿既有）
+  - tested 策略：自有单测
+  - 核验命令：测试: baseline_check（继承 R174：10 帧仅 7 帧可判→拒收 reason=insufficient_baseline_judged；8 帧可判且 PER<5%→放行；sim 逐位相同）
+
+## 功能块 tx_watchdog（新增）← R178
+
+（R178：window 模式下发射由线程循环产出、收到停止信号才停；若异常路径没把停止信号发出去，干扰机会一直开着。本块是防故障安全网，不是授权预算。上限参数可注入，测试用短超时。）
+
+- **tx_watchdog** [L0|新增]
+  - 职责：发射看门狗编排：每档发射开始时为本档上弦（单档上限 20 秒），把本档已发射时长累计到单轮账上并对照单轮上限（240 秒）；任一超限即置 stop_event 停发射，并经回调记 `tx_watchdog{scope, elapsed_s}` 事件；本档正常结束则撤弦并把实际发射时长计入累计。跨档的单轮累计账由调用方持有并传入。
+  - 签名意图：输入: stop_event、上限 {level_s: 20, run_s: 240}、触发回调、单轮累计账 / 输出: 看门狗句柄 {cancel(), elapsed_s} / 错误: 无（触发即置停旗并回调）。
+  - 调用方：execute_gb42590_protocol（start_level_emission 上弦、stop_level_emission 撤弦）
+  - tested 策略：自有单测
+  - 核验命令：测试: tx_watchdog（继承 R178：窗凑不齐时用注入短超时验证 stop_event 被置、线程退出、事件在盘；累计超时同理；正常六档不触发）
+  - **arm_level_watchdog** [L1|新增]
+    - 职责：单档计时器：起一个到时置 stop_event 并调用触发回调（scope=level、elapsed_s）的定时器；到时前取消则无事。
+    - 签名意图：输入: stop_event、单档上限秒、触发回调 / 输出: 可取消句柄 / 错误: 无。
+    - 调用方：tx_watchdog
+    - tested 策略：上游覆盖: tx_watchdog
+    - 核验命令：上游覆盖: tx_watchdog
+  - **check_run_emission_budget** [L1|新增]
+    - 职责：单轮累计判定（纯函数）：已累计发射时长加本档已过时长达到单轮上限→应触发（scope=run）。
+    - 签名意图：输入: 已累计秒、本档已过秒、单轮上限秒 / 输出: 是否超限与总时长 / 错误: 负数输入→ValueError。
+    - 调用方：tx_watchdog
+    - tested 策略：上游覆盖: tx_watchdog
+    - 核验命令：上游覆盖: tx_watchdog
+
+## 功能块 wait_for_link_ready（新增）← R181
+
+（R181：正式编排从启动到查基线只隔 0.75 或 5.7 秒，没有"等链路连通"这一步；直测要先同步冷启动、等约 10 秒关联。本函数只消费帧、不发射、不落盘；事件由调用方记。）
+
+- **wait_for_link_ready** [L0|新增]（叶子）
+  - 职责：真串口链"等链路连通"：从 dut 迭代器逐帧取 KPI 帧，遇到首帧 sent_delta>0 且 per_note 非 counter_reset、非 counter_reset_err 的帧即判连通，返回 {ready: True, waited_s}；取到超时仍无→{ready: False, waited_s: 超时值}。被消费的帧不再交回基线窗。
+  - 签名意图：输入: dut 迭代器、超时秒（缺省 20）/ 输出: {ready, waited_s} / 错误: 读线程异常原样上抛（此时尚未发射）。
+  - 调用方：execute_gb42590_protocol（协议起点之后、基线窗之前）
+  - tested 策略：自有单测（合成串口流）
+  - 核验命令：测试: wait_for_link_ready（继承 R181：3 秒后出首帧→waited_s≈3 且基线照常；恒 sent_delta=0→超时且发射调用次数为 0；sim 路径事件序列逐位相同）
+
+## 功能块 validate_scenario_schema（改造承载）← R173, R180, R193
+
+（三条需求都在信封键集合上加键：R173 的 emission_span 与 window 模式的 dwell_s 窗长校验、R180 的 dut.link_ready_timeout_s、R193 的 sigmf_path 与 speed。load_scenario 另有一套同名 _ENVELOPE_KEYS（只摘出五个键），sigmf_path 与 speed 须两处同步，见功能块 load_scenario。）
+
+- **validate_scenario_schema** [L0|改造]
+  - 职责（改造后目标态）：场景校验。新增三项：①信封键 `emission_span`（枚举 burst 或 window，缺省 burst；非法值→校验错误）；window 模式下校验 `dwell_s ≥ judge_min_samples × 0.5 秒`，否则报 `dwell_shorter_than_window`；②信封键 `sigmf_path`（非空字符串）与 `speed`（正有限数），命令行回放用；③`dut.link_ready_timeout_s`（正有限数，缺省 20）。其余校验零变；不带新键的旧场景校验结果逐位不变。
+  - 签名意图：输入: 场景 dict / 输出: 校验结果（既有）加新增三项的错误项 / 错误: 沿既有（错误列表，不抛）。
+  - 调用方：load_scenario（沿既有）
+  - tested 策略：自有单测
+  - 核验命令：测试: scenario_schema（继承 R173 验收①"dwell_s 小于窗时长的 window 场景被拒"、R180 验收①"两场景通过校验，emission_span 非法枚举值被拒"、R193 pytest）
+  - **_check_envelope_keys** [L1|改造]（既有子函数首次入树）
+    - 职责（现状→目标态）：现状：信封键形状检查。改造：增 emission_span、sigmf_path、speed 三键的形状与枚举检查，增 dut.link_ready_timeout_s 的数值检查，增 window 模式的 dwell_s 窗长检查。
+    - 签名意图：输入: 场景 dict、错误列表 / 输出: 无（就地追加错误项）/ 错误: 无。
+    - 调用方：validate_scenario_schema
+    - tested 策略：上游覆盖: validate_scenario_schema
+    - 核验命令：上游覆盖: validate_scenario_schema
+
+## 功能块 esp32_wifi_firmware（改造承载·发包节拍）← R179
+
+（R179：KPI 帧上报周期 500 ms 不变，只改发送节点的发包节拍。改完须重编译并烧录两块 ESP32；任一项验证不过则回退 500，并把 ESP 场景判据窗改为 24 帧。NRF24 固件不动。）
+
+- **esp32_wifi_firmware** [L0|改造]
+  - 职责（改造后目标态）：固件工程主体不变（节点角色配置、WiFi 与串口初始化、主循环编排）；发送节点的发包节拍常量 `kTxIntervalMs` 由 500 改为 100（每秒 10 包）；构建与烧录说明同步两角色重烧。
+  - 签名意图：沿既有。
+  - 调用方：演示者烧录命令（沿既有）
+  - tested 策略：编译级（pio run）
+  - 核验命令：测试: firmware_esp32（继承 R179 验收①"platformio 构建通过"）
+  - **udp_stream_task** [L1|改造]（C++）
+    - 职责（改造后目标态）：发送节点业务流：定长 UDP 载荷（含递增 seq）按节拍常量 100 ms 发往接收节点地址；发送失败与 WiFi 掉线计数并重连，沿既有。
+    - 签名意图：沿既有。
+    - 调用方：esp32_wifi_firmware（发送角色主循环）
+    - tested 策略：编译级；真机听窗随 R179 验收②
+    - 核验命令：上游覆盖: firmware_esp32＋真机听窗 60 秒读数（继承 R179 验收②：帧间隔 500±50 ms、每帧 sent_delta≈5、无复位横幅、无 counter_reset、基线 PER<5%）
+
+## 功能块 normalize_kpi（改造承载·kpi 行增列）← R176
+
+（R176：kpi.csv 末尾追加 sent_delta、lost_delta、err_delta、exposed 四列；前 8 列名与顺序逐字不变，旧文件缺列按空值读。）
+
+- **normalize_kpi** [L0|改造]
+  - 职责（改造后目标态）：KPI 行组装。在既有八键之后追加四键：sent_delta、lost_delta、err_delta（取样本同名键，缺则空）与 exposed（样本带帧到达时刻时经 frame_exposed 判定，否则空）。既有键名、顺序、取值逐字不变。
+  - 签名意图：输入: 样本 dict（沿既有，可带 sent_delta、lost_delta、err_delta、frame_ts）/ 输出: kpi 行 dict（既有八键加新四键）/ 错误: 沿既有。
+  - 调用方：record_run_streams（沿既有）
+  - tested 策略：自有单测
+  - 核验命令：测试: normalize_kpi（继承 R176：kpi 表头前 8 列逐字不变；sim 运行的 kpi 前 8 列与改前逐字相同）
+
+## 功能块 drive_nrf24_link + drive_esp32_link（改造承载·样本携带原始增量）← R176
+
+（R176 的上游：两个驱动都已算出发包与丢包增量，但组装样本时即弃（drive_nrf24_link.py 第 269–271 行算、第 305–311 行不带；drive_esp32_link.py 第 131–132 行算、第 133–142 行不带）。新键用 delta 后缀，不占用 sample["sent"] 与 sample["err"]，_aggregate_window 的既有分流零变。）
+
+- **drive_nrf24_link** [L0|改造]
+  - 职责（改造后目标态）：NRF24 帧流消费：既有三分类（counter_reset、blocked、no_delta）与比值计算零变；样本 dict 增带 `sent_delta`、`lost_delta`（算出后不再即弃）与 `frame_ts`（本帧到达的主机单调毫秒）。
+  - 签名意图：沿既有（样本 dict 增三键）。
+  - 调用方：execute_gb42590_protocol._open_dut_source（沿既有）
+  - tested 策略：自有单测
+  - 核验命令：测试: drive_nrf24_link（继承 R176 键集钉住）
+- **drive_esp32_link** [L0|改造]
+  - 职责（改造后目标态）：ESP32 帧流消费：既有分类（delta_overflow、counter_reset_err、blocked、no_delta）与比值计算零变；样本 dict 增带 `sent_delta`、`err_delta` 与 `frame_ts`。
+  - 签名意图：沿既有（样本 dict 增三键）。
+  - 调用方：execute_gb42590_protocol._open_dut_source（沿既有）
+  - tested 策略：自有单测
+  - 核验命令：测试: drive_esp32_link（继承 R176 键集钉住）
+
+## 功能块 record_run_streams（改造承载）← R176, R188
+
+（两处改动：①kpi.csv 的表头与行写入跟上新四列（KPI_HEADER、_advance 建表、append_kpi_rows 重追加）；②录制起点——现生产调用 build_recording_facts 时不传 window，jam:window_start_ts 因此恒为空；改为录制开始时取主机单调毫秒，经 facts.window 透出。采集泵、监测块处理、对齐、停写簿记零变。）
+
+- **record_run_streams** [L0|改造]
+  - 职责（改造后目标态）：运行流录制（监测、KPI、录音），在既有职责上增两处：表头与行写入含新四列；录制开始时取主机单调毫秒作为录制窗口起点，经 facts.window 传给 build_recording_facts 与 write_sigmf_recording。其余零变。
+  - 签名意图：沿既有（facts 增 window 与 judge_window 事件透出）。
+  - 调用方：execute_scenario、execute_gb42590_protocol（基线窗）等沿既有
+  - tested 策略：自有单测
+  - 核验命令：测试: record_run_streams 族（继承 R176"kpi 回读形态逐位零变、sim 前 8 列逐字相同"与 R188"window_start_ts 非 None"）
+  - **_advance** [L1|改造]（既有子函数首次入树）
+    - 职责（现状→目标态）：现状：kpi.csv 建表与逐行写入。改造：表头用追加四列后的 KPI_HEADER，行按同序序列化，缺键写空。
+    - 签名意图：沿既有。
+    - 调用方：record_run_streams
+    - tested 策略：上游覆盖: record_run_streams
+    - 核验命令：上游覆盖: record_run_streams
+  - **append_kpi_rows** [L1|改造]
+    - 职责（改造后目标态）：kpi.csv 重追加行：行序列化含新四列（缺键写空）；既有调用点语义零变。
+    - 签名意图：沿既有。
+    - 调用方：run_demo（沿既有）
+    - tested 策略：上游覆盖: record_run_streams
+    - 核验命令：上游覆盖: record_run_streams
+
+## 功能块 execute_scenario（改造承载·距离档 kpi 行写入）← R176
+
+- **execute_scenario** [L0|改造]
+  - 职责（改造后目标态）：仅一点改动：距离档的 kpi 行写入（append_distance_kpi_rows）按新表头序列化，新四列写空；其余零变。
+  - 签名意图：沿既有。
+  - 调用方：run_demo（沿既有）
+  - tested 策略：自有单测
+  - 核验命令：测试: execute_scenario 族（继承 R176"kpi 回读形态逐位零变"）
+  - **append_distance_kpi_rows** [L1|改造]
+    - 职责（改造后目标态）：距离档 kpi 行追加：列序与新表头一致，新四列为空。
+    - 签名意图：沿既有。
+    - 调用方：execute_scenario._run_distance
+    - tested 策略：上游覆盖: execute_scenario
+    - 核验命令：上游覆盖: execute_scenario
+
+## 功能块 build_report（改造承载）← R175, R177
+
+（存量事实：逐档窗只以 power_step 的时间戳为界，末档 window_end 为空，因此延伸到文件末（build_report.py 第 420–421 行）；全仓没有代码拿 ladder_stop 或 protocol_stop 作窗上界。需求 R175"内容"所引 recompute_failure_aggregates 已于 B54 删除。失效电平对比节的节体由 shared render_failure_section 单一生成，报告与溯源校验同源，新列也走这条线。）
+
+- **build_report** [L0|改造]
+  - 职责（改造后目标态）：报告生成，增两处：①逐档统计窗（实测链路质量对照节）的窗上界取事件 `ladder_stop` 的时间戳，无则 `protocol_stop`，两者皆无则沿文件末并标注 `window_end=file_end`，停机后的 kpi 行不计入；②失效电平对比节每格增列（可判帧数与帧数、发包数、丢包数、PER、95% 区间、是否可比），格数据经 shared judge_cells_from_events 取自 `judge_window` 事件，节体交 shared render_failure_section 渲染；不可比档写"不可比"不出数字，没有 judge_window 事件的存量档新列写"—"不回算。sim-only 运行的报告逐字不变。
+  - 签名意图：沿既有。
+  - 调用方：run_demo._execute_stage（沿既有）
+  - tested 策略：自有单测
+  - 核验命令：测试: build_report 族（继承 R175 pytest 与存量复算、R177"带 judge_window 的 run 报告含上述列且逐格等于事件值；sim 报告逐字相同"）
+  - **_measured_link_md** [L1|改造]（既有子函数首次入树）
+    - 职责（现状→目标态）：现状：实测链路质量对照节的 Markdown 生成，末档窗延伸到文件末。改造：窗上界按 ladder_stop 或 protocol_stop 截断；每格经 judge_cells_from_events 增列。
+    - 签名意图：沿既有。
+    - 调用方：build_report
+    - tested 策略：上游覆盖: build_report
+    - 核验命令：上游覆盖: build_report（继承 R175 pytest"末档后追加 N 行停机帧，重算末档 n 不含追加行；无 stop 事件形态带 window_end=file_end"）
+  - **_failure_md** [L1|改造]（既有子函数首次入树）
+    - 职责（现状→目标态）：现状：失效电平对比节的 Markdown 生成。改造：格数据经 shared judge_cells_from_events 自 events 取得，节体交 shared render_failure_section 渲染，与 verify_report_traceability 的重生成同一出处。
+    - 签名意图：沿既有。
+    - 调用方：build_report
+    - tested 策略：上游覆盖: build_report
+    - 核验命令：上游覆盖: build_report（继承 R177）
+  - **failure_section_body** [L1|改造]（shared；模块 render_failure_section——旧 shared 条目以模块名登记，沿册不改）
+    - 职责（改造后目标态）：失效电平对比节节体渲染（单一来源，build_report 与 verify_report_traceability 共用）：表格每格增列可判帧数与帧数、发包数、丢包数、PER、95% 区间、是否可比；不可比档与无事件档的呈现按 build_report 所述。
+    - 签名意图：输入: 逐档格单元列表（judge_cells_from_events 的输出）/ 输出: 节体 Markdown / 错误: 无。
+    - 调用方：build_report._failure_md；verify_report_traceability（failure_section_body）
+    - tested 策略：上游覆盖: build_report
+    - 核验命令：上游覆盖: build_report（继承 R177）
+
+## 功能块 build_link_quality_area（改造承载）← R175, R177
+
+（存量事实：窗上界在 _read_power_steps，末档取无穷大（build_link_quality_area.py 第 163–170 行）。）
+
+- **build_link_quality_area** [L0|改造]
+  - 职责（改造后目标态）：仪表页"链路质量"卡片：逐档窗上界按 ladder_stop 或 protocol_stop 截断；每格增可判帧数、发包数、丢包数、95% 区间、是否可比。新 run（有 judge_window 事件）直接取事件值；存量 run（无事件）沿既有聚合并给帧级区间（ci_basis=frames）。无数据空态不冒充，沿既有。
+  - 签名意图：沿既有。
+  - 调用方：create_console_app（仪表页）等沿既有
+  - tested 策略：自有单测
+  - 核验命令：测试: link_quality（继承 R175、R177）
+  - **_read_power_steps** [L1|改造]（既有子函数首次入树）
+    - 职责（现状→目标态）：现状：读 power_step 事件并定逐档窗。改造：窗上界取 ladder_stop 或 protocol_stop（现状末档取无穷大）。
+    - 签名意图：沿既有。
+    - 调用方：collect_link_quality
+    - tested 策略：上游覆盖: build_link_quality_area
+    - 核验命令：上游覆盖: build_link_quality_area
+  - **_aggregate_by_step** [L1|改造]（既有子函数首次入树）
+    - 职责（现状→目标态）：现状：按档聚合 kpi 行出均值。改造：均值口径不变，增可判帧数、发包数、丢包数与区间（有 judge_window 事件取事件值，否则经 wilson_interval 给帧级区间）。
+    - 签名意图：沿既有（聚合结果增四键）。
+    - 调用方：collect_link_quality
+    - tested 策略：上游覆盖: build_link_quality_area
+    - 核验命令：上游覆盖: build_link_quality_area
+  - **collect_link_quality** [L1|改造]
+    - 职责（改造后目标态）：汇总逐档格数据供卡片与报告使用：新 run 经 judge_cells_from_events 取 judge_window 事件值，存量 run 回退到 _aggregate_by_step 并标 ci_basis=frames。
+    - 签名意图：沿既有（输出逐格增计数、区间与 ci_basis）。
+    - 调用方：build_link_quality_area；build_report 的实测对照节
+    - tested 策略：上游覆盖: build_link_quality_area
+    - 核验命令：上游覆盖: build_link_quality_area
+
+## 功能块 verify_report_traceability（改造承载）← R177
+
+- **verify_report_traceability** [L0|改造]
+  - 职责（改造后目标态）：报告数字回查：失效电平对比节仍"整节重生成逐字比对"，重生成的格数据经 shared judge_cells_from_events 取自 events（与 build_report 同源），新增列因此同受逐字比对保护；其余回查零变。
+  - 签名意图：沿既有。
+  - 调用方：run_demo._verify_traceability；probe_b54_corpus（沿既有）
+  - tested 策略：自有单测
+  - 核验命令：测试: verify_report_traceability（继承 R177"对新报告 passed=True，篡改任一区间数字→fail 并点名行号"）
+  - **_failure_entries_from_events** [L1|改造]
+    - 职责（改造后目标态）：由 events 生成失效节条目：经 judge_cells_from_events 增 judge_window 各字段（可判帧数、发包数、丢包数、区间、是否可比）。
+    - 签名意图：沿既有（条目增字段）。
+    - 调用方：verify_report_traceability
+    - tested 策略：上游覆盖: verify_report_traceability
+    - 核验命令：上游覆盖: verify_report_traceability
+
+### 域四十二：识别发射段口径与离线评测（2026-11-24 fn-divide·演进轮⑭；R184–R187——旧块不动，predict_style 与 train_classifier 的改造以本域新块承载）
+
+## 功能块 predict_style（改造承载·块功率加滞回门控+按特征版本取特征）← R184, R185
+
+（存量事实：门控在 _signal_features 内生成，判据是逐点包络低于全段峰值 −20 dB；duty_on ≥ 0.9 或最长段不足 3×nfft 即回退整段谱，结果不标注。噪声样式的包络起伏会被切碎，于是回退——2026-11-24 快照：bln 4/4、pulse 4/4、partial_band 8/14 回退。训练取数（train_classifier._scoped_profile）复用这两个函数，所以门控改造对训练自动同源生效。）
+
+- **predict_style** [L0|改造]
+  - 职责（改造后目标态）：识别推理入口：取数→发射段存在性（_emission_absent 沿既有）→特征（_signal_features：门控改块功率加滞回；按模型的 feature_version 取 131 维或扩展维）→模板路或规则路（沿既有）。结果行新增 `gate`（gated、contiguous、fallback_full 之一）与 `gate_duty`。确定性沿既有（同 IQ 加同模型得同结果）。
+  - 签名意图：沿既有（结果行增两键）。
+  - 调用方：infer_style_entry、grouped_cv_evaluate 等沿既有
+  - tested 策略：自有单测
+  - 核验命令：测试: predict_style 族（继承 R184 验收①②、R185"旧模型文件仍可被识别"）
+  - **_signal_features** [L1|改造]
+    - 职责（改造后目标态）：信号特征计算：门控生成改用 _block_power_gate 的块掩码（现状为逐点包络低于全段峰值 −20 dB）；把门控状态（三态之一与 duty）透出给 _predict_one 写结果行；谱与轨迹特征的计算沿既有。
+    - 签名意图：沿既有（返回值增门控状态）。
+    - 调用方：_predict_one；train_classifier._scoped_profile（复用，同源）
+    - tested 策略：自有单测
+    - 核验命令：测试: signal_features（继承 R184 验收①"训练与识别调用同一门控函数"）
+    - **_block_power_gate** [L2|新增]
+      - 职责：块功率门（纯函数）：IQ 按 256 样本分块求平均功率与对数功率；底噪取块对数功率的 10 分位；开=底噪+4 dB、关=底噪+2 dB，滞回扫描得通断掩码；同时透出块功率动态范围（供判 contiguous）。门限常量集中在本函数，可注入；初值须在存量 41 条真机录音上回放校准并留记录。
+      - 签名意图：输入: 一维复 IQ、块长、门限 / 输出: {mask, floor_db, open_db, close_db, dynamic_range_db} / 错误: 空 IQ→ValueError。
+      - 调用方：_signal_features
+      - tested 策略：自有单测
+      - 核验命令：测试: block_power_gate（继承 R184 验收①"恒包络与起伏包络均 gated 且段边界误差 ≤2 块；连续发射合成 IQ→contiguous"）
+  - **_extract_gate_segments** [L1|改造]
+    - 职责（改造后目标态）：由块掩码出发射段：块功率无显著通断双峰（掩码近乎全开，或动态范围不足 6 dB）→contiguous，整段即发射段；最长通段不足 3×nfft→fallback_full；否则合并短间隙后出段表→gated。回退不再静默。
+    - 签名意图：输入: 块掩码、动态范围、nfft / 输出: {state, segments, duty}，state 为 gated、contiguous、fallback_full 之一 / 错误: 无。
+    - 调用方：_signal_features
+    - tested 策略：自有单测
+    - 核验命令：测试: gate_segments（继承 R184 验收②"真机域 41 条逐条取特征，fallback_full 计数=0"）
+  - **_predict_one** [L1|改造]
+    - 职责（改造后目标态）：单源识别：结果行增 gate 与 gate_duty；按 _load_model 透出的 feature_version 选特征维度（缺省视为 131 维旧版）。
+    - 签名意图：沿既有（结果行增两键）。
+    - 调用方：predict_style
+    - tested 策略：自有单测
+    - 核验命令：测试: predict_one（继承 R184、R185）
+  - **_load_model** [L1|改造]
+    - 职责（改造后目标态）：模型加载：透出 train_meta.feature_version（缺省视为旧版 131 维）。
+    - 签名意图：沿既有（返回值增 feature_version）。
+    - 调用方：_predict_one
+    - tested 策略：上游覆盖: predict_style
+    - 核验命令：上游覆盖: predict_style（继承 R185"旧模型文件仍可被识别"）
+
+## 功能块 train_classifier（改造承载·特征版本与两类新特征）← R184, R185
+
+- **train_classifier** [L0|改造]
+  - 职责（改造后目标态）：训练入口：取数与特征经 predict_style 的 _signal_features 与 _extract_gate_segments（同源——门控改造自动生效，训练侧不另写门控）；联合特征经 build_joint_feature 追加两类新特征；train_meta 记 `feature_version`。域隔离、防泄漏等沿既有。
+  - 签名意图：沿既有（模型文件 train_meta 增 feature_version）。
+  - 调用方：launch_classifier_training、cv_realdevice 等沿既有
+  - tested 策略：自有单测
+  - 核验命令：测试: train_classifier 族（继承 R185"维度=131+新增维度且 train_meta.feature_version 更新"；读数经 R186 脚本）
+  - **_scoped_profile** [L1|改造]
+    - 职责（改造后目标态）：单条录音的联合特征剖面：特征向量维度随 feature_version；训练时把 feature_version 写入 train_meta。
+    - 签名意图：沿既有。
+    - 调用方：train_classifier
+    - tested 策略：上游覆盖: train_classifier
+    - 核验命令：上游覆盖: train_classifier
+    - **build_joint_feature** [L2|改造]（shared）
+      - 职责（改造后目标态）：谱向量与轨迹标量拼接为联合特征向量：在既有 131 维之后追加占用带宽与帧间谱相关两类特征（新特征版本）；按 feature_version 选择维度，旧版仍出 131 维。
+      - 签名意图：沿既有（增 feature_version 入参与两类新特征）。
+      - 调用方：_scoped_profile；predict_style._predict_one
+      - tested 策略：自有单测
+      - 核验命令：测试: joint_feature（继承 R185"新增特征不得使五类退步"，读数经 R186 脚本）
+      - **occupied_bandwidth_feature** [L3|新增]（shared 叶）
+        - 职责：占用带宽（纯函数）：在发射段的平均功率谱上取 −10 dB 占用带宽（kHz）与相对分析带宽占比；刻度块长不超过 64 样本。
+        - 签名意图：输入: 发射段功率谱、分析带宽、fs / 输出: {occupied_khz, occupied_ratio} / 错误: 谱为空→ValueError。
+        - 调用方：build_joint_feature
+        - tested 策略：上游覆盖: build_joint_feature
+        - 核验命令：上游覆盖: build_joint_feature
+      - **frame_spectral_correlation** [L3|新增]（shared 叶）
+        - 职责：帧间谱相关（纯函数）：相邻 STFT 帧功率谱皮尔逊相关的中位数，恒定包络样接近 1，噪声样接近 0。
+        - 签名意图：输入: 发射段 IQ、STFT 帧长与跳长 / 输出: 相关系数中位数 / 错误: 帧数不足 2→ValueError。
+        - 调用方：build_joint_feature
+        - tested 策略：上游覆盖: build_joint_feature
+        - 核验命令：上游覆盖: build_joint_feature
+
+## 功能块 cv_realdevice（新增）← R186, R187
+
+（R186：把 2026-11-24 的 /tmp 探针固化为仓内脚本，探针目录易失。只读复用平台的取数、特征与训练函数（import，不复制实现）；产物只写调用方指定的路径，缺省 /tmp，绝不写 fn_work/models。R187 在同一脚本里加一条对照臂，不另立顶层。）
+
+- **cv_realdevice** [L0|新增]（脚本入口：src/cv_realdevice/＋__main__.py，`python -m src.cv_realdevice`〔2026-11-24 门口勘正：原括注 scripts/probes/cv_realdevice.py〕）
+  - 职责：真机域离线交叉验证脚本编排：读录音池索引与真值清单→逐条取特征（复用平台函数）→按录音级与配置级两套分组做留一交叉验证→对模板法与逻辑回归对照臂汇总成同口径表（准确率、宏 F1、各类召回、混淆对、自助 95% 区间、六类 fallback_full 计数、in-sample 命中数）→写 JSON 快照到调用方指定路径。配置取 scenario 的波形旋钮签名（pulse 取 pulse_width_s 与 repeat_hz）。
+  - 签名意图：输入: 索引路径、真值清单路径、输出路径（缺省 /tmp）、重采样次数（缺省 2000）/ 输出: JSON 快照文件与终端摘要 / 错误: 索引或清单不可读→非零退出；在库模型目录被写→视为缺陷（用例断言 sha256 不变）。
+  - 调用方：用户命令行
+  - tested 策略：自有单测（小合成池）+对现存量的一次实跑读数
+  - 核验命令：测试: cv_realdevice（继承 R186：命令 exit 0；运行前后在库模型 sha256 不变；in-sample 21/26、留出 9/10、全池 25/40 入快照）+R187"输出含 template 与 logreg 两臂的同口径表并落 fn_docs/results/"
+  - **leave_one_out_evaluate** [L1|新增]
+    - 职责：留一交叉验证：按给定分组键（录音或配置）逐折留出，逐折训练并预测，汇总成混淆矩阵与各类召回；模板法与对照臂共用同一折划分。
+    - 签名意图：输入: 特征矩阵、真值、分组键、模型臂列表 / 输出: 各臂的混淆矩阵、准确率、宏 F1、各类召回 / 错误: 留出折的类别在训练折中不存在→该折计数并跳过（如实报，不抛）。
+    - 调用方：cv_realdevice
+    - tested 策略：自有单测
+    - 核验命令：测试: leave_one_out_evaluate（继承 R186）
+  - **bootstrap_interval** [L1|新增]
+    - 职责：录音级自助区间：对逐条对错序列重采样 B 次，得准确率与宏 F1 的 95% 区间（固定种子，确定性）。
+    - 签名意图：输入: 逐条对错与真值、B、种子 / 输出: {accuracy_ci95, macro_f1_ci95} / 错误: 序列为空→ValueError。
+    - 调用方：cv_realdevice
+    - tested 策略：自有单测
+    - 核验命令：测试: bootstrap_interval（继承 R186）
+  - **gate_fallback_counts** [L1|新增]
+    - 职责：门控回退统计：逐条取特征时收集结果行的 gate 状态，按六类计 fallback_full 条数；并统计在库模型对训练集的 in-sample 命中数。
+    - 签名意图：输入: 录音池与在库模型 / 输出: {fallback_full_by_class, in_sample_hits} / 错误: 无。
+    - 调用方：cv_realdevice
+    - tested 策略：上游覆盖: cv_realdevice
+    - 核验命令：上游覆盖: cv_realdevice（继承 R184 验收②"fallback_full 计数=0"）
+  - **logreg_arm** [L1|新增] ← R187
+    - 职责：逻辑回归对照臂：特征标准化加 L2 的多类逻辑回归，用 numpy 与 scipy.optimize 求解；在 leave_one_out_evaluate 的同一折划分上训练与预测，与模板法并列输出。只出数字，不接平台识别链。
+    - 签名意图：输入: 训练特征与真值、留出特征 / 输出: 留出预测标签 / 错误: 类别数不足 2→ValueError。
+    - 调用方：cv_realdevice（作为模型臂之一交给 leave_one_out_evaluate）
+    - tested 策略：自有单测
+    - 核验命令：测试: logreg_arm（继承 R187"两臂同口径表"）
+    - **fit_logreg** [L2|新增]
+      - 职责：拟合：特征标准化与 L2 正则的多类逻辑回归参数（确定性求解，固定初值）。
+      - 签名意图：输入: 特征矩阵、真值、L2 系数 / 输出: {W, b, mean, std} / 错误: 特征维度与样本数不匹配→ValueError。
+      - 调用方：logreg_arm
+      - tested 策略：上游覆盖: logreg_arm
+      - 核验命令：上游覆盖: logreg_arm
+    - **predict_logreg** [L2|新增]
+      - 职责：预测：用拟合参数对留出特征出标签（取最大得分，平手取类序最小者，确定性）。
+      - 签名意图：输入: 拟合参数、特征矩阵 / 输出: 标签数组 / 错误: 维度不匹配→ValueError。
+      - 调用方：logreg_arm
+      - tested 策略：上游覆盖: logreg_arm
+      - 核验命令：上游覆盖: logreg_arm
+
+### 域四十三：配对数据资产与联合采集（2026-11-24 fn-divide·演进轮⑭；R188–R192——旧块不动，write_sigmf_recording 与 record_run_streams 的改造以本域新块承载；record_run_streams 的块见域四十一）
+
+## 功能块 write_sigmf_recording（改造承载）← R188, R189
+
+（存量事实：标注跨度由 power_step 时间戳外推（_backfill_annotation_spans），而 power_step 记在突发之后；生产调用不传 window，jam:window_start_ts 恒为空（2026-11-24 核对 198/198）。逐档 KPI 目前完全不进标注，"既有真机录音又有真实丢包记录"的 run 为 0。）
+
+- **write_sigmf_recording** [L0|改造]
+  - 职责（改造后目标态）：录音落盘，增两处：①真机录音的 annotations 跨度优先取自 facts 携带的各档发射区间（annotation_span_from_tx）；facts 无发射区间（sim 路径）则沿旧法；captures 写入 `jam:window_start_ts`（来自 facts.window）；②annotations 逐条并入逐档 KPI（attach_kpi_to_annotations）——有真串口 KPI 的档写数值，sim 档只写 kpi_source=sim。落盘、夹取、磁盘护栏零变。
+  - 签名意图：沿既有（facts 增 window、发射区间、逐档 KPI 事件）。
+  - 调用方：record_run_streams（沿既有）
+  - tested 策略：自有单测
+  - 核验命令：测试: write_sigmf_recording 族（继承 R188 pytest、R189 机读对账命令，由 verify_capture_round.verify_annotation_kpi 承载）
+  - **annotation_span_from_tx** [L1|新增]
+    - 职责：发射区间→样本跨度（纯函数）：由该档的 [tx_start_ts, tx_stop_ts]（主机单调毫秒）与录制窗口起点、采样率换算为 sample_start 与 sample_count；窗内能量占比低于 80% 时标 annotation_quality=low。
+    - 签名意图：输入: 发射区间、录制窗口起点、采样率、该窗能量占比 / 输出: {core:sample_start, core:sample_count, jam:annotation_quality} / 错误: 发射区间在录制窗口之外→返回零跨度并标 low（不抛）。
+    - 调用方：_backfill_annotation_spans
+    - tested 策略：自有单测（纯函数）
+    - 核验命令：测试: annotation_span_from_tx（继承 R188"标注 sample 跨度=发射区间×fs，误差 ≤1 块"）
+  - **_backfill_annotation_spans** [L1|改造]
+    - 职责（改造后目标态）：标注跨度回填：facts 带发射区间则逐档用 annotation_span_from_tx；不带则沿旧法（power_step 时间戳外推）。
+    - 签名意图：沿既有（facts 增发射区间时走新法）。
+    - 调用方：write_sigmf_recording
+    - tested 策略：自有单测
+    - 核验命令：测试: backfill_annotation_spans（继承 R188"sim 录音 meta 与改前逐字相同"）
+  - **attach_kpi_to_annotations** [L1|新增]
+    - 职责：逐档 KPI 并入标注（纯函数）：按档序号把 judge_window 事件（经 judge_cells_from_events）挂到第 k 条标注，写 jam:kpi_source、jam:per、jam:n_judged、jam:n_frames、jam:n_sent、jam:n_lost、jam:comparable；sim 档只写 jam:kpi_source=sim。
+    - 签名意图：输入: annotations 列表、事件列表 / 输出: (并入 KPI 的 annotations 列表, 写入条数)〔2026-11-24 门口勘正：脚手架签名已定为 tuple[list[dict], int]，原句漏写计数〕 / 错误: 事件数与标注数不等→按序号对到较短者，其余标注原样返回并计数（不抛）。
+    - 调用方：write_sigmf_recording
+    - tested 策略：自有单测（纯函数）
+    - 核验命令：测试: attach_kpi_to_annotations（继承 R189 对账命令）
+  - **build_recording_facts** [L1|改造]（shared）
+    - 职责（改造后目标态）：录制真值 facts 组装：window（录制起止单调毫秒）落实；从 events 取各档 judge_window 的发射区间与逐档 KPI 随 facts 透出；既有字段零变。
+    - 签名意图：沿既有（增 window 入参；输出 facts 增 window、emission_spans、judge_windows）。
+    - 调用方：record_run_streams；run_demo（沿既有）
+    - tested 策略：自有单测
+    - 核验命令：测试: build_recording_facts（继承 R188"window_start_ts 非 None"）
+
+## 功能块 verify_capture_round（新增）← R190
+
+（R190 的验收是机读对账：脚本输出并落 fn_docs/results/。只读 run 目录、录音标注、索引与采集日志，不写 run。）
+
+- **verify_capture_round** [L0|新增]（脚本入口：src/verify_capture_round/＋__main__.py，`python -m src.verify_capture_round`〔2026-11-24 门口勘正：原括注 scripts/probes/verify_capture_round.py〕）
+  - 职责：联合采集轮机读对账编排：按链路数配对 run、查逐档暴露、数每类波形配置、对标注 KPI 逐条对账、核对采集日志轮数与盘上 run 数，五项结果连同读数汇总写成 JSON。
+  - 签名意图：输入: runs 根、采集日志路径、输出路径 / 输出: JSON 对账结果（五项各含通过与否与明细）/ 错误: 输入不可读→非零退出；任一项不过→退出码非零。
+  - 调用方：用户命令行
+  - tested 策略：自有单测（合成 run 目录）
+  - 核验命令：测试: verify_capture_round（继承 R190：①每链路配对 run ≥3；②逐档 exposed_frames == n_frames；③每类波形配置 ≥3；④每条标注 jam:kpi_source 属于 nrf24 或 esp32 且过 R189 对账；⑤采集日志轮数=盘上 run 数）
+  - **paired_runs_by_link** [L1|新增]
+    - 职责：按链路数配对 run：一个 run 同时有真串口 kpi 行与带标注录音才算配对。
+    - 签名意图：输入: runs 根 / 输出: {链路: [run_id…]} / 错误: 无。
+    - 调用方：verify_capture_round
+    - tested 策略：上游覆盖: verify_capture_round
+    - 核验命令：上游覆盖: verify_capture_round
+  - **exposure_check** [L1|新增]
+    - 职责：逐档暴露检查：读每个配对 run 的 judge_window 事件，断言 exposed_frames == n_frames。
+    - 签名意图：输入: run 目录 / 输出: {run_id: [{level_index, exposed_frames, n_frames, ok}]} / 错误: 事件缺失→记 missing（不抛）。
+    - 调用方：verify_capture_round
+    - tested 策略：上游覆盖: verify_capture_round
+    - 核验命令：上游覆盖: verify_capture_round
+  - **config_signature_count** [L1|新增]
+    - 职责：每类波形配置计数：按样式归并各录音的场景旋钮签名，数互异配置数。
+    - 签名意图：输入: 录音索引 / 输出: {样式: {配置签名: 条数}} / 错误: 无。
+    - 调用方：verify_capture_round
+    - tested 策略：上游覆盖: verify_capture_round
+    - 核验命令：上游覆盖: verify_capture_round
+  - **verify_annotation_kpi** [L1|新增]
+    - 职责：标注 KPI 对账：对每个新 run 逐条断言标注的 jam:per 等于同序号 judge_window 的 per_mean（4 位小数），且 n_sent、n_lost、n_judged 等于事件值；sim-only run 的标注不得带 KPI 数值。
+    - 签名意图：输入: run 目录 / 输出: {run_id: {checked, mismatches[]}} / 错误: 无（不一致进 mismatches）。
+    - 调用方：verify_capture_round
+    - tested 策略：自有单测
+    - 核验命令：测试: verify_annotation_kpi（继承 R189 机读对账命令）
+
+### 域四十四：社区发布与短文（2026-11-24 fn-divide·演进轮⑭；R193–R199，全部 P1——旧块不动，run_demo 与 load_scenario 的改造以本域新块承载）
+
+## 功能块 run_demo（改造承载·replay 后端延迟注册）← R193
+
+（存量事实：replay 后端在 open_replay_backend 被 import 时自注册；run_demo 链路不 import 它，唯一的触发点是 launch_replay_run。）
+
+- **run_demo** [L0|改造]
+  - 职责（改造后目标态）：命令行入口：`--backend replay` 可用——后端决策处显式导入 open_replay_backend 完成注册；操控台回放路径零变。
+  - 签名意图：沿既有。
+  - 调用方：命令行；launch_replay_run（沿既有）
+  - tested 策略：自有单测
+  - 核验命令：测试: run_demo replay（继承 R193"带 sigmf_path 与 speed 的场景经 run_scenario(backend='replay') exit 0 并产出 run 目录；操控台回放 e2e 用例零变"）
+  - **_execute_pipeline** [L1|改造]
+    - 职责（改造后目标态）：后端决策：backend=replay 时先导入 open_replay_backend（其 import 时自注册）再取后端；其余后端沿既有。
+    - 签名意图：沿既有。
+    - 调用方：run_demo
+    - tested 策略：上游覆盖: run_demo
+    - 核验命令：上游覆盖: run_demo
+
+## 功能块 load_scenario（改造承载·回放键入信封）← R193
+
+（存量事实：load_scenario 的 _ENVELOPE_KEYS 与 validate_scenario_schema 的同名集合是两套不同的键；sigmf_path 与 speed 须两处同步，否则场景文件带这两个键即被拒。）
+
+- **load_scenario** [L0|改造]
+  - 职责（改造后目标态）：场景装载：`_ENVELOPE_KEYS` 增 sigmf_path 与 speed（随信封摘出并透传给运行入口）；其余零变。
+  - 签名意图：沿既有（摘出的信封键增两个）。
+  - 调用方：run_demo、操控台（沿既有）
+  - tested 策略：自有单测
+  - 核验命令：测试: load_scenario（继承 R193 pytest）
+
+## 功能块 esp32_leg_direct（新增）← R183
+
+（条件触发：R182 的时间盒到期、ESP32 经正式编排仍过不了基线时才做。原直测脚本已不在盘上，本条是按在册配方重建：窄带为 500 kHz bln@2412、流式 1 秒一块、每档持续辐射 12 秒；宽带为发射 56 Msps、20 MHz、块长 65536，须 USB3。）
+
+- **esp32_leg_direct** [L0|新增]（脚本入口：src/esp32_leg_direct/＋__main__.py，`python -m src.esp32_leg_direct`〔2026-11-24 门口勘正：原括注 scripts/probes/esp32_leg_direct.py〕）
+  - 职责：ESP32 直测兜底脚本编排：零发射基线自证→逐档持续辐射并读窗内 KPI→按与正式 run 同构的目录落盘，事件带 origin=direct_probe。
+  - 签名意图：输入: 带宽与档位参数、串口配置、输出目录 / 输出: run 同构目录 / 错误: 链路未通或发射失败→先停发射再非零退出。
+  - 调用方：用户命令行（条件触发）
+  - tested 策略：可观察判据承载（真机实跑读数）
+  - 核验命令：真机跑通窄带六档（继承 R183：零发射基线 per=0 自证、每档 n_sent≥24、run 目录字段齐全可被 index_dataset 收录；origin=direct_probe 在事件与报告可见）
+  - **stream_level_emission** [L1|新增]
+    - 职责：单档持续辐射：按块长切分预生成 IQ，经 shared start_repeating_tx 持续发射到本档时长结束。
+    - 签名意图：输入: 后端、IQ、时长秒 / 输出: {tx_start_ts, tx_stop_ts} / 错误: 发射失败→BackendError（已停发射）。
+    - 调用方：esp32_leg_direct
+    - tested 策略：上游覆盖: esp32_leg_direct
+    - 核验命令：上游覆盖: esp32_leg_direct
+  - **collect_level_kpi** [L1|新增]
+    - 职责：读本档窗内 KPI 帧并经 summarize_judge_window 汇总。
+    - 签名意图：输入: dut 迭代器、窗长、发射区间 / 输出: 事件体 / 错误: 读线程异常原样上抛（调用方先停发射）。
+    - 调用方：esp32_leg_direct
+    - tested 策略：上游覆盖: esp32_leg_direct
+    - 核验命令：上游覆盖: esp32_leg_direct
+  - **write_probe_run_dir** [L1|新增]
+    - 职责：落盘 run 同构目录：kpi.csv、events.jsonl（含 origin=direct_probe）、result.json、scenario.yaml、recordings/，字段与正式 run 一致，可被 index_dataset 收录。
+    - 签名意图：输入: 输出目录、各档事件体、kpi 行、场景副本 / 输出: run 目录 / 错误: 磁盘写入失败→OSError 原样上抛。
+    - 调用方：esp32_leg_direct
+    - tested 策略：上游覆盖: esp32_leg_direct
+    - 核验命令：上游覆盖: esp32_leg_direct
+
+## 功能块 freeze_artifacts（新增）← R194
+
+- **freeze_artifacts** [L0|新增]（脚本入口：src/freeze_artifacts/＋__main__.py，`python -m src.freeze_artifacts`〔2026-11-24 门口勘正：原括注 scripts/freeze_artifacts.py〕）
+  - 职责：把当前工作模型（fn_work/models/ 下 3 个）与标定表（fn_work/calibrations/ 下 2 个）复制为受跟踪副本到 fn_work/artifacts/ 的 models 与 calibrations 子目录，并重算 SHA256SUMS。工作目录本身仍不入库。
+  - 签名意图：输入: 无（路径以仓库根锚定）/ 输出: 受跟踪副本与 SHA256SUMS / 错误: 源文件缺失→非零退出（不写半截副本）。
+  - 调用方：用户命令行
+  - tested 策略：自有单测（临时目录）
+  - 核验命令：测试: freeze_artifacts（继承 R194："git ls-files fn_work/artifacts 至少 6 个；sha256sum -c 通过；在库 sha 637c611e 与 e676da00 在清单内"）
+  - **write_sha_manifest** [L1|新增]
+    - 职责：对给定目录下全部文件按路径排序算 sha256，写 SHA256SUMS（与 sha256sum -c 兼容的格式）。
+    - 签名意图：输入: 目录 / 输出: 清单文件 / 错误: 目录不可读→OSError。
+    - 调用方：freeze_artifacts
+    - tested 策略：上游覆盖: freeze_artifacts
+    - 核验命令：上游覆盖: freeze_artifacts
+
+## 功能块 export_release（新增）← R196
+
+- **export_release** [L0|新增]（脚本入口：src/export_release/＋__main__.py，`python -m src.export_release`〔2026-11-24 门口勘正：原括注 scripts/export_release.py〕）
+  - 职责：精简发布仓导出编排：按白名单收集文件→敏感信息机扫→写 dist/release/ 与 MANIFEST.txt（文件清单、白名单外文件数、敏感命中数）。白名单：fn_work/src、firmware、scenarios、tests、requirements.txt、pytest.ini、artifacts、README.en.md、两份许可、样例数据；不含 fn_docs、runs、.venv、.v2c。
+  - 签名意图：输入: 输出目录（缺省 dist/release）/ 输出: 发布目录与 MANIFEST / 错误: 白名单外文件非零或敏感命中非零→非零退出（仍写 MANIFEST 供排查）。
+  - 调用方：用户命令行
+  - tested 策略：自有单测（临时仓）
+  - 核验命令：测试: export_release（继承 R196"导出、复制到 /tmp 全新目录、建 venv、按 README.en.md 三步回放 exit 0"）
+  - **collect_whitelist_files** [L1|新增]
+    - 职责：按白名单收集文件清单（相对路径与字节数），排除清单内的目录与模式。
+    - 签名意图：输入: 仓库根、白名单 / 输出: 文件清单 / 错误: 白名单条目不存在→FileNotFoundError。
+    - 调用方：export_release
+    - tested 策略：上游覆盖: export_release
+    - 核验命令：上游覆盖: export_release
+  - **scan_release_for_secrets** [L1|新增]
+    - 职责：敏感信息机扫：对导出目录的全部文本文件扫设备序列号字面量与 /home、/mnt 绝对路径，报命中数与文件名（不抄值）。
+    - 签名意图：输入: 目录 / 输出: {hits, files} / 错误: 无。
+    - 调用方：export_release
+    - tested 策略：自有单测
+    - 核验命令：测试: scan_release_for_secrets（继承 R195"设备序列号字面量与 /home、/mnt 路径 0 命中"）
+  - **write_release_manifest** [L1|新增]
+    - 职责：写 MANIFEST.txt：文件清单、白名单外文件数、敏感命中数、导出时间与导出时的提交号。
+    - 签名意图：输入: 输出目录、清单、自检结果 / 输出: MANIFEST.txt / 错误: 写入失败→OSError。
+    - 调用方：export_release
+    - tested 策略：上游覆盖: export_release
+    - 核验命令：上游覆盖: export_release
+
+## 功能块 build_dataset_release（新增）← R197
+
+- **build_dataset_release** [L0|新增]（脚本入口：src/build_dataset_release/＋__main__.py，`python -m src.build_dataset_release`〔2026-11-24 门口勘正：原括注 scripts/build_dataset_release.py〕）
+  - 职责：数据集第一版构建编排：paired、corpus、legacy 三个子集的录音逐条裁到标注窗→生成索引 index.json（run_id、子集、样式、配置签名、kpi_source、sha256）→写数据集根目录。sim 域不收。
+  - 签名意图：输入: 子集来源清单、输出目录 / 输出: 数据集目录（SigMF 对、index.json、SHA256SUMS）/ 错误: 来源录音缺 meta 或 data→非零退出并列出缺失。
+  - 调用方：用户命令行
+  - tested 策略：自有单测（小合成集）
+  - 核验命令：测试: build_dataset_release（继承 R197"本地校验脚本通过"，由 validate_dataset_release 承载）
+  - **trim_to_annotations** [L1|新增]
+    - 职责：把一条录音裁成只含标注窗的 SigMF 对（每条标注前后各留 0.1 秒余量），保留原标注与 global 字段，样本序号相应平移。
+    - 签名意图：输入: 源 SigMF 对 / 输出: 裁后 SigMF 对 / 错误: 标注越界→夹取并计数（不抛）。
+    - 调用方：build_dataset_release
+    - tested 策略：自有单测
+    - 核验命令：测试: trim_to_annotations
+  - **write_dataset_index** [L1|新增]
+    - 职责：生成数据集索引 index.json：逐条记录 run_id、子集、样式、配置签名、kpi_source 与文件 sha256。
+    - 签名意图：输入: 数据集目录、各条元信息 / 输出: index.json / 错误: 写入失败→OSError。
+    - 调用方：build_dataset_release
+    - tested 策略：上游覆盖: build_dataset_release
+    - 核验命令：上游覆盖: build_dataset_release
+
+## 功能块 validate_dataset_release（新增）← R197
+
+- **validate_dataset_release** [L0|新增]（脚本入口：src/validate_dataset_release/＋__main__.py，`python -m src.validate_dataset_release`〔2026-11-24 门口勘正：原括注 scripts/validate_dataset_release.py〕）
+  - 职责：数据集本地校验编排：成对与哈希、索引字段、paired 子集的逐档 KPI 三项检查，输出报告并以退出码表达结论。
+  - 签名意图：输入: 数据集目录 / 输出: 校验报告 JSON / 错误: 任一项不过→非零退出。
+  - 调用方：用户命令行
+  - tested 策略：自有单测（含反例）
+  - 核验命令：测试: validate_dataset_release（继承 R197"每条 meta 与 data 成对、sha256 与清单一致、索引字段齐全、paired 子集每条标注含 KPI 数值"）
+  - **check_pairs_and_hashes** [L1|新增]
+    - 职责：逐条核对 meta 与 data 成对、文件 sha256 与 SHA256SUMS 一致。
+    - 签名意图：输入: 数据集目录 / 输出: {missing[], hash_mismatch[]} / 错误: 无。
+    - 调用方：validate_dataset_release
+    - tested 策略：上游覆盖: validate_dataset_release
+    - 核验命令：上游覆盖: validate_dataset_release
+  - **check_index_fields** [L1|新增]
+    - 职责：核对索引每条的必备字段齐全且取值合法（子集三选一；kpi_source 属于 nrf24、esp32 或 sim）。
+    - 签名意图：输入: index.json / 输出: {bad_entries[]} / 错误: 索引不可解析→非零退出。
+    - 调用方：validate_dataset_release
+    - tested 策略：上游覆盖: validate_dataset_release
+    - 核验命令：上游覆盖: validate_dataset_release
+  - **check_paired_kpi** [L1|新增]
+    - 职责：核对 paired 子集每条录音的标注都带 KPI 数值（jam:per 等七键）；legacy 与 corpus 子集不作此要求。
+    - 签名意图：输入: 数据集目录 / 输出: {entries_without_kpi[]} / 错误: 无。
+    - 调用方：validate_dataset_release
+    - tested 策略：上游覆盖: validate_dataset_release
+    - 核验命令：上游覆盖: validate_dataset_release
+
+## 功能块 verify_note_numbers（新增）← R199
+
+- **verify_note_numbers** [L0|新增]（叶子；脚本入口：src/verify_note_numbers/＋__main__.py，`python -m src.verify_note_numbers`〔2026-11-24 门口勘正：原括注 scripts/verify_note_numbers.py〕）
+  - 职责：短文数字复算：读"数字→命令"对照表（短文里的每个数字对应一条机读命令），逐行执行并把命令输出与对照表登记的期望值比对，输出逐行通过表；任一行不过则非零退出。
+  - 签名意图：输入: 对照表路径（TSV：标签、命令、期望值）/ 输出: 逐行结果表 / 错误: 命令非零退出或期望值不符→该行记不过（不中断其余行），最终退出码非零。
+  - 调用方：用户命令行
+  - tested 策略：自有单测（小对照表）
+  - 核验命令：测试: verify_note_numbers（继承 R199 验收①"对照表内每个数字可由一条机读命令从快照复算得到，逐行 exit 0"）
+
+## 交付物批（演进轮⑭）——无代码单元
+
+- **R180 场景族两件**：esp32_2412_bln_500k.yaml 与 esp32_2412_bln_20m.yaml——规格取需求 R180"内容"（键值见条目）；schema 侧经 validate_scenario_schema 承载；验收取 R180 ①②③。
+- **R182 ESP32 编排面基线根因排查与修复**：规格取需求 R182"内容"（四个排查面、2 天时间盒）；**修复落点待根因明确后经快速通道回本阶段登记**（可能落在 drive_esp32_link、_open_dut_source 或固件）；验收取 R182。
+- **R190 联合采集轮**：规格取需求 R190"内容"（矩阵、识别语料、采集日志、判据预先钉死、授权日志按 run.log 实测值）；机读对账经 verify_capture_round 承载；验收取 R190 ①至⑤。
+- **R191 在册口径勘正包**：规格取需求 R191"内容"的位置清单；验收取逐项 grep 勘正标记加 fn-score 打分闭环。
+- **R192 旧 run 口径标签**：19 个 run 目录各加 LEGACY_NOTE.md（一条 shell 命令批量写入）加 fn_docs/results/ 汇总清单；验收取机读对账命令（19/19、清单行数=19）。
+- **R195 清洗·双许可·英文 README**：清除 tests 中 11 处设备序列号字面量、LICENSE 与 LICENSE-DATA、README.en.md；导出集扫描经 export_release.scan_release_for_secrets 承载；验收取 R195。
+- **R197 datasheet 与 Zenodo 发布**：规格取需求 R197"内容"（八项 datasheet、CC-BY-4.0、上传须用户显式批准）；本地校验经 validate_dataset_release 承载。
+- **R198 jam: 扩展提案 issue**：字段表与最小示例 meta；对外提交须用户显式批准；验收取字段表与写入器键集的机读对照。
+- **R199 短文**：规格取需求 R199"内容"；数字复算经 verify_note_numbers 承载；arXiv 上传与投稿须用户显式批准。
