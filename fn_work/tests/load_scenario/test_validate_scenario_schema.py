@@ -553,22 +553,50 @@ def test_r173_window_constants_match_protocol_module_defaults():
     assert _KPI_FRAME_PERIOD_S == 0.5
 
 
+def _import_targets(source: str) -> list:
+    """ast 扫描源码文本的 import 语句，收集全部导入目标：Import 的模块名、
+    ImportFrom 的模块名与各别名——协议模块名可能只出现在别名位（如
+    `from src import execute_gb42590_protocol`），故别名位也须入列。"""
+    import ast
+
+    targets: list = []
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Import):
+            targets.extend(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            if node.module:
+                targets.append(node.module)
+            targets.extend(alias.name for alias in node.names)
+    return targets
+
+
 def test_r173_validator_does_not_import_protocol_module():
     """R173 分层锁：validate_scenario_schema 源码零 import execute_gb42590_protocol
-    （ast 扫描 import 语句）——窗长口径只经上条对拍锁与协议缺省同步。"""
-    import ast
+    （ast 扫描 import 语句）——窗长口径只经上条对拍锁与协议缺省同步。Import 与
+    ImportFrom 两种语句都查，模块名或别名命中协议模块名即红（`import src.x.y`、
+    `from src.x.y import …`、`from src import execute_gb42590_protocol` 三种形态）；
+    检查逻辑抽在 _import_targets，不空转由下条自证用例保证。"""
     from pathlib import Path
 
     import src.load_scenario.validate_scenario_schema as mod
 
-    imported: list = []
-    for node in ast.walk(ast.parse(Path(mod.__file__).read_text(encoding="utf-8"))):
-        if isinstance(node, ast.Import):
-            imported.extend(alias.name for alias in node.names)
-        elif isinstance(node, ast.ImportFrom):
-            imported.append(node.module or "")
-    assert imported, "ast 扫描应有 import 语句（扫不到则本锁失效）"
-    assert not any("execute_gb42590_protocol" in name for name in imported)
+    targets = _import_targets(Path(mod.__file__).read_text(encoding="utf-8"))
+    assert targets, "ast 扫描应有 import 语句（扫不到则本锁失效）"
+    assert not [t for t in targets if "execute_gb42590_protocol" in t], targets
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "from src import execute_gb42590_protocol\n",  # 协议模块名只在别名位
+        "from src.execute_gb42590_protocol import _DEFAULT_DWELL_S\n",  # 在模块名位
+    ],
+)
+def test_r173_protocol_import_lock_detector_self_proof(source):
+    """R173 分层锁自证：检测逻辑对含协议模块 import 的临时源码文本必须报命中
+    （含只在别名位出现的 `from src import execute_gb42590_protocol`）——保证
+    上条锁不是空转。"""
+    assert any("execute_gb42590_protocol" in t for t in _import_targets(source))
 
 
 def test_r173_emission_span_whitelist_exported_two_values():
@@ -707,8 +735,13 @@ def test_r173_window_huge_judge_min_samples_reports_instead_of_raising():
 
 def test_r173_legacy_envelope_errors_unchanged_without_new_keys():
     """R173 非功能（sim 零回归）：不带 emission_span/dut.link_ready_timeout_s 的
-    旧信封——坏形状错误逐条不变（条数与点名键的先后次序=改造前金标），不夹带
-    窗长错误。"""
+    旧信封——坏形状错误逐条不变：条数、先后次序与整条消息文本逐位等于改造前
+    金标，不夹带窗长错误。
+
+    金标出处：改造前基线 `git show c921e5e:fn_work/src/load_scenario/
+    validate_scenario_schema.py`，在 /tmp 下另起模块名装载后，对下方同一输入跑
+    _check_envelope_keys 得到的 9 条完整消息（2026-11-25 B96 批间门处置：原用例
+    只比每条首词，改为整条文本比对）。"""
     raw = {
         "scenario_type": "quantum",
         "judge_min_samples": 0,
@@ -720,17 +753,17 @@ def test_r173_legacy_envelope_errors_unchanged_without_new_keys():
         "record": 1,
         "sim_events": "x",
     }
-    errors = _envelope_errors(raw)
-    assert [e.split()[0] for e in errors] == [
-        "scenario_type",
-        "judge_min_samples",
-        "baseline_samples",
-        "dwell_s",
-        "ledger_entry",
-        "distances[1]",
-        "model_params",
-        "record",
-        "sim_events",
+    assert _envelope_errors(raw) == [
+        "scenario_type 应为 str 四值 ['custom', 'distance', 'emc', 'gb42590'] 之一"
+        "（大小写不敏感），实际值 'quantum'",
+        "judge_min_samples 须为正 int（拒 bool/float；整数 str 如 '3' 可宽容），实际值 0",
+        "baseline_samples 须为正 int（拒 bool/float；整数 str 如 '3' 可宽容），实际值 2.5",
+        "dwell_s 须为非负（正秒数或 0），实际值 -1.0",
+        "ledger_entry 应为 str 且匹配 ^[A-L]\\d{1,2}$（如 'B1'），实际值 'M1'",
+        "distances[1] 须为正数值（米，bool/NaN/inf/非数字拒），实际值 0.0",
+        "model_params 应为 dict，实际为 str: 'x'",
+        "record 应为 bool（录制开关），实际为 int: 1",
+        "sim_events 应为 list（sim 注入事件序列），实际为 str: 'x'",
     ]
 
 
@@ -838,6 +871,28 @@ def test_r173_window_dwell_shorter_than_window_rejected_via_public_entry():
     del raw["emission_span"]
     raw["dwell_s"] = 0.0
     assert validate_scenario_schema(raw) == []
+
+
+@pytest.mark.parametrize("span", ["WINDOW", " Window "])
+def test_r173_window_trigger_normalizes_span_variant_rejected_via_public_entry(span):
+    """R173 加固：窗长检查的触发用归一后的 emission_span（strip().lower()），不是
+    拿原始值与 'window' 直接比对——大小写/空白变体配 dwell_s=0.0（短于缺省窗
+    5.0 秒）→ 恰一条错误且含 dwell_shorter_than_window（既有拒收用例只用小写
+    原样的 'window'，原值比对的变异体杀不掉）。"""
+    raw = _legal_scenario("tone")
+    raw.update({"emission_span": span, "dwell_s": 0.0})
+    errors = validate_scenario_schema(raw)
+    assert len(errors) == 1, errors
+    assert "dwell_shorter_than_window" in errors[0]
+
+
+@pytest.mark.parametrize("span", ["WINDOW", " Window "])
+def test_r173_window_span_variant_with_full_dwell_passes_via_public_entry(span):
+    """R173 加固对照：同一变体配 dwell_s=5.0（等于缺省窗时长）→ 错误清单为空
+    ——上条的拒收确因窗长，而非枚举或别的检查。"""
+    raw = _legal_scenario("tone")
+    raw.update({"emission_span": span, "dwell_s": 5.0})
+    assert validate_scenario_schema(raw) == [], span
 
 
 def test_r180_illegal_emission_span_enum_rejected_via_public_entry():

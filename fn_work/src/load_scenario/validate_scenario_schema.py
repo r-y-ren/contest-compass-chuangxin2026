@@ -47,7 +47,7 @@ SCENARIO_TYPE_WHITELIST = frozenset({"gb42590", "distance", "custom", "emc"})
 # 发射区间枚举（R173 演进轮⑭ 2026-11-24）：信封键 emission_span 取值白名单
 # 'burst'（缺省=现行为逐位不变）｜'window'（每档发射贯穿判据窗）；大小写不
 # 敏感——strip().lower() 后比对。公开名：供 execute_gb42590_protocol import 做
-# 同源枚举（单一真值，不在协议侧另抄一份）。
+# 同源枚举（单一真值，不在协议侧另抄一份；随 B97 接线）。
 EMISSION_SPAN_WHITELIST = frozenset({"burst", "window"})
 
 # 台账条目号形状（update_ledger 在册条目 'A1'..'L99'）。
@@ -402,13 +402,15 @@ def _check_envelope_keys(raw: dict, errors: list) -> None:
             f"实际为 {type(raw['sim_events']).__name__}: {raw['sim_events']!r}"
         )
     # R180（演进轮⑭ 2026-11-24）：dut.link_ready_timeout_s 数值形状——dut 为 dict
-    # 且含该键时须为正有限数（缺省 20 归协议侧，本层不落缺省；dut 非 dict 与其余
+    # 且含该键时须为正有限数（缺省 20 归协议侧（B101 落地），本层不落缺省；dut 非 dict 与其余
     # 子键形状归各消费方）；数字 str 宽容沿 _envelope_number 既有语义（B17 中#4）。
     dut = raw.get("dut")
     if isinstance(dut, dict) and "link_ready_timeout_s" in dut:
+        # 天文 int 超 float 范围：按非法数值报错（新增两处调用点不因超大 int 抛出；
+        # 既有 distances 路径的超大 int OverflowError 属已登记的既有潜伏问题）。
         try:
             timeout = _envelope_number(dut["link_ready_timeout_s"])
-        except OverflowError:  # 天文 int 超 float 范围：按非法数值报错（本函数不抛出）
+        except OverflowError:
             timeout = None
         if timeout is None or timeout <= 0:
             errors.append(

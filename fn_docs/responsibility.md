@@ -3324,12 +3324,13 @@
 - **validate_scenario_schema** [L0|改造]
   - 职责（改造后目标态）：场景校验。新增三项：①信封键 `emission_span`（枚举 burst 或 window，缺省 burst；非法值→校验错误）；window 模式下校验 `dwell_s ≥ judge_min_samples × 0.5 秒`，否则报 `dwell_shorter_than_window`；②信封键 `sigmf_path`（非空字符串）与 `speed`（正有限数），命令行回放用；③`dut.link_ready_timeout_s`（正有限数，缺省 20）。其余校验零变；不带新键的旧场景校验结果逐位不变。
   - 签名意图：输入: 场景 dict / 输出: 校验结果（既有）加新增三项的错误项 / 错误: 沿既有（错误列表，不抛）。
-  - 调用方：load_scenario（沿既有）
+  - 调用方：load_scenario（沿既有）〔2026-11-25 B96 批间门勘正：外部调用点两处——load_scenario.py:210 与 run_demo.py:940（_normalize_scenario_object，dict 入口 run_scenario 与操控台走此），另有 components 递归自调用一处；原句只列一处系划分时漏报〕
   - tested 策略：自有单测
   - 核验命令：测试: scenario_schema（继承 R173 验收①"dwell_s 小于窗时长的 window 场景被拒"、R180 验收①"两场景通过校验，emission_span 非法枚举值被拒"、R193 pytest）
   - **_check_envelope_keys** [L1|改造]（既有子函数首次入树）
     - 职责（现状→目标态）：现状：信封键形状检查。改造：增 emission_span、sigmf_path、speed 三键的形状与枚举检查，增 dut.link_ready_timeout_s 的数值检查，增 window 模式的 dwell_s 窗长检查。
-    - 签名意图：输入: 场景 dict、错误列表 / 输出: 无（就地追加错误项）/ 错误: 无。
+    - 签名意图：输入: 场景 dict、错误列表 / 输出: 无（就地追加错误项）/ 错误: 无。〔2026-11-25 B96 批间门勘正：“错误: 无”对既有路径不成立——distances 元素为超出 float 范围的 int 时 _envelope_number 抛 OverflowError（既有潜伏问题，已登记待裁决）；B96 新增的 emission_span 与 dut.link_ready_timeout_s 两处检查不因超大 int 抛出〕
+  - 公开名（2026-11-25 B96 批间门补登）：EMISSION_SPAN_WHITELIST——emission_span 取值白名单 {burst, window}，入模块 __all__；execute_gb42590_protocol 随 B97 import 做同源枚举，协议侧不另抄。
     - 调用方：validate_scenario_schema
     - tested 策略：上游覆盖: validate_scenario_schema
     - 核验命令：上游覆盖: validate_scenario_schema
