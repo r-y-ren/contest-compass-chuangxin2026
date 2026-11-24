@@ -71,6 +71,7 @@ from numbers import Real
 from .check_failure import check_failure
 from .record_failure_level import record_failure_level
 from .resolve_tx_n_samples import check_explicit_n_samples, resolve_tx_n_samples
+from .stop_level_emission import stop_level_emission
 from src.drive_esp32_link.drive_esp32_link import drive_esp32_link
 from src.drive_nrf24_link.drive_nrf24_link import drive_nrf24_link
 from src.lookup_jsr.lookup_jsr import lookup_jsr
@@ -111,6 +112,14 @@ _DEFAULT_JUDGE_MIN_SAMPLES = 10
 #: B92 判据帧消费修复：每档拉帧前排空串口队列保留的最近帧数（真串口 2fps
 #: 口径≈2.5 秒——对应 dwell 期间产生的帧；sim/lines 源无队列积压概念不排空）。
 _DRAIN_KEEP_FRAMES = 5
+#: R173（演进轮⑭ 2026-11-25）window 模式排空到当下（_drain_queue keep=0）的安全上限：
+#: 对齐串口行队列的容量上限（start_serial_line_reader max_queue=1000）——队列持续
+#: 有帧（活跃洪泛）时防排空不收敛。
+_WINDOW_DRAIN_CAP_FRAMES = 1000
+#: R173（演进轮⑭ 2026-11-25）window 模式排空到当下的新旧判别阈（秒，主会话裁定）：
+#: 已在队列里的旧帧即刻可取（微秒到毫秒级），须等到下一个帧周期才到的帧是发射
+#: 起点之后到达的新鲜帧——一次 next() 耗时不小于本值即判为新鲜帧、交还判据窗。
+_WINDOW_DRAIN_FRESH_WAIT_S = 0.05
 #: 基线窗口行数（record_run_streams max_kpi_rows 钳位）。
 #: 基线段墙钟护栏（秒）——真串口 10 帧口径≈5s 的 4 倍余量（B91 现场快通道）。
 _BASELINE_MAX_SECONDS = 20.0
@@ -553,7 +562,41 @@ def _drain_queue(stream, keep: int = _DRAIN_KEEP_FRAMES) -> list[dict]:
     期间拉到的旧帧对 sent/lost 累计基线仍有贡献，非纯丢弃）；队列持续有帧
     （活跃串口洪泛）时以 keep×3 为安全上限防排空不收敛；per-tick 空帧
     （serial 源 StopIteration）即「排空至当下」的自然终点。
+
+    R173（演进轮⑭ 2026-11-25，主会话勘正）——两种口径：
+    keep>0（burst，行为逐字沿旧）：只留最近 keep 帧，保留帧计入判据窗；
+    keep=0（window）：排空到当下、旧帧一帧不留——window 模式下发射起点之后
+    队列里已有的帧全是起点之前入队的（基线段约 2 帧/秒积压几十帧，B92
+    在册），没有暴露在本档干扰下，不能进判据窗。「当下」不能以 StopIteration
+    为界：serial_queue_lines.__next__ 是单次 queue.get(timeout=0.5)，队列空时
+    会等帧（标称 2 帧/秒的链路上等来的恰是新鲜帧）。故以等待时长判新旧：
+    已在队列里的旧帧即刻可取；一次 next() 耗时不小于 _WINDOW_DRAIN_FRESH_WAIT_S
+    说明调用时队列已空、这一帧是发射起点之后到达的新鲜帧——返回 [该帧] 交还
+    判据窗（至多一帧），其余情形返回空列表。耗时低于阈值的帧一律丢弃（保守
+    口径：最坏把一帧刚到的新鲜帧当旧帧丢了、窗顺延一帧，不会把旧帧留在窗
+    里）。循环至多 _WINDOW_DRAIN_CAP_FRAMES 次（对齐串口行队列容量上限，队列
+    持续有帧时防不收敛）。B98/B99 落帧到达时刻后可改为按到达时刻精确判旧。
+    旧写法 drained[-keep:] 在 keep=0 时会返回整个列表，故 keep=0 单独成支。
+    keep 域校验先于消费流：负数／bool／非 int → ValueError。
     """
+    if isinstance(keep, bool) or not isinstance(keep, int) or keep < 0:
+        raise ValueError(
+            f"keep 须为非负 int（0＝window 模式排空到当下、旧帧一帧不留），收到 {keep!r}"
+        )
+    if keep == 0:
+        # R173 window 口径（主会话裁定）：以等待时长判新旧——已在队列里的旧帧即刻
+        # 可取；一次 next() 耗时 ≥ _WINDOW_DRAIN_FRESH_WAIT_S 说明调用时队列已空、
+        # 这一帧是发射起点之后到达的新鲜帧，交还判据窗（至多一帧）。不能以
+        # StopIteration 为界：serial_queue_lines.__next__ 在队列空时会等帧。
+        for _ in range(_WINDOW_DRAIN_CAP_FRAMES):
+            t0 = time.monotonic()
+            try:
+                frame = next(stream)
+            except StopIteration:
+                break
+            if time.monotonic() - t0 >= _WINDOW_DRAIN_FRESH_WAIT_S:
+                return [frame]
+        return []
     drained = []
     while True:
         try:
@@ -594,35 +637,98 @@ def _make_failure_cb(state: dict):
     时每档拉帧前先 _drain_queue 排空基线/上档积压旧帧只留最近 keep 帧——
     排空保留的帧计入本档判据窗（与排空后拉到的新帧一起聚合），sim/lines
     源无该键（语义零变）。
+
+    R173（演进轮⑭ 2026-11-25）window 模式：本档发射贯穿整个判据窗（每档发射
+    钩子经 start_level_emission 起循环发射，句柄挂 state['level_handle']），
+    拉帧段与 burst 的差异三点——
+    ① 窗前排空到当下（主会话勘正）：state['drain_backlog'] 在位（真串口积压
+    源）时先 _drain_queue(keep=0) 旧帧一帧不留——发射起点之后队列里已有的帧
+    全是起点之前入队的，没有暴露在本档干扰下；以等待时长判新旧，排空时等来
+    的那一帧新鲜帧计入判据窗（拉帧循环相应少拉一帧；B98/B99 落帧到达时刻后
+    可改为按到达时刻精确判旧）；sim/lines 静态注入流无积压、不排空（会吞掉后
+    续档位的注入帧）。burst 仍只留最近 keep 帧；
+    ② 窗内 tick：拉帧循环每轮迭代调一次 state['tap_tick']（可调用时才调），
+    拉到帧的那一轮与空等重试的那一轮都算——监测/录制在窗内照常推进；
+    ③ 先停发射：拉帧段整体 try/finally，finally 里 stop_level_emission(
+    state['level_handle']) 后置 state['level_handle']=None——窗凑齐与拉帧
+    抛错都先停发射，原异常继续上抛；停发射自身抛错（窗内发射中断）按
+    Python 默认语义从 finally 上抛。
+    停发射之后走与 burst 同一段落账→聚合→判定→返回（回调返回形状不变）。
+    state 三键：'emission_mode'（"burst"/"window"，strip().lower() 后比对，
+    缺键＝burst——既有调用方零变）、'level_handle'（本档 window 发射句柄，
+    burst 恒 None）、'tap_tick'（可调用或 None）。judge_window 事件、可判帧
+    门槛、失效仅首次记录归后续批次，本波不做。
     """
 
     def failure_cb(step_record: dict) -> dict:
         pulled: list[dict] = []
-        # B92 排空队列：真串口源（state['drain_backlog']）每档拉帧前排空
-        # 积压旧帧只留最近 keep 帧（口径见 _drain_queue docstring）；保留帧
-        # 计入下方 min_samples 判据窗。
-        if state.get("drain_backlog"):
-            pulled.extend(_drain_queue(state["dut_iter"], keep=_DRAIN_KEEP_FRAMES))
-        # B91 现场快通道（2026-11-16）：真串口源帧节奏 2fps——per-tick
-        # StopIteration（本 tick 无帧）在旧"瞬时连拉"下必 break→每档 0 帧
-        # （B89/B92 反复登记的 _make_failure_cb 限界的实战形态）。修复=idle
-        # 感知重试：流对象带 per_tick_idle（serial 源）时按 deadline 等帧拉满
-        # min_samples（帧间隔 0.5s 的 1.2 倍余量/档，上限 8s）；sim/lines 生成
-        # 源耗尽语义零变（StopIteration 即 break 沿旧）。
-        _idle_aware = getattr(state["dut_iter"], "per_tick_idle", False)
-        _deadline = (
-            time.monotonic() + min(state["min_samples"] * 0.6, 8.0)
-            if _idle_aware else None
-        )
-        while len(pulled) < state["min_samples"]:
+        # R173（演进轮⑭ 2026-11-25）window 模式判据窗：本档发射贯穿整个窗（每档
+        # 发射钩子起循环发射，句柄挂 state['level_handle']），拉帧段差异三点：
+        # ① 窗前排空到当下（主会话勘正）——真串口积压源（drain_backlog）先
+        #    _drain_queue(keep=0) 旧帧一帧不留、等来的那一帧新鲜帧计入窗；
+        #    sim/lines 静态注入流不排空；
+        # ② 窗内 tick——每轮迭代调一次 state['tap_tick']（可调用时才调）：拉到帧
+        #    的那一轮与空等重试的那一轮都算，监测/录制在窗内照常推进；
+        # ③ 先停发射——拉帧段整体 try/finally：finally 里 stop_level_emission 后
+        #    置 state['level_handle']=None，拉帧抛错同样先停发射、原异常继续上抛。
+        # 模式键缺键＝burst（非字符串等其余取值同按 burst 走，既有调用方零变）；
+        # 停发射之后与 burst 共用下方同一段落账→聚合→判定→返回。
+        _mode = state.get("emission_mode", "burst")
+        if isinstance(_mode, str) and _mode.strip().lower() == "window":
             try:
-                pulled.append(next(state["dut_iter"]))
-            except StopIteration:
-                if not _idle_aware:
-                    break
-                if time.monotonic() >= _deadline:
-                    break
-                time.sleep(0.05)
+                # 真串口积压源（state['drain_backlog']）窗前排空到当下、旧帧一帧不留——
+                # 发射起点之后队列里已有的帧全是起点之前入队的，没有暴露在本档干扰
+                # 下；sim/lines 静态注入流不排空（会吞掉后续档位的注入帧）。排空时
+                # 等来的那一帧是新鲜帧，计入判据窗（下方循环相应少拉一帧）。排在等帧
+                # deadline 起算之前：排空耗时不占等帧预算。
+                if state.get("drain_backlog"):
+                    pulled.extend(_drain_queue(state["dut_iter"], keep=0))
+                _tap_tick = state.get("tap_tick")
+                _idle_aware = getattr(state["dut_iter"], "per_tick_idle", False)
+                _deadline = (
+                    time.monotonic() + min(state["min_samples"] * 0.6, 8.0)
+                    if _idle_aware else None
+                )
+                while len(pulled) < state["min_samples"]:
+                    if callable(_tap_tick):
+                        _tap_tick()
+                    try:
+                        pulled.append(next(state["dut_iter"]))
+                    except StopIteration:
+                        if not _idle_aware:
+                            break
+                        if time.monotonic() >= _deadline:
+                            break
+                        time.sleep(0.05)
+            finally:
+                stop_level_emission(state.get("level_handle"))
+                state["level_handle"] = None
+        else:
+            # B92 排空队列：真串口源（state['drain_backlog']）每档拉帧前排空
+            # 积压旧帧只留最近 keep 帧（口径见 _drain_queue docstring）；保留帧
+            # 计入下方 min_samples 判据窗。
+            if state.get("drain_backlog"):
+                pulled.extend(_drain_queue(state["dut_iter"], keep=_DRAIN_KEEP_FRAMES))
+            # B91 现场快通道（2026-11-16）：真串口源帧节奏 2fps——per-tick
+            # StopIteration（本 tick 无帧）在旧"瞬时连拉"下必 break→每档 0 帧
+            # （B89/B92 反复登记的 _make_failure_cb 限界的实战形态）。修复=idle
+            # 感知重试：流对象带 per_tick_idle（serial 源）时按 deadline 等帧拉满
+            # min_samples（帧间隔 0.5s 的 1.2 倍余量/档，上限 8s）；sim/lines 生成
+            # 源耗尽语义零变（StopIteration 即 break 沿旧）。
+            _idle_aware = getattr(state["dut_iter"], "per_tick_idle", False)
+            _deadline = (
+                time.monotonic() + min(state["min_samples"] * 0.6, 8.0)
+                if _idle_aware else None
+            )
+            while len(pulled) < state["min_samples"]:
+                try:
+                    pulled.append(next(state["dut_iter"]))
+                except StopIteration:
+                    if not _idle_aware:
+                        break
+                    if time.monotonic() >= _deadline:
+                        break
+                    time.sleep(0.05)
         if state.get("kpi_rows") is not None:
             sink = state.get("kpi_sink")
             for sample in pulled:
