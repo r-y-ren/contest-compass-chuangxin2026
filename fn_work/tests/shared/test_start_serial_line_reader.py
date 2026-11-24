@@ -1,13 +1,16 @@
 """start_serial_line_reader 单测（R156 验收①读线程族）——非侵入开串口配方/
 慢生产者不阻塞/stop→join 次序/队列满丢旧+drop 计数/读期异常留档/错误契约；
 A1/R158 serial_queue_lines 按 tick 行迭代器（本 tick 空 StopIteration 可复活/
-stop_event 置位自然收尾真耗尽/留档异常原样上抛）。
+stop_event 置位自然收尾真耗尽/留档异常原样上抛）；
+演进轮⑭ B98/R176 入队行带到达时刻（StampedLine.arrival_ts：入队行类型/有限/
+按行序单调不减/落在读窗内；str 语义零变且经 serial_queue_lines 原样透出）。
 
 无真串口环境（B89 纯代码批纪律）：serial 设备层全 mock（假 Serial 按
 时刻表吐字节块/注异常），真机 smoke 归 B91 授权轮。
 """
 from __future__ import annotations
 
+import math
 import queue
 import sys
 import threading
@@ -16,8 +19,11 @@ import types
 
 import pytest
 
+from src.drive_esp32_link.parse_esp32_frame import parse_esp32_frame
+from src.drive_nrf24_link.parse_nrf24_frame import parse_nrf24_frame
 from src.shared.start_serial_line_reader import (
     LinkError,
+    StampedLine,
     serial_queue_lines,
     start_serial_line_reader,
 )
@@ -329,3 +335,61 @@ def test_serial_queue_lines_reader_error_reraised_then_terminal(fake_serial):
     with pytest.raises(StopIteration):
         next(it)  # 镜像旧生成器「异常后流亡」语义
     handle["join"](timeout=2.0)
+
+
+# ---------------------------------------------------------------------------
+# 演进轮⑭ B98/R176：入队行带到达时刻（StampedLine.arrival_ts）
+# ---------------------------------------------------------------------------
+def test_reader_enqueued_line_is_stamped_with_arrival_ts(fake_serial):
+    """R176 判据①：读线程入队的每一行是 StampedLine、arrival_ts 是有限数、
+    按行序单调不减、且落在读窗的起止时刻之间（主机单调毫秒——与
+    time.monotonic()*1000.0 同一个钟）；跨块残行的戳不早于其末块可取时刻
+    （戳取在该行被读线程完整读完、即将入队的那一刻）。"""
+    handle = start_serial_line_reader({"port": "/dev/ttyFAKE0"})
+    ser = _last_serial()
+    window_start_ms = time.monotonic() * 1000.0  # 读窗起点：时刻表设定之前
+    ser.set_schedule([
+        (0.0, b"NRF,1,10,0,0,0\nNRF,2,20,1,1,1\n"),  # 单块两行
+        (0.0, b"ESP,3,"),  # 残行首块：不完整不成行
+        (0.15, b"300,4,0,-60\n"),  # 末块 0.15s 后才可取——行此刻才读完
+    ])
+    lines = [handle["queue"].get(timeout=2.0) for _ in range(3)]
+    window_end_ms = time.monotonic() * 1000.0  # 读窗终点：三行均已入队取出
+    handle["join"](timeout=2.0)
+
+    assert lines == ["NRF,1,10,0,0,0\n", "NRF,2,20,1,1,1\n", "ESP,3,300,4,0,-60\n"]
+    assert all(isinstance(line, StampedLine) for line in lines)  # 入队的是带戳行
+    stamps = [line.arrival_ts for line in lines]
+    assert all(isinstance(ts, float) and math.isfinite(ts) for ts in stamps)
+    assert all(later >= earlier for earlier, later in zip(stamps, stamps[1:]))  # 行序单调不减
+    assert all(window_start_ms <= ts <= window_end_ms for ts in stamps)  # 落在读窗内
+    # 跨块残行：末块在其时刻表 0.15s 后才可取——戳不早于「读窗起点+0.15s」
+    # （戳若取在首块到达时即红）
+    assert stamps[2] >= window_start_ms + 150.0
+
+
+def test_stamped_line_is_plain_str_and_survives_serial_queue_lines(fake_serial):
+    """R176 判据②：StampedLine 是 str 子类——与同内容普通 str 相等、len 相同、
+    既有帧解析函数当普通字符串用（结果与普通行逐键相同）；经 serial_queue_lines
+    取出后类型与 arrival_ts 原样保留（同一对象）。"""
+    plain = "NRF,1,10,0,0,0\n"
+    stamped = StampedLine(plain, 1234.5)
+    assert isinstance(stamped, str)
+    assert stamped == plain and plain == stamped  # 双向相等
+    assert len(stamped) == len(plain)
+    assert stamped.arrival_ts == 1234.5
+    assert parse_nrf24_frame(stamped) == parse_nrf24_frame(plain)
+
+    # 真读线程路径：入队行经 serial_queue_lines 取出后类型与属性原样保留
+    handle = start_serial_line_reader({"port": "/dev/ttyFAKE0"})
+    ser = _last_serial()
+    ser.set_schedule([(0.0, b"ESP,7,300,4,0,-60\n")])
+    _wait_until(lambda: handle["queue"].qsize() == 1)
+    enqueued = handle["queue"].queue[0]  # 先记下入队的那一行（未取走）
+    line = next(serial_queue_lines(handle, timeout_s=0.5))
+    handle["join"](timeout=2.0)
+    assert line is enqueued  # 原样透出：同一对象，不复制不改写
+    assert type(line) is StampedLine
+    assert line == "ESP,7,300,4,0,-60\n" and len(line) == len("ESP,7,300,4,0,-60\n")
+    assert isinstance(line.arrival_ts, float) and math.isfinite(line.arrival_ts)
+    assert parse_esp32_frame(line) == parse_esp32_frame("ESP,7,300,4,0,-60\n")

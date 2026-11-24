@@ -11,12 +11,20 @@ readline 无换行挂死=probe 先例）+线程安全行队列（界内丢旧+dr
 读线程存活期内单次 next() 永不归还（静默但开着的口=消费方停检/其余路全
 卡死）；本类为自定义迭代器（非生成器，StopIteration 后可复活），消费形态
 锁定手动 next。〕
+
+〔演进轮⑭ B98 2026-11-25（R176）：入队行带到达时刻——读线程入队的每一行由
+str 改为 str 子类 StampedLine（只多一个属性 arrival_ts＝该行被读线程完整读完、
+即将入队那一刻的主机单调毫秒，即帧到达时刻）；相等比较与解析零变，丢最旧/
+计 drop 等语义零变。帧到达时刻只有在读线程入队时才取得到：驱动在取到帧时才
+构造样本，burst 模式下帧在发射结束后才成批取走，拿取走时刻充当到达时刻是
+错的。〕
 """
 from __future__ import annotations
 
 import math
 import queue
 import threading
+import time
 
 __all__ = ["LinkError", "serial_queue_lines", "start_serial_line_reader"]
 
@@ -39,6 +47,22 @@ _STOPBITS = 1
 class LinkError(RuntimeError):
     """串口行流读取基建错误（pyserial 缺失/缺 port）——链路从未建立，
     调用方不得因此触发停发射（沿 drive 既有口径）。"""
+
+
+class StampedLine(str):
+    """带到达时刻的行字符串（演进轮⑭ B98·R176）：str 子类，只多一个属性
+    arrival_ts（float——该行被读线程完整读完、即将入队那一刻的主机单调毫秒
+    time.monotonic()*1000.0，与停发射/发射区间登记同一个钟，即帧到达时刻）。
+    作为 str：相等比较、len、解析、拼接零变；属性经行队列与 serial_queue_lines
+    原样透出。不在 __all__ 内（消费方按需显式 import）。
+    """
+
+    __slots__ = ("arrival_ts",)
+
+    def __new__(cls, line: str, arrival_ts: float) -> "StampedLine":
+        obj = super().__new__(cls, line)
+        obj.arrival_ts = arrival_ts
+        return obj
 
 
 def _resolve_params(serial_config: dict, max_queue: int) -> tuple[object, int, float]:
@@ -77,7 +101,9 @@ def start_serial_line_reader(serial_config: dict, max_queue: int = 1000) -> dict
         无换行洪泛下 readline 永不超时挂死=B69/probe 实证））+max_queue
         （行队列上界，缺省 1000——界内丢最旧行并计 drop）
     输出: 句柄 dict:
-        'queue'（queue.Queue[str]，行含换行符，utf-8/replace 解码）；
+        'queue'（queue.Queue[str]，行含换行符，utf-8/replace 解码；演进轮⑭ B98
+        （R176）起行为 StampedLine——str 子类，多 arrival_ts（帧到达时刻，主机
+        单调毫秒），不取该属性的消费方零变）；
         'stop_event'（threading.Event——调用方置位请求收尾）；
         'dropped'（callable→int，线程安全 drop 计数读数）；
         'error'（callable→Exception|None，读线程捕获的首个读期异常——
@@ -122,10 +148,16 @@ def start_serial_line_reader(serial_config: dict, max_queue: int = 1000) -> dict
     state_lock = threading.Lock()
 
     def _enqueue(line: str) -> None:
-        """界内丢弃策略：队列满→丢最旧行+计 drop（如实计数），新行必入。"""
+        """界内丢弃策略：队列满→丢最旧行+计 drop（如实计数），新行必入。
+
+        演进轮⑭ B98（R176）：入队行带到达时刻 StampedLine(line, 主机单调毫秒)
+        ——戳取在该行被读线程完整读完、即将入队的那一刻（即帧到达时刻；先于
+        丢最旧处置打戳，界内丢弃耗时不推后到达时刻）。
+        """
+        stamped = StampedLine(line, time.monotonic() * 1000.0)
         while True:
             try:
-                line_queue.put_nowait(line)
+                line_queue.put_nowait(stamped)
                 return
             except queue.Full:
                 try:

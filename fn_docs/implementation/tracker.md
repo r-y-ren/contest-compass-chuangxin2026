@@ -3485,10 +3485,10 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - Ruling: B98 超限按层切半——原 B98 拆为 B98（数据源层 3 个：start_serial_line_reader、drive_nrf24_link、drive_esp32_link）与 B98+（kpi 行层 7 个：frame_exposed、current_emission_span、normalize_kpi、_advance、append_kpi_rows、append_distance_kpi_rows、record_run_streams）；编号不后移（B1+ 先例） — 原因=①start_serial_line_reader 须同批改造（见下条），原 8 个函数变 9；②append_distance_kpi_rows 须与 KPI_HEADER 同批——表头变 12 列后距离档行若仍出 8 格会与表头宽度不一致，自 B99 调回 — 代价=多一道批间门（X2 剩余门数 20→21） — 落点=本行＋batches.md B98／B98+／B99 行＋functions.md 两行 stub 的批次列
 - Ruling: 结构性变化（快速通道；X2 自动续，2026-11-25）——start_serial_line_reader 增“到达时刻打戳”：读线程入队的行由 str 改为 str 子类 StampedLine（多一个属性 arrival_ts＝该行被读线程读完入队时的主机单调毫秒）；serial_queue_lines 原样透出（仍是 str，既有消费方零变）；两个链路驱动取 getattr(line, "arrival_ts", None) 作样本的 frame_ts（lines 源无该属性→样本不带 frame_ts 键） — 原因=R176“帧到达时刻”只有在读线程入队时才取得到：驱动在取到帧时才构造样本，burst 模式（缺省）下帧在发射结束后成批取走，“取走时刻”全晚于发射区间，exposed 会把所有帧判成未暴露（实为首帧暴露）；B97 裁定里“落帧到达时刻后可改为按到达时刻精确判旧”亦以此为前提 — 代价=读线程队列项类型由 str 变为其子类（相等比较与解析零变）；responsibility 增 start_serial_line_reader 演进轮⑭ 补注、矩阵 R176 行增该函数、drive 两块的 frame_ts 口径勘正 — 落点=本行＋responsibility 相应块
 ### start_serial_line_reader（改造：入队行带到达时刻——str 子类 StampedLine.arrival_ts；读线程其余语义零变）
-- [ ] start_serial_line_reader · implemented — 证据: （待执行）
-- [ ] start_serial_line_reader · tested — 证据: （待执行）
-- [ ] start_serial_line_reader · wired — 证据: （待执行）
-- [ ] start_serial_line_reader · 清单进位 — 证据: （待执行）
+- [x] start_serial_line_reader · implemented — 证据: bash -c grep -q 'class StampedLine(str)' fn_work/src/shared/start_serial_line_reader.py && grep -q 'put_nowait(stamped)' fn_work/src/shared/start_serial_line_reader.py && echo IMPL_OK_入队行带到达时刻 → IMPL_OK_入队行带到达时刻 (11-25)
+- [x] start_serial_line_reader · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/shared/test_start_serial_line_reader.py -q -p no:cacheprovider → 15 passed in 3.04s (11-25)
+- [x] start_serial_line_reader · wired — 证据: bash -c test $(grep -rl "start_serial_line_reader(" fn_work/src --include=*.py | wc -l) -eq 3 && echo WIRED_OK_调用点两链路驱动_既有 → WIRED_OK_调用点两链路驱动_既有 (11-25)
+- [x] start_serial_line_reader · 清单进位 — 证据: bash -c grep -q "| start_serial_line_reader | B98 | wired 11-25" fn_docs/implementation/functions.md && echo LIST_OK_B98行在盘 → LIST_OK_B98行在盘 (11-25)
 - [ ] start_serial_line_reader · commit — 证据: （待执行）
 ### drive_nrf24_link（改造承载 R176：样本 dict 增带 sent_delta、lost_delta 与 frame_ts）
 - [ ] drive_nrf24_link · implemented — 证据: （待执行）
