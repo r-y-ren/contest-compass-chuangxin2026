@@ -3493,17 +3493,20 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 ### drive_nrf24_link（改造承载 R176：样本 dict 增带 sent_delta、lost_delta 与 frame_ts）
 - [x] drive_nrf24_link · implemented — 证据: bash -c grep -q sent_delta fn_work/src/drive_nrf24_link/drive_nrf24_link.py && grep -q lost_delta fn_work/src/drive_nrf24_link/drive_nrf24_link.py && grep -q arrival_ts fn_work/src/drive_nrf24_link/drive_nrf24_link.py && echo IMPL_OK_样本增三键 → IMPL_OK_样本增三键 (11-25)
 - [x] drive_nrf24_link · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/drive_nrf24_link -q -p no:cacheprovider → 75 passed in 4.25s (11-25)
-- [ ] drive_nrf24_link · wired — 证据: （待执行）
+- [x] drive_nrf24_link · wired — 证据: bash -c grep -q 'else drive_nrf24_link' fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py && grep -q 'import drive_nrf24_link' fn_work/src/record_run_streams/record_run_streams.py && echo WIRED_OK_调用点协议_open_dut_source经driver间接调用与录制模块_既有 → WIRED_OK_调用点协议_open_dut_source经driver间接调用与录制模块_既有 (11-25)
 - [x] drive_nrf24_link · 清单进位 — 证据: bash -c grep -q "| drive_nrf24_link | B98 | wired 11-25" fn_docs/implementation/functions.md && echo LIST_OK_B98行在盘 → LIST_OK_B98行在盘 (11-25)
 - [x] drive_nrf24_link · commit — 证据: bash -c git log --oneline --grep="fn(drive_nrf24_link)" -1 | grep -q wired && echo COMMIT_OK_B98_NRF驱动落库 → COMMIT_OK_B98_NRF驱动落库 (11-25)
 ### drive_esp32_link（改造承载 R176：样本 dict 增带 sent_delta、err_delta 与 frame_ts）
 - [x] drive_esp32_link · implemented — 证据: bash -c grep -q sent_delta fn_work/src/drive_esp32_link/drive_esp32_link.py && grep -q err_delta fn_work/src/drive_esp32_link/drive_esp32_link.py && grep -q arrival_ts fn_work/src/drive_esp32_link/drive_esp32_link.py && echo IMPL_OK_样本增三键 → IMPL_OK_样本增三键 (11-25)
 - [x] drive_esp32_link · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/drive_esp32_link -q -p no:cacheprovider → 122 passed in 4.26s (11-25)
-- [ ] drive_esp32_link · wired — 证据: （待执行）
+- [x] drive_esp32_link · wired — 证据: bash -c grep -q 'driver = drive_esp32_link if' fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py && echo WIRED_OK_调用点协议_open_dut_source经driver间接调用_既有 → WIRED_OK_调用点协议_open_dut_source经driver间接调用_既有 (11-25)
 - [x] drive_esp32_link · 清单进位 — 证据: bash -c grep -q "| drive_esp32_link | B98 | wired 11-25" fn_docs/implementation/functions.md && echo LIST_OK_B98行在盘 → LIST_OK_B98行在盘 (11-25)
-- [ ] drive_esp32_link · commit — 证据: （待执行）
+- [x] drive_esp32_link · commit — 证据: bash -c git log --oneline --grep="fn(drive_esp32_link)" -1 | grep -q wired && echo COMMIT_OK_B98_ESP驱动落库 → COMMIT_OK_B98_ESP驱动落库 (11-25)
 - 注: 既有用例若钉住样本键集（如“恰 5 键”），随 R176 如实改写（键集增三键），不放松其他断言；lines 源样本不带 frame_ts（无到达时刻概念），增量键照带
 - 注: 开串口即复位（B97 观察）——本批只改入队打戳，不动开串口配方；真串口验证随 B105／B110
+- 勘误: 两个链路驱动的 wired 行首记未过——主会话把核验判据写成“含 函数名( 的文件数≥3”，而协议模块经 driver = drive_esp32_link if … else drive_nrf24_link 间接调用、录制模块仅 import，按该写法只数到定义文件 1 个；判据本身写错（调用点一直存在），改为按调用点文本命中后重记 — 原因=主会话未先核实调用形态 — 代价=这两行的 wired 记账晚于其 commit（记账脚本未在失败处中止、提交照常进行）；提交内容不受影响 — 落点=本行＋两行重记
+- 注: fn-step-done 的读回打印的是文件里第一条同名已勾行（如 B89 轮的 start_serial_line_reader 旧行），不是本次改动的行——每次记账后须另读本轮所在节确认；B98 节 15 行已逐行读回核对
+- 注: 子代理回报的限界与观察——StampedLine 不可 copy／pickle（__new__ 必填 arrival_ts；现有消费链无复制行的路径，未加 __getnewargs__）；既有键集断言的改写点比派发词列的多（NRF 另一处、ESP32 五处），只改键集表达式并加注；drive_esp32_link 函数 docstring 的 per_note 清单原本就漏 blocked／counter_reset（未动，登记）
 ## B98 批间门
 - [ ] B98 · 评审三轴 — 证据: （待执行）
 - [ ] B98 · 对抗审查 — 证据: （待执行）
