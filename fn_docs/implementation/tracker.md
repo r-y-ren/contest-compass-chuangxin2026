@@ -3379,9 +3379,18 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - 注: R193 的 sigmf_path/speed 两键留 B112（P1）；既有调用点=load_scenario
 - 证据补记: B96 批内收尾全量=4803 passed / 0 failed / 4 warnings（352.28s；=4718+B96① 75+B96② 10）；日志 /tmp/fnanalyze-1124/b96/full_suite_after_b96.log；批收口文档动作=批表 B96 行移出、▶ 移至 B97、history.md 尾部追加 B96 行、functions.md 两行回填提交哈希
 ## B96 批间门
-- [ ] B96 · 评审三轴 — 证据: （待执行）
-- [ ] B96 · 对抗审查 — 证据: （待执行）
-- [ ] B96 · 用户裁决 — 证据: （待执行）
+- [x] B96 · 评审三轴 — 证据: bash -c grep -q "B96 门处置（评审三轴）" fn_docs/implementation/tracker.md && test -s /tmp/fnanalyze-1124/b96/gate/three_axes_report.md && echo REVIEW_OK_三轴PASS_0C1I_处置在案 → REVIEW_OK_三轴PASS_0C1I_处置在案 (11-25)
+- [x] B96 · 对抗审查 — 证据: bash -c grep -q "B96 门处置（对抗审查）" fn_docs/implementation/tracker.md && test -s /tmp/fnanalyze-1124/b96/gate/adversarial_report.md && cd fn_work && .venv/bin/python -m pytest tests/load_scenario -q -k window_trigger_normalizes_span_variant → 2 passed, 264 deselected in 0.04s (11-25)
+- [x] B96 · 用户裁决 — 证据: bash -c grep -q "X2: 预授权连做" fn_docs/implementation/tracker.md && grep -q "B96 门放行: X2" fn_docs/implementation/batches.md && echo 门放行X2_自动续B97 → 门放行X2_自动续B97 (11-25)
+- B96 门处置（评审三轴）: PASS——0C／1I／Minor 9。F2（Important）调用点漏报→已更正 functions.md 并在 responsibility 加勘正注；F1 时点计数→清单行已注明；F3 超 4300 位 int 仍抛 ValueError→并入潜伏问题①；F4 judge 非法仍续判窗长→B112 候选新增改动（待用户批准）；F5 运行期覆盖可绕过窗长约束／F6 sim 亦按帧口径→B97 接线提醒；F7 前瞻注释→已补接线批次；F8 差分证据→见下方证据补记；F9 陈旧文字→补登；F10 审查期 HEAD 前移=主会话 X2 记账 — 报告 /tmp/fnanalyze-1124/b96/gate/three_axes_report.md（子代理 1182 万 token／39 分钟）
+- B96 门处置（对抗审查）: 0C／4I／6M，全部处置——I-1 窗长约束可被校验后覆盖绕过（CLI --dwell、run_scenario(dwell_s=…)，实跑 rc=0）→移交 B97：execute_gb42590_protocol 发射前按有效值复核＋补用例；I-2 过渡态（emission_span 已入册但 B97 接线前无消费方，带 window 的场景 sim 行为与 burst 逐位相同）→登记为过渡期待决项，B97 落地即关闭；I-3 窗长触发的大小写/空白变体未锁（存活变异体 M4）→本批补 2 条拒收用例＋2 条对照（主会话以内存变异体复核：变异体下 WINDOW／ Window 配 dwell 0.0 得 0 条错，真码得 1 条含标记）；I-4“本函数不抛出”注释不属实→本批改如实，根治列为 B112 候选新增改动（待用户批准）；M-1 分层锁漏 ImportFrom 别名位→本批补并加自证；M-2 旧消息金标只锁首词→本批改整条比对（金标取自 c921e5e）；M-3 调用点表述→已更正（两处外部＋自递归一处）；M-4 commit 步证据不可复现→见下方勘误，B97 起改按提交信息寻址；M-5 实现报告与提交字节不一致→系主会话在报告后追加要求的注释改写，以对话回报为准；M-6 公开名未入 responsibility→已补登 — 报告 /tmp/fnanalyze-1124/b96/gate/adversarial_report.md（子代理 2206 万 token／44 分钟）
+- 证据补记: 旧场景逐位不变的三方差分——实现方 /tmp/fnanalyze-1124/b96/vss/differential_check.py（120 场景文件＋30 万组旧键组合全同）；三轴评审独立复跑 my_diff.py（552 文件含 runs/ 下 432 个历史场景全同）；对抗审查独立重做（120 文件全管线装载与 30 万组旧键组合全同，含两侧同抛 93213 例逐字一致，阳性对照 diff=3454/4000）
+- 证据补记: B96 门处置后复跑=tests/load_scenario＋audit_responsibility_alignment＋guard_compliance 354 passed（+6：I-3 用例 4＋分层锁自证 2）；源文件门处置改动仅注释（git diff 逐行为注释）；全量未重跑——测试改动限于一个文件，B97 收尾全量覆盖
+- 登记: 过渡期待决项（对抗 I-2）——B97 接线前带 emission_span: window 的场景通过校验并跑完（exit 0），行为与 burst 逐位相同（sim 实证事件 16 条全等、KPI 逐行全等） — 原因=B96 只承担场景校验层 — 代价=B97 落地前不得对外称 window 已生效 — 落点=B97 execute_gb42590_protocol 接线后关闭
+- 登记: 候选新增改动（待用户批准；未批准则不做）——①B112：_check_envelope_keys 在 judge_min_samples 非法时跳过窗长检查、缺省值消息加“（缺省）”字样（评审 F4）；②B112：_envelope_number 对超 float 范围 int 加 OverflowError 护栏，使 validate_scenario_schema 返回错误清单而不抛（对抗 I-4 根治、潜伏问题①） — 落点=batches.md B112 行注
+- 登记: 留给后续批次的观察——等号通过＋事件驱动凑帧，等号下窗能否凑齐须在 B97 确认；基线窗按 baseline_samples 计、不在窗长约束内；_KPI_FRAME_PERIOD_S 与两块固件 KPI 上报周期常量（500 ms）无交叉锁；B104 预案（ESP 判据窗改 24 帧）落地时 dwell_s: 5.0 会被本批校验正确拒收
+- 登记: 既有陈旧文字补登（评审 F9）——serve_console.py 注释仍写“65 键”（现 _MERGEABLE_KEYS 74）；_int_field docstring 只列 judge_min_samples/baseline_samples（实际还查 record_max_blocks）
+- 勘误: 本批两条 commit 步证据命令（git log --oneline -1 加 grep）在 HEAD 前移后 exit 1（评审 M-4）；可复现形态=按提交信息寻址——主会话复核 git log --oneline --grep=fn(_check_envelope_keys) -1 命中 bf1e81b、--grep=fn(validate_scenario_schema) -1 命中 978152d；B97 起 commit 步证据一律用此形态
 
 ## B97 — 阶梯每档发射贯穿判据窗：repeating_tx_blocks+start_repeating_tx+record_emission_span（shared 新增 3）+start_level_emission+stop_level_emission（新增 2）+_drain_queue+_make_failure_cb+execute_gb42590_protocol（改造 3）（域四十一·演进轮⑭）
 ### repeating_tx_blocks（新增 shared：stop_event 未置位期间循环产出同一 IQ 块）
@@ -4208,5 +4217,5 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [ ] B117 · 评审三轴 — 证据: （待执行）
 - [ ] B117 · 对抗审查 — 证据: （待执行）
 - [ ] B117 · 用户裁决 — 证据: （待执行）
-- X2: 预授权连做 | 范围: 剩余全部 | 对象: fn-implement·批间门 | 原因: 用户字面「批间自动继续」（2026-11-25 会话原话；B96 批间门两道审查进行中下达）——含义=演进轮⑭剩余批次的批间门不停人；评审三轴与对抗审查照跑、对抗 Critical 仍须批内清零、证据纪律（核验绿才改／读回断言／失败不记账）不豁免；不可逆外发四类（Zenodo 公开、arXiv 上传、会议投稿、SigMF issue）与需用户物理动作的真机步骤仍停等明批 | 剩余: 22（B96–B117 各一道批间门；条件批 B117 未触发则不计） | 状态: active
+- X2: 预授权连做 | 范围: 剩余全部 | 对象: fn-implement·批间门 | 原因: 用户字面「批间自动继续」（2026-11-25 会话原话；B96 批间门两道审查进行中下达）——含义=演进轮⑭剩余批次的批间门不停人；评审三轴与对抗审查照跑、对抗 Critical 仍须批内清零、证据纪律（核验绿才改／读回断言／失败不记账）不豁免；不可逆外发四类（Zenodo 公开、arXiv 上传、会议投稿、SigMF issue）与需用户物理动作的真机步骤仍停等明批 | 剩余: 21（B96 门已于 2026-11-25 放行；B97–B117 各一道批间门，条件批 B117 未触发则不计） | 状态: active
 - Ruling: X2 豁免记账不落 JOURNAL、不用 fn-commit.sh — 原因=fn_docs/JOURNAL.md 已于 2026-11-21 整理轮停更（头注“历史流水不回改”）；fn-commit.sh 会 git add -A 并尝试 push，与用户 2026-11-24 批表门口裁决（每函数本地提交、不推送）冲突 — 代价=豁免痕只在 tracker，第二真值由本地提交 git log 承载 — 落点=本行＋紧随的本地提交
