@@ -3015,7 +3015,7 @@ print("OK5")" 2>&1 | tail -1 | grep -qx OK5 && echo 端点实跑过五键在位 
 ## B84 批间门
 - [x] B84 · 评审三轴 — 证据: bash -c git log --oneline -1 --grep="docs(B84 门事故)" | grep -q 事故 && echo 评审三轴过_1I同处置_规格入库6ad9aff → 评审三轴过_1I同处置_规格入库6ad9aff (11-09)
 - [x] B84 · 对抗审查 — 证据: bash -c git log --oneline --grep="fix(B84 批间门)" -1 | grep -q "3I" && git log --oneline --grep="docs(B84 门事故)" -1 | grep -q 模型覆写 && echo 对抗0C3I8M全处置_scoped复审过含变异自证_门内事故恢复锁9of10复绿全量4534 → 对抗0C3I8M全处置_scoped复审过含变异自证_门内事故恢复锁9of10复绿全量4534 (11-09)
-- [ ] B84 · 用户裁决 — 预告: 继续 B85 / 修订 / 裁决 blocked
+- [x] B84 · 用户裁决 — 预告: 继续 B85 / 修订 / 裁决 blocked — 补痕: 裁决事实在案（继续——B85 已于 11-09 完成并归档 history；本行演进轮⑭进入对账补勾（2026-11-24），B82/B83 同款补痕先例
 
 ## B85 — predict_style（域感知分派）+ _from_sigmf/_from_dataset_query/_predict_one + _rule_decision（R151+R153）
 ### predict_style
@@ -3052,7 +3052,7 @@ print("OK5")" 2>&1 | tail -1 | grep -qx OK5 && echo 端点实跑过五键在位 
 ## B85 批间门
 - [x] B85 · 评审三轴 — 证据: bash -c git log --oneline -1 --grep="fix(B85 批间门)" | grep -q "双审 6I" && echo 评审三轴过_1I3M处置 → 评审三轴过_1I3M处置 (11-09)
 - [x] B85 · 对抗审查 — 证据: bash -c git log --oneline -1 --grep="fix(B85 批间门)" | grep -q "F1/F2" && echo 对抗0C5I7M全处置_scoped复审过_改前模块git对象独立对照逐位同 → 对抗0C5I7M全处置_scoped复审过_改前模块git对象独立对照逐位同 (11-09)
-- [ ] B85 · 用户裁决 — 预告: 继续 B86 / 修订 / 裁决 blocked
+- [x] B85 · 用户裁决 — 预告: 继续 B86 / 修订 / 裁决 blocked — 补痕: 裁决事实在案（继续——B86 已于 11-09 完成并归档 history；本行演进轮⑭进入对账补勾（2026-11-24），B82/B83 同款补痕先例
 
 ## B86 — R154 sim 域模板训练交付物（无代码单元批）
 - [x] B86 · held-out 抽签 — 证据: bash -c test -f fn_docs/实施-B86-sim-heldout清单-20261109.json && grep -q "20261016-172822" fn_docs/实施-B86-sim-heldout清单-20261109.json && echo 抽签过_种子86_每类1共6_清单落档 → 抽签过_种子86_每类1共6_清单落档 (11-09)
@@ -3066,7 +3066,7 @@ print("落库过")" | grep -q 落库过 && echo 训练落库过_51条六类domai
 ## B86 批间门
 - [x] B86 · 评审三轴 — 证据: bash -c git log --oneline -1 --grep="fix(B86 批间门)" | grep -q "3I" && echo 评审三轴过_种子确定性独立复现_全量4556 → 评审三轴过_种子确定性独立复现_全量4556 (11-09)
 - [x] B86 · 对抗审查 — 证据: bash -c git log --oneline -1 --grep="fix(B86 批间门)" | grep -q "I-3" && grep -q "独立复算重验" fn_docs/实施-B86sim域模板训练-20261109.txt && echo 对抗0C3I3M全处置_独立复算重验在案_前瞻读数6of6加CV逐位同 → 对抗0C3I3M全处置_独立复算重验在案_前瞻读数6of6加CV逐位同 (11-09)
-- [ ] B86 · 用户裁决 — 预告: 继续 B87 / 修订 / 裁决 blocked
+- [x] B86 · 用户裁决 — 预告: 继续 B87 / 修订 / 裁决 blocked — 补痕: 裁决事实在案（继续——B87 已于 11-09~15 完成并归档 history；本行演进轮⑭进入对账补勾（2026-11-24），B82/B83 同款补痕先例
 
 ## B87 — R155 四级终验交付物（无代码单元批）
 - [x] B87 · a 级存量翻正 — 证据: bash -c grep -q "a 级过：翻正 2+维持 2+如实拒识 1" fn_docs/实施-B87四级终验-20261109.txt && echo a级过_翻正2_c16在册形态兑现 → a级过_翻正2_c16在册形态兑现 (11-09)
@@ -3078,7 +3078,7 @@ print("落库过")" | grep -q 落库过 && echo 训练落库过_51条六类domai
 ## B87 批间门
 - [x] B87 · 评审三轴 — 证据: bash -c git log --oneline -1 --grep="fix(B87 批间门)" | grep -q "I-1" && grep -q "四级判据逐条达成" /dev/null 2>/dev/null; git log --oneline -1 --grep="fix(B87 批间门)" >/dev/null && echo 评审三轴过_0C0I4M_四级读数全复算吻合 → 评审三轴过_0C0I4M_四级读数全复算吻合 (11-09)
 - [x] B87 · 对抗审查 — 证据: bash -c grep -q "真泛化实证=2/6" fn_docs/实施-B87四级终验-20261109.txt && git log --oneline -1 --grep="fix(B87 批间门)" | grep -q "语料内容层事实披露" && echo 对抗0C3I3M全处置_语料普查披露在案_独立复算三重 → 对抗0C3I3M全处置_语料普查披露在案_独立复算三重 (11-09)
-- [ ] B87 · 用户裁决 — 预告: 全员 wired→/fn-close / 修订 / 裁决 blocked
+- [x] B87 · 用户裁决 — 预告: 全员 wired→/fn-close / 修订 / 裁决 blocked — 补痕: 裁决事实在案（门移交项另立 B88 修复令——B88 已于 11-11~15 完成并归档 history；本行演进轮⑭进入对账补勾（2026-11-24），B82/B83 同款补痕先例
 - Ruling: build_report 域回退传 None（保守口径）而非 result.backend 推域 — 原因=result 虽携 backend 键（build_report.py:486 已读）但按其推域会使 sim run 报告在 R154 sim 模型落库前翻"无模型"（run_demo 216 用例实证风险面），与本批验收"真机域报告零变化+既有报告用例零回归"冲突 — 代价=sim run 报告模型版本暂显真机域全局回退 — 落点=代码内留注 :322-325+本行+functions.md build_report 行注；启用与否随 B85 批间一并裁决
 - Ruling: AI 页训练表单无 backend 输入控件（调用面事实） — 原因=表单 query 恒不带 backend 键→UI 覆写警示恒真机域形态，sim 域训练经 API 直达（TestClient ⑥d 实证） — 代价=UI 无 sim 域训练入口（守"不为页面加新功能"纪律未加控件） — 落点=functions.md launch_classifier_training 行注+本行；是否加控件留后续裁决
 - 勘误: "serve_console · wired"与"build_report · wired"两行证据命令结构性恒真（B84 批间门对抗 I-3——首 grep 失败被 `;`+末段 `grep -q .` 兜底吞掉，B83 F4 同型复发）——行不回改本行为勘误真值；真命令重验输出在批间门处置记录（build_report 调用链 grep 命中 manage_run/serve_run_artifacts 面+serve_console 装配实文件 grep 命中）
@@ -3161,7 +3161,7 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 ## B89 批间门
 - [x] B89 · 评审三轴 — 证据: bash -c git log --oneline -1 --grep="fix(B89 批间门)" | grep -q "A1 静默口" && echo 评审过_1I规格入库同commit处置_数字全复算 → 评审过_1I规格入库同commit处置_数字全复算 (11-15)
 - [x] B89 · 对抗审查 — 证据: bash -c git log --oneline -1 --grep="fix(B89 批间门)" | grep -q "4590" && echo 对抗0C2I全处置_A1根治复活语义三层回归锁_A6提前落地_A8MUT2_scoped复审过 → 对抗0C2I全处置_A1根治复活语义三层回归锁_A6提前落地_A8MUT2_scoped复审过 (11-15)
-- [ ] B89 · 用户裁决 — 预告: 继续 B90 / 修订 / 裁决 blocked
+- [x] B89 · 用户裁决 — 预告: 继续 B90 / 修订 / 裁决 blocked — 补痕: 裁决事实在案（继续——B90 已完成并归档 history（含 11-17 补审）；本行演进轮⑭进入对账补勾（2026-11-24），B82/B83 同款补痕先例
 
 ## B90 — validate_scenario_schema+guard_compliance（R158）+ build_link_quality_area 转正+build_report（R159）
 ### validate_scenario_schema
@@ -3191,7 +3191,7 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 ## B90 批间门
 - [x] B90 · 评审三轴 — 证据: bash -c git log --oneline --grep="docs(B90 门处置①)" -1 | grep -q 入库 && echo 评审过_2I处置_数字全复算 → 评审过_2I处置_数字全复算 (11-16)
 - [x] B90 · 对抗审查 — 证据: bash -c git log --oneline --grep="fix(B90 批间门处置②)" -1 | grep -q 4637 && echo 对抗0C5I全处置_三件入库_接线落地_曲线补齐_scoped复审过36of36 → 对抗0C5I全处置_三件入库_接线落地_曲线补齐_scoped复审过36of36 (11-16)
-- [ ] B90 · 用户裁决 — 预告: 继续 B91（真机轮·授权节点）/ 修订 / 裁决 blocked
+- [x] B90 · 用户裁决 — 预告: 继续 B91（真机轮·授权节点）/ 修订 / 裁决 blocked — 补痕: 裁决事实在案（继续——B91 已于 11-16 完成并归档 history；本行演进轮⑭进入对账补勾（2026-11-24），B82/B83 同款补痕先例
 
 ## B91 — R160 真机验证轮（交付物；发射逐次授权）
 - [x] B91 · 双链实测 — 证据: bash -c test -f fn_docs/实施-B91真机验证轮-20261116.txt && grep -q "S 形曲线" fn_docs/实施-B91真机验证轮-20261116.txt && echo 实测过_A对照S曲线blocked读数在案 → 实测过_A对照S曲线blocked读数在案 (11-16)
@@ -3265,7 +3265,7 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 ## B94 批间门
 - [x] B94 · 评审三轴 — 证据: 评审报告（2026-11-17 独立评审子代理，commit adfc3cd+盘上数据真值）→ 规格轴 6/6 验收全 PASS（ladder 6/6 复算同/combo 逐条同/R167 六轮轴断言复算/R168 四断言复算/54 确定性重训/T-ECE 逐位复现）+1I（tracker 三行证据不可复现——已重锚）+6M 全处置（21→20/7→8 勘误+MISS 高 cal_conf 披露+path 形态登记） (11-17)
 - [x] B94 · 对抗审查 — 证据: 对抗报告（2026-11-17 独立对抗子代理）→ 0C/3I/6M——F1 组合 C 21→20 勘正（user-guide/锁注释/txt 三处）、F2 证据命令 7→8 勘正（tracker 重锚）、F3 缺省排除锚缺观察考卷=**代码修复**（_DOMAIN_EXCLUSIONS 增第三锚+回归锁——主索引整池缺省重跑实证 ∩train/exam/obs 全空）；否证 6 条（ladder 6/6 端到端复算/54 确定性 sha 同/T-ECE 逐位复现/空壳零误删/CV 逐位同/全量同）；F5-F9 Minor 全登记（处置补录节） (11-17)
-- [ ] B94 · 用户裁决 — 预告: 全员 wired→/fn-close / 修订 / 裁决 blocked
+- [x] B94 · 用户裁决 — 预告: 全员 wired→/fn-close / 修订 / 裁决 blocked — 补痕: 裁决事实在案（继续 /fn-close→c20 收口，commit c5997f3；其后 B95 已于 11-20 完成并归档 history；本行演进轮⑭进入对账补勾（2026-11-24），B82/B83 同款补痕先例
 - Ruling: start_serial_line_reader 句柄增 error/alive 两键（责任文档五键之外） — 原因=drive"源异常先停发射再包 LinkError"与"线程无错收尾=自然耗尽"两语义零变需要异常/存活读数通道（异常对象入队方案在队列满时丢异常） — 代价=无（增键不破坏既有消费） — 落点=本行+batches 变更记录；responsibility 签名意图级描述不动（漂移三则之签名微调）
 - 新增改动: execute_gb42590_protocol._baseline_rows 透传 source 列（一行）并入 B92 批 — 原因=B89 发现 GB 协议 CSV 回读路径丢 kpi.csv 的 source 列→真串口链经 GB 路径帧数分档不生效（R157 验收② B71 拒收形态翻正需此段；execute_gb42590_protocol 正在 B92 改造=自然落点） — 落点=本行+batches 变更记录；批间门随批处置
 - Ruling: B89 门 A1 修复（serial_queue_lines 自定义迭代器类+record_run_streams 树外一处） — 原因=长寿命生成器无"本 tick 无帧"中性返回，静默口 next() 无限阻塞致停检查饿死（对抗 A1 实证 3s 零停检查） — 代价=drive 返回对象增 per_tick_idle 属性与 close()（send/throw 无人用）；GB 判据路 _make_failure_cb 需 B92 补续轮（新行为严格优于旧挂死） — 落点=responsibility R156 块快速通道注记+本行+fix(B89 批间门) commit；A6/A8/MUT2 随批修复（GB 路分档生效+B71 翻正落地）
@@ -3338,3 +3338,868 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - 登记: 遗留②复测轮（2026-11-21 用户硬件处置"已重新插入"）——ESP rx 板关联状态听窗 200s（esp32_wifi 对烧录+tx 关联 AP 成功 seq 1→391 reconnects=0）：**稳定期 rx 新增复位 0 次=判据过**（180s 窗零横幅；开窗风暴亦未复现——仅正常上电复位 1 次/口；首跑 129 条系横幅行数误计已勘正 rst 行计数口径）；对照处置前 ~20s 周期复位在册——换供电处置有效，遗留②闭环；终态 NRF 对烧回核过（帧流 25→575/2fps）；全程 log+txt 落档（实施-遗留②复测-20261121）
 - 登记: 文档整理轮（2026-11-21 用户指令"删去/归档已解决的问题报告+文档内部不符勘正"）——①删除 docs/诊断-TX发射无效-20261017.md（TX 修复轮 c14 收口使命完结；用户 2026-10-19 删除先例+本次指令双据；2792feb/b410a55 双 git 锚可取回；requirements 登记行加二次删除注）②归档三件：docs/全功能实现清单.md（旧版正本零登记引用面）→docs/archive/；fn_docs/方案-R139真机判据（R139 c15 收口）+B组现场三项-移交说明（B 组全完成）→fn_docs/archive/（各带归档 README 说明）③**实施-*.txt/json 33 件原地保留**（fn-ladder 证据纪律：calibrate_confidence 代码缺省锚 3 件+B91 heldout 清单等运行时消费面+acceptance/tracker 引用路径——移动即断链）④内部不符勘正三处：requirements 诊断行/B组行归档删除注、技术支持版头注旧版归档指引、JOURNAL 停更注（2026-10-21 起载体=tracker）；历史文档（acceptance-c\*/JOURNAL 正文/batches 变更记录）引用按历史事实不回改；ppt/ppt_material 范围外在册"素材不动"沿册
 - 勘误: 文档整理轮一处撤销——docs/全功能实现清单.md 系源文档（用户裁决 2026-11-21"这个是源文档先不动"），归档撤销移回 docs/ 原位（git mv 双向留痕）；docs/archive/README 与技术支持版头注同步勘正（"源文档在位"口径）；本轮其余处置不变（诊断-TX 删除/fn_docs 两件归档/勘正四处沿 0cc3ebb）
+
+## 进入五步（演进轮⑭·测法修正与证据资产，2026-11-24）
+- [x] 1 前置检查 — 证据: bash -c test -f fn_docs/responsibility.md && grep -q "域四十一：阶梯测法修正" fn_docs/responsibility.md && test $(grep -rl "unimplemented:fn:" fn_work/src --include="*.py" | wc -l) -eq 48 && test -x fn_work/.venv/bin/python && echo PRE_OK_四域块在_桩48_venv在位 → PRE_OK_四域块在_桩48_venv在位 (11-24)
+- [x] 2 轻量对账 — 证据: bash -c L=/tmp/fnanalyze-1124/recon_fncheck_222117.log; grep -q "4718 passed, 4 warnings in 355.66s" $L && test $(grep -c "^FAIL 残留桩 48 处" $L) -eq 1 && test $(git log --oneline c5997f3..HEAD -- fn_work/src fn_work/tests fn_work/scripts | wc -l) -eq 0 && test $(git status --porcelain -- fn_work | grep -v "^??" | wc -l) -eq 0 && echo RECON_OK_对账子代理fn-check_4718绿355s_唯一FAIL=桩48_c20收口后代码零提交_fn_work已跟踪零改 → RECON_OK_对账子代理fn-check_4718绿355s_唯一FAIL=桩48_c20收口后代码零提交_fn_w (11-24)
+- [x] 3 批次计划 — 证据: bash -c B=fn_docs/implementation/batches.md; test $(grep -c "^| ▶ B96 |" $B) -eq 1 && for i in $(seq 97 117); do grep -q "^| B$i |" $B || exit 1; done && test $(sed -n "6,27p" $B | grep -c "^| ") -eq 22 && ! sed -n "28,29p" $B | grep -q "." && grep -q "测法修正与证据资产）立批" $B && test $(grep -c "| stub 11-24 |" fn_docs/implementation/functions.md) -eq 48 && echo PLAN_OK_B96至B117共22批行_立项行_48行stub在盘 → PLAN_OK_B96至B117共22批行_立项行_48行stub在盘 (11-24)〔勘误重记〕
+- [x] 4 中断恢复检查 — 证据: bash -c B=fn_docs/implementation/batches.md; test $(grep -c "^| ▶" $B) -eq 1 && for i in $(seq 1 95); do grep -q "^| B$i |" $B && exit 1; true; done; test $(sed -n "6,27p" $B | grep -c "^| ") -eq 22 && tail -2 fn_docs/implementation/history.md | grep -q "^| 11-20 | B95 " && echo NO_STALL_▶唯一B96_批表仅本轮22行无B95及更早滞留行_B95已归档 → NO_STALL_▶唯一B96_批表仅本轮22行无B95及更早滞留行_B95已归档 (11-24)〔勘误重记〕
+- [x] 5 功能演进判定 — 证据: bash -c test -f fn_docs/acceptance.md && grep -q "c20" fn_docs/acceptance.md && tail -2 fn_docs/implementation/history.md | grep -q "^| 11-20 | B95 " && ! grep -q "| B96 |" fn_docs/implementation/history.md && echo EVO_OK_演进模式_B96续号_上轮B95 → EVO_OK_演进模式_B96续号_上轮B95 (11-24)
+- 勘误: 进入第 3、4 步勾行证据重记（行尾标“勘误重记”） — 原因=fn-step-done.sh 经 awk -v 写行会吞掉证据命令里的反斜杠（存盘形态成 ^| (▶ )?B(9[6-9]|1[01][0-9]) |），再以原文读回比对必失败——两步实为“已写入但读回报假阴性”（exit 1）；且第 3 步存盘命令按原文复跑 exit 1（不可复现）、第 4 步一段正则失去判别力 — 代价=两行证据改为不含反斜杠的等价强判据（逐批号字面命中＋批表区行数） — 落点=本节；后续凡经该脚本记账的核验命令一律不含反斜杠
+- 勘误: 第 5 步首跑核验未过（原查 README.md 的 c20 字样——README 验收段只写到 c19，c20 在 acceptance.md），脚本零写入；改查 acceptance.md 后重记 — 落点=本节第 5 步行
+- 对账交叉比对: 对账子代理四段报告（2026-11-24 22:39）与主会话自核逐项一致——fn-check 4718 passed／4 warnings／355.66s、桩 48、exit 1 仅因残留桩；fb0284b..HEAD 共 10 提交，触碰代码目录的仅 bb85af9 与 ea6a8f5（均属 B95），其后代码提交 0（第 2 步基线取 c20 收口提交 c5997f3）；functions.md 313 wired＋48 stub；批表 22 行、▶ 唯一 B96；工作区 fn_work 下已跟踪文件零改、未跟踪＝48 桩＋48 占位测试＋10 空 __init__ — 落点=本节
+- 对账发现（历史遗留，均未改、待用户裁决）: ①B95 门处置提交 ea6a8f5 的哈希在实现四文档零出现（B95 归档提交本身未入账）；②误放文件两件在 fn_work/fn_docs/ 下——实施-复现轮读数-20261118.json（1 字节，ea6a8f5 带入）与 JOURNAL.md（0 字节，f1b90fc 带入），正本在仓根 fn_docs/；③functions.md L318 是 build_link_quality_area R159 行的折行残片（首行缺失，HEAD 既有）；④fn-check WARN 497 行全为“源文件无同名测试”——镜像检查按 tests/**/<stem>.* 查找而本仓测试命名为 test_<stem>.py，属系统性误报；按本仓命名 248 个 .py 中 24 个旧文件无同名测试（是否已在 responsibility 标注上游覆盖：未核实） — 证据=子代理四段报告＋主会话复核①②③ — 落点=本节
+- 勘误: 进入五步顺序瑕疵——第 3 步产物（batches.md 22 行批次行＋立项行、functions.md 48 行 stub、tracker 初始账本 843 行）于 2026-11-24 先行落盘，早于第 2 步对账记账 — 原因=生成脚本被误当干跑执行（脚本无干跑模式，自检通过即写盘） — 对账未跳过（对账子代理 fn-check 实跑中）；对账结果与预期不符时批次表按对账事实修订
+- 对账补勾: 历史批次门“用户裁决”行 7 处未勾（B84/B85/B86/B87/B89/B90/B94）——各批实际均已裁决并完成，后继批次行在 history.md（B85/B86 11-09、B87 11-09~15、B88 11-11~15、B90 含 11-17 补审、B91 11-16、B95 11-20；B94 门=c20 收口 c5997f3） — 原因=当时未走脚本记账 — 代价=无（不改预告原文） — 落点=上述 7 行补痕
+- 对账修复: history.md 缺 B83 行（2026-11-09 批表变更记录称“B83→history 归档随 B84 首个 commit”，实际未移入；tracker B83 节三行门与 functions.md 六行均在册） — 原因=关批行漏档 — 代价=无 — 落点=history.md 尾部补 B83 行（行内标“对账补记”，按 B48 先例）
+- 登记: 发射授权口径（requirements 非功能约束行，2026-11-24 用户裁决）——本轮内真机发射无需逐次请示、时长按实验需要定；只在 run 或探针的受控流程内发射；看门狗必在（B100 过门前零真机 window 发射）；每轮真机前后告知轮次清单与实际发射时长（告知非请示） — 落点=B104/B105/B111 三处真机批
+- 登记: 不可逆外发四类（Zenodo 公开、arXiv 上传、会议投稿、SigMF issue 提交）执行前须用户显式批准 — 落点=B115（Zenodo）、B116（arXiv/投稿/issue）
+- Ruling: 阶梯“失效即停”舍弃——改全程扫描并照常记录失效电平 — 原因=系对 GB 42590 §5.11 测法的转述而非安全约束（功率红线不变），用户 2026-11-24 裁决 — 代价=sim 行为随之改变（记为 sim 零回归的有意变更例外，用例与基线如实改写、不放松断言） — 落点=requirements R200＋非功能“sim 零回归”行＋B101
+- 待裁决（门口）: ①脚本型顶层入口路径——R183/R186/R196 验收命令写 scripts/（probes/），脚手架落在 src/<名>/（python -m）；②current_emission_span() 读取口漏列于 responsibility——normalize_kpi 判 exposed 需要它（B98 前置）；③attach_kpi_to_annotations 返回形状（脚手架为 (list, n)，responsibility 写 list）；④R175 所引 recompute_failure_aggregates 已于 B54 删除（窗边界实际在 build_report._measured_link_md 与 build_link_quality_area._aggregate_by_step）
+- 仍欠用户提供: GB 42590-2023 标准正文路径（核 §5.11 原文）；短文作者、单位、邮箱（R199）
+- Ruling: 批表门口用户裁决（2026-11-24"批准，子代理逐函数"）——①批次计划 B96–B117（22 批）批准，执行档位=子代理逐函数；②门口四项按建议处置：脚本型入口保留 src/<名>/＋__main__.py（R183/R186/R196 加勘正注、responsibility 八处括注就地勘正）、补列 shared 读取口 current_emission_span（B98 与 B99 对调 append_distance_kpi_rows——函数·批次行 105→106、桩 48→49）、attach_kpi_to_annotations 返回形状以脚手架 (list, n) 为准同步 responsibility 句、R175 所引已删函数就地勘正注；③提交=先补阶段提交（analyze/grill/divide/scaffold/implement 进入），此后每函数一个本地提交、只含该函数相关文件与实现四文档，不推送；④历史遗留四项只登记不动 — 原因=用户裁决 — 代价=无（四项均不改职责与调用关系） — 落点=requirements 变更记录 11-24 勘正行、responsibility 头注与相应块、batches.md B98/B99 行与变更记录、本节
+
+## B96 — 场景信封新键：_check_envelope_keys+validate_scenario_schema（R173 窗长校验＋R180 dut.link_ready_timeout_s）（域四十一·演进轮⑭）
+### _check_envelope_keys（改造：emission_span 与 dut.link_ready_timeout_s 新键形状校验——既有子函数首次入树）
+- [ ] _check_envelope_keys · implemented〔R173/R180〕 — 证据: （待执行）
+- [ ] _check_envelope_keys · tested〔R173/R180〕 — 证据: （待执行）
+- [ ] _check_envelope_keys · wired〔R173/R180〕 — 证据: （待执行）
+- [ ] _check_envelope_keys · 清单进位〔R173/R180〕 — 证据: （待执行）
+- [ ] _check_envelope_keys · commit〔R173/R180〕 — 证据: （待执行）
+### validate_scenario_schema（改造承载：emission_span 枚举＋window 模式 dwell_s 须≥判据窗时长否则 dwell_shorter_than_window＋dut.link_ready_timeout_s）
+- [ ] validate_scenario_schema · implemented〔R173/R180〕 — 证据: （待执行）
+- [ ] validate_scenario_schema · tested〔R173/R180〕 — 证据: （待执行）
+- [ ] validate_scenario_schema · wired〔R173/R180〕 — 证据: （待执行）
+- [ ] validate_scenario_schema · 清单进位〔R173/R180〕 — 证据: （待执行）
+- [ ] validate_scenario_schema · commit〔R173/R180〕 — 证据: （待执行）
+- 注: R193 的 sigmf_path/speed 两键留 B112（P1）；既有调用点=load_scenario
+## B96 批间门
+- [ ] B96 · 评审三轴 — 证据: （待执行）
+- [ ] B96 · 对抗审查 — 证据: （待执行）
+- [ ] B96 · 用户裁决 — 证据: （待执行）
+
+## B97 — 阶梯每档发射贯穿判据窗：repeating_tx_blocks+start_repeating_tx+record_emission_span（shared 新增 3）+start_level_emission+stop_level_emission（新增 2）+_drain_queue+_make_failure_cb+execute_gb42590_protocol（改造 3）（域四十一·演进轮⑭）
+### repeating_tx_blocks（新增 shared：stop_event 未置位期间循环产出同一 IQ 块）
+- [ ] repeating_tx_blocks · implemented — 证据: （待执行）
+- [ ] repeating_tx_blocks · tested — 证据: （待执行）
+- [ ] repeating_tx_blocks · wired — 证据: （待执行）
+- [ ] repeating_tx_blocks · 清单进位 — 证据: （待执行）
+- [ ] repeating_tx_blocks · commit — 证据: （待执行）
+### start_repeating_tx（新增 shared：起循环发射线程；启动超时→置停旗并 join 后抛 tx_thread_start_failed）
+- [ ] start_repeating_tx · implemented — 证据: （待执行）
+- [ ] start_repeating_tx · tested — 证据: （待执行）
+- [ ] start_repeating_tx · wired — 证据: （待执行）
+- [ ] start_repeating_tx · 清单进位 — 证据: （待执行）
+- [ ] start_repeating_tx · commit — 证据: （待执行）
+### record_emission_span（新增 shared：登记当前档发射区间起止）
+- [ ] record_emission_span · implemented — 证据: （待执行）
+- [ ] record_emission_span · tested — 证据: （待执行）
+- [ ] record_emission_span · wired — 证据: （待执行）
+- [ ] record_emission_span · 清单进位 — 证据: （待执行）
+- [ ] record_emission_span · commit — 证据: （待执行）
+### start_level_emission（新增：按 emission_span 启动本档发射——burst 走既有单发、window 走循环发射）
+- [ ] start_level_emission · implemented〔R173〕 — 证据: （待执行）
+- [ ] start_level_emission · tested〔R173〕 — 证据: （待执行）
+- [ ] start_level_emission · wired〔R173〕 — 证据: （待执行）
+- [ ] start_level_emission · 清单进位〔R173〕 — 证据: （待执行）
+- [ ] start_level_emission · commit〔R173〕 — 证据: （待执行）
+### stop_level_emission（新增：置停旗→join→取发射终点）
+- [ ] stop_level_emission · implemented〔R173〕 — 证据: （待执行）
+- [ ] stop_level_emission · tested〔R173〕 — 证据: （待执行）
+- [ ] stop_level_emission · wired〔R173〕 — 证据: （待执行）
+- [ ] stop_level_emission · 清单进位〔R173〕 — 证据: （待执行）
+- [ ] stop_level_emission · commit〔R173〕 — 证据: （待执行）
+### _drain_queue（改造：window 模式不排空——既有子函数首次入树）
+- [ ] _drain_queue · implemented — 证据: （待执行）
+- [ ] _drain_queue · tested — 证据: （待执行）
+- [ ] _drain_queue · wired — 证据: （待执行）
+- [ ] _drain_queue · 清单进位 — 证据: （待执行）
+- [ ] _drain_queue · commit — 证据: （待执行）
+### _make_failure_cb（改造：window 模式窗内 tick、finally 停发射——既有子函数首次入树）
+- [ ] _make_failure_cb · implemented〔R173〕 — 证据: （待执行）
+- [ ] _make_failure_cb · tested〔R173〕 — 证据: （待执行）
+- [ ] _make_failure_cb · wired〔R173〕 — 证据: （待执行）
+- [ ] _make_failure_cb · 清单进位〔R173〕 — 证据: （待执行）
+- [ ] _make_failure_cb · commit〔R173〕 — 证据: （待执行）
+### execute_gb42590_protocol（改造承载：emission_span 模式下传、每档发射贯穿判据窗）
+- [ ] execute_gb42590_protocol · implemented〔R173〕 — 证据: （待执行）
+- [ ] execute_gb42590_protocol · tested〔R173〕 — 证据: （待执行）
+- [ ] execute_gb42590_protocol · wired〔R173〕 — 证据: （待执行）
+- [ ] execute_gb42590_protocol · 清单进位〔R173〕 — 证据: （待执行）
+- [ ] execute_gb42590_protocol · commit〔R173〕 — 证据: （待执行）
+- 注: 随批落盘 NRF 同信道 bln window 场景 1 件（R173 ② sim 实跑载体＝R190 矩阵载体首件；其余两件随 B111）
+- 注: start_level_emission 的 watchdog_limits 形参在 B100 接入看门狗；R173 ② 的 exposed_frames 断言随 B99 收口
+## B97 批间门
+- [ ] B97 · 评审三轴 — 证据: （待执行）
+- [ ] B97 · 对抗审查 — 证据: （待执行）
+- [ ] B97 · 用户裁决 — 证据: （待执行）
+
+## B98 — 每帧原始计数入账与 kpi 四列：frame_exposed+current_emission_span（shared 新增 2）+normalize_kpi+_advance+append_kpi_rows+record_run_streams+drive_nrf24_link+drive_esp32_link（改造 6）（域四十一·演进轮⑭）
+### frame_exposed（新增 shared：帧时间区间与发射区间是否重叠——纯函数）
+- [ ] frame_exposed · implemented — 证据: （待执行）
+- [ ] frame_exposed · tested — 证据: （待执行）
+- [ ] frame_exposed · wired — 证据: （待执行）
+- [ ] frame_exposed · 清单进位 — 证据: （待执行）
+- [ ] frame_exposed · commit — 证据: （待执行）
+### normalize_kpi（改造承载：kpi 行追加 sent_delta/lost_delta/err_delta/exposed）
+- [ ] normalize_kpi · implemented — 证据: （待执行）
+- [ ] normalize_kpi · tested — 证据: （待执行）
+- [ ] normalize_kpi · wired — 证据: （待执行）
+- [ ] normalize_kpi · 清单进位 — 证据: （待执行）
+- [ ] normalize_kpi · commit — 证据: （待执行）
+### drive_nrf24_link（改造：样本 dict 携带原始增量与帧到达时刻）
+- [ ] drive_nrf24_link · implemented — 证据: （待执行）
+- [ ] drive_nrf24_link · tested — 证据: （待执行）
+- [ ] drive_nrf24_link · wired — 证据: （待执行）
+- [ ] drive_nrf24_link · 清单进位 — 证据: （待执行）
+- [ ] drive_nrf24_link · commit — 证据: （待执行）
+### drive_esp32_link（改造：样本 dict 携带原始增量与帧到达时刻）
+- [ ] drive_esp32_link · implemented — 证据: （待执行）
+- [ ] drive_esp32_link · tested — 证据: （待执行）
+- [ ] drive_esp32_link · wired — 证据: （待执行）
+- [ ] drive_esp32_link · 清单进位 — 证据: （待执行）
+- [ ] drive_esp32_link · commit — 证据: （待执行）
+### _advance（改造：归一行序列化含新四列——既有子函数首次入树）
+- [ ] _advance · implemented — 证据: （待执行）
+- [ ] _advance · tested — 证据: （待执行）
+- [ ] _advance · wired — 证据: （待执行）
+- [ ] _advance · 清单进位 — 证据: （待执行）
+- [ ] _advance · commit — 证据: （待执行）
+### append_kpi_rows（改造：重追加行含新四列）
+- [ ] append_kpi_rows · implemented — 证据: （待执行）
+- [ ] append_kpi_rows · tested — 证据: （待执行）
+- [ ] append_kpi_rows · wired — 证据: （待执行）
+- [ ] append_kpi_rows · 清单进位 — 证据: （待执行）
+- [ ] append_kpi_rows · commit — 证据: （待执行）
+### record_run_streams（改造承载：KPI_HEADER 末尾追加四列（前 8 列逐字不变））
+- [ ] record_run_streams · implemented〔R176〕 — 证据: （待执行）
+- [ ] record_run_streams · tested〔R176〕 — 证据: （待执行）
+- [ ] record_run_streams · wired〔R176〕 — 证据: （待执行）
+- [ ] record_run_streams · 清单进位〔R176〕 — 证据: （待执行）
+- [ ] record_run_streams · commit〔R176〕 — 证据: （待执行）
+### current_emission_span（新增 shared：读取当前发射区间或 None——门口快速通道补列的读取口）
+- [ ] current_emission_span · implemented — 证据: （待执行）
+- [ ] current_emission_span · tested — 证据: （待执行）
+- [ ] current_emission_span · wired — 证据: （待执行）
+- [ ] current_emission_span · 清单进位 — 证据: （待执行）
+- [ ] current_emission_span · commit — 证据: （待执行）
+- 注: current_emission_span＝门口批准补列（原划分漏列读取口，快速通道已落 responsibility）；append_distance_kpi_rows 移入 B99 以保批内 ≤8
+- 注: execute_scenario 本体预计零变更（距离档为逐档汇总无逐帧增量）——确认零 diff 则记核查行、不记五步行
+## B98 批间门
+- [ ] B98 · 评审三轴 — 证据: （待执行）
+- [ ] B98 · 对抗审查 — 证据: （待执行）
+- [ ] B98 · 用户裁决 — 证据: （待执行）
+
+## B99 — 判据窗事件与可判帧门槛：summarize_judge_window+wilson_interval（新增 2）+_aggregate_window+check_failure+_make_failure_cb+execute_gb42590_protocol+run_baseline_check+append_distance_kpi_rows（改造 6）（域四十一·演进轮⑭）
+### summarize_judge_window（新增：判据窗汇总——judge_window 事件体）
+- [ ] summarize_judge_window · implemented — 证据: （待执行）
+- [ ] summarize_judge_window · tested — 证据: （待执行）
+- [ ] summarize_judge_window · wired — 证据: （待执行）
+- [ ] summarize_judge_window · 清单进位 — 证据: （待执行）
+- [ ] summarize_judge_window · commit — 证据: （待执行）
+### wilson_interval（新增 shared：Wilson 得分区间——纯函数）
+- [ ] wilson_interval · implemented — 证据: （待执行）
+- [ ] wilson_interval · tested — 证据: （待执行）
+- [ ] wilson_interval · wired — 证据: （待执行）
+- [ ] wilson_interval · 清单进位 — 证据: （待执行）
+- [ ] wilson_interval · commit — 证据: （待执行）
+### append_distance_kpi_rows（改造：距离档行列映射随 KPI_HEADER 同步——自 B98 移入）
+- [ ] append_distance_kpi_rows · implemented — 证据: （待执行）
+- [ ] append_distance_kpi_rows · tested — 证据: （待执行）
+- [ ] append_distance_kpi_rows · wired — 证据: （待执行）
+- [ ] append_distance_kpi_rows · 清单进位 — 证据: （待执行）
+- [ ] append_distance_kpi_rows · commit — 证据: （待执行）
+### _aggregate_window（改造：计可判帧数与发包/丢包增量——既有子函数首次入树）
+- [ ] _aggregate_window · implemented — 证据: （待执行）
+- [ ] _aggregate_window · tested — 证据: （待执行）
+- [ ] _aggregate_window · wired — 证据: （待执行）
+- [ ] _aggregate_window · 清单进位 — 证据: （待执行）
+- [ ] _aggregate_window · commit — 证据: （待执行）
+### check_failure（改造：可判帧不足→comparable=false 不判失效）
+- [ ] check_failure · implemented — 证据: （待执行）
+- [ ] check_failure · tested — 证据: （待执行）
+- [ ] check_failure · wired — 证据: （待执行）
+- [ ] check_failure · 清单进位 — 证据: （待执行）
+- [ ] check_failure · commit — 证据: （待执行）
+### _make_failure_cb（改造：每档与基线发 judge_window 事件、可判帧门槛）
+- [ ] _make_failure_cb · implemented〔R174/R176〕 — 证据: （待执行）
+- [ ] _make_failure_cb · tested〔R174/R176〕 — 证据: （待执行）
+- [ ] _make_failure_cb · wired〔R174/R176〕 — 证据: （待执行）
+- [ ] _make_failure_cb · 清单进位〔R174/R176〕 — 证据: （待执行）
+- [ ] _make_failure_cb · commit〔R174/R176〕 — 证据: （待执行）
+### execute_gb42590_protocol（改造承载：基线门槛接线、result.json comparable_levels）
+- [ ] execute_gb42590_protocol · implemented〔R174/R176〕 — 证据: （待执行）
+- [ ] execute_gb42590_protocol · tested〔R174/R176〕 — 证据: （待执行）
+- [ ] execute_gb42590_protocol · wired〔R174/R176〕 — 证据: （待执行）
+- [ ] execute_gb42590_protocol · 清单进位〔R174/R176〕 — 证据: （待执行）
+- [ ] execute_gb42590_protocol · commit〔R174/R176〕 — 证据: （待执行）
+### run_baseline_check（改造承载：min_judged=ceil(0.8×min_frames)＋insufficient_baseline_judged）
+- [ ] run_baseline_check · implemented — 证据: （待执行）
+- [ ] run_baseline_check · tested — 证据: （待执行）
+- [ ] run_baseline_check · wired — 证据: （待执行）
+- [ ] run_baseline_check · 清单进位 — 证据: （待执行）
+- [ ] run_baseline_check · commit — 证据: （待执行）
+- 注: wilson_interval 的上游覆盖=summarize_judge_window；R173 ② 的 exposed_frames == n_frames 在本批收口
+- 注: append_distance_kpi_rows 自 B98 移入（其依赖 KPI_HEADER 在 B98 落地）；本批 8 函数＝批内上限
+## B99 批间门
+- [ ] B99 · 评审三轴 — 证据: （待执行）
+- [ ] B99 · 对抗审查 — 证据: （待执行）
+- [ ] B99 · 用户裁决 — 证据: （待执行）
+
+## B100 — 发射看门狗：arm_level_watchdog+check_run_emission_budget+tx_watchdog（新增 3）+start_level_emission+stop_level_emission+_make_failure_cb+execute_gb42590_protocol（改造 4）（域四十一·演进轮⑭）
+### arm_level_watchdog（新增：单档计时器——到期置停旗并回调记事件）
+- [ ] arm_level_watchdog · implemented — 证据: （待执行）
+- [ ] arm_level_watchdog · tested — 证据: （待执行）
+- [ ] arm_level_watchdog · wired — 证据: （待执行）
+- [ ] arm_level_watchdog · 清单进位 — 证据: （待执行）
+- [ ] arm_level_watchdog · commit — 证据: （待执行）
+### check_run_emission_budget（新增：单轮累计发射时长判定）
+- [ ] check_run_emission_budget · implemented — 证据: （待执行）
+- [ ] check_run_emission_budget · tested — 证据: （待执行）
+- [ ] check_run_emission_budget · wired — 证据: （待执行）
+- [ ] check_run_emission_budget · 清单进位 — 证据: （待执行）
+- [ ] check_run_emission_budget · commit — 证据: （待执行）
+### tx_watchdog（新增顶层：单档 20 秒／单轮累计 240 秒发射看门狗）
+- [ ] tx_watchdog · implemented — 证据: （待执行）
+- [ ] tx_watchdog · tested — 证据: （待执行）
+- [ ] tx_watchdog · wired — 证据: （待执行）
+- [ ] tx_watchdog · 清单进位 — 证据: （待执行）
+- [ ] tx_watchdog · commit — 证据: （待执行）
+### start_level_emission（改造：上弦看门狗）
+- [ ] start_level_emission · implemented〔R178〕 — 证据: （待执行）
+- [ ] start_level_emission · tested〔R178〕 — 证据: （待执行）
+- [ ] start_level_emission · wired〔R178〕 — 证据: （待执行）
+- [ ] start_level_emission · 清单进位〔R178〕 — 证据: （待执行）
+- [ ] start_level_emission · commit〔R178〕 — 证据: （待执行）
+### stop_level_emission（改造：撤弦并累计已发射时长）
+- [ ] stop_level_emission · implemented〔R178〕 — 证据: （待执行）
+- [ ] stop_level_emission · tested〔R178〕 — 证据: （待执行）
+- [ ] stop_level_emission · wired〔R178〕 — 证据: （待执行）
+- [ ] stop_level_emission · 清单进位〔R178〕 — 证据: （待执行）
+- [ ] stop_level_emission · commit〔R178〕 — 证据: （待执行）
+### _make_failure_cb（改造：看门狗跳闸→该档 comparable=false、reason=tx_watchdog）
+- [ ] _make_failure_cb · implemented〔R178〕 — 证据: （待执行）
+- [ ] _make_failure_cb · tested〔R178〕 — 证据: （待执行）
+- [ ] _make_failure_cb · wired〔R178〕 — 证据: （待执行）
+- [ ] _make_failure_cb · 清单进位〔R178〕 — 证据: （待执行）
+- [ ] _make_failure_cb · commit〔R178〕 — 证据: （待执行）
+### execute_gb42590_protocol（改造承载：tx_watchdog 事件落盘、以 reason=tx_watchdog 收尾不静默）
+- [ ] execute_gb42590_protocol · implemented〔R178〕 — 证据: （待执行）
+- [ ] execute_gb42590_protocol · tested〔R178〕 — 证据: （待执行）
+- [ ] execute_gb42590_protocol · wired〔R178〕 — 证据: （待执行）
+- [ ] execute_gb42590_protocol · 清单进位〔R178〕 — 证据: （待执行）
+- [ ] execute_gb42590_protocol · commit〔R178〕 — 证据: （待执行）
+- 注: 安全网：本批过门前不得做任何真机 window 发射（非功能“发射看门狗在位”）；超时可注入（用短超时验证）
+## B100 批间门
+- [ ] B100 · 评审三轴 — 证据: （待执行）
+- [ ] B100 · 对抗审查 — 证据: （待执行）
+- [ ] B100 · 用户裁决 — 证据: （待执行）
+
+## B101 — 链路连通等待＋阶梯不中断：wait_for_link_ready（新增）+_open_dut_source+execute_gb42590_protocol+_make_failure_cb+run_power_ladder（改造 4）（域四十一·演进轮⑭）
+### wait_for_link_ready（新增顶层：基线前等链路连通，超时 link_not_ready 且零发射）
+- [ ] wait_for_link_ready · implemented — 证据: （待执行）
+- [ ] wait_for_link_ready · tested — 证据: （待执行）
+- [ ] wait_for_link_ready · wired — 证据: （待执行）
+- [ ] wait_for_link_ready · 清单进位 — 证据: （待执行）
+- [ ] wait_for_link_ready · commit — 证据: （待执行）
+### _open_dut_source（改造：读取并校验 dut.link_ready_timeout_s——既有子函数首次入树）
+- [ ] _open_dut_source · implemented — 证据: （待执行）
+- [ ] _open_dut_source · tested — 证据: （待执行）
+- [ ] _open_dut_source · wired — 证据: （待执行）
+- [ ] _open_dut_source · 清单进位 — 证据: （待执行）
+- [ ] _open_dut_source · commit — 证据: （待执行）
+### run_power_ladder（改造承载：失效不中断走完全部档位、返回 levels_scanned/stopped_early）
+- [ ] run_power_ladder · implemented〔R200〕 — 证据: （待执行）
+- [ ] run_power_ladder · tested〔R200〕 — 证据: （待执行）
+- [ ] run_power_ladder · wired〔R200〕 — 证据: （待执行）
+- [ ] run_power_ladder · 清单进位〔R200〕 — 证据: （待执行）
+- [ ] run_power_ladder · commit〔R200〕 — 证据: （待执行）
+### _make_failure_cb（改造：failure_level 仅首次触发记录）
+- [ ] _make_failure_cb · implemented〔R200〕 — 证据: （待执行）
+- [ ] _make_failure_cb · tested〔R200〕 — 证据: （待执行）
+- [ ] _make_failure_cb · wired〔R200〕 — 证据: （待执行）
+- [ ] _make_failure_cb · 清单进位〔R200〕 — 证据: （待执行）
+- [ ] _make_failure_cb · commit〔R200〕 — 证据: （待执行）
+### execute_gb42590_protocol（改造承载：link_ready 等待接线（R181）、result 三键与状态词汇沿既有（R200））
+- [ ] execute_gb42590_protocol · implemented〔R181/R200〕 — 证据: （待执行）
+- [ ] execute_gb42590_protocol · tested〔R181/R200〕 — 证据: （待执行）
+- [ ] execute_gb42590_protocol · wired〔R181/R200〕 — 证据: （待执行）
+- [ ] execute_gb42590_protocol · 清单进位〔R181/R200〕 — 证据: （待执行）
+- [ ] execute_gb42590_protocol · commit〔R181/R200〕 — 证据: （待执行）
+- 注: R181 依赖 B98 的 sent_delta（已前置）；sim 零回归的有意变更例外=R200（用例与基线如实改写不放松）
+## B101 批间门
+- [ ] B101 · 评审三轴 — 证据: （待执行）
+- [ ] B101 · 对抗审查 — 证据: （待执行）
+- [ ] B101 · 用户裁决 — 证据: （待执行）
+
+## B102 — 末档窗截断＋实测对照节与链路质量卡片逐格区间：judge_cells_from_events（shared 新增）+_read_power_steps+_aggregate_by_step+collect_link_quality+build_link_quality_area+_measured_link_md+build_report（改造 6）（域四十一·演进轮⑭）
+### judge_cells_from_events（新增 shared：events→逐档格单元——纯函数；四消费点同源）
+- [ ] judge_cells_from_events · implemented — 证据: （待执行）
+- [ ] judge_cells_from_events · tested — 证据: （待执行）
+- [ ] judge_cells_from_events · wired — 证据: （待执行）
+- [ ] judge_cells_from_events · 清单进位 — 证据: （待执行）
+- [ ] judge_cells_from_events · commit — 证据: （待执行）
+### _read_power_steps（改造：窗上界取 ladder_stop 或 protocol_stop——既有子函数首次入树）
+- [ ] _read_power_steps · implemented — 证据: （待执行）
+- [ ] _read_power_steps · tested — 证据: （待执行）
+- [ ] _read_power_steps · wired — 证据: （待执行）
+- [ ] _read_power_steps · 清单进位 — 证据: （待执行）
+- [ ] _read_power_steps · commit — 证据: （待执行）
+### _aggregate_by_step（改造：逐格增计数与区间——既有子函数首次入树）
+- [ ] _aggregate_by_step · implemented — 证据: （待执行）
+- [ ] _aggregate_by_step · tested — 证据: （待执行）
+- [ ] _aggregate_by_step · wired — 证据: （待执行）
+- [ ] _aggregate_by_step · 清单进位 — 证据: （待执行）
+- [ ] _aggregate_by_step · commit — 证据: （待执行）
+### collect_link_quality（改造：新 run 取 judge_window 事件、存量回退帧级区间）
+- [ ] collect_link_quality · implemented — 证据: （待执行）
+- [ ] collect_link_quality · tested — 证据: （待执行）
+- [ ] collect_link_quality · wired — 证据: （待执行）
+- [ ] collect_link_quality · 清单进位 — 证据: （待执行）
+- [ ] collect_link_quality · commit — 证据: （待执行）
+### build_link_quality_area（改造承载：卡片与逐格区间）
+- [ ] build_link_quality_area · implemented — 证据: （待执行）
+- [ ] build_link_quality_area · tested — 证据: （待执行）
+- [ ] build_link_quality_area · wired — 证据: （待执行）
+- [ ] build_link_quality_area · 清单进位 — 证据: （待执行）
+- [ ] build_link_quality_area · commit — 证据: （待执行）
+### _measured_link_md（改造：窗上界截断＋逐格增列——既有子函数首次入树）
+- [ ] _measured_link_md · implemented — 证据: （待执行）
+- [ ] _measured_link_md · tested — 证据: （待执行）
+- [ ] _measured_link_md · wired — 证据: （待执行）
+- [ ] _measured_link_md · 清单进位 — 证据: （待执行）
+- [ ] _measured_link_md · commit — 证据: （待执行）
+### build_report（改造承载：实测对照节逐格增列）
+- [ ] build_report · implemented〔R175/R177 实测对照节〕 — 证据: （待执行）
+- [ ] build_report · tested〔R175/R177 实测对照节〕 — 证据: （待执行）
+- [ ] build_report · wired〔R175/R177 实测对照节〕 — 证据: （待执行）
+- [ ] build_report · 清单进位〔R175/R177 实测对照节〕 — 证据: （待执行）
+- [ ] build_report · commit〔R175/R177 实测对照节〕 — 证据: （待执行）
+- 注: 失效电平表增列留 B103——build_report 分两批各记一行（按节切片）
+## B102 批间门
+- [ ] B102 · 评审三轴 — 证据: （待执行）
+- [ ] B102 · 对抗审查 — 证据: （待执行）
+- [ ] B102 · 用户裁决 — 证据: （待执行）
+
+## B103 — 失效电平表逐格增列与溯源：failure_section_body（shared 改造）+_failure_md+build_report+_failure_entries_from_events+verify_report_traceability（改造 4）（域四十一·演进轮⑭）
+### failure_section_body（改造 shared：失效节节体逐格增列（模块 render_failure_section）——节体仍单一来源）
+- [ ] failure_section_body · implemented — 证据: （待执行）
+- [ ] failure_section_body · tested — 证据: （待执行）
+- [ ] failure_section_body · wired — 证据: （待执行）
+- [ ] failure_section_body · 清单进位 — 证据: （待执行）
+- [ ] failure_section_body · commit — 证据: （待执行）
+### _failure_md（改造：格数据经 judge_cells_from_events 同源——既有子函数首次入树）
+- [ ] _failure_md · implemented — 证据: （待执行）
+- [ ] _failure_md · tested — 证据: （待执行）
+- [ ] _failure_md · wired — 证据: （待执行）
+- [ ] _failure_md · 清单进位 — 证据: （待执行）
+- [ ] _failure_md · commit — 证据: （待执行）
+### build_report（改造承载：失效电平表逐格增列）
+- [ ] build_report · implemented〔R177 失效节〕 — 证据: （待执行）
+- [ ] build_report · tested〔R177 失效节〕 — 证据: （待执行）
+- [ ] build_report · wired〔R177 失效节〕 — 证据: （待执行）
+- [ ] build_report · 清单进位〔R177 失效节〕 — 证据: （待执行）
+- [ ] build_report · commit〔R177 失效节〕 — 证据: （待执行）
+### _failure_entries_from_events（改造：经 judge_cells_from_events 取格）
+- [ ] _failure_entries_from_events · implemented — 证据: （待执行）
+- [ ] _failure_entries_from_events · tested — 证据: （待执行）
+- [ ] _failure_entries_from_events · wired — 证据: （待执行）
+- [ ] _failure_entries_from_events · 清单进位 — 证据: （待执行）
+- [ ] _failure_entries_from_events · commit — 证据: （待执行）
+### verify_report_traceability（改造承载：失效节重生成同步新列；区间数字可由 events/kpi 复算）
+- [ ] verify_report_traceability · implemented — 证据: （待执行）
+- [ ] verify_report_traceability · tested — 证据: （待执行）
+- [ ] verify_report_traceability · wired — 证据: （待执行）
+- [ ] verify_report_traceability · 清单进位 — 证据: （待执行）
+- [ ] verify_report_traceability · commit — 证据: （待执行）
+## B103 批间门
+- [ ] B103 · 评审三轴 — 证据: （待执行）
+- [ ] B103 · 对抗审查 — 证据: （待执行）
+- [ ] B103 · 用户裁决 — 证据: （待执行）
+
+## B104 — ESP32 固件发包节拍（R179）：udp_stream_task+esp32_wifi_firmware（固件改造 2）＋R180 ESP32 场景族（交付物）（域四十一·演进轮⑭）
+### udp_stream_task（固件改造：kTxIntervalMs 500→100（10 包/秒））
+- [ ] udp_stream_task · implemented — 证据: （待执行）
+- [ ] udp_stream_task · tested — 证据: （待执行）
+- [ ] udp_stream_task · wired — 证据: （待执行）
+- [ ] udp_stream_task · 清单进位 — 证据: （待执行）
+- [ ] udp_stream_task · commit — 证据: （待执行）
+### esp32_wifi_firmware（固件改造承载：KPI 帧上报周期 500 ms 不变；NRF24 固件不动）
+- [ ] esp32_wifi_firmware · implemented — 证据: （待执行）
+- [ ] esp32_wifi_firmware · tested — 证据: （待执行）
+- [ ] esp32_wifi_firmware · wired — 证据: （待执行）
+- [ ] esp32_wifi_firmware · 清单进位 — 证据: （待执行）
+- [ ] esp32_wifi_firmware · commit — 证据: （待执行）
+### R180（交付物：ESP32 场景族两件 esp32_2412_bln_500k.yaml／esp32_2412_bln_20m.yaml）
+- [ ] R180 交付物 · implemented — 证据: （待执行）
+- [ ] R180 交付物 · tested — 证据: （待执行）
+- [ ] R180 交付物 · wired — 证据: （待执行）
+- [ ] R180 交付物 · commit — 证据: （待执行）
+- 注: 含真机（零发射）：烧录两块 ESP32＋关联状态听窗 60 秒；读数 JSON 落 fn_docs/results/
+- 注: 任一项不过→回退 500 并把 ESP 场景判据窗改为 24 帧（需求内预案，回退事实入实施记录）；BOOT/插拔等物理动作归用户
+## B104 批间门
+- [ ] B104 · 评审三轴 — 证据: （待执行）
+- [ ] B104 · 对抗审查 — 证据: （待执行）
+- [ ] B104 · 用户裁决 — 证据: （待执行）
+
+## B105 — ESP32 编排面基线拒收根因排查与修复（R182，交付物，2 天时间盒）（域四十一·演进轮⑭）
+### R182（交付物：根因排查与修复——修复落点待根因明确后经快速通道登记）
+- [ ] R182 交付物 · implemented — 证据: （待执行）
+- [ ] R182 交付物 · tested — 证据: （待执行）
+- [ ] R182 交付物 · wired — 证据: （待执行）
+- [ ] R182 交付物 · commit — 证据: （待执行）
+- 注: 含真机（window 发射）：前置=B100 看门狗、B101 连通等待、B104 固件；上真机前 sim 预演
+- 注: 时间盒到期 ESP 经正式编排仍过不了基线→触发 B117（R183），R182 转进行中，不阻塞采集
+## B105 批间门
+- [ ] B105 · 评审三轴 — 证据: （待执行）
+- [ ] B105 · 对抗审查 — 证据: （待执行）
+- [ ] B105 · 用户裁决 — 证据: （待执行）
+
+## B106 — 离线交叉验证脚本＋逻辑回归对照臂：fit_logreg+predict_logreg+logreg_arm+bootstrap_interval+leave_one_out_evaluate+gate_fallback_counts+cv_realdevice（新增 7）（域四十二·演进轮⑭）
+### fit_logreg（新增：numpy/scipy 多类逻辑回归拟合（标准化＋L2））
+- [ ] fit_logreg · implemented — 证据: （待执行）
+- [ ] fit_logreg · tested — 证据: （待执行）
+- [ ] fit_logreg · wired — 证据: （待执行）
+- [ ] fit_logreg · 清单进位 — 证据: （待执行）
+- [ ] fit_logreg · commit — 证据: （待执行）
+### predict_logreg（新增：逻辑回归预测）
+- [ ] predict_logreg · implemented — 证据: （待执行）
+- [ ] predict_logreg · tested — 证据: （待执行）
+- [ ] predict_logreg · wired — 证据: （待执行）
+- [ ] predict_logreg · 清单进位 — 证据: （待执行）
+- [ ] predict_logreg · commit — 证据: （待执行）
+### logreg_arm（新增：逻辑回归对照臂——与模板法同折划分）
+- [ ] logreg_arm · implemented — 证据: （待执行）
+- [ ] logreg_arm · tested — 证据: （待执行）
+- [ ] logreg_arm · wired — 证据: （待执行）
+- [ ] logreg_arm · 清单进位 — 证据: （待执行）
+- [ ] logreg_arm · commit — 证据: （待执行）
+### bootstrap_interval（新增：录音级自助 95% 区间（重采样≥2000））
+- [ ] bootstrap_interval · implemented — 证据: （待执行）
+- [ ] bootstrap_interval · tested — 证据: （待执行）
+- [ ] bootstrap_interval · wired — 证据: （待执行）
+- [ ] bootstrap_interval · 清单进位 — 证据: （待执行）
+- [ ] bootstrap_interval · commit — 证据: （待执行）
+### leave_one_out_evaluate（新增：录音级/配置级留一两套读数）
+- [ ] leave_one_out_evaluate · implemented — 证据: （待执行）
+- [ ] leave_one_out_evaluate · tested — 证据: （待执行）
+- [ ] leave_one_out_evaluate · wired — 证据: （待执行）
+- [ ] leave_one_out_evaluate · 清单进位 — 证据: （待执行）
+- [ ] leave_one_out_evaluate · commit — 证据: （待执行）
+### gate_fallback_counts（新增：六类 fallback_full 计数与 in-sample 命中数）
+- [ ] gate_fallback_counts · implemented — 证据: （待执行）
+- [ ] gate_fallback_counts · tested — 证据: （待执行）
+- [ ] gate_fallback_counts · wired — 证据: （待执行）
+- [ ] gate_fallback_counts · 清单进位 — 证据: （待执行）
+- [ ] gate_fallback_counts · commit — 证据: （待执行）
+### cv_realdevice（新增顶层：只读复用平台特征与训练函数；产物只写调用方指定路径）
+- [ ] cv_realdevice · implemented — 证据: （待执行）
+- [ ] cv_realdevice · tested — 证据: （待执行）
+- [ ] cv_realdevice · wired — 证据: （待执行）
+- [ ] cv_realdevice · 清单进位 — 证据: （待执行）
+- [ ] cv_realdevice · commit — 证据: （待执行）
+- 注: 排在识别改动之前：同一脚本先出“改前基线”，B107/B108 后各复跑一次（读数可比）
+- 注: 入口路径按脚手架现状 src/cv_realdevice（python -m）；与 R186 验收命令的 scripts/ 路径差异待门口裁决
+## B106 批间门
+- [ ] B106 · 评审三轴 — 证据: （待执行）
+- [ ] B106 · 对抗审查 — 证据: （待执行）
+- [ ] B106 · 用户裁决 — 证据: （待执行）
+
+## B107 — 发射段门控改块功率加滞回：_block_power_gate（新增）+_signal_features+_extract_gate_segments+_predict_one+predict_style（改造 4）（域四十二·演进轮⑭）
+### _block_power_gate（新增：块对数功率＋分位底噪＋滞回开合掩码）
+- [ ] _block_power_gate · implemented — 证据: （待执行）
+- [ ] _block_power_gate · tested — 证据: （待执行）
+- [ ] _block_power_gate · wired — 证据: （待执行）
+- [ ] _block_power_gate · 清单进位 — 证据: （待执行）
+- [ ] _block_power_gate · commit — 证据: （待执行）
+### _signal_features（改造：门控改块掩码并透出门控状态）
+- [ ] _signal_features · implemented — 证据: （待执行）
+- [ ] _signal_features · tested — 证据: （待执行）
+- [ ] _signal_features · wired — 证据: （待执行）
+- [ ] _signal_features · 清单进位 — 证据: （待执行）
+- [ ] _signal_features · commit — 证据: （待执行）
+### _extract_gate_segments（改造：三态 gated/contiguous/fallback_full）
+- [ ] _extract_gate_segments · implemented — 证据: （待执行）
+- [ ] _extract_gate_segments · tested — 证据: （待执行）
+- [ ] _extract_gate_segments · wired — 证据: （待执行）
+- [ ] _extract_gate_segments · 清单进位 — 证据: （待执行）
+- [ ] _extract_gate_segments · commit — 证据: （待执行）
+### _predict_one（改造：结果行 gate/gate_duty）
+- [ ] _predict_one · implemented〔R184〕 — 证据: （待执行）
+- [ ] _predict_one · tested〔R184〕 — 证据: （待执行）
+- [ ] _predict_one · wired〔R184〕 — 证据: （待执行）
+- [ ] _predict_one · 清单进位〔R184〕 — 证据: （待执行）
+- [ ] _predict_one · commit〔R184〕 — 证据: （待执行）
+### predict_style（改造承载：门控状态透出；fallback_full 不得静默）
+- [ ] predict_style · implemented〔R184〕 — 证据: （待执行）
+- [ ] predict_style · tested〔R184〕 — 证据: （待执行）
+- [ ] predict_style · wired〔R184〕 — 证据: （待执行）
+- [ ] predict_style · 清单进位〔R184〕 — 证据: （待执行）
+- [ ] predict_style · commit〔R184〕 — 证据: （待执行）
+- 注: 门限初值须在存量 41 条真机录音上回放校准并留记录，不得逐条凑读数调参；存量回放载体=B106 脚本复跑
+- 注: train_classifier 经 _signal_features 直调同源，预计零代码变更（记核查行）
+## B107 批间门
+- [ ] B107 · 评审三轴 — 证据: （待执行）
+- [ ] B107 · 对抗审查 — 证据: （待执行）
+- [ ] B107 · 用户裁决 — 证据: （待执行）
+
+## B108 — 两类细刻度特征与特征版本：occupied_bandwidth_feature+frame_spectral_correlation（shared 新增 2）+build_joint_feature+_scoped_profile+_load_model+_predict_one+train_classifier+predict_style（改造 6）（域四十二·演进轮⑭）
+### occupied_bandwidth_feature（新增 shared：−10 dB 占用带宽与相对分析带宽占比）
+- [ ] occupied_bandwidth_feature · implemented — 证据: （待执行）
+- [ ] occupied_bandwidth_feature · tested — 证据: （待执行）
+- [ ] occupied_bandwidth_feature · wired — 证据: （待执行）
+- [ ] occupied_bandwidth_feature · 清单进位 — 证据: （待执行）
+- [ ] occupied_bandwidth_feature · commit — 证据: （待执行）
+### frame_spectral_correlation（新增 shared：相邻 STFT 帧功率谱皮尔逊相关的中位数）
+- [ ] frame_spectral_correlation · implemented — 证据: （待执行）
+- [ ] frame_spectral_correlation · tested — 证据: （待执行）
+- [ ] frame_spectral_correlation · wired — 证据: （待执行）
+- [ ] frame_spectral_correlation · 清单进位 — 证据: （待执行）
+- [ ] frame_spectral_correlation · commit — 证据: （待执行）
+### build_joint_feature（改造 shared：在 131 维联合特征之后追加两类特征）
+- [ ] build_joint_feature · implemented — 证据: （待执行）
+- [ ] build_joint_feature · tested — 证据: （待执行）
+- [ ] build_joint_feature · wired — 证据: （待执行）
+- [ ] build_joint_feature · 清单进位 — 证据: （待执行）
+- [ ] build_joint_feature · commit — 证据: （待执行）
+### _scoped_profile（改造：train_meta.feature_version 登记）
+- [ ] _scoped_profile · implemented — 证据: （待执行）
+- [ ] _scoped_profile · tested — 证据: （待执行）
+- [ ] _scoped_profile · wired — 证据: （待执行）
+- [ ] _scoped_profile · 清单进位 — 证据: （待执行）
+- [ ] _scoped_profile · commit — 证据: （待执行）
+### _load_model（改造：透出 feature_version）
+- [ ] _load_model · implemented — 证据: （待执行）
+- [ ] _load_model · tested — 证据: （待执行）
+- [ ] _load_model · wired — 证据: （待执行）
+- [ ] _load_model · 清单进位 — 证据: （待执行）
+- [ ] _load_model · commit — 证据: （待执行）
+### _predict_one（改造：按 feature_version 取特征（旧模型走 131 维路径））
+- [ ] _predict_one · implemented〔R185〕 — 证据: （待执行）
+- [ ] _predict_one · tested〔R185〕 — 证据: （待执行）
+- [ ] _predict_one · wired〔R185〕 — 证据: （待执行）
+- [ ] _predict_one · 清单进位〔R185〕 — 证据: （待执行）
+- [ ] _predict_one · commit〔R185〕 — 证据: （待执行）
+### train_classifier（改造承载：特征版本登记）
+- [ ] train_classifier · implemented — 证据: （待执行）
+- [ ] train_classifier · tested — 证据: （待执行）
+- [ ] train_classifier · wired — 证据: （待执行）
+- [ ] train_classifier · 清单进位 — 证据: （待执行）
+- [ ] train_classifier · commit — 证据: （待执行）
+### predict_style（改造承载：按模型自身版本取特征，不混用）
+- [ ] predict_style · implemented〔R185〕 — 证据: （待执行）
+- [ ] predict_style · tested〔R185〕 — 证据: （待执行）
+- [ ] predict_style · wired〔R185〕 — 证据: （待执行）
+- [ ] predict_style · 清单进位〔R185〕 — 证据: （待执行）
+- [ ] predict_style · commit〔R185〕 — 证据: （待执行）
+- 注: 影响面核查：view_cv_evaluation/calibrate_confidence 亦经 _scoped_profile 取特征——若需改动走快速通道登记后再动
+- 注: sim 域模型同步重训或如实标注“旧特征版本”；B106 脚本复跑“新增特征不得使五类退步”
+## B108 批间门
+- [ ] B108 · 评审三轴 — 证据: （待执行）
+- [ ] B108 · 对抗审查 — 证据: （待执行）
+- [ ] B108 · 用户裁决 — 证据: （待执行）
+
+## B109 — 录音标注按实际发射起止＋逐档 KPI 入标注：annotation_span_from_tx+attach_kpi_to_annotations（新增 2）+_backfill_annotation_spans+write_sigmf_recording+build_recording_facts+record_run_streams（改造 4）（域四十三·演进轮⑭）
+### annotation_span_from_tx（新增：发射区间→样本跨度＋annotation_quality 标注）
+- [ ] annotation_span_from_tx · implemented — 证据: （待执行）
+- [ ] annotation_span_from_tx · tested — 证据: （待执行）
+- [ ] annotation_span_from_tx · wired — 证据: （待执行）
+- [ ] annotation_span_from_tx · 清单进位 — 证据: （待执行）
+- [ ] annotation_span_from_tx · commit — 证据: （待执行）
+### attach_kpi_to_annotations（新增：逐档 KPI 并入标注（按档序号对齐））
+- [ ] attach_kpi_to_annotations · implemented — 证据: （待执行）
+- [ ] attach_kpi_to_annotations · tested — 证据: （待执行）
+- [ ] attach_kpi_to_annotations · wired — 证据: （待执行）
+- [ ] attach_kpi_to_annotations · 清单进位 — 证据: （待执行）
+- [ ] attach_kpi_to_annotations · commit — 证据: （待执行）
+### _backfill_annotation_spans（改造：有发射区间则优先，无则沿旧法）
+- [ ] _backfill_annotation_spans · implemented — 证据: （待执行）
+- [ ] _backfill_annotation_spans · tested — 证据: （待执行）
+- [ ] _backfill_annotation_spans · wired — 证据: （待执行）
+- [ ] _backfill_annotation_spans · 清单进位 — 证据: （待执行）
+- [ ] _backfill_annotation_spans · commit — 证据: （待执行）
+### build_recording_facts（改造 shared：window 落实＋携带发射区间）
+- [ ] build_recording_facts · implemented — 证据: （待执行）
+- [ ] build_recording_facts · tested — 证据: （待执行）
+- [ ] build_recording_facts · wired — 证据: （待执行）
+- [ ] build_recording_facts · 清单进位 — 证据: （待执行）
+- [ ] build_recording_facts · commit — 证据: （待执行）
+### write_sigmf_recording（改造承载：标注跨度按实际发射起止；jam:window_start_ts 落盘；逐档 KPI 写入）
+- [ ] write_sigmf_recording · implemented — 证据: （待执行）
+- [ ] write_sigmf_recording · tested — 证据: （待执行）
+- [ ] write_sigmf_recording · wired — 证据: （待执行）
+- [ ] write_sigmf_recording · 清单进位 — 证据: （待执行）
+- [ ] write_sigmf_recording · commit — 证据: （待执行）
+### record_run_streams（改造：录制起止单调毫秒经 facts.window 传入）
+- [ ] record_run_streams · implemented〔R188〕 — 证据: （待执行）
+- [ ] record_run_streams · tested〔R188〕 — 证据: （待执行）
+- [ ] record_run_streams · wired〔R188〕 — 证据: （待执行）
+- [ ] record_run_streams · 清单进位〔R188〕 — 证据: （待执行）
+- [ ] record_run_streams · commit〔R188〕 — 证据: （待执行）
+- 注: 必须在联合采集（B111）之前——否则采到的录音标注仍按旧法
+- 注: attach_kpi_to_annotations 返回形状（list 还是 (list, n)）待门口裁决后同步 responsibility 句
+## B109 批间门
+- [ ] B109 · 评审三轴 — 证据: （待执行）
+- [ ] B109 · 对抗审查 — 证据: （待执行）
+- [ ] B109 · 用户裁决 — 证据: （待执行）
+
+## B110 — 在册口径勘正包（R191）＋旧 run 口径标签（R192）——文档交付物，零代码单元（域四十三·演进轮⑭）
+### R191（交付物：在册口径勘正包——原文不回改只加“2026-11-24 勘正”注）
+- [ ] R191 交付物 · implemented — 证据: （待执行）
+- [ ] R191 交付物 · tested — 证据: （待执行）
+- [ ] R191 交付物 · wired — 证据: （待执行）
+- [ ] R191 交付物 · commit — 证据: （待执行）
+### R192（交付物：19 个旧 run 目录各加 LEGACY_NOTE.md＋汇总清单）
+- [ ] R192 交付物 · implemented — 证据: （待执行）
+- [ ] R192 交付物 · tested — 证据: （待执行）
+- [ ] R192 交付物 · wired — 证据: （待执行）
+- [ ] R192 交付物 · commit — 证据: （待执行）
+- 注: 可与真机批的等待时间并行；同日复审的账本漂移（responsibility 结构树缺 6 行、tracker L3313 勘误行、R172 责任块、user-guide L110）随 R191 一并对账
+## B110 批间门
+- [ ] B110 · 评审三轴 — 证据: （待执行）
+- [ ] B110 · 对抗审查 — 证据: （待执行）
+- [ ] B110 · 用户裁决 — 证据: （待执行）
+
+## B111 — 联合采集轮：paired_runs_by_link+exposure_check+config_signature_count+verify_annotation_kpi+verify_capture_round（新增 5）＋R190 采集轮交付物（域四十三·演进轮⑭）
+### paired_runs_by_link（新增：每链路配对 run 计数（真串口 kpi 行＋带标注录音））
+- [ ] paired_runs_by_link · implemented — 证据: （待执行）
+- [ ] paired_runs_by_link · tested — 证据: （待执行）
+- [ ] paired_runs_by_link · wired — 证据: （待执行）
+- [ ] paired_runs_by_link · 清单进位 — 证据: （待执行）
+- [ ] paired_runs_by_link · commit — 证据: （待执行）
+### exposure_check（新增：逐档 exposed_frames == n_frames）
+- [ ] exposure_check · implemented — 证据: （待执行）
+- [ ] exposure_check · tested — 证据: （待执行）
+- [ ] exposure_check · wired — 证据: （待执行）
+- [ ] exposure_check · 清单进位 — 证据: （待执行）
+- [ ] exposure_check · commit — 证据: （待执行）
+### config_signature_count（新增：每类波形配置（旋钮签名）计数）
+- [ ] config_signature_count · implemented — 证据: （待执行）
+- [ ] config_signature_count · tested — 证据: （待执行）
+- [ ] config_signature_count · wired — 证据: （待执行）
+- [ ] config_signature_count · 清单进位 — 证据: （待执行）
+- [ ] config_signature_count · commit — 证据: （待执行）
+### verify_annotation_kpi（新增：标注 KPI 对 judge_window 事件逐条对账——R189 验收命令的载体）
+- [ ] verify_annotation_kpi · implemented — 证据: （待执行）
+- [ ] verify_annotation_kpi · tested — 证据: （待执行）
+- [ ] verify_annotation_kpi · wired — 证据: （待执行）
+- [ ] verify_annotation_kpi · 清单进位 — 证据: （待执行）
+- [ ] verify_annotation_kpi · commit — 证据: （待执行）
+### verify_capture_round（新增顶层：联合采集轮机读对账——输出落 fn_docs/results/）
+- [ ] verify_capture_round · implemented — 证据: （待执行）
+- [ ] verify_capture_round · tested — 证据: （待执行）
+- [ ] verify_capture_round · wired — 证据: （待执行）
+- [ ] verify_capture_round · 清单进位 — 证据: （待执行）
+- [ ] verify_capture_round · commit — 证据: （待执行）
+### R190（交付物：联合采集轮——sim 同矩阵预演→真机多轮采集＋采集日志＋NRF window 场景两件）
+- [ ] R190 交付物 · implemented — 证据: （待执行）
+- [ ] R190 交付物 · tested — 证据: （待执行）
+- [ ] R190 交付物 · wired — 证据: （待执行）
+- [ ] R190 交付物 · commit — 证据: （待执行）
+- 注: 含真机（window 发射，多轮）：前置=B97–B109 全部；轮次清单与实际发射时长在每轮前后告知（授权口径，告知非请示）；全部轮次含失败轮入采集日志
+- 注: R188 真机项“标注窗内能量占比 ≥80%”的复核载体待定——若并入对账脚本须走快速通道登记
+## B111 批间门
+- [ ] B111 · 评审三轴 — 证据: （待执行）
+- [ ] B111 · 对抗审查 — 证据: （待执行）
+- [ ] B111 · 用户裁决 — 证据: （待执行）
+
+## B112 — 命令行回放入口修通：_execute_pipeline+run_demo+load_scenario+_check_envelope_keys+validate_scenario_schema（改造 5）（域四十四·演进轮⑭）
+### _execute_pipeline（改造：backend=replay 时显式导入注册）
+- [ ] _execute_pipeline · implemented — 证据: （待执行）
+- [ ] _execute_pipeline · tested — 证据: （待执行）
+- [ ] _execute_pipeline · wired — 证据: （待执行）
+- [ ] _execute_pipeline · 清单进位 — 证据: （待执行）
+- [ ] _execute_pipeline · commit — 证据: （待执行）
+### run_demo（改造承载：--backend replay 在命令行可用；操控台回放路径零变）
+- [ ] run_demo · implemented — 证据: （待执行）
+- [ ] run_demo · tested — 证据: （待执行）
+- [ ] run_demo · wired — 证据: （待执行）
+- [ ] run_demo · 清单进位 — 证据: （待执行）
+- [ ] run_demo · commit — 证据: （待执行）
+### load_scenario（改造：_ENVELOPE_KEYS 增 sigmf_path/speed）
+- [ ] load_scenario · implemented — 证据: （待执行）
+- [ ] load_scenario · tested — 证据: （待执行）
+- [ ] load_scenario · wired — 证据: （待执行）
+- [ ] load_scenario · 清单进位 — 证据: （待执行）
+- [ ] load_scenario · commit — 证据: （待执行）
+### _check_envelope_keys（改造：sigmf_path/speed 形状校验）
+- [ ] _check_envelope_keys · implemented〔R193〕 — 证据: （待执行）
+- [ ] _check_envelope_keys · tested〔R193〕 — 证据: （待执行）
+- [ ] _check_envelope_keys · wired〔R193〕 — 证据: （待执行）
+- [ ] _check_envelope_keys · 清单进位〔R193〕 — 证据: （待执行）
+- [ ] _check_envelope_keys · commit〔R193〕 — 证据: （待执行）
+### validate_scenario_schema（改造承载：信封键集合接纳 sigmf_path/speed）
+- [ ] validate_scenario_schema · implemented〔R193〕 — 证据: （待执行）
+- [ ] validate_scenario_schema · tested〔R193〕 — 证据: （待执行）
+- [ ] validate_scenario_schema · wired〔R193〕 — 证据: （待执行）
+- [ ] validate_scenario_schema · 清单进位〔R193〕 — 证据: （待执行）
+- [ ] validate_scenario_schema · commit〔R193〕 — 证据: （待执行）
+- 注: P1；README.en.md 三步在全新 clone 实跑随 B114 验
+## B112 批间门
+- [ ] B112 · 评审三轴 — 证据: （待执行）
+- [ ] B112 · 对抗审查 — 证据: （待执行）
+- [ ] B112 · 用户裁决 — 证据: （待执行）
+
+## B113 — 模型与标定表入 git：write_sha_manifest+freeze_artifacts（新增 2）（域四十四·演进轮⑭）
+### write_sha_manifest（新增：重算 SHA256SUMS）
+- [ ] write_sha_manifest · implemented — 证据: （待执行）
+- [ ] write_sha_manifest · tested — 证据: （待执行）
+- [ ] write_sha_manifest · wired — 证据: （待执行）
+- [ ] write_sha_manifest · 清单进位 — 证据: （待执行）
+- [ ] write_sha_manifest · commit — 证据: （待执行）
+### freeze_artifacts（新增顶层：把当前工作模型/标定表复制进 fn_work/artifacts 并重算清单）
+- [ ] freeze_artifacts · implemented — 证据: （待执行）
+- [ ] freeze_artifacts · tested — 证据: （待执行）
+- [ ] freeze_artifacts · wired — 证据: （待执行）
+- [ ] freeze_artifacts · 清单进位 — 证据: （待执行）
+- [ ] freeze_artifacts · commit — 证据: （待执行）
+- 注: P1；工作目录 fn_work/models、fn_work/calibrations 仍按 .gitignore 不入库
+## B113 批间门
+- [ ] B113 · 评审三轴 — 证据: （待执行）
+- [ ] B113 · 对抗审查 — 证据: （待执行）
+- [ ] B113 · 用户裁决 — 证据: （待执行）
+
+## B114 — 发布清洗·双许可·英文 README（R195）＋精简发布仓导出：collect_whitelist_files+scan_release_for_secrets+write_release_manifest+export_release（新增 4）（域四十四·演进轮⑭）
+### collect_whitelist_files（新增：按白名单收集发布文件）
+- [ ] collect_whitelist_files · implemented — 证据: （待执行）
+- [ ] collect_whitelist_files · tested — 证据: （待执行）
+- [ ] collect_whitelist_files · wired — 证据: （待执行）
+- [ ] collect_whitelist_files · 清单进位 — 证据: （待执行）
+- [ ] collect_whitelist_files · commit — 证据: （待执行）
+### scan_release_for_secrets（新增：设备序列号字面量与本机绝对路径机扫——R195 验收的载体）
+- [ ] scan_release_for_secrets · implemented — 证据: （待执行）
+- [ ] scan_release_for_secrets · tested — 证据: （待执行）
+- [ ] scan_release_for_secrets · wired — 证据: （待执行）
+- [ ] scan_release_for_secrets · 清单进位 — 证据: （待执行）
+- [ ] scan_release_for_secrets · commit — 证据: （待执行）
+### write_release_manifest（新增：写 MANIFEST.txt（白名单外文件 0、敏感扫描 0））
+- [ ] write_release_manifest · implemented — 证据: （待执行）
+- [ ] write_release_manifest · tested — 证据: （待执行）
+- [ ] write_release_manifest · wired — 证据: （待执行）
+- [ ] write_release_manifest · 清单进位 — 证据: （待执行）
+- [ ] write_release_manifest · commit — 证据: （待执行）
+### export_release（新增顶层：生成 dist/release/ 并自检）
+- [ ] export_release · implemented — 证据: （待执行）
+- [ ] export_release · tested — 证据: （待执行）
+- [ ] export_release · wired — 证据: （待执行）
+- [ ] export_release · 清单进位 — 证据: （待执行）
+- [ ] export_release · commit — 证据: （待执行）
+### R195（交付物：清洗 fn_work/tests 序列号字面量＋LICENSE/LICENSE-DATA＋README.en.md）
+- [ ] R195 交付物 · implemented — 证据: （待执行）
+- [ ] R195 交付物 · tested — 证据: （待执行）
+- [ ] R195 交付物 · wired — 证据: （待执行）
+- [ ] R195 交付物 · commit — 证据: （待执行）
+- 注: P1；入口路径按脚手架现状 src/export_release——与 R196 验收命令的 scripts/ 路径差异待门口裁决
+## B114 批间门
+- [ ] B114 · 评审三轴 — 证据: （待执行）
+- [ ] B114 · 对抗审查 — 证据: （待执行）
+- [ ] B114 · 用户裁决 — 证据: （待执行）
+
+## B115 — 数据集第一版：trim_to_annotations+write_dataset_index+build_dataset_release+check_pairs_and_hashes+check_index_fields+check_paired_kpi+validate_dataset_release（新增 7）＋R197 datasheet（域四十四·演进轮⑭）
+### trim_to_annotations（新增：只留标注窗（前后各 0.1 秒余量））
+- [ ] trim_to_annotations · implemented — 证据: （待执行）
+- [ ] trim_to_annotations · tested — 证据: （待执行）
+- [ ] trim_to_annotations · wired — 证据: （待执行）
+- [ ] trim_to_annotations · 清单进位 — 证据: （待执行）
+- [ ] trim_to_annotations · commit — 证据: （待执行）
+### write_dataset_index（新增：写 index.json）
+- [ ] write_dataset_index · implemented — 证据: （待执行）
+- [ ] write_dataset_index · tested — 证据: （待执行）
+- [ ] write_dataset_index · wired — 证据: （待执行）
+- [ ] write_dataset_index · 清单进位 — 证据: （待执行）
+- [ ] write_dataset_index · commit — 证据: （待执行）
+### build_dataset_release（新增顶层：生成 paired/corpus/legacy 三子集）
+- [ ] build_dataset_release · implemented — 证据: （待执行）
+- [ ] build_dataset_release · tested — 证据: （待执行）
+- [ ] build_dataset_release · wired — 证据: （待执行）
+- [ ] build_dataset_release · 清单进位 — 证据: （待执行）
+- [ ] build_dataset_release · commit — 证据: （待执行）
+### check_pairs_and_hashes（新增：meta/data 成对＋sha256 一致）
+- [ ] check_pairs_and_hashes · implemented — 证据: （待执行）
+- [ ] check_pairs_and_hashes · tested — 证据: （待执行）
+- [ ] check_pairs_and_hashes · wired — 证据: （待执行）
+- [ ] check_pairs_and_hashes · 清单进位 — 证据: （待执行）
+- [ ] check_pairs_and_hashes · commit — 证据: （待执行）
+### check_index_fields（新增：索引字段齐全）
+- [ ] check_index_fields · implemented — 证据: （待执行）
+- [ ] check_index_fields · tested — 证据: （待执行）
+- [ ] check_index_fields · wired — 证据: （待执行）
+- [ ] check_index_fields · 清单进位 — 证据: （待执行）
+- [ ] check_index_fields · commit — 证据: （待执行）
+### check_paired_kpi（新增：paired 子集每条标注含 KPI 数值）
+- [ ] check_paired_kpi · implemented — 证据: （待执行）
+- [ ] check_paired_kpi · tested — 证据: （待执行）
+- [ ] check_paired_kpi · wired — 证据: （待执行）
+- [ ] check_paired_kpi · 清单进位 — 证据: （待执行）
+- [ ] check_paired_kpi · commit — 证据: （待执行）
+### validate_dataset_release（新增顶层：数据集本地校验）
+- [ ] validate_dataset_release · implemented — 证据: （待执行）
+- [ ] validate_dataset_release · tested — 证据: （待执行）
+- [ ] validate_dataset_release · wired — 证据: （待执行）
+- [ ] validate_dataset_release · 清单进位 — 证据: （待执行）
+- [ ] validate_dataset_release · commit — 证据: （待执行）
+### R197（交付物：datasheet——Datasheets for Datasets 八项，英文）
+- [ ] R197 交付物 · implemented — 证据: （待执行）
+- [ ] R197 交付物 · tested — 证据: （待执行）
+- [ ] R197 交付物 · wired — 证据: （待执行）
+- [ ] R197 交付物 · commit — 证据: （待执行）
+- 注: P1；Zenodo 上传并公开属不可逆外发，须用户显式批准——不批则停在本地校验
+## B115 批间门
+- [ ] B115 · 评审三轴 — 证据: （待执行）
+- [ ] B115 · 对抗审查 — 证据: （待执行）
+- [ ] B115 · 用户裁决 — 证据: （待执行）
+
+## B116 — 测量方法学短文＋jam: 扩展提案：verify_note_numbers（新增 1）＋R199 短文与 R198 issue（交付物）（域四十四·演进轮⑭）
+### verify_note_numbers（新增顶层：短文数字→fn_docs/results 快照复算对照）
+- [ ] verify_note_numbers · implemented — 证据: （待执行）
+- [ ] verify_note_numbers · tested — 证据: （待执行）
+- [ ] verify_note_numbers · wired — 证据: （待执行）
+- [ ] verify_note_numbers · 清单进位 — 证据: （待执行）
+- [ ] verify_note_numbers · commit — 证据: （待执行）
+### R199（交付物：英文短文 4–6 页＋“数字→快照字段”对照表）
+- [ ] R199 交付物 · implemented — 证据: （待执行）
+- [ ] R199 交付物 · tested — 证据: （待执行）
+- [ ] R199 交付物 · wired — 证据: （待执行）
+- [ ] R199 交付物 · commit — 证据: （待执行）
+### R198（交付物：jam: 命名空间字段表＋最小示例 meta；issue 文稿）
+- [ ] R198 交付物 · implemented — 证据: （待执行）
+- [ ] R198 交付物 · tested — 证据: （待执行）
+- [ ] R198 交付物 · wired — 证据: （待执行）
+- [ ] R198 交付物 · commit — 证据: （待执行）
+- 注: P1；arXiv 上传、会议投稿、SigMF issue 提交三项须用户显式批准；作者/单位/邮箱由用户提供
+## B116 批间门
+- [ ] B116 · 评审三轴 — 证据: （待执行）
+- [ ] B116 · 对抗审查 — 证据: （待执行）
+- [ ] B116 · 用户裁决 — 证据: （待执行）
+
+## B117 — ESP32 直测兜底脚本（R183，条件触发）：stream_level_emission+collect_level_kpi+write_probe_run_dir+esp32_leg_direct（新增 4）（域四十一·演进轮⑭）
+### stream_level_emission（新增：持续辐射——复用 shared start_repeating_tx）
+- [ ] stream_level_emission · implemented — 证据: （待执行）
+- [ ] stream_level_emission · tested — 证据: （待执行）
+- [ ] stream_level_emission · wired — 证据: （待执行）
+- [ ] stream_level_emission · 清单进位 — 证据: （待执行）
+- [ ] stream_level_emission · commit — 证据: （待执行）
+### collect_level_kpi（新增：读窗内 KPI 帧并汇总——复用 summarize_judge_window）
+- [ ] collect_level_kpi · implemented — 证据: （待执行）
+- [ ] collect_level_kpi · tested — 证据: （待执行）
+- [ ] collect_level_kpi · wired — 证据: （待执行）
+- [ ] collect_level_kpi · 清单进位 — 证据: （待执行）
+- [ ] collect_level_kpi · commit — 证据: （待执行）
+### write_probe_run_dir（新增：产出与正式 run 同构目录（events 带 origin=direct_probe））
+- [ ] write_probe_run_dir · implemented — 证据: （待执行）
+- [ ] write_probe_run_dir · tested — 证据: （待执行）
+- [ ] write_probe_run_dir · wired — 证据: （待执行）
+- [ ] write_probe_run_dir · 清单进位 — 证据: （待执行）
+- [ ] write_probe_run_dir · commit — 证据: （待执行）
+### esp32_leg_direct（新增顶层：按在册配方重建的直测兜底）
+- [ ] esp32_leg_direct · implemented — 证据: （待执行）
+- [ ] esp32_leg_direct · tested — 证据: （待执行）
+- [ ] esp32_leg_direct · wired — 证据: （待执行）
+- [ ] esp32_leg_direct · 清单进位 — 证据: （待执行）
+- [ ] esp32_leg_direct · commit — 证据: （待执行）
+- 注: P1·条件批：触发=B105 时间盒到期未修通；未触发则经用户裁决关闭并记入 history（“未触发关闭”）；触发时若 R190 尚未采集，经批间门批准前移
+- 注: 入口路径按脚手架现状 src/esp32_leg_direct——与 R183 验收命令的 scripts/probes/ 路径差异待门口裁决
+## B117 批间门
+- [ ] B117 · 评审三轴 — 证据: （待执行）
+- [ ] B117 · 对抗审查 — 证据: （待执行）
+- [ ] B117 · 用户裁决 — 证据: （待执行）
