@@ -3397,11 +3397,14 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - Ruling: B97 子代理按波合并派发——波 A（repeating_tx_blocks→start_repeating_tx）、波 B（record_emission_span→start_level_emission→stop_level_emission）、波 C（_make_failure_cb→execute_gb42590_protocol，含 B96 门移交的发射前窗长复核、sim 实跑、NRF window 场景件）；每个子代理在波内逐函数实现并逐函数分别回报命令输出原文，主会话逐函数核验、记账、提交；_drain_queue 先核查是否零 diff — 原因=成本实测（B96 每个子代理 600–2200 万 token，11-24 曾撞 5 小时额度）；用户所选档位为子代理逐函数 — 代价=同一波内函数之间无人工隔离，靠逐函数证据与主会话核验兜底 — 落点=本节
 - Ruling: 发射相关 BackendError 的 reason 承载——异常消息含字面标记（tx_thread_start_failed／tx_aborted_in_window／tx_watchdog），并给异常实例设属性 reason — 原因=BackendError（src/manage_backend_registry/register_backend.py）为朴素 Exception 子类无 reason 字段，责任块“reason=…”未定承载方式（签名微调级） — 代价=无 — 落点=本行＋各波派发词＋batches.md 变更记录互指行
 - 登记: B96 批间门移交本批两项——I-1 window 模式发射前按有效值复核窗长并补用例（纳入 execute_gb42590_protocol 的 R173 切片）；I-2 过渡态（emission_span 无消费方）随 execute_gb42590_protocol 接线关闭
+- Ruling: start_repeating_tx 对 start_timeout_s 增前置域校验（非正有限数、含 bool→ValueError，先于起线程） — 原因=波 A 实测 Python 3.14.10 下 inf/nan/非数会让 Event.wait 在 worker 已启动后才抛且停旗未置、None 则无超时等待；发射前拒绝口径同 run_power_ladder._dwell_seconds 先例 — 代价=责任块错误清单多一项（签名意图级补充） — 落点=本行＋responsibility start_repeating_tx 块补注＋batches.md 变更记录互指
+- Ruling: 签名微调（可选参数）——start_repeating_tx 与 start_level_emission 各增 max_blocks: int | None = None（None=不设上限；正 int=循环块迭代器最多产出该块数后自然结束；非法值→ValueError 先于起线程） — 原因=R173“window 下 sim 发射样本数=窗时长×fs”：协议路径的 SimBackend 惰性拉取，发射样本数取决于窗内拉了多少监测块，须对 sim 设块数上限才能精确等于窗时长；B210 真机保持不设上限（持续到判据窗凑齐） — 代价=两个签名各多一个可选参数、零行为变（缺省 None） — 落点=本行＋batches.md 变更记录互指；protocol 侧取值=ceil(窗时长×fs/单块样本数)（波 C）
+- 注: 波 A 子代理读码结论（转波 B/C）——①thread.start() 自身抛错原样上抛，start_level_emission 须把非 BackendError 的启动失败包成 BackendError(reason=tx_thread_start_failed)；②start_tx 立即失败时 start_repeating_tx 照常返回句柄（错误只在 state["error"]），start_level_emission 起发射后须做一次短宽限检查以及早报启动失败；③sim 后端惰性：sim 下 worker 起后即退，join 线程不等于 sim 流已停（流随 stop_event 或下一档 start_tx 的隐式停旧流结束），末档仍由阶梯收尾 stop_transmit_safely 调 stop_tx；④会 list(iq) 急切物化的 sim 工具（open_sim_siggen 等）只用于仪器面板与 EMC 仿真，不在协议后端可选范围（sim/b210/replay）——主会话已核实
 ### repeating_tx_blocks（新增 shared：stop_event 未置位期间循环产出同一 IQ 块）
-- [ ] repeating_tx_blocks · implemented — 证据: （待执行）
-- [ ] repeating_tx_blocks · tested — 证据: （待执行）
-- [ ] repeating_tx_blocks · wired — 证据: （待执行）
-- [ ] repeating_tx_blocks · 清单进位 — 证据: （待执行）
+- [x] repeating_tx_blocks · implemented — 证据: bash -c F=fn_work/src/shared/repeating_tx_blocks.py; grep -q "yield iq" $F && ! grep -q "unimplemented:fn:repeating_tx_blocks" $F && echo IMPL_OK_桩已消_循环产出同一块 → IMPL_OK_桩已消_循环产出同一块 (11-25)
+- [x] repeating_tx_blocks · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/shared/test_start_repeating_tx.py -q → 14 passed in 0.11s (11-25)
+- [x] repeating_tx_blocks · wired — 证据: bash -c test $(grep -c "repeating_tx_blocks(iq, stop_event)" fn_work/src/shared/start_repeating_tx.py) -eq 1 && echo WIRED_OK_调用点start_repeating_tx一处 → WIRED_OK_调用点start_repeating_tx一处 (11-25)
+- [x] repeating_tx_blocks · 清单进位 — 证据: bash -c grep -q "| repeating_tx_blocks | B97 | wired 11-25" fn_docs/implementation/functions.md && echo LIST_OK_B97行在盘 → LIST_OK_B97行在盘 (11-25)
 - [ ] repeating_tx_blocks · commit — 证据: （待执行）
 ### start_repeating_tx（新增 shared：起循环发射线程；启动超时→置停旗并 join 后抛 tx_thread_start_failed）
 - [ ] start_repeating_tx · implemented — 证据: （待执行）

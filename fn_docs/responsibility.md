@@ -618,7 +618,7 @@
   - 核验命令：测试: pytest tests/shared（继承 R151 验收①域映射族+R152 验收跨域覆写拒绝）
 - **start_repeating_tx**（调用方：execute_gb42590_protocol.start_level_emission, esp32_leg_direct.stream_level_emission）〔新增·演进轮⑭ 2026-11-24；受益需求 R173, R183——与 run_leakage_calibration 的 _start_tx_thread 同构；标定模块的私有实现不动，是否收编另议〕
   - 职责：起循环发射线程：把"同一 IQ 块循环产出、直到 stop_event 置位"的块迭代器交给后端的 start_tx，在后台线程执行（B210 的 start_tx 同步发送整段，须后台跑）；等待线程启动，超时即置停旗并 join 后抛错，不让 worker 继续消费；worker 内异常存入句柄，供停发射时上抛。返回句柄 {thread, state, stop_event}。本函数不停发射——停由调用方置 stop_event 并 join。
-  - 签名意图：输入: 后端（具备 start_tx(iterable) 的鸭子后端）、一维复 IQ 块、stop_event、启动等待超时秒 / 输出: 句柄 {thread, state, stop_event} / 错误: 启动超时→BackendError（reason=tx_thread_start_failed，已置停旗并 join）。
+  - 签名意图：输入: 后端（具备 start_tx(iterable) 的鸭子后端）、一维复 IQ 块、stop_event、启动等待超时秒 / 输出: 句柄 {thread, state, stop_event} / 错误: 启动超时→BackendError（reason=tx_thread_start_failed，已置停旗并 join）。〔2026-11-25 B97 波 A/B 补注（主会话裁定）：①前置域校验——start_timeout_s 非正有限数（含 bool）→ValueError，先于起线程；②签名微调——增可选参数 max_blocks: int | None = None（None=不设上限；正 int=块迭代器最多产出该块数后自然结束，供 sim 的“发射样本数=窗时长×fs”用；非法值→ValueError）〕
   - tested 策略：自有单测（假流句柄）
   - 核验命令：测试: start_repeating_tx（继承 R173 验收①"假流句柄下 window 场景每档 send 覆盖整个判据窗；发射中断路径先停发射后抛"）
   - **repeating_tx_blocks**（调用方：start_repeating_tx）〔新增·演进轮⑭ 2026-11-24；受益需求 R173〕
