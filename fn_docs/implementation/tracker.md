@@ -3411,12 +3411,12 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [x] start_repeating_tx · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/shared/test_start_repeating_tx.py -q → 26 passed in 0.12s (11-25)
 - [x] start_repeating_tx · wired — 证据: bash -c test $(grep -c "start_repeating_tx(backend, iq, stop_event, max_blocks=max_blocks)" fn_work/src/execute_gb42590_protocol/start_level_emission.py) -eq 1 && echo WIRED_OK_调用点start_level_emission一处 → WIRED_OK_调用点start_level_emission一处 (11-25)
 - [x] start_repeating_tx · 清单进位 — 证据: bash -c grep -q "| start_repeating_tx | B97 | wired 11-25" fn_docs/implementation/functions.md && echo LIST_OK_B97行在盘 → LIST_OK_B97行在盘 (11-25)
-- [ ] start_repeating_tx · commit — 证据: （待执行）
+- [x] start_repeating_tx · commit — 证据: bash -c git log --oneline --grep="fn(start_repeating_tx)" -1 | grep -q wired && echo COMMIT_OK_B97循环发射线程落库 → COMMIT_OK_B97循环发射线程落库 (11-25)
 ### record_emission_span（新增 shared：登记当前档发射区间起止）
-- [ ] record_emission_span · implemented — 证据: （待执行）
-- [ ] record_emission_span · tested — 证据: （待执行）
-- [ ] record_emission_span · wired — 证据: （待执行）
-- [ ] record_emission_span · 清单进位 — 证据: （待执行）
+- [x] record_emission_span · implemented — 证据: bash -c F=fn_work/src/shared/record_emission_span.py; ! grep -q "unimplemented:fn:record_emission_span" $F && grep -q "_LOCK = threading.Lock()" $F && grep -q "_STATE: dict = {" $F && echo IMPL_OK_桩已消_锁与状态在位 → IMPL_OK_桩已消_锁与状态在位 (11-25)
+- [x] record_emission_span · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/shared/test_record_emission_span.py -q → 35 passed in 0.03s (11-25)
+- [x] record_emission_span · wired — 证据: bash -c test $(grep -c "record_emission_span(" fn_work/src/execute_gb42590_protocol/start_level_emission.py fn_work/src/execute_gb42590_protocol/stop_level_emission.py | grep -v ":0" | wc -l) -eq 2 && echo WIRED_OK_调用点两文件_start_level_emission与stop_level_emission → WIRED_OK_调用点两文件_start_level_emission与stop_level_emission (11-25)
+- [x] record_emission_span · 清单进位 — 证据: bash -c grep -q "| record_emission_span | B97 | wired 11-25" fn_docs/implementation/functions.md && echo LIST_OK_B97行在盘 → LIST_OK_B97行在盘 (11-25)
 - [ ] record_emission_span · commit — 证据: （待执行）
 ### start_level_emission（新增：按 emission_span 启动本档发射——burst 走既有单发、window 走循环发射）
 - [ ] start_level_emission · implemented〔R173〕 — 证据: （待执行）
