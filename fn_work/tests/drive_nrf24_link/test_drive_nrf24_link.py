@@ -4,7 +4,10 @@
 器+bad_frame_limit 键）、运行级 run_token 贯通停发射、delta 溢出如实标注；
 R156 serial 源读线程接入（mock 句柄注入——真线程行为经 shared 单测承载）；
 A1/R158 per-tick 消费（静默口多 tick 停检照常/复活续流）+A8 read_timeout_s
-形状错调用即 LinkError 不停发射+MUT2 停发射先于 join 交错断言。"""
+形状错调用即 LinkError 不停发射+MUT2 停发射先于 join 交错断言；
+R176（演进轮⑭ B98）样本带原始增量与帧到达时刻（串口源 StampedLine 行：
+sent_delta/lost_delta 原值＋frame_ts＝arrival_ts；lines 源不带 frame_ts；
+四分类各情形增量键原值）。"""
 from __future__ import annotations
 
 import queue
@@ -16,6 +19,7 @@ import types
 import pytest
 
 from src.drive_nrf24_link.drive_nrf24_link import LinkError, drive_nrf24_link
+from src.shared.start_serial_line_reader import StampedLine
 from src.shared.stop_transmit_safely import stop_transmit_safely
 
 
@@ -225,14 +229,19 @@ def test_dut_nrf24_timestamps_monotonic_nondecreasing():
 
 
 def test_dut_nrf24_sample_key_set_exact():
-    """⑩ 键集：常规样本恰 5 键；不可比窗恰 5 键+per_note，别无他键。"""
+    """⑩ 键集：常规样本恰 7 键（既有 5 键＋R176 增 sent_delta/lost_delta 两增量键）；
+    不可比窗恰 7 键+per_note，别无他键。
+
+    〔R176（演进轮⑭ B98）如实改写：原断言「常规样本恰 5 键」随样本增带窗增量
+    原值改写为「恰 7 键」，其余断言不放松；本用例走 lines 源普通字符串行——
+    无到达时刻，不带 frame_ts（串口源键集见下方 R176 串口源用例）。〕"""
     lines = [
         _line(1, 100, 5, 3, 1),
         _line(2, 100, 5, 3, 0),  # 无增量窗
         _line(3, 150, 9, 9, 1),
     ]
     samples = list(_drive(lines))
-    base = {"timestamp_ms", "link", "per_raw", "retries", "rpd"}
+    base = {"timestamp_ms", "link", "per_raw", "retries", "rpd", "sent_delta", "lost_delta"}
     assert set(samples[0]) == base
     assert set(samples[1]) == base | {"per_note"}
     assert set(samples[2]) == base
@@ -444,7 +453,11 @@ def test_dut_nrf24_serial_queue_consumes_slow_frames_without_blocking(monkeypatc
     assert len(samples) == 2  # 慢帧未丢：本 tick 空不终止流
     assert samples[0]["per_raw"] == pytest.approx(5 / 100)
     assert samples[1]["per_raw"] == pytest.approx(7 / 100)
-    assert set(samples[0]) == {"timestamp_ms", "link", "per_raw", "retries", "rpd"}
+    # R176（演进轮⑭ B98）键集如实改写：样本增带 sent_delta/lost_delta；本垫片喂的
+    # 是普通 str 行（无 arrival_ts）→ 不带 frame_ts（带戳行的键集见下方 R176 用例）
+    assert set(samples[0]) == {
+        "timestamp_ms", "link", "per_raw", "retries", "rpd", "sent_delta", "lost_delta"
+    }
     assert 1.0 <= elapsed < 4.0  # 等到慢帧（0.7s+尾轮空窗）且不挂死
     assert be.journal == []  # 自然耗尽不停发射（刻意口径）
     assert gen.per_tick_idle is False  # 终态翻 False（真耗尽）
@@ -571,3 +584,79 @@ def test_dut_nrf24_read_timeout_shape_rejected_before_open_link_error(monkeypatc
         [_line(1, 10, 1, 0, 0)], read_timeout_s=0
     ))
     assert len(samples) == 1
+
+
+# ---------------------------------------------------------------------------
+# 演进轮⑭ B98/R176：样本带原始增量与帧到达时刻
+# ---------------------------------------------------------------------------
+def test_dut_nrf24_r176_serial_source_sample_carries_deltas_and_frame_ts(monkeypatch):
+    """R176 串口源（假队列喂 StampedLine 行）：样本带 sent_delta/lost_delta 原值，
+    frame_ts＝该行的 arrival_ts（读线程入队时打的到达时刻，非取走时刻）；键集＝
+    既有 5 键＋2 增量键＋frame_ts，别无他键；per_raw/retries/rpd 既有口径零变。"""
+    first = StampedLine(_line(1, 100, 5, 3, 1), 1111.5)
+    second = StampedLine(_line(2, 125, 8, 9, 0), 2222.25)
+    handle = _FakeReaderHandle([(0.0, first), (0.0, second)])
+    _patch_reader(monkeypatch, handle)
+    samples = _drain(drive_nrf24_link({"source": "serial", "port": "/dev/ttyUSB0"}))
+    assert len(samples) == 2
+    assert [s["sent_delta"] for s in samples] == [100, 25]
+    assert [s["lost_delta"] for s in samples] == [5, 3]
+    assert [s["frame_ts"] for s in samples] == [first.arrival_ts, second.arrival_ts]
+    assert set(samples[0]) == {
+        "timestamp_ms", "link", "per_raw", "retries", "rpd",
+        "sent_delta", "lost_delta", "frame_ts",
+    }
+    # 既有口径零变
+    assert [s["per_raw"] for s in samples] == [pytest.approx(5 / 100), pytest.approx(3 / 25)]
+    assert [s["retries"] for s in samples] == [3, 6]
+    assert [s["rpd"] for s in samples] == [True, False]
+    assert all("per_note" not in s for s in samples)
+
+
+def test_dut_nrf24_r176_lines_source_sample_carries_deltas_without_frame_ts():
+    """R176 lines 源（普通字符串行）：样本带两个增量键、不带 frame_ts 键。"""
+    samples = list(_drive([_line(1, 100, 5, 3, 1), _line(2, 150, 9, 9, 0)]))
+    assert len(samples) == 2
+    assert [s["sent_delta"] for s in samples] == [100, 50]
+    assert [s["lost_delta"] for s in samples] == [5, 4]
+    assert all("frame_ts" not in s for s in samples)
+
+
+def test_dut_nrf24_r176_delta_keys_carry_raw_values_across_window_kinds():
+    """R176 原值如实：正常（25／3）、blocked（0／正）、no_delta（0／0）、
+    counter_reset（负数原值——不截零不取绝对值）各情形的增量键取值；窗注记与
+    per_raw 既有口径零变（对照用：counter_reset 窗 retries 按 0 计，但增量键
+    不随同一处置清零）；回退后新基线恢复数值口径。"""
+    lines = [
+        _line(1, 100, 5, 2, 0),    # 流首基线窗（首帧增量即绝对读数）
+        _line(2, 125, 8, 2, 1),    # 正常：sent +25／lost +3
+        _line(3, 125, 14, 2, 0),   # blocked：sent 冻结、lost +6
+        _line(4, 125, 14, 2, 1),   # no_delta：0／0
+        _line(5, 10, 1, 0, 0),     # counter_reset：全回退（负数原值）
+        _line(6, 40, 3, 1, 0),     # 回退后新基线：恢复数值口径
+        _line(7, 20, 9, 1, 0),     # counter_reset：sent 回退而 lost 照涨（各自原值）
+        _line(8, 50, 12, 2, 0),    # 回退后新基线：恢复数值口径
+    ]
+    samples = list(_drive(lines))
+    assert [(s["sent_delta"], s["lost_delta"], s.get("per_note")) for s in samples] == [
+        (100, 5, None),                # 首帧：基线取 0，增量即绝对读数
+        (25, 3, None),                 # 正常
+        (0, 6, "blocked"),             # blocked：0／正
+        (0, 0, "no_delta"),            # no_delta：0／0
+        (-115, -13, "counter_reset"),  # counter_reset：负数原值
+        (30, 2, None),                 # 回退后恢复
+        (-20, 6, "counter_reset"),     # counter_reset：sent 负、lost 正——各自原值
+        (30, 3, None),                 # 回退后恢复
+    ]
+    assert all(
+        isinstance(s["sent_delta"], int) and isinstance(s["lost_delta"], int)
+        for s in samples
+    )
+    # 对照：既有口径零变
+    assert samples[1]["per_raw"] == pytest.approx(3 / 25)
+    assert samples[2]["per_raw"] == 1.0
+    assert samples[3]["per_raw"] is None
+    assert samples[4]["per_raw"] is None and samples[4]["retries"] == 0  # 回退窗重传按 0 计
+    assert samples[5]["per_raw"] == pytest.approx(2 / 30)
+    assert samples[6]["per_raw"] is None and samples[6]["retries"] == 0
+    assert samples[7]["per_raw"] == pytest.approx(3 / 30)

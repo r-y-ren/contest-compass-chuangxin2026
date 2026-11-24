@@ -17,6 +17,10 @@ lines/bad_frame_limit/read_timeout_s——Ruling⑰①③ config 统一，旧「
   'counter_reset'（计数回退——设备复位/寄存器回绕，重定基线不硬算负增量，该窗
   重传按 0 计）、'delta_overflow'（lost 增量>sent 增量——物理不可能，不杀流、
   如实标注，重传增量照实透出）。
+- 原始计数入账（演进轮⑭ B98·R176）：样本增带 'sent_delta'/'lost_delta'（窗
+  增量原值如实带出，负数也带：counter_reset 窗的负增量正是要入账的事实）与
+  'frame_ts'（该行到达时刻——读线程入队时打的 StampedLine.arrival_ts，主机单调
+  毫秒；lines 源普通字符串行无该属性，不带 frame_ts 键）。四分类与比值计算零变。
 - 损坏处置：坏帧（FrameError，含空行/前缀错/字段错/非文本行）只跳过不产出；
   **连续**坏帧计数达 bad_frame_limit（缺省 5，与 drive_esp32_link 同键名同缺省）
   视为损坏超阈——先 stop_transmit_safely 再抛 LinkError；好帧将连续计数清零，
@@ -308,9 +312,18 @@ class _LinkSampleStream:
                     "per_raw": per_raw,
                     "retries": retries_out,
                     "rpd": frame["rpd"],
+                    # 演进轮⑭ B98（R176）：窗增量原值如实带出（负数也带——
+                    # counter_reset 窗的负增量正是要入账的事实）。
+                    "sent_delta": sent_d,
+                    "lost_delta": lost_d,
                 }
                 if per_note is not None:
                     sample["per_note"] = per_note
+                # 演进轮⑭ B98（R176）：frame_ts＝该行到达时刻（读线程入队时打的
+                # StampedLine.arrival_ts）；lines 源普通字符串行无此属性→不带键。
+                arrival = getattr(line, "arrival_ts", None)
+                if arrival is not None:
+                    sample["frame_ts"] = arrival
                 return sample
         except LinkError:
             # 已按"先停发射再抛"语义处置过（或链路从未建立）；终态标记防续流。
@@ -349,10 +362,17 @@ def drive_nrf24_link(serial_config: dict, ctx: dict | None = None) -> Iterator[d
           drive_esp32_link 同键名）；
           ctx=运行上下文 dict|None（'backend'=停发射后端、'run_token'=运行级幂等
           token，未提供时自生成 '_auto:' 前缀写回 ctx）。
-    输出: 样本流迭代器逐好帧产出 KPI 样本（键集恰为 5 项，永不携带 rssi 字段）:
+    输出: 样本流迭代器逐好帧产出 KPI 样本（键集恰为 7 项，永不携带 rssi 字段；
+          演进轮⑭ B98/R176 增 sent_delta/lost_delta 两键——原「恰 5 项」如实
+          改写）:
           {'timestamp_ms': float（主机单调钟 ms，非降）、'link': 'nrf24'、
           'per_raw': float|None（=lost 增量/sent 增量；不可比窗为 None）、
-          'retries': int（窗重传增量）、'rpd': bool（当帧 1bit 门限位透传）}；
+          'retries': int（窗重传增量）、'rpd': bool（当帧 1bit 门限位透传）、
+          'sent_delta': int（窗 sent 增量原值，负数如实带出）、
+          'lost_delta': int（窗 lost 增量原值，负数如实带出）}；
+          串口源另带 'frame_ts': float（该行到达时刻——读线程入队时打的
+          StampedLine.arrival_ts，主机单调毫秒；lines 源普通字符串行无此属性，
+          不带该键）；
           不可比窗另附 'per_note': 'no_delta'（sent 增量为 0——0/0 不可比，交下游
           按不可用样本处理）、'counter_reset'（计数回退——设备复位/寄存器回绕，
           重定基线不硬算负增量，该窗重传按 0 计）或 'delta_overflow'（lost 增量>

@@ -3489,12 +3489,12 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [x] start_serial_line_reader · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/shared/test_start_serial_line_reader.py -q -p no:cacheprovider → 15 passed in 3.04s (11-25)
 - [x] start_serial_line_reader · wired — 证据: bash -c test $(grep -rl "start_serial_line_reader(" fn_work/src --include=*.py | wc -l) -eq 3 && echo WIRED_OK_调用点两链路驱动_既有 → WIRED_OK_调用点两链路驱动_既有 (11-25)
 - [x] start_serial_line_reader · 清单进位 — 证据: bash -c grep -q "| start_serial_line_reader | B98 | wired 11-25" fn_docs/implementation/functions.md && echo LIST_OK_B98行在盘 → LIST_OK_B98行在盘 (11-25)
-- [ ] start_serial_line_reader · commit — 证据: （待执行）
+- [x] start_serial_line_reader · commit — 证据: bash -c git log --oneline --grep="fn(start_serial_line_reader)" -1 | grep -q wired && echo COMMIT_OK_B98读线程打戳落库 → COMMIT_OK_B98读线程打戳落库 (11-25)
 ### drive_nrf24_link（改造承载 R176：样本 dict 增带 sent_delta、lost_delta 与 frame_ts）
-- [ ] drive_nrf24_link · implemented — 证据: （待执行）
-- [ ] drive_nrf24_link · tested — 证据: （待执行）
+- [x] drive_nrf24_link · implemented — 证据: bash -c grep -q sent_delta fn_work/src/drive_nrf24_link/drive_nrf24_link.py && grep -q lost_delta fn_work/src/drive_nrf24_link/drive_nrf24_link.py && grep -q arrival_ts fn_work/src/drive_nrf24_link/drive_nrf24_link.py && echo IMPL_OK_样本增三键 → IMPL_OK_样本增三键 (11-25)
+- [x] drive_nrf24_link · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/drive_nrf24_link -q -p no:cacheprovider → 75 passed in 4.25s (11-25)
 - [ ] drive_nrf24_link · wired — 证据: （待执行）
-- [ ] drive_nrf24_link · 清单进位 — 证据: （待执行）
+- [x] drive_nrf24_link · 清单进位 — 证据: bash -c grep -q "| drive_nrf24_link | B98 | wired 11-25" fn_docs/implementation/functions.md && echo LIST_OK_B98行在盘 → LIST_OK_B98行在盘 (11-25)
 - [ ] drive_nrf24_link · commit — 证据: （待执行）
 ### drive_esp32_link（改造承载 R176：样本 dict 增带 sent_delta、err_delta 与 frame_ts）
 - [ ] drive_esp32_link · implemented — 证据: （待执行）
