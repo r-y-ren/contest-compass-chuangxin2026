@@ -217,3 +217,4 @@
 | 2026-11-25 | B96 门放行: X2（预授权连做） | 三轴 PASS（0C／1I／Minor 9）＋对抗 0C／4I／6M 全处置——批内修复=I-3 用例 4 条、M-1 分层锁补别名位并自证、M-2 金标改整条比对、F7／I-4 注释改如实、F2／M-3 调用点更正（functions＋responsibility 勘正注）、M-6 公开名补登；移交 B97=I-1 发射前按有效值复核窗长＋用例、I-2 过渡态随 B97 关闭；候选新增改动（待用户批准）=F4、I-4 根治→B112 | 过门自动续 B97；处置详 tracker B96 节 |
 | 2026-11-25 | B97 开工三条 Ruling 互指 | ①记账按波次（上游覆盖型叶子的 tested/wired 依赖直接调用方）；②子代理按波合并派发（A/B/C 三波，逐函数回报与记账）；③发射相关 BackendError 的 reason 承载=消息含字面标记＋异常实例属性 reason — 原文见 tracker B97 节 | 执行中 |
 | 2026-11-25 | B97 波 A 两项签名意图级补充（互指） | ①start_repeating_tx：start_timeout_s 前置域校验（非正有限数含 bool→ValueError，先于起线程）；②签名微调：start_repeating_tx 与 start_level_emission 各增可选参数 max_blocks（None=不设上限；正 int=sim 循环发射最多产出该块数——R173“window 下 sim 发射样本数=窗时长×fs”） | Ruling 原文见 tracker B97 节 |
+| 2026-11-25 | B97 计划错纠正（互指） | window 模式排空口径由“不排空”改为“排空到当下、一帧不留”（仅真串口积压源）；_drain_queue 由预计零 diff 变为真改造点（keep=0 口径＋独立安全上限） — 原因=fn-divide 责任块划分失误，30 帧积压实跑坐实；Ruling 原文见 tracker B97 节 |
