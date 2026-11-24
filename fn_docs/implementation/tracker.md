@@ -3433,7 +3433,7 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [x] stop_level_emission · tested〔R173〕 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/execute_gb42590_protocol/test_stop_level_emission.py -q → 6 passed in 0.08s (11-25)
 - [x] stop_level_emission · wired〔R173〕 — 证据: bash -c test $(grep -c 'stop_level_emission(state.get(' fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py) -ge 1 && echo WIRED_OK_调用点_make_failure_cb一处 → WIRED_OK_调用点_make_failure_cb一处 (11-25)
 - [x] stop_level_emission · 清单进位〔R173〕 — 证据: bash -c grep -q "| stop_level_emission | B97 | wired 11-25" fn_docs/implementation/functions.md && echo LIST_OK_B97行在盘 → LIST_OK_B97行在盘 (11-25)
-- [ ] stop_level_emission · commit〔R173〕 — 证据: （待执行）
+- [x] stop_level_emission · commit〔R173〕 — 证据: bash -c git log --oneline --grep="fn(stop_level_emission)" -1 | grep -q wired && echo COMMIT_OK_B97停发射落库 → COMMIT_OK_B97停发射落库 (11-25)
 ### _drain_queue（改造：window 模式不排空——既有子函数首次入树）
 - [ ] _drain_queue · implemented — 证据: （待执行）
 - [ ] _drain_queue · tested — 证据: （待执行）
