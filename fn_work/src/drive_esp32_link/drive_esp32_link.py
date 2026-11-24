@@ -5,6 +5,11 @@ next() 至多等一个 queue.get tick 即归还（本 tick 无帧 StopIteration+
 per_tick_idle=True，静默口不卡死编排；帧到达跨 tick 复活续流，消费形态锁定
 手动 next）；lines 源沿旧生成器语义逐位保留。A8：read_timeout_s 形状错在
 _validate_config 调用时即 LinkError（打开串口前，链路未建立不停发射）。
+
+演进轮⑭ B98/R176：样本增带 sent_delta/err_delta（窗增量原值如实带出，负数也
+带）与 frame_ts（该行到达时刻——读线程入队时打的 StampedLine.arrival_ts，主机
+单调毫秒；lines 源普通字符串行无该属性，不带 frame_ts 键）。既有分类与比值
+计算零变。
 """
 from __future__ import annotations
 
@@ -127,6 +132,10 @@ def _sample_from_frame(frame: dict, prev: dict) -> dict:
     drive_nrf24_link 的 counter_reset 语义对齐：重定基线不计负增量，该窗不可比
     （retries 照常透出），后续窗按新基线正常。per_cum>1 同窗附 'cum_overflow':
     True（累计口径溢出标注，值照实透出）。
+
+    演进轮⑭ B98/R176：样本另带 'sent_delta'/'err_delta'（两个窗增量局部变量
+    原值，负数如实带出）；frame_ts 由调用方 __next__ 从行上取 arrival_ts 补入
+    （本函数签名不变）。
     """
     sent_delta = frame["sent"] - prev["sent"]
     err_delta = frame["err"] - prev["err"]
@@ -139,6 +148,10 @@ def _sample_from_frame(frame: dict, prev: dict) -> dict:
         "retries": frame["retries"],
         "rssi_dbm": frame["rssi_dbm"],
         "source": "esp32",
+        # 演进轮⑭ B98（R176）：窗增量原值如实带出（负数也带——counter_reset /
+        # counter_reset_err 窗的负增量正是要入账的事实）。
+        "sent_delta": sent_delta,
+        "err_delta": err_delta,
     }
     if sent_delta < 0:
         # B91 补审 I2：sent 计数回退（设备复位/回绕）优先归 counter_reset——修前
@@ -275,6 +288,11 @@ class _LinkSampleStream:
                     continue
                 self._consecutive_bad = 0  # 好帧清零：阈值只统计连续坏帧
                 sample = _sample_from_frame(frame, self._prev)
+                # 演进轮⑭ B98（R176）：frame_ts＝该行到达时刻（读线程入队时打的
+                # StampedLine.arrival_ts）；lines 源普通字符串行无此属性→不带键。
+                arrival = getattr(raw, "arrival_ts", None)
+                if arrival is not None:
+                    sample["frame_ts"] = arrival
                 self._prev = {
                     "seq": frame["seq"],
                     "sent": frame["sent"],
@@ -330,6 +348,11 @@ def drive_esp32_link(serial_config: dict, ctx: dict | None = None) -> Iterator[d
            'per_cum': 累计 PER（本帧 err/sent；sent=0→0.0；>1 同窗附
                       'cum_overflow': True），
            'retries': int, 'rssi_dbm': float|None（'NA'→None 透传）, 'source': 'esp32'}；
+           演进轮⑭ B98/R176：样本另带 'sent_delta': int（窗 sent 增量原值）、
+           'err_delta': int（窗 err 增量原值）——负数如实（counter_reset /
+           counter_reset_err 窗）；串口源另带 'frame_ts': float（该行到达时刻——
+           读线程入队时打的 StampedLine.arrival_ts，主机单调毫秒；lines 源普通
+           字符串行无此属性，不带该键）；
            帧序回退（seq<上帧，计数器重置场景）附 'seq_rollback': True（不抛）。
            行流真耗尽自然结束（serial 源读线程无错收尾；流对象具 close() 供
            协作停收尾——stop→join 次序）。

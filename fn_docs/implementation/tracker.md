@@ -3495,12 +3495,12 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [x] drive_nrf24_link · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/drive_nrf24_link -q -p no:cacheprovider → 75 passed in 4.25s (11-25)
 - [ ] drive_nrf24_link · wired — 证据: （待执行）
 - [x] drive_nrf24_link · 清单进位 — 证据: bash -c grep -q "| drive_nrf24_link | B98 | wired 11-25" fn_docs/implementation/functions.md && echo LIST_OK_B98行在盘 → LIST_OK_B98行在盘 (11-25)
-- [ ] drive_nrf24_link · commit — 证据: （待执行）
+- [x] drive_nrf24_link · commit — 证据: bash -c git log --oneline --grep="fn(drive_nrf24_link)" -1 | grep -q wired && echo COMMIT_OK_B98_NRF驱动落库 → COMMIT_OK_B98_NRF驱动落库 (11-25)
 ### drive_esp32_link（改造承载 R176：样本 dict 增带 sent_delta、err_delta 与 frame_ts）
-- [ ] drive_esp32_link · implemented — 证据: （待执行）
-- [ ] drive_esp32_link · tested — 证据: （待执行）
+- [x] drive_esp32_link · implemented — 证据: bash -c grep -q sent_delta fn_work/src/drive_esp32_link/drive_esp32_link.py && grep -q err_delta fn_work/src/drive_esp32_link/drive_esp32_link.py && grep -q arrival_ts fn_work/src/drive_esp32_link/drive_esp32_link.py && echo IMPL_OK_样本增三键 → IMPL_OK_样本增三键 (11-25)
+- [x] drive_esp32_link · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/drive_esp32_link -q -p no:cacheprovider → 122 passed in 4.26s (11-25)
 - [ ] drive_esp32_link · wired — 证据: （待执行）
-- [ ] drive_esp32_link · 清单进位 — 证据: （待执行）
+- [x] drive_esp32_link · 清单进位 — 证据: bash -c grep -q "| drive_esp32_link | B98 | wired 11-25" fn_docs/implementation/functions.md && echo LIST_OK_B98行在盘 → LIST_OK_B98行在盘 (11-25)
 - [ ] drive_esp32_link · commit — 证据: （待执行）
 - 注: 既有用例若钉住样本键集（如“恰 5 键”），随 R176 如实改写（键集增三键），不放松其他断言；lines 源样本不带 frame_ts（无到达时刻概念），增量键照带
 - 注: 开串口即复位（B97 观察）——本批只改入队打戳，不动开串口配方；真串口验证随 B105／B110

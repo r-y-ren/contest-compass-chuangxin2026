@@ -1,7 +1,10 @@
 """drive_esp32_link 对抗单测（slug=dut_esp32 的 B11 顶层：ESP32 链路驱动，lines 注入）
 +R156 serial 源读线程接入（mock 句柄注入——真线程行为经 shared 单测承载）
 +A1/R158 per-tick 消费（静默口多 tick 停检照常/复活续流，消费形态锁定手动 next）
-+A8 read_timeout_s 形状错调用即 LinkError 不停发射+MUT2 停发射先于 join 交错断言。"""
++A8 read_timeout_s 形状错调用即 LinkError 不停发射+MUT2 停发射先于 join 交错断言。
++R176（演进轮⑭ B98）样本带原始增量与帧到达时刻（串口源 StampedLine 行：
+sent_delta/err_delta 原值＋frame_ts＝arrival_ts；lines 源不带 frame_ts；
+六种窗情形增量键原值）。"""
 import queue
 import sys
 import threading
@@ -11,8 +14,9 @@ import types
 import pytest
 
 from src.drive_esp32_link.drive_esp32_link import LinkError, drive_esp32_link
+from src.shared.start_serial_line_reader import StampedLine
 
-# 正常样本的精确键集（per_note/seq_rollback 为条件附加键）
+# 既有 8 键（R176 起正常样本另带 _DELTA_KEYS 两键；per_note/seq_rollback 为条件附加键）
 _BASE_KEYS = {
     "timestamp_ms",
     "link",
@@ -23,6 +27,9 @@ _BASE_KEYS = {
     "rssi_dbm",
     "source",
 }
+# 演进轮⑭ B98/R176 样本增带的两增量键（窗增量原值入账）；串口源 StampedLine 行
+# 另带 frame_ts（见文末 R176 用例）——既有键集断言随此如实改写，其余断言不放松。
+_DELTA_KEYS = {"sent_delta", "err_delta"}
 
 
 def _frame(seq, sent, err, retries=0, rssi="-62.5"):
@@ -121,7 +128,8 @@ def test_dut_esp32_seq_rollback_annotated_not_raised():
     # 单列注记，不可比窗按 None+注）；后续帧以重置值为新基线
     assert samples[1]["per_raw"] is None and samples[1]["per_note"] == "counter_reset"
     assert samples[2]["per_raw"] == pytest.approx(0.0)  # (0-0)/(60-50)
-    assert set(samples[1]) - _BASE_KEYS == {"per_note", "seq_rollback"}
+    # R176（演进轮⑭ B98）键集如实改写：另带两增量键（其余断言不放松）
+    assert set(samples[1]) - _BASE_KEYS == {"per_note", "seq_rollback"} | _DELTA_KEYS
 
 
 def test_dut_esp32_sent_rollback_with_err_growth_is_counter_reset_not_blocked():
@@ -134,7 +142,7 @@ def test_dut_esp32_sent_rollback_with_err_growth_is_counter_reset_not_blocked():
     assert "per_note" not in samples[0]
     assert samples[1]["per_raw"] is None
     assert samples[1]["per_note"] == "counter_reset"
-    assert set(samples[1]) - _BASE_KEYS == {"per_note"}
+    assert set(samples[1]) - _BASE_KEYS == {"per_note"} | _DELTA_KEYS  # R176：另带两增量键
 
 
 def test_dut_esp32_delta_overflow_annotated_not_fatal():
@@ -173,7 +181,7 @@ def test_dut_esp32_err_rollback_counter_reset_err_then_recovered():
     assert samples[1]["per_note"] == "counter_reset_err"
     assert samples[1]["per_cum"] == pytest.approx(3 / 200)
     assert samples[1]["retries"] == 7
-    assert set(samples[1]) - _BASE_KEYS == {"per_note"}
+    assert set(samples[1]) - _BASE_KEYS == {"per_note"} | _DELTA_KEYS  # R176：另带两增量键
     # 后续窗以回退后的 err=3 为新基线恢复正常数值口径 (8-3)/(300-200)
     assert samples[2]["per_raw"] == pytest.approx(5 / 100)
     assert "per_note" not in samples[2]
@@ -322,7 +330,8 @@ def test_dut_esp32_timestamp_ms_monotonic():
 
 def test_dut_esp32_sample_key_set():
     samples = list(drive_esp32_link(_lines_cfg([_frame(1, 100, 2)])))
-    assert set(samples[0]) == _BASE_KEYS  # 正常样本恰为基线键集，无附加键
+    # R176（演进轮⑭ B98）键集如实改写：正常样本＝既有 8 键＋两增量键，无其他附加键
+    assert set(samples[0]) == _BASE_KEYS | _DELTA_KEYS
     values = samples[0]
     assert isinstance(values["timestamp_ms"], float)
     assert isinstance(values["seq"], int) and isinstance(values["per_raw"], float)
@@ -459,7 +468,9 @@ def test_dut_esp32_serial_queue_consumes_slow_frames_without_blocking(monkeypatc
     assert [s["seq"] for s in samples] == [1, 2]  # 慢帧未丢：本 tick 空不终止流
     assert samples[0]["per_raw"] == pytest.approx(1 / 100)
     assert samples[1]["per_raw"] == pytest.approx(3 / 100)
-    assert set(samples[0]) == _BASE_KEYS  # 样本构造零变（恰基线键集）
+    # R176（演进轮⑭ B98）键集如实改写：既有 8 键零变＋两增量键；本垫片喂的是
+    # 普通 str 行（无 arrival_ts）→ 不带 frame_ts（带戳行键集见文末 R176 用例）
+    assert set(samples[0]) == _BASE_KEYS | _DELTA_KEYS
     assert 1.0 <= elapsed < 4.0  # 等到慢帧（0.7s+尾轮空窗）且不挂死
     assert backend.calls == []  # 自然耗尽不停发射
     assert gen.per_tick_idle is False  # 终态翻 False（真耗尽）
@@ -583,3 +594,72 @@ def test_dut_esp32_read_timeout_shape_rejected_before_open_link_error(monkeypatc
         _lines_cfg([_frame(1, 100, 1)], read_timeout_s=0)
     ))
     assert [s["seq"] for s in samples] == [1]
+
+
+# ---------------------------------------------------------------------------
+# 演进轮⑭ B98/R176：样本带原始增量与帧到达时刻
+# ---------------------------------------------------------------------------
+def test_dut_esp32_r176_serial_source_sample_carries_deltas_and_frame_ts(monkeypatch):
+    """R176 串口源（假队列喂 StampedLine 行）：样本带 sent_delta/err_delta 原值，
+    frame_ts＝该行的 arrival_ts（读线程入队时打的到达时刻，非取走时刻）；键集＝
+    既有 8 键＋两增量键＋frame_ts，别无他键；per_raw 既有口径零变。"""
+    first = StampedLine(_frame(1, 100, 5), 1111.5)
+    second = StampedLine(_frame(2, 125, 8), 2222.25)
+    handle = _FakeReaderHandle([(0.0, first), (0.0, second)])
+    _patch_reader(monkeypatch, handle)
+    samples = _drain(drive_esp32_link({"source": "serial", "port": "/dev/ttyUSB0"}))
+    assert [s["seq"] for s in samples] == [1, 2]
+    assert [s["sent_delta"] for s in samples] == [100, 25]
+    assert [s["err_delta"] for s in samples] == [5, 3]
+    assert [s["frame_ts"] for s in samples] == [first.arrival_ts, second.arrival_ts]
+    assert set(samples[0]) == _BASE_KEYS | _DELTA_KEYS | {"frame_ts"}
+    # 既有口径零变
+    assert samples[0]["per_raw"] == pytest.approx(5 / 100)
+    assert samples[1]["per_raw"] == pytest.approx(3 / 25)
+    assert all("per_note" not in s for s in samples)
+
+
+def test_dut_esp32_r176_lines_source_sample_carries_deltas_without_frame_ts():
+    """R176 lines 源（普通字符串行）：样本带两个增量键、不带 frame_ts 键。"""
+    samples = list(drive_esp32_link(_lines_cfg([_frame(1, 100, 5), _frame(2, 150, 9)])))
+    assert [s["seq"] for s in samples] == [1, 2]
+    assert [s["sent_delta"] for s in samples] == [100, 50]
+    assert [s["err_delta"] for s in samples] == [5, 4]
+    assert all("frame_ts" not in s for s in samples)
+
+
+def test_dut_esp32_r176_delta_keys_carry_raw_values_across_window_kinds():
+    """R176 原值如实：正常、blocked、no_delta、delta_overflow、counter_reset、
+    counter_reset_err 六种情形的增量键取值（负数原值——不截零不取绝对值；窗不可比
+    时照涨的增量也如实带正数）；窗注记与 per_raw 既有口径零变（对照用）；回退后
+    新基线恢复数值口径。"""
+    lines = [
+        _frame(1, 100, 5),   # 流首基线窗（首帧增量即累计读数）
+        _frame(2, 125, 8),   # 正常：sent +25／err +3
+        _frame(3, 125, 14),  # blocked：sent 冻结、err +6
+        _frame(4, 125, 14),  # no_delta：0／0
+        _frame(5, 135, 30),  # delta_overflow：err +16 > sent +10
+        _frame(6, 200, 3),   # counter_reset_err：sent +65、err −27
+        _frame(7, 98, 10),   # counter_reset：sent −102、err +7
+        _frame(8, 128, 13),  # 回退后新基线：恢复 +30／+3
+    ]
+    samples = list(drive_esp32_link(_lines_cfg(lines)))
+    assert [(s["sent_delta"], s["err_delta"], s.get("per_note")) for s in samples] == [
+        (100, 5, None),                  # 首帧：基线取 0，增量即累计读数
+        (25, 3, None),                   # 正常
+        (0, 6, "blocked"),               # blocked
+        (0, 0, "no_delta"),              # no_delta
+        (10, 16, "delta_overflow"),      # delta_overflow：增量原值照带
+        (65, -27, "counter_reset_err"),  # counter_reset_err：err 负数原值
+        (-102, 7, "counter_reset"),      # counter_reset：sent 负数原值、err 照涨
+        (30, 3, None),                   # 回退后恢复
+    ]
+    assert all(
+        isinstance(s["sent_delta"], int) and isinstance(s["err_delta"], int)
+        for s in samples
+    )
+    # 对照：既有口径零变
+    assert samples[1]["per_raw"] == pytest.approx(3 / 25)
+    assert samples[2]["per_raw"] == 1.0
+    assert all(samples[i]["per_raw"] is None for i in (3, 4, 5, 6))
+    assert samples[7]["per_raw"] == pytest.approx(3 / 30)
