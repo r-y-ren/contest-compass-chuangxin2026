@@ -516,7 +516,7 @@
 | R174 | run_baseline_check（改造承载：可判帧门槛与 insufficient_baseline_judged）+check_failure（改造承载：可判帧不足→comparable=false，不判失效——execute_gb42590_protocol 子函数） |
 | R200 | run_power_ladder（改造承载：失效不中断，走完全部档位，返回 levels_scanned/stopped_early）+execute_gb42590_protocol（改造承载：failure_level 仅首次触发记录、result 增三键、状态词汇沿既有） |
 | R175 | build_report（改造承载：_measured_link_md 逐档窗上界取 ladder_stop 或 protocol_stop）+build_link_quality_area（改造承载：_read_power_steps 窗上界截断）。〔勘正：需求"内容"所引 recompute_failure_aggregates 已于 B54 删除，窗边界实际在上述两处〕 |
-| R176 | normalize_kpi（改造承载：kpi 行追加四列）+drive_nrf24_link、drive_esp32_link（改造承载：样本 dict 携带原始增量与帧到达时刻）+record_run_streams（改造承载：KPI_HEADER 与 _advance/append_kpi_rows 行写入）+execute_scenario（改造：append_distance_kpi_rows 列序同步）+execute_gb42590_protocol（改造承载：summarize_judge_window 每档与基线发 judge_window 事件）+current_emission_span（新增 shared：读取当前发射区间——2026-11-24 门口快速通道补列） |
+| R176 | normalize_kpi（改造承载：kpi 行追加四列）+drive_nrf24_link、drive_esp32_link（改造承载：样本 dict 携带原始增量与帧到达时刻）+record_run_streams（改造承载：KPI_HEADER 与 _advance/append_kpi_rows 行写入）+execute_scenario（改造：append_distance_kpi_rows 列序同步）+execute_gb42590_protocol（改造承载：summarize_judge_window 每档与基线发 judge_window 事件）+current_emission_span（新增 shared：读取当前发射区间——2026-11-24 门口快速通道补列）+start_serial_line_reader（改造：入队行带到达时刻 StampedLine——2026-11-25 B98 结构性快速通道） |
 | R177 | build_report（改造承载：失效节与实测对照节逐格增列）+build_link_quality_area（改造承载：卡片与逐格区间）+failure_section_body（改造承载 shared：模块 render_failure_section——节体增列，单一来源）+verify_report_traceability（改造承载：_failure_entries_from_events 经 judge_cells_from_events 同源） |
 | R178 | tx_watchdog（新增：单档 20 秒/单轮累计 240 秒发射看门狗——一顶两叶） |
 | R179 | esp32_wifi_firmware（改造承载：udp_stream_task 的 kTxIntervalMs 500→100） |
@@ -3034,6 +3034,7 @@
 ## 功能块 drive_nrf24_link + drive_esp32_link（改造承载：帧流读线程接入）+ shared start_serial_line_reader ← R156
 
 - **start_serial_line_reader** [shared|新增]（调用方：drive_nrf24_link, drive_esp32_link）
+  - 演进轮⑭ 补注（2026-11-25 B98·结构性快速通道；受益需求 R176）：入队行由 str 改为 str 子类 StampedLine——多一个属性 arrival_ts（该行被读线程读完入队时的主机单调毫秒，即帧到达时刻）；serial_queue_lines 原样透出（仍是 str，相等比较与解析零变），两个链路驱动经 getattr(line, "arrival_ts", None) 取作样本 frame_ts；读线程其余语义零变。〔原因：帧到达时刻只有在读线程入队时才取得到——驱动在取到帧时才构造样本，burst 模式下帧在发射结束后成批取走，以取走时刻充当到达时刻会让 exposed 把所有帧判成未暴露〕
   - 职责：串口行流读取基建纯函数（单一真值）：按 probe 非侵入配方开串口（先构造 serial.Serial(baudrate=115200,8N1,timeout=…) 不连口→rts=False/dtr=False→open——防板卡自动复位清计数）→起后台读线程分块读（timeout 逐块+手工切行——readline 无换行挂死防线沿 probe）→行入线程安全队列（界内丢弃策略：队列满丢最旧行+计 drop 计数如实）；返回读取句柄（queue/stop 事件/drop 计数/join）。停止语义=置 stop 事件→线程收尾→join→关串口（关失败吞错不掩盖主错）。sim/合成源（source='lines'）不经过本函数零变。
   - 签名意图：输入: serial_config（port/baud 缺省 115200/read_timeout_s 可选）+max_queue 缺省 / 输出: 句柄 dict（queue, stop_event, dropped, join, port） / 错误: pyserial 缺失/缺 port→LinkError（不停发射沿既有口径）；打开失败原异常上抛。
   - tested 策略：自有单测（合成行源注入线程——帧间隔>消费 tick 不阻塞断言+stop/join 次序+drop 计数；无真串口环境 mock serial 设备层）
@@ -3368,13 +3369,13 @@
 （R176 的上游：两个驱动都已算出发包与丢包增量，但组装样本时即弃（drive_nrf24_link.py 第 269–271 行算、第 305–311 行不带；drive_esp32_link.py 第 131–132 行算、第 133–142 行不带）。新键用 delta 后缀，不占用 sample["sent"] 与 sample["err"]，_aggregate_window 的既有分流零变。）
 
 - **drive_nrf24_link** [L0|改造]
-  - 职责（改造后目标态）：NRF24 帧流消费：既有三分类（counter_reset、blocked、no_delta）与比值计算零变；样本 dict 增带 `sent_delta`、`lost_delta`（算出后不再即弃）与 `frame_ts`（本帧到达的主机单调毫秒）。
+  - 职责（改造后目标态）：NRF24 帧流消费：既有三分类（counter_reset、blocked、no_delta）与比值计算零变；样本 dict 增带 `sent_delta`、`lost_delta`（算出后不再即弃）与 `frame_ts`（本帧到达的主机单调毫秒）。〔2026-11-25 B98 勘正：frame_ts＝读线程入队时打的到达时刻（StampedLine.arrival_ts，见 start_serial_line_reader 演进轮⑭ 补注）；lines 源无该属性→样本不带 frame_ts 键〕
   - 签名意图：沿既有（样本 dict 增三键）。
   - 调用方：execute_gb42590_protocol._open_dut_source（沿既有）
   - tested 策略：自有单测
   - 核验命令：测试: drive_nrf24_link（继承 R176 键集钉住）
 - **drive_esp32_link** [L0|改造]
-  - 职责（改造后目标态）：ESP32 帧流消费：既有分类（delta_overflow、counter_reset_err、blocked、no_delta）与比值计算零变；样本 dict 增带 `sent_delta`、`err_delta` 与 `frame_ts`。
+  - 职责（改造后目标态）：ESP32 帧流消费：既有分类（delta_overflow、counter_reset_err、blocked、no_delta）与比值计算零变；样本 dict 增带 `sent_delta`、`err_delta` 与 `frame_ts`。〔2026-11-25 B98 勘正：frame_ts＝读线程入队时打的到达时刻（StampedLine.arrival_ts）；lines 源无该属性→样本不带 frame_ts 键〕
   - 签名意图：沿既有（样本 dict 增三键）。
   - 调用方：execute_gb42590_protocol._open_dut_source（沿既有）
   - tested 策略：自有单测

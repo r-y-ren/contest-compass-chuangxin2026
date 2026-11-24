@@ -3481,31 +3481,53 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - 证据补记: B97 门处置后复跑——tests/execute_gb42590_protocol＋命令行守卫 180 passed；tests/shared＋tests/load_scenario 509 passed；全量见下一行
 - 证据补记: B97 门处置后全量=4935 passed / 0 failed / 4 warnings（366.06s；=4933+等帧上限用例 2）；日志 /tmp/fnanalyze-1124/b97/full_suite_after_b97_gate.log；门处置修复提交 27e1c4e
 
-## B98 — 每帧原始计数入账与 kpi 四列：frame_exposed+current_emission_span（shared 新增 2）+normalize_kpi+_advance+append_kpi_rows+record_run_streams+drive_nrf24_link+drive_esp32_link（改造 6）（域四十一·演进轮⑭）
+## B98 — 数据源层：start_serial_line_reader（改造：入队行带到达时刻）+drive_nrf24_link+drive_esp32_link（改造承载 R176：样本带原始增量与帧到达时刻）（域四十一·演进轮⑭）
+- Ruling: B98 超限按层切半——原 B98 拆为 B98（数据源层 3 个：start_serial_line_reader、drive_nrf24_link、drive_esp32_link）与 B98+（kpi 行层 7 个：frame_exposed、current_emission_span、normalize_kpi、_advance、append_kpi_rows、append_distance_kpi_rows、record_run_streams）；编号不后移（B1+ 先例） — 原因=①start_serial_line_reader 须同批改造（见下条），原 8 个函数变 9；②append_distance_kpi_rows 须与 KPI_HEADER 同批——表头变 12 列后距离档行若仍出 8 格会与表头宽度不一致，自 B99 调回 — 代价=多一道批间门（X2 剩余门数 20→21） — 落点=本行＋batches.md B98／B98+／B99 行＋functions.md 两行 stub 的批次列
+- Ruling: 结构性变化（快速通道；X2 自动续，2026-11-25）——start_serial_line_reader 增“到达时刻打戳”：读线程入队的行由 str 改为 str 子类 StampedLine（多一个属性 arrival_ts＝该行被读线程读完入队时的主机单调毫秒）；serial_queue_lines 原样透出（仍是 str，既有消费方零变）；两个链路驱动取 getattr(line, "arrival_ts", None) 作样本的 frame_ts（lines 源无该属性→样本不带 frame_ts 键） — 原因=R176“帧到达时刻”只有在读线程入队时才取得到：驱动在取到帧时才构造样本，burst 模式（缺省）下帧在发射结束后成批取走，“取走时刻”全晚于发射区间，exposed 会把所有帧判成未暴露（实为首帧暴露）；B97 裁定里“落帧到达时刻后可改为按到达时刻精确判旧”亦以此为前提 — 代价=读线程队列项类型由 str 变为其子类（相等比较与解析零变）；responsibility 增 start_serial_line_reader 演进轮⑭ 补注、矩阵 R176 行增该函数、drive 两块的 frame_ts 口径勘正 — 落点=本行＋responsibility 相应块
+### start_serial_line_reader（改造：入队行带到达时刻——str 子类 StampedLine.arrival_ts；读线程其余语义零变）
+- [ ] start_serial_line_reader · implemented — 证据: （待执行）
+- [ ] start_serial_line_reader · tested — 证据: （待执行）
+- [ ] start_serial_line_reader · wired — 证据: （待执行）
+- [ ] start_serial_line_reader · 清单进位 — 证据: （待执行）
+- [ ] start_serial_line_reader · commit — 证据: （待执行）
+### drive_nrf24_link（改造承载 R176：样本 dict 增带 sent_delta、lost_delta 与 frame_ts）
+- [ ] drive_nrf24_link · implemented — 证据: （待执行）
+- [ ] drive_nrf24_link · tested — 证据: （待执行）
+- [ ] drive_nrf24_link · wired — 证据: （待执行）
+- [ ] drive_nrf24_link · 清单进位 — 证据: （待执行）
+- [ ] drive_nrf24_link · commit — 证据: （待执行）
+### drive_esp32_link（改造承载 R176：样本 dict 增带 sent_delta、err_delta 与 frame_ts）
+- [ ] drive_esp32_link · implemented — 证据: （待执行）
+- [ ] drive_esp32_link · tested — 证据: （待执行）
+- [ ] drive_esp32_link · wired — 证据: （待执行）
+- [ ] drive_esp32_link · 清单进位 — 证据: （待执行）
+- [ ] drive_esp32_link · commit — 证据: （待执行）
+- 注: 既有用例若钉住样本键集（如“恰 5 键”），随 R176 如实改写（键集增三键），不放松其他断言；lines 源样本不带 frame_ts（无到达时刻概念），增量键照带
+- 注: 开串口即复位（B97 观察）——本批只改入队打戳，不动开串口配方；真串口验证随 B105／B110
+## B98 批间门
+- [ ] B98 · 评审三轴 — 证据: （待执行）
+- [ ] B98 · 对抗审查 — 证据: （待执行）
+- [ ] B98 · 用户裁决 — 证据: （待执行）
+
+## B98+ — kpi 行层：frame_exposed+current_emission_span（shared 新增 2）+normalize_kpi+_advance+append_kpi_rows+append_distance_kpi_rows+record_run_streams（改造 5）（域四十一·演进轮⑭）
 ### frame_exposed（新增 shared：帧时间区间与发射区间是否重叠——纯函数）
 - [ ] frame_exposed · implemented — 证据: （待执行）
 - [ ] frame_exposed · tested — 证据: （待执行）
 - [ ] frame_exposed · wired — 证据: （待执行）
 - [ ] frame_exposed · 清单进位 — 证据: （待执行）
 - [ ] frame_exposed · commit — 证据: （待执行）
+### current_emission_span（新增 shared：读取当前发射区间或 None——门口快速通道补列的读取口）
+- [ ] current_emission_span · implemented — 证据: （待执行）
+- [ ] current_emission_span · tested — 证据: （待执行）
+- [ ] current_emission_span · wired — 证据: （待执行）
+- [ ] current_emission_span · 清单进位 — 证据: （待执行）
+- [ ] current_emission_span · commit — 证据: （待执行）
 ### normalize_kpi（改造承载：kpi 行追加 sent_delta/lost_delta/err_delta/exposed）
 - [ ] normalize_kpi · implemented — 证据: （待执行）
 - [ ] normalize_kpi · tested — 证据: （待执行）
 - [ ] normalize_kpi · wired — 证据: （待执行）
 - [ ] normalize_kpi · 清单进位 — 证据: （待执行）
 - [ ] normalize_kpi · commit — 证据: （待执行）
-### drive_nrf24_link（改造：样本 dict 携带原始增量与帧到达时刻）
-- [ ] drive_nrf24_link · implemented — 证据: （待执行）
-- [ ] drive_nrf24_link · tested — 证据: （待执行）
-- [ ] drive_nrf24_link · wired — 证据: （待执行）
-- [ ] drive_nrf24_link · 清单进位 — 证据: （待执行）
-- [ ] drive_nrf24_link · commit — 证据: （待执行）
-### drive_esp32_link（改造：样本 dict 携带原始增量与帧到达时刻）
-- [ ] drive_esp32_link · implemented — 证据: （待执行）
-- [ ] drive_esp32_link · tested — 证据: （待执行）
-- [ ] drive_esp32_link · wired — 证据: （待执行）
-- [ ] drive_esp32_link · 清单进位 — 证据: （待执行）
-- [ ] drive_esp32_link · commit — 证据: （待执行）
 ### _advance（改造：归一行序列化含新四列——既有子函数首次入树）
 - [ ] _advance · implemented — 证据: （待执行）
 - [ ] _advance · tested — 证据: （待执行）
@@ -3518,26 +3540,26 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [ ] append_kpi_rows · wired — 证据: （待执行）
 - [ ] append_kpi_rows · 清单进位 — 证据: （待执行）
 - [ ] append_kpi_rows · commit — 证据: （待执行）
+### append_distance_kpi_rows（改造：距离档行列映射随 KPI_HEADER 同步——12 格，新四列空）
+- [ ] append_distance_kpi_rows · implemented — 证据: （待执行）
+- [ ] append_distance_kpi_rows · tested — 证据: （待执行）
+- [ ] append_distance_kpi_rows · wired — 证据: （待执行）
+- [ ] append_distance_kpi_rows · 清单进位 — 证据: （待执行）
+- [ ] append_distance_kpi_rows · commit — 证据: （待执行）
 ### record_run_streams（改造承载：KPI_HEADER 末尾追加四列（前 8 列逐字不变））
 - [ ] record_run_streams · implemented〔R176〕 — 证据: （待执行）
 - [ ] record_run_streams · tested〔R176〕 — 证据: （待执行）
 - [ ] record_run_streams · wired〔R176〕 — 证据: （待执行）
 - [ ] record_run_streams · 清单进位〔R176〕 — 证据: （待执行）
 - [ ] record_run_streams · commit〔R176〕 — 证据: （待执行）
-### current_emission_span（新增 shared：读取当前发射区间或 None——门口快速通道补列的读取口）
-- [ ] current_emission_span · implemented — 证据: （待执行）
-- [ ] current_emission_span · tested — 证据: （待执行）
-- [ ] current_emission_span · wired — 证据: （待执行）
-- [ ] current_emission_span · 清单进位 — 证据: （待执行）
-- [ ] current_emission_span · commit — 证据: （待执行）
-- 注: current_emission_span＝门口批准补列（原划分漏列读取口，快速通道已落 responsibility）；append_distance_kpi_rows 移入 B99 以保批内 ≤8
-- 注: execute_scenario 本体预计零变更（距离档为逐档汇总无逐帧增量）——确认零 diff 则记核查行、不记五步行
-## B98 批间门
-- [ ] B98 · 评审三轴 — 证据: （待执行）
-- [ ] B98 · 对抗审查 — 证据: （待执行）
-- [ ] B98 · 用户裁决 — 证据: （待执行）
+- 注: current_emission_span＝门口批准补列（原划分漏列读取口，快速通道已落 responsibility）
+- 注: kpi.csv 有约 15 个读取模块（报告、溯源、操控台、实时流等）——本批须核实它们对 12 列表头与行的兼容；验收=kpi 表头前 8 列逐字不变、sim 运行 kpi 前 8 列与改前逐字相同（改前先在 HEAD 采 sim 基线）；execute_scenario 本体预计零变更（距离档为逐档汇总），确认零 diff 则记核查行
+## B98+ 批间门
+- [ ] B98+ · 评审三轴 — 证据: （待执行）
+- [ ] B98+ · 对抗审查 — 证据: （待执行）
+- [ ] B98+ · 用户裁决 — 证据: （待执行）
 
-## B99 — 判据窗事件与可判帧门槛：summarize_judge_window+wilson_interval（新增 2）+_aggregate_window+check_failure+_make_failure_cb+execute_gb42590_protocol+run_baseline_check+append_distance_kpi_rows（改造 6）（域四十一·演进轮⑭）
+## B99 — 判据窗事件与可判帧门槛：summarize_judge_window+wilson_interval（新增 2）+_aggregate_window+check_failure+_make_failure_cb+execute_gb42590_protocol+run_baseline_check（改造 5）（域四十一·演进轮⑭）
 ### summarize_judge_window（新增：判据窗汇总——judge_window 事件体）
 - [ ] summarize_judge_window · implemented — 证据: （待执行）
 - [ ] summarize_judge_window · tested — 证据: （待执行）
@@ -3550,12 +3572,6 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [ ] wilson_interval · wired — 证据: （待执行）
 - [ ] wilson_interval · 清单进位 — 证据: （待执行）
 - [ ] wilson_interval · commit — 证据: （待执行）
-### append_distance_kpi_rows（改造：距离档行列映射随 KPI_HEADER 同步——自 B98 移入）
-- [ ] append_distance_kpi_rows · implemented — 证据: （待执行）
-- [ ] append_distance_kpi_rows · tested — 证据: （待执行）
-- [ ] append_distance_kpi_rows · wired — 证据: （待执行）
-- [ ] append_distance_kpi_rows · 清单进位 — 证据: （待执行）
-- [ ] append_distance_kpi_rows · commit — 证据: （待执行）
 ### _aggregate_window（改造：计可判帧数与发包/丢包增量——既有子函数首次入树）
 - [ ] _aggregate_window · implemented — 证据: （待执行）
 - [ ] _aggregate_window · tested — 证据: （待执行）
@@ -3586,8 +3602,8 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [ ] run_baseline_check · wired — 证据: （待执行）
 - [ ] run_baseline_check · 清单进位 — 证据: （待执行）
 - [ ] run_baseline_check · commit — 证据: （待执行）
-- 注: wilson_interval 的上游覆盖=summarize_judge_window；R173 ② 的 exposed_frames == n_frames 在本批收口
-- 注: append_distance_kpi_rows 自 B98 移入（其依赖 KPI_HEADER 在 B98 落地）；本批 8 函数＝批内上限
+- 注: wilson_interval 的上游覆盖=summarize_judge_window；R173 ② 的 exposed_frames == n_frames 在本批收口；append_distance_kpi_rows 已调回 B98+（见 B98 节切半 Ruling）
+- 注: 本批 7 函数（append_distance_kpi_rows 已调回 B98+——切半 Ruling）
 ## B99 批间门
 - [ ] B99 · 评审三轴 — 证据: （待执行）
 - [ ] B99 · 对抗审查 — 证据: （待执行）
@@ -4250,5 +4266,5 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [ ] B117 · 评审三轴 — 证据: （待执行）
 - [ ] B117 · 对抗审查 — 证据: （待执行）
 - [ ] B117 · 用户裁决 — 证据: （待执行）
-- X2: 预授权连做 | 范围: 剩余全部 | 对象: fn-implement·批间门 | 原因: 用户字面「批间自动继续」（2026-11-25 会话原话；B96 批间门两道审查进行中下达）——含义=演进轮⑭剩余批次的批间门不停人；评审三轴与对抗审查照跑、对抗 Critical 仍须批内清零、证据纪律（核验绿才改／读回断言／失败不记账）不豁免；不可逆外发四类（Zenodo 公开、arXiv 上传、会议投稿、SigMF issue）与需用户物理动作的真机步骤仍停等明批 | 剩余: 20（B96、B97 门已分别于 2026-11-25 放行；B98–B117 各一道批间门，条件批 B117 未触发则不计） | 状态: active
+- X2: 预授权连做 | 范围: 剩余全部 | 对象: fn-implement·批间门 | 原因: 用户字面「批间自动继续」（2026-11-25 会话原话；B96 批间门两道审查进行中下达）——含义=演进轮⑭剩余批次的批间门不停人；评审三轴与对抗审查照跑、对抗 Critical 仍须批内清零、证据纪律（核验绿才改／读回断言／失败不记账）不豁免；不可逆外发四类（Zenodo 公开、arXiv 上传、会议投稿、SigMF issue）与需用户物理动作的真机步骤仍停等明批 | 剩余: 21（B96、B97 门已分别于 2026-11-25 放行；B98、B98+、B99–B117 各一道批间门，条件批 B117 未触发则不计） | 状态: active
 - Ruling: X2 豁免记账不落 JOURNAL、不用 fn-commit.sh — 原因=fn_docs/JOURNAL.md 已于 2026-11-21 整理轮停更（头注“历史流水不回改”）；fn-commit.sh 会 git add -A 并尝试 push，与用户 2026-11-24 批表门口裁决（每函数本地提交、不推送）冲突 — 代价=豁免痕只在 tracker，第二真值由本地提交 git log 承载 — 落点=本行＋紧随的本地提交
