@@ -3400,6 +3400,10 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - Ruling: start_repeating_tx 对 start_timeout_s 增前置域校验（非正有限数、含 bool→ValueError，先于起线程） — 原因=波 A 实测 Python 3.14.10 下 inf/nan/非数会让 Event.wait 在 worker 已启动后才抛且停旗未置、None 则无超时等待；发射前拒绝口径同 run_power_ladder._dwell_seconds 先例 — 代价=责任块错误清单多一项（签名意图级补充） — 落点=本行＋responsibility start_repeating_tx 块补注＋batches.md 变更记录互指
 - Ruling: 签名微调（可选参数）——start_repeating_tx 与 start_level_emission 各增 max_blocks: int | None = None（None=不设上限；正 int=循环块迭代器最多产出该块数后自然结束；非法值→ValueError 先于起线程） — 原因=R173“window 下 sim 发射样本数=窗时长×fs”：协议路径的 SimBackend 惰性拉取，发射样本数取决于窗内拉了多少监测块，须对 sim 设块数上限才能精确等于窗时长；B210 真机保持不设上限（持续到判据窗凑齐） — 代价=两个签名各多一个可选参数、零行为变（缺省 None） — 落点=本行＋batches.md 变更记录互指；protocol 侧取值=ceil(窗时长×fs/单块样本数)（波 C）
 - 注: 波 A 子代理读码结论（转波 B/C）——①thread.start() 自身抛错原样上抛，start_level_emission 须把非 BackendError 的启动失败包成 BackendError(reason=tx_thread_start_failed)；②start_tx 立即失败时 start_repeating_tx 照常返回句柄（错误只在 state["error"]），start_level_emission 起发射后须做一次短宽限检查以及早报启动失败；③sim 后端惰性：sim 下 worker 起后即退，join 线程不等于 sim 流已停（流随 stop_event 或下一档 start_tx 的隐式停旧流结束），末档仍由阶梯收尾 stop_transmit_safely 调 stop_tx；④会 list(iq) 急切物化的 sim 工具（open_sim_siggen 等）只用于仪器面板与 EMC 仿真，不在协议后端可选范围（sim/b210/replay）——主会话已核实
+- Ruling: 计划错纠正——window 模式的排空口径由“不排空”改为“排空到当下、一帧不留”（仅真串口积压源，即 state["drain_backlog"] 为真时；sim/lines 静态注入流仍不排空） — 原因=fn-divide 责任块写“window 模式不排空（发射贯穿窗，排空会丢暴露帧）”，但 B92 在册事实是真串口帧队列在基线段积压数十帧旧帧（约 2 帧/秒）；window 模式若不排空，判据窗拉到的是发射起点之前入队的旧帧（未暴露）——主会话以 30 帧积压的类串口流实跑坐实（波 C1 交付版取走 seq 0–9 旧帧、10 帧新鲜帧原样剩下），sim 流无积压故其测试未暴露 — 代价=_drain_queue 成为真改造点（keep=0 口径＋独立安全上限）；发射起点到排空之间（约 50–60 ms）入队的帧会被一并丢弃，至多 1 帧 — 落点=本行＋responsibility _drain_queue 与 _make_failure_cb 块勘正注＋batches.md 变更记录
+- 登记: 波 C1 首版（未提交）按原责任块实现了“window 不排空”，已由上一条 Ruling 纠正——首版 12 个用例中的“window 模式不排空”用例随纠正改写；首版报告 /tmp/fnanalyze-1124/b97/waveC1.report.md
+- Ruling: 上条纠正的实现口径细化——window 模式窗前排空以**等待时长**判新旧（即刻可取＝旧帧、丢弃；首个须等待才返回的帧＝新鲜帧，保留并入判据窗；阈值 _WINDOW_DRAIN_FRESH_WAIT_S=0.05 秒，上限 _WINDOW_DRAIN_CAP_FRAMES=1000），不以 StopIteration 为界 — 原因=波 C1 子代理用真实 serial_queue_lines 探针坐实：其 __next__ 为 queue.get(timeout=0.5)，队列空时等帧，而帧周期恰为 0.5 秒，“取到空为止”在真机上永不停（探针里 6 帧新鲜帧全被吃掉，持续到达会吃到上限约 500 秒）；测试用的类串口流是“积压取尽即报空”的理想形态，故首版用例未暴露 — 代价=保守口径，最坏把一帧刚到的新鲜帧当旧帧丢弃（窗顺延一帧），绝不会把旧帧留在窗里；B98/B99 落帧到达时刻后可改为按到达时刻精确判旧 — 落点=本行＋responsibility _drain_queue 块第二条勘正注＋波 C2 派发词
+- 登记: 方法教训——涉及真实串口流语义（阻塞等帧、per_tick_idle）的行为，测试替身必须复刻“旧帧即刻可取、新鲜帧须等”的节奏，或直接用真实 serial_queue_lines 配 queue.Queue 造积压；理想形态的替身会让真机缺陷全绿通过 — 落点=本节，后续 B98/B99/B101 的串口流用例同此
 ### repeating_tx_blocks（新增 shared：stop_event 未置位期间循环产出同一 IQ 块）
 - [x] repeating_tx_blocks · implemented — 证据: bash -c F=fn_work/src/shared/repeating_tx_blocks.py; grep -q "yield iq" $F && ! grep -q "unimplemented:fn:repeating_tx_blocks" $F && echo IMPL_OK_桩已消_循环产出同一块 → IMPL_OK_桩已消_循环产出同一块 (11-25)
 - [x] repeating_tx_blocks · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/shared/test_start_repeating_tx.py -q → 14 passed in 0.11s (11-25)
@@ -3417,18 +3421,18 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [x] record_emission_span · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/shared/test_record_emission_span.py -q → 35 passed in 0.03s (11-25)
 - [x] record_emission_span · wired — 证据: bash -c test $(grep -c "record_emission_span(" fn_work/src/execute_gb42590_protocol/start_level_emission.py fn_work/src/execute_gb42590_protocol/stop_level_emission.py | grep -v ":0" | wc -l) -eq 2 && echo WIRED_OK_调用点两文件_start_level_emission与stop_level_emission → WIRED_OK_调用点两文件_start_level_emission与stop_level_emission (11-25)
 - [x] record_emission_span · 清单进位 — 证据: bash -c grep -q "| record_emission_span | B97 | wired 11-25" fn_docs/implementation/functions.md && echo LIST_OK_B97行在盘 → LIST_OK_B97行在盘 (11-25)
-- [ ] record_emission_span · commit — 证据: （待执行）
+- [x] record_emission_span · commit — 证据: bash -c git log --oneline --grep="fn(record_emission_span)" -1 | grep -q wired && echo COMMIT_OK_B97发射区间登记落库 → COMMIT_OK_B97发射区间登记落库 (11-25)
 ### start_level_emission（新增：按 emission_span 启动本档发射——burst 走既有单发、window 走循环发射）
-- [ ] start_level_emission · implemented〔R173〕 — 证据: （待执行）
-- [ ] start_level_emission · tested〔R173〕 — 证据: （待执行）
+- [x] start_level_emission · implemented〔R173〕 — 证据: bash -c F=fn_work/src/execute_gb42590_protocol/start_level_emission.py; ! grep -q "unimplemented:fn:start_level_emission" $F && grep -q "except ValueError:" $F && grep -q "record_emission_span" $F && echo IMPL_OK_桩已消_宽限检查与ValueError透传在位 → IMPL_OK_桩已消_宽限检查与ValueError透传在位 (11-25)
+- [x] start_level_emission · tested〔R173〕 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/execute_gb42590_protocol/test_start_level_emission.py -q → 25 passed in 0.20s (11-25)
 - [ ] start_level_emission · wired〔R173〕 — 证据: （待执行）
 - [ ] start_level_emission · 清单进位〔R173〕 — 证据: （待执行）
 - [ ] start_level_emission · commit〔R173〕 — 证据: （待执行）
 ### stop_level_emission（新增：置停旗→join→取发射终点）
-- [ ] stop_level_emission · implemented〔R173〕 — 证据: （待执行）
-- [ ] stop_level_emission · tested〔R173〕 — 证据: （待执行）
-- [ ] stop_level_emission · wired〔R173〕 — 证据: （待执行）
-- [ ] stop_level_emission · 清单进位〔R173〕 — 证据: （待执行）
+- [x] stop_level_emission · implemented〔R173〕 — 证据: bash -c F=fn_work/src/execute_gb42590_protocol/stop_level_emission.py; ! grep -q "unimplemented:fn:stop_level_emission" $F && grep -q "stop_result" $F && grep -q "tx_aborted_in_window" $F && echo IMPL_OK_桩已消_幂等缓存与中断标记在位 → IMPL_OK_桩已消_幂等缓存与中断标记在位 (11-25)
+- [x] stop_level_emission · tested〔R173〕 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/execute_gb42590_protocol/test_stop_level_emission.py -q → 6 passed in 0.08s (11-25)
+- [x] stop_level_emission · wired〔R173〕 — 证据: bash -c test $(grep -c 'stop_level_emission(state.get(' fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py) -ge 1 && echo WIRED_OK_调用点_make_failure_cb一处 → WIRED_OK_调用点_make_failure_cb一处 (11-25)
+- [x] stop_level_emission · 清单进位〔R173〕 — 证据: bash -c grep -q "| stop_level_emission | B97 | wired 11-25" fn_docs/implementation/functions.md && echo LIST_OK_B97行在盘 → LIST_OK_B97行在盘 (11-25)
 - [ ] stop_level_emission · commit〔R173〕 — 证据: （待执行）
 ### _drain_queue（改造：window 模式不排空——既有子函数首次入树）
 - [ ] _drain_queue · implemented — 证据: （待执行）
