@@ -638,7 +638,7 @@
   - 核验命令：测试: current_emission_span（继承 R176 ①"exposed=该帧时间区间与实际发射区间有重叠"）
 - **frame_exposed**（调用方：normalize_kpi, summarize_judge_window）〔新增·演进轮⑭ 2026-11-24；受益需求 R176〕
   - 职责：帧是否暴露（纯函数）：帧的时间区间（上一帧到达时刻到本帧到达时刻，缺上一帧则按标称帧周期 500 ms 回推）与发射区间 [tx_start_ts, tx_stop_ts 或此刻] 有重叠→True；无发射区间→False；样本无帧到达时刻（sim）→window 模式视为 True、burst 模式视为 False。
-  - 签名意图：输入: 帧到达时刻、上一帧到达时刻（可空）、发射区间（可空）、模式 / 输出: bool / 错误: 无。
+  - 签名意图：输入: 帧到达时刻、上一帧到达时刻（可空）、发射区间（可空）、模式 / 输出: bool / 错误: 无。〔2026-11-25 B98+ 回写：前置域校验——模式不在 burst／window 内、frame_ts／prev_frame_ts／发射区间起止非有限实数（bool 拒）、prev_frame_ts 大于 frame_ts、发射区间非 dict 或缺 tx_start_ts → ValueError；frame_ts 为 None 时按模式直接返回（window→True、burst→False），不再校验其余入参；回推长度取 _KPI_FRAME_PERIOD_S×1000 毫秒（与装载校验同源常量，不另写数）；发射区间 tx_stop_ts 为 None 时终点取“此刻”（主机单调毫秒）〕
   - tested 策略：自有单测（纯函数）
   - 核验命令：测试: frame_exposed（继承 R173 验收②③"exposed_frames == n_frames"与 R176 键集钉住）
 - **wilson_interval**（调用方：summarize_judge_window, judge_cells_from_events, collect_link_quality）〔新增·演进轮⑭ 2026-11-24；受益需求 R176, R177〕

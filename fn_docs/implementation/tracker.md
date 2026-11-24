@@ -3525,17 +3525,20 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 
 ## B98+ — kpi 行层：frame_exposed+current_emission_span（shared 新增 2）+normalize_kpi+_advance+append_kpi_rows+append_distance_kpi_rows+record_run_streams（改造 5）（域四十一·演进轮⑭）
 ### frame_exposed（新增 shared：帧时间区间与发射区间是否重叠——纯函数）
-- [ ] frame_exposed · implemented — 证据: （待执行）
-- [ ] frame_exposed · tested — 证据: （待执行）
+- [x] frame_exposed · implemented — 证据: bash -c F=fn_work/src/shared/frame_exposed.py; ! grep -q "unimplemented:fn:frame_exposed" $F && grep -q "_KPI_FRAME_PERIOD_S" $F && echo IMPL_OK_桩已消_回推周期同源常量 → IMPL_OK_桩已消_回推周期同源常量 (11-25)
+- [x] frame_exposed · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/shared/test_frame_exposed.py -q -p no:cacheprovider → 72 passed in 0.04s (11-25)
 - [ ] frame_exposed · wired — 证据: （待执行）
 - [ ] frame_exposed · 清单进位 — 证据: （待执行）
 - [ ] frame_exposed · commit — 证据: （待执行）
 ### current_emission_span（新增 shared：读取当前发射区间或 None——门口快速通道补列的读取口）
-- [ ] current_emission_span · implemented — 证据: （待执行）
-- [ ] current_emission_span · tested — 证据: （待执行）
+- [x] current_emission_span · implemented — 证据: bash -c F=fn_work/src/shared/current_emission_span.py; ! grep -q "unimplemented:fn:current_emission_span" $F && grep -q "_span_module._LOCK" $F && echo IMPL_OK_桩已消_锁内读副本 → IMPL_OK_桩已消_锁内读副本 (11-25)
+- [x] current_emission_span · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/shared/test_current_emission_span.py -q -p no:cacheprovider → 3 passed in 0.02s (11-25)
 - [ ] current_emission_span · wired — 证据: （待执行）
 - [ ] current_emission_span · 清单进位 — 证据: （待执行）
 - [ ] current_emission_span · commit — 证据: （待执行）
+- 注: 波 A 子代理口径（主会话认可）——frame_exposed 在 frame_ts 为 None 时按模式立即返回、不再校验其余入参；“有限实数”只认 int/float（超大 int 抛 OverflowError，同 record_emission_span 的既有口径）；mode 经 str() 归一后比对；span 不校验 tx_stop_ts ≥ tx_start_ts（经 record_emission_span 登记的区间不会倒挂）；current_emission_span 以模块方式取锁与状态、返回 dict 副本
+- 证据补记: frame_exposed 的回推长度原用例不钉（回推成 250 ms 也绿——波 A 子代理指出）——主会话在同一参数化用例里补两项（发射 [1000,1500]：帧到达 2000→True、2001→False），内存变异体（回推长度改 250 ms）下 2000 项必红、2001 项同False；两叶 tested 读数=frame_exposed 72 passed、current_emission_span 3 passed（波 A 报告 /tmp/fnanalyze-1124/b98plus/waveA.report.md，子代理 810 万 token／21 分钟）
+- Ruling: B98+ 波 A 的一处用例补强由主会话直做（2026-11-25）——回推长度两条参数项 — 原因=再派子代理的成本远高于两行改动 — 代价=无 — 落点=本行
 ### normalize_kpi（改造承载：kpi 行追加 sent_delta/lost_delta/err_delta/exposed）
 - [ ] normalize_kpi · implemented — 证据: （待执行）
 - [ ] normalize_kpi · tested — 证据: （待执行）
