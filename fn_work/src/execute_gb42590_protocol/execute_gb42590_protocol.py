@@ -126,6 +126,11 @@ _WINDOW_DRAIN_CAP_FRAMES = 1000
 #: 已在队列里的旧帧即刻可取（微秒到毫秒级），须等到下一个帧周期才到的帧是发射
 #: 起点之后到达的新鲜帧——一次 next() 耗时不小于本值即判为新鲜帧、交还判据窗。
 _WINDOW_DRAIN_FRESH_WAIT_S = 0.05
+#: R173 window 模式等帧上限的每帧预算（秒；B97 批间门处置——对抗审查 #1）：window 下
+#: 发射持续到判据窗凑满 judge_min_samples 帧，等帧上限随帧数伸缩、不设 8 秒硬顶
+#: （硬顶下 20 帧×0.503 秒只能凑 17 帧就停发射，R180 的 24 帧预案也会撞上）；链路
+#: 断流时的发射时长兜底归 R178 看门狗（B100）。burst 分支沿旧式 min(帧数×0.6, 8.0) 零变。
+_WINDOW_FILL_WAIT_S_PER_FRAME = 0.6
 #: 基线窗口行数（record_run_streams max_kpi_rows 钳位）。
 #: 基线段墙钟护栏（秒）——真串口 10 帧口径≈5s 的 4 倍余量（B91 现场快通道）。
 _BASELINE_MAX_SECONDS = 20.0
@@ -664,7 +669,8 @@ def _make_failure_cb(state: dict):
     代理的 {"n": 已产出块数}）都在位且 state['tap_tick'] 可调用时，循环调
     tap_tick 直到已产出块数达到上限——sim 惰性后端的发射样本只有被监测拉取
     才算产出，判据窗只拉 judge_min_samples 轮、短块场景远不到上限，须把本档
-    预算拉完，发射样本数才等于窗时长×fs；循环次数上限取上限×4＋64（防后端
+    预算拉完，发射样本数才不小于窗时长×fs（按整块上取整，多出不足一块）；循环
+    次数上限取上限×4＋64（防后端
     不拉取时死循环）。B210 等不设上限的后端两键为 None、无 tap 装配时 tap_tick
     不可调用——都不走这段。
     停发射之后走与 burst 同一段落账→聚合→判定→返回（回调返回形状不变）。
@@ -702,9 +708,12 @@ def _make_failure_cb(state: dict):
                     pulled.extend(_drain_queue(state["dut_iter"], keep=0))
                 _tap_tick = state.get("tap_tick")
                 _idle_aware = getattr(state["dut_iter"], "per_tick_idle", False)
+                # 等帧上限随帧数伸缩、不设 8 秒硬顶（B97 批间门处置——对抗审查 #1；
+                # 常量注释见 _WINDOW_FILL_WAIT_S_PER_FRAME）。
                 _deadline = (
-                    time.monotonic() + min(state["min_samples"] * 0.6, 8.0)
-                    if _idle_aware else None
+                    time.monotonic() + state["min_samples"] * _WINDOW_FILL_WAIT_S_PER_FRAME
+                    if _idle_aware
+                    else None
                 )
                 while len(pulled) < state["min_samples"]:
                     if callable(_tap_tick):
@@ -720,7 +729,8 @@ def _make_failure_cb(state: dict):
                 # R173 预算泵出（B97 波 C2 裁决②）：sim 惰性后端的发射样本只有被监测
                 # 拉取才算产出——判据窗只拉了 judge_min_samples 轮、每轮至多一批，短块
                 # 场景远不到本档块数上限（state['emit_budget_blocks']）；须把预算拉完，
-                # 发射样本数才等于窗时长×fs。已产出块数记在计数代理的 state['emitted_blocks']
+                # 发射样本数才不小于窗时长×fs（按整块上取整，多出不足一块）。已产出块数
+                # 记在计数代理的 state['emitted_blocks']
                 # （{"n": …}）。每轮 tick 至多拉一批（tap 每 tick 块数上限 4），循环次数
                 # 上限取 budget×4＋64（后端不拉取时防死循环）。B210 等不设上限的后端两键
                 # 为 None、无 tap 装配时 tap_tick 不可调用——都不走这段。仍在 try/finally
@@ -942,7 +952,8 @@ def execute_gb42590_protocol(ctx: dict, scenario: dict | None = None) -> dict:
           时长×fs 的上界；sim 的发射样本只有被监测拉取才算产出，故每档另以
           带计数器的代理记已产出块数、把预算与计数挂进判据状态，判据回调在
           拉帧循环之后把本档预算拉完（预算泵出，见 _make_failure_cb；B97 波
-          C2 裁决②）——任意块长下发射样本数都等于窗时长×fs。其余后端（B210
+          C2 裁决②）——任意块长下发射样本数都不小于窗时长×fs（按整块上取整，
+          多出不足一块）。其余后端（B210
           同步发送）不设上限、不泵出。
         - 发射前窗长复核（B96 批间门移交项）：window 下有效 dwell_s 须不小于
           judge_min_samples × 0.5 秒（串口链 KPI 帧 2 帧/秒，等号通过），不足抛
@@ -1246,7 +1257,7 @@ def execute_gb42590_protocol(ctx: dict, scenario: dict | None = None) -> dict:
         }
         # R173（演进轮⑭ 2026-11-25）sim 惰性后端的循环发射块数上限：SimBackend 的
         # start_tx 只登记迭代器，发射样本数取决于窗内拉了多少监测块——给块迭代器
-        # 设上限才能钉住「发射样本数＝窗时长×fs」。窗时长＝judge_min_samples ×
+        # 设上限才能钉住「发射样本数不小于窗时长×fs、多出不足一块」。窗时长＝judge_min_samples ×
         # _KPI_FRAME_PERIOD_S（与装载校验同源常量），一块 len(iq) 样本。fs 取
         # scenario['fs']，取不到（缺失/非正/非有限）再看合成 meta（顶层 fs →
         # params.fs），再无则回落合成实际用的 _resolve_fs。其余模式/后端不设

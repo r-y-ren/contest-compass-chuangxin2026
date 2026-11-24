@@ -3439,7 +3439,7 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [x] stop_level_emission · wired〔R173〕 — 证据: bash -c test $(grep -c 'stop_level_emission(state.get(' fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py) -ge 1 && echo WIRED_OK_调用点_make_failure_cb一处 → WIRED_OK_调用点_make_failure_cb一处 (11-25)
 - [x] stop_level_emission · 清单进位〔R173〕 — 证据: bash -c grep -q "| stop_level_emission | B97 | wired 11-25" fn_docs/implementation/functions.md && echo LIST_OK_B97行在盘 → LIST_OK_B97行在盘 (11-25)
 - [x] stop_level_emission · commit〔R173〕 — 证据: bash -c git log --oneline --grep="fn(stop_level_emission)" -1 | grep -q wired && echo COMMIT_OK_B97停发射落库 → COMMIT_OK_B97停发射落库 (11-25)
-### _drain_queue（改造：window 模式不排空——既有子函数首次入树）
+### _drain_queue（改造：window 模式不排空——既有子函数首次入树）〔标题勘正 2026-11-25：实际改造＝增 keep=0 口径、按等待时长排旧帧并把等来的新鲜帧交还判据窗，见本节两条计划错 Ruling〕
 - [x] _drain_queue · implemented — 证据: bash -c grep -q '_WINDOW_DRAIN_FRESH_WAIT_S' fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py && grep -q 'if keep == 0:' fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py && echo IMPL_OK_keep0口径在位_等待时长判新旧 → IMPL_OK_keep0口径在位_等待时长判新旧 (11-25)
 - [x] _drain_queue · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/execute_gb42590_protocol/test_make_failure_cb_window.py tests/execute_gb42590_protocol/test_execute_gb42590_protocol.py -q → 70 passed in 2.91s (11-25)
 - [x] _drain_queue · wired — 证据: bash -c test $(grep -c "_drain_queue(state" fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py) -eq 2 && echo WIRED_OK_调用点_make_failure_cb两处 → WIRED_OK_调用点_make_failure_cb两处 (11-25)
@@ -3458,17 +3458,27 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [x] execute_gb42590_protocol · wired〔R173〕 — 证据: bash -c cd fn_work && .venv/bin/python /tmp/fnanalyze-1124/b97/run_window_sim.py → WINDOW_SIM_OK_exit0_status=completed_traceability=passed (11-25)
 - [x] execute_gb42590_protocol · 清单进位〔R173〕 — 证据: bash -c grep -q "| execute_gb42590_protocol | B97 | wired 11-25" fn_docs/implementation/functions.md && echo LIST_OK_B97行在盘 → LIST_OK_B97行在盘 (11-25)
 - [x] execute_gb42590_protocol · commit〔R173〕 — 证据: bash -c git log --oneline --grep="fn(execute_gb42590_protocol + _make_failure_cb" -1 | grep -q wired && echo COMMIT_OK_B97协议接线落库 → COMMIT_OK_B97协议接线落库 (11-25)
-- 注: 随批落盘 NRF 同信道 bln window 场景 1 件（R173 ② sim 实跑载体＝R190 矩阵载体首件；其余两件随 B111）
+- 注: 随批落盘 NRF 同信道 bln window 场景 1 件（R173 ② sim 实跑载体＝R190 矩阵载体首件；其余两件随 B111）〔勘正 2026-11-25（对抗 #7）：该场景件的 dut 是真串口 nrf24，纯 sim 下不可执行——它是 R190 真机矩阵载体首件；R173 ② 的 sim 实跑证据用的是 demo_smoke 派生场景（/tmp/fnanalyze-1124/b97/run_window_sim.py）〕
 - 注: start_level_emission 的 watchdog_limits 形参在 B100 接入看门狗；R173 ② 的 exposed_frames 断言随 B99 收口
 - 登记: 真机链路现状观察（2026-11-25；sim 预演前的串口侦听——两口各开两次，分别听 3 秒与 12 秒；全程零发射，用的是仓内 probe_serial_ports 即 B69 非侵入配方：构造不连口→rts/dtr 置 False→open）——①开串口即复位：/dev/ttyUSB1（CP2102）上的 NRF 链路板两次都在打开串口后立即输出启动横幅（先一段乱码、后 ets Jul 29 2019…），约 10 秒后恢复出 KPI 帧（NRF,501,501,0,20,0 → NRF,576,576,0,29,0：帧间发包增量约 25＝50 包/秒，丢包 0；计数自 0 起亦佐证刚复位）；/dev/ttyUSB0 上的 ESP32 peer 板两次均只输出上电复位横幅（rst:0x1 POWERON_RESET … [peer] ESB 通道 76（2476 MHz）RX 管已开，纯接收排空） — 与非功能约束“板卡计数不被扰动”（B69 实证：开/关串口不得使板卡复位）不一致 ②含义：现行编排开串口后立即查基线，会撞上复位后的静默期而拒收——R182 的 ESP32 编排面基线拒收现象与此吻合，可能是其根因之一；R181 的链路连通等待（缺省 20 秒）正是对症设计 ③处置：本批不做 sim 后端＋真串口预演（R181 落地前必撞基线拒收，无信息量），改排在 B110（R190 之前）；是否复核非侵入配方（USB 转串口芯片／自动复位电路差异）并入 R182 排查面 — 证据=本行所引探针原文（会话内两次 probe_serial_ports 输出）— 落点=本节＋batches.md B101/B105 行注
 - 登记: 既有测试隔离隐患（未改）——tests/open_sim_backend/test_open_sim_backend.py 的 test_backend_sim_import_idempotent_reload 会 importlib.reload 模块 src.open_sim_backend.open_sim_backend（SimBackend 类对象随之重建）；此后任何在收集期持有旧类引用并给类属性打补丁的用例都会照不到新实例（B97 守卫用例全量首跑因此假红，已改为运行期取类对象） — 落点=本节，B97 批间门上报
-- 登记: sim 预算泵出的两个限界（未改）——①泵出轮数上限（budget×4+64）兜底触发时静默退出、不留痕（可并入 B99 的 judge_window 事件体）；②sim 短块 window 场景每档监测块数＝块数上限（10 毫秒块、10 帧窗＝500 块），六档共 3000 块，采集泵缺省上限 1000 会把 run 目录的监测数据截到前两档（发射侧已拉满；要看全须场景带 record_max_blocks）——R190 的 sim 预演场景与 R188/B109 录制相关用例须留意 — 落点=本节＋batches.md B99/B109/B110 行注
+- 登记: sim 预算泵出的两个限界（未改）——①泵出轮数上限（budget×4+64）兜底触发时静默退出、不留痕（可并入 B99 的 judge_window 事件体）；②sim 短块 window 场景每档监测块数＝块数上限（10 毫秒块、10 帧窗＝500 块），六档共 3000 块，采集泵缺省上限 1000 会把 run 目录的监测数据截到前两档（发射侧已拉满；要看全须场景带 record_max_blocks）——R190 的 sim 预演场景与 R188/B109 录制相关用例须留意 — 落点=本节＋batches.md B99/B109/B110 行注〔勘正 2026-11-25（评审 M-4）：本行所称行注实际落在 batches.md 的 B111 行（R190 联合采集轮），不是 B99/B109/B110 行〕
 - Ruling: 测试隔离小修由主会话直做（2026-11-25）——守卫用例 tests/run_demo/test_r173_runtime_window_guard.py 的探针改为运行期取 SimBackend 类对象（三行改动＋注释），全量首跑 1 failed／4932 passed 系该用例假红 — 原因=再派子代理的成本（≥百万 token、数分钟）远高于改动本身 — 代价=无 — 落点=本行＋修复提交
 - 证据补记: B97 批内收尾全量——首跑 1 failed／4932 passed／4 warnings（362.09s；失败=上述守卫用例假红），修复后复跑 4933 passed／0 failed／4 warnings（364.53s）；日志 /tmp/fnanalyze-1124/b97/full_suite_after_b97.log 与 full_suite_after_b97_r2.log；=4809+B97 新增 124
 ## B97 批间门
 - [ ] B97 · 评审三轴 — 证据: （待执行）
 - [ ] B97 · 对抗审查 — 证据: （待执行）
 - [ ] B97 · 用户裁决 — 证据: （待执行）
+- B97 门处置（评审三轴）: PASS（附条件）——12 项全过，0C／1I／Minor 10。I-1 责任文档五处回写缺口→已回写（_make_failure_cb 块记预算泵出与等帧上限伸缩；execute_gb42590_protocol 块记发射前窗长复核、协议侧块数上限与判据状态五键；start_level_emission 块记 max_blocks 与宽限检查；record_emission_span 块记前置域校验；_drain_queue 块记返回值与非法 keep）；M-1 用例数→functions.md 改 9 条；M-2 调用点→改两处；M-3 小节标题→已加勘正；M-4 落点→已加勘正；M-5 history“168→177”系中途读数→见勘误行；M-6“14 passed”→注明时点；M-7“随 B97 接线”注释过期→登记 B112 顺手改；M-8 docstring“上弦／撤弦”→B100 接入后成真；M-9 R173 等式按整块上取整→requirements 已加勘正注；M-10 Ruling①→补说明行 — 报告 /tmp/fnanalyze-1124/b97/gate/three_axes_report.md（子代理 376 万 token／17 分钟／23 条命令）
+- B97 门处置（对抗审查）: 0C／1I／Minor 6（14 条假设：7 成立、7 否证）——#1（Important）window 等帧上限的 8 秒硬顶使 20 帧只凑 17 帧→批内修复：window 分支等帧上限改 帧数×_WINDOW_FILL_WAIT_S_PER_FRAME（0.6 秒）、不设硬顶，burst 分支零变；新用例 test_failure_cb_window_wait_budget_scales_with_frame_count（受控时钟，10／20 帧）；主会话内存变异体复核——旧式硬顶下 17 帧、新式 20 帧；#2“绝不会把旧帧留在窗里”系绝对化表述→见勘正行；#3 起步即失败宽限只覆盖约 50 毫秒内的失败→登记为限界；#4 join 超时仍登记终点→批内修复：joined=False 时不登记（区间保持发射中），用例同步；#5“等于窗时长×fs”绝对表述→注释与 docstring 改“不小于、多出不足一块”，requirements 加勘正注；#6 档案五处→同三轴处置；#7 交付场景件口径→见勘正行；对抗方独立差分：缺省与 dwell 5.0 两轮 sim 的 events／kpi／monitor／monitor_stats／report／result／run.log 七项与改前逐字相同 — 报告 /tmp/fnanalyze-1124/b97/gate/adversarial_report.md（子代理 329 万 token／34 分钟／14 条命令）
+- Ruling: B97 门处置的两处逻辑小修由主会话直做（2026-11-25）——①_make_failure_cb 的 window 分支等帧上限去掉 8 秒硬顶（新增模块常量 _WINDOW_FILL_WAIT_S_PER_FRAME=0.6）；②stop_level_emission 在 joined=False 时不登记发射终点 — 原因=再派子代理的成本（百万 token 级、十余分钟）远高于改动本身（各数行＋一条用例） — 代价=无（两处均有用例，①另有内存变异体复核） — 落点=本行＋修复提交
+- 勘正: “绝不会把旧帧留在窗里”为绝对化表述（对抗 #2）——按等待时长判新旧的前提是旧帧在发射起点之前已入队（入队延迟小于 50 毫秒）；迟到的旧帧会被当作新鲜帧进窗（合成条件坐实：3 帧旧帧迟到 120 毫秒入队→窗内 3 帧旧帧）。B98/B99 落帧到达时刻后可改为按到达时刻精确判旧
+- 勘误: history.md B97 行“tests/execute_gb42590_protocol 168→177”的 168 是批中途读数（e20ce8b 之后），批前→批后为 115→177（评审 M-5、对抗 #6；history 只追加不回改，以本行为准）；提交 42b1cf3 主题“新用例 11 条（…10＋…1）”多计 1——test_r173_window_emission.py 实为 9 条（含 1 条两参数），全批实增 124 与证据补记自洽；stop_level_emission 的 wired 行证据（grep … -ge 1）无判别力，调用点实为两处；repeating_tx_blocks 的 tested 行“14 passed”是 1132f8f 时点读数（现 26）
+- 注: 节首 Ruling①补充（评审 M-10）——repeating_tx_blocks、start_repeating_tx、record_emission_span、_drain_queue 四个函数的 wired 行记于各自提交时，静态调用点当时在工作区（调用方文件尚未提交）；按 tracker 既有叶子判则可接受
+- 登记: 对抗 #3 限界——start_level_emission 的起步即失败宽限只覆盖起发射后约 50 毫秒内的失败；更晚的失败在停发射时以 tx_aborted_in_window 报出（docstring 已自述）
+- 登记: 留给后续批次——B100：joined=False 路径是否上报、看门狗接入后两个发射函数 docstring 的“上弦／撤弦”届时成真（评审 M-8）；B112：validate_scenario_schema.py 两处“随 B97 接线”注释已过期、顺手改（评审 M-7）；B99：泵出上限兜底触发时的留痕；B111：sim 预演场景的 record_max_blocks
+- 注: 对抗审查的监测流观察已解释（不立发现）——sim 实跑所用 demo_smoke 派生场景里一个 IQ 块即覆盖整个窗，故每档恰 1 块带发射功率、六档共 6 块，window 与 burst 两轮一致
+- 证据补记: B97 门处置后复跑——tests/execute_gb42590_protocol＋命令行守卫 180 passed；tests/shared＋tests/load_scenario 509 passed；全量见下一行
 
 ## B98 — 每帧原始计数入账与 kpi 四列：frame_exposed+current_emission_span（shared 新增 2）+normalize_kpi+_advance+append_kpi_rows+record_run_streams+drive_nrf24_link+drive_esp32_link（改造 6）（域四十一·演进轮⑭）
 ### frame_exposed（新增 shared：帧时间区间与发射区间是否重叠——纯函数）
@@ -4239,5 +4249,5 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [ ] B117 · 评审三轴 — 证据: （待执行）
 - [ ] B117 · 对抗审查 — 证据: （待执行）
 - [ ] B117 · 用户裁决 — 证据: （待执行）
-- X2: 预授权连做 | 范围: 剩余全部 | 对象: fn-implement·批间门 | 原因: 用户字面「批间自动继续」（2026-11-25 会话原话；B96 批间门两道审查进行中下达）——含义=演进轮⑭剩余批次的批间门不停人；评审三轴与对抗审查照跑、对抗 Critical 仍须批内清零、证据纪律（核验绿才改／读回断言／失败不记账）不豁免；不可逆外发四类（Zenodo 公开、arXiv 上传、会议投稿、SigMF issue）与需用户物理动作的真机步骤仍停等明批 | 剩余: 21（B96 门已于 2026-11-25 放行；B97–B117 各一道批间门，条件批 B117 未触发则不计） | 状态: active
+- X2: 预授权连做 | 范围: 剩余全部 | 对象: fn-implement·批间门 | 原因: 用户字面「批间自动继续」（2026-11-25 会话原话；B96 批间门两道审查进行中下达）——含义=演进轮⑭剩余批次的批间门不停人；评审三轴与对抗审查照跑、对抗 Critical 仍须批内清零、证据纪律（核验绿才改／读回断言／失败不记账）不豁免；不可逆外发四类（Zenodo 公开、arXiv 上传、会议投稿、SigMF issue）与需用户物理动作的真机步骤仍停等明批 | 剩余: 20（B96、B97 门已分别于 2026-11-25 放行；B98–B117 各一道批间门，条件批 B117 未触发则不计） | 状态: active
 - Ruling: X2 豁免记账不落 JOURNAL、不用 fn-commit.sh — 原因=fn_docs/JOURNAL.md 已于 2026-11-21 整理轮停更（头注“历史流水不回改”）；fn-commit.sh 会 git add -A 并尝试 push，与用户 2026-11-24 批表门口裁决（每函数本地提交、不推送）冲突 — 代价=豁免痕只在 tracker，第二真值由本地提交 git log 承载 — 落点=本行＋紧随的本地提交

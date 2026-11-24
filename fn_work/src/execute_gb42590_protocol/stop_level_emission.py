@@ -48,7 +48,11 @@ def stop_level_emission(handle: dict | None) -> dict:
     thread.join(timeout=_JOIN_TIMEOUT_S)
     joined = not thread.is_alive()
     tx_stop_ts = time.monotonic() * 1000.0
-    record_emission_span("stop", tx_stop_ts)
+    if joined:
+        # 只有线程确实结束才登记发射终点（B97 批间门处置——对抗审查 #4）：join 超时
+        # （joined=False）时发射可能仍在途，此时登记终点会让区间失实——区间保持
+        # 「发射中」才如实；超时路径的上报归 B100（看门狗）。
+        record_emission_span("stop", tx_stop_ts)
     # 看门狗撤弦：B100 接入。
 
     result: dict = {"tx_stop_ts": tx_stop_ts, "joined": joined}

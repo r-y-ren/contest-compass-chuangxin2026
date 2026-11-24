@@ -487,6 +487,75 @@ def test_failure_cb_window_pulls_exactly_min_samples():
     assert verdict["failed"] is False
 
 
+class _FrameIdleAlternatingStream:
+    """帧／空 tick 交替的类串口流：奇数次 next() 给一帧，偶数次 next() 抛 StopIteration
+    （本 tick 无帧，per_tick_idle 保持 True）——每个帧周期取一帧，让判据回调每个
+    帧周期查一次等帧 deadline。"""
+
+    per_tick_idle = True
+
+    def __init__(self, frames) -> None:
+        self._frames = list(frames)
+        self.calls = 0
+        self.taken: list[dict] = []
+
+    def __iter__(self):
+        return self
+
+    def __next__(self) -> dict:
+        self.calls += 1
+        if self.calls % 2 == 1 and len(self.taken) < len(self._frames):
+            self.taken.append(self._frames[len(self.taken)])
+            return self.taken[-1]
+        raise StopIteration
+
+
+class _TickClock:
+    """假 time（只换协议模块的名字，不碰全局）：monotonic 返回受控时刻；sleep 不真睡、
+    每次把时刻推进 step_s——等价于「每空等一轮过去一个帧周期」，零墙钟耗时地走完
+    多帧的等帧过程。其余属性转真 time。"""
+
+    def __init__(self, step_s: float) -> None:
+        self.now = 1_000.0
+        self.step_s = step_s
+
+    def monotonic(self) -> float:
+        return self.now
+
+    def sleep(self, seconds: float) -> None:
+        self.now += self.step_s
+
+    def __getattr__(self, name: str):
+        return getattr(time, name)
+
+
+@pytest.mark.parametrize("min_samples", [10, 20])
+def test_failure_cb_window_wait_budget_scales_with_frame_count(monkeypatch, min_samples):
+    """window 模式等帧上限随帧数伸缩、不设 8 秒硬顶（B97 批间门处置——对抗审查 #1）。
+    帧周期 0.5 秒、帧数 20 时：旧式 min(帧数×0.6, 8.0) 的 8 秒硬顶会在第 17 帧后的空
+    tick 到期（此刻 8.0 秒 ≥ 8.0），窗只凑 17 帧；新式 帧数×_WINDOW_FILL_WAIT_S_PER_FRAME
+    ＝12.0 秒，20 帧凑满。帧数 10 时两式同为 6.0 秒、10 帧凑满（对照，旧式亦过）。
+    用例对「硬顶回潮」有判别力：20 帧参数项在旧式下必红。"""
+    frames = _sim_frames(*([_HEALTHY_JSR_DB] * 24))
+    stream = _FrameIdleAlternatingStream(frames)
+    state, cb, tx, _ = _open_window(stream=stream)
+    state["min_samples"] = min_samples
+    clock = _TickClock(step_s=0.5)
+
+    try:
+        monkeypatch.setattr(protocol_module, "time", clock)
+        verdict = cb(_RECORD)
+        after = _snapshot(tx, state)
+    finally:
+        _release(tx)
+
+    assert len(state["kpi_rows"]) == min_samples
+    assert stream.taken == frames[:min_samples]
+    assert verdict["failed"] is False
+    assert after["stop_result"] is not None
+    assert after["level_handle"] is None
+
+
 def test_failure_cb_window_ticks_once_per_pulled_frame():
     """c) 窗内 tick：帧即时可取时每轮迭代恰调一次 tap_tick，共 min_samples 次（≥
     min_samples）；每次调用时发射都在途（tick 发生在判据窗内、发射进行中）。"""

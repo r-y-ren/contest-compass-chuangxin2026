@@ -164,7 +164,8 @@ def test_stop_level_emission_worker_error_raises_after_recording_stop():
 
 def test_stop_level_emission_join_timeout_reports_not_joined():
     """join 超时（假线程 join 立即返回但 is_alive 恒真）：不抛，如实返回
-    joined=False；join 恰一次且带有限超时（不无限等）；停旗已置、终点照常登记。"""
+    joined=False；join 恰一次且带有限超时（不无限等）；停旗已置、终点不登记——
+    发射可能仍在途，区间保持「发射中」才如实（B97 批间门处置，对抗审查 #4）。"""
 
     class _StuckThread:
         """假线程：记录 join 的超时实参；join 之后仍在途。"""
@@ -195,7 +196,7 @@ def test_stop_level_emission_join_timeout_reports_not_joined():
     assert handle["stop_event"].is_set()
     assert len(thread.join_timeouts) == 1
     assert thread.join_timeouts[0] is not None and thread.join_timeouts[0] > 0
-    assert _span() == {"tx_start_ts": 1000.0, "tx_stop_ts": result["tx_stop_ts"]}
+    assert _span() == {"tx_start_ts": 1000.0, "tx_stop_ts": None}  # 终点未登记：区间仍「发射中」
 
 
 def test_stop_level_emission_is_idempotent(monkeypatch):
