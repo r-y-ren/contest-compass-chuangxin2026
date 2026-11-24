@@ -3373,10 +3373,11 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [x] validate_scenario_schema · tested〔R173/R180〕 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/load_scenario tests/audit_responsibility_alignment tests/guard_compliance -q → 348 passed in 0.26s (11-25)
 - [x] validate_scenario_schema · wired〔R173/R180〕 — 证据: bash -c test $(grep -c "validate_scenario_schema(scenario_fields)" fn_work/src/load_scenario/load_scenario.py) -eq 1 && echo WIRED_OK_调用点load_scenario一处_既有 → WIRED_OK_调用点load_scenario一处_既有 (11-25)
 - [x] validate_scenario_schema · 清单进位〔R173/R180〕 — 证据: bash -c grep -q "| validate_scenario_schema | B96 | wired 11-25" fn_docs/implementation/functions.md && echo LIST_OK_B96行在盘 → LIST_OK_B96行在盘 (11-25)
-- [ ] validate_scenario_schema · commit〔R173/R180〕 — 证据: （待执行）
+- [x] validate_scenario_schema · commit〔R173/R180〕 — 证据: bash -c git log --oneline -1 | grep -q "fn(validate_scenario_schema)" && echo COMMIT_OK_B96②落库 → COMMIT_OK_B96②落库 (11-25)
 - 注: B96② 子代理回报的连带面——emission_span 入册后 serve_console._MERGEABLE_KEYS 自动多出该键（静态扫描无测试钉其大小/成员）；emission_span 经 load_scenario 落在返回 dict 顶层且不归一（" Window " 原样）——归一归消费方（B97）；dut.link_ready_timeout_s 数字 str 同样原样透传——B101 读取时须自行 float()
 - 登记: B96② 子代理点名的既有陈旧文字（未改，历史注记类）——审计测试第③项 docstring 首句仍写“66 键”；R158 对账针用例 docstring 仍写“==67”；validate_scenario_schema docstring 的信封键清单一直未列 record_max_blocks — 落点=本节，B96 批间门上报
 - 注: R193 的 sigmf_path/speed 两键留 B112（P1）；既有调用点=load_scenario
+- 证据补记: B96 批内收尾全量=4803 passed / 0 failed / 4 warnings（352.28s；=4718+B96① 75+B96② 10）；日志 /tmp/fnanalyze-1124/b96/full_suite_after_b96.log；批收口文档动作=批表 B96 行移出、▶ 移至 B97、history.md 尾部追加 B96 行、functions.md 两行回填提交哈希
 ## B96 批间门
 - [ ] B96 · 评审三轴 — 证据: （待执行）
 - [ ] B96 · 对抗审查 — 证据: （待执行）
