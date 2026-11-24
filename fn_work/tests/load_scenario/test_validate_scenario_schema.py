@@ -457,12 +457,14 @@ def test_record_max_blocks_rejects_non_positive_bool_float():
 
 def test_r158_dut_freq_hz_absent_zero_behavior_change():
     """缺省零变：无 dut_freq_hz 键 → 错误清单与既有完全一致（空），键集
-    len(_KNOWN_KEYS)==67（66→67 对账针，R109 先例注记）。"""
+    len(_KNOWN_KEYS)==67（66→67 对账针，R109 先例注记）。
+    （2026-11-24 R173：emission_span 执行信封键入册——_ENVELOPE_KEYS 增键随
+    并集进 _KNOWN_KEYS，对账针 68→69。）"""
     from src.load_scenario.validate_scenario_schema import _KNOWN_KEYS
 
     raw = _legal_scenario("tone")
     assert validate_scenario_schema(raw) == []
-    assert len(_KNOWN_KEYS) == 68
+    assert len(_KNOWN_KEYS) == 69
     assert "dut_freq_hz" in _KNOWN_KEYS
 
 
@@ -514,11 +516,11 @@ def test_r158_dut_freq_hz_band_whitelist_same_source_as_guard():
 
 
 # ---- R173（演进轮⑭ 2026-11-24）：emission_span 枚举与 window 模式判据窗长 ----
-# 本段行为用例直接调信封形状子函数 _check_envelope_keys（import 私有名先例见上文
-# _KNOWN_KEYS/BAND_WHITELIST 两处）：emission_span 入册（_ENVELOPE_KEYS/
-# _KNOWN_KEYS，键数 68→69 对账针）属后续步骤，入册前经 validate_scenario_schema
-# 公开入口会另出一条「未知键: emission_span」——故此处绕开入册，只锁本函数自身
-# 的行为事实（错误是否含 dwell_shorter_than_window 字面标记等，不依赖未知键行为）。
+# 本段用例是对信封形状子函数 _check_envelope_keys 的函数级单元锁（直接调私有函数，
+# import 私有名先例见上文 _KNOWN_KEYS/BAND_WHITELIST 两处）：锁错误条数、字面
+# 标记（如 dwell_shorter_than_window）等细粒度事实。emission_span 已入册
+# （_ENVELOPE_KEYS/_KNOWN_KEYS，键数 68→69——validate_scenario_schema 函数步骤）；
+# 经公开入口的验收用例见文末 r173/r180 段。
 
 
 def _envelope_errors(envelope: dict) -> list:
@@ -791,3 +793,103 @@ def test_r180_dut_link_ready_timeout_s_huge_int_reports_instead_of_raising():
     errors = _envelope_errors({"dut": {"link_ready_timeout_s": 10**400}})
     assert len(errors) == 1, errors
     assert "dut.link_ready_timeout_s" in errors[0]
+
+
+# ---- R173/R180（演进轮⑭ 2026-11-24）：emission_span 入册——经公开入口 validate_scenario_schema ----
+# 上两段直接调 _check_envelope_keys（入册前绕开「未知键: emission_span」）；本段锁入册
+# 事实与两条验收①在公开入口的落点：键在册→不再出未知键，三条检查各恰一条错误。
+
+
+def test_r173_emission_span_registered_no_unknown_key_error():
+    """R173 入册：emission_span 进 _ENVELOPE_KEYS（随并集进 _KNOWN_KEYS，兼容别名
+    ENVELOPE_KEY_WHITELIST 同源）——window 场景经公开入口错误清单为空（入册前多一条
+    「未知键: emission_span」）；近形键 emission_spans 仍按未知键拒、恰一条（未知键
+    全拒纪律不因扩键放松）。"""
+    from src.load_scenario.validate_scenario_schema import (
+        _ENVELOPE_KEYS,
+        _KNOWN_KEYS,
+        ENVELOPE_KEY_WHITELIST,
+    )
+
+    assert "emission_span" in _ENVELOPE_KEYS
+    assert "emission_span" in ENVELOPE_KEY_WHITELIST
+    assert "emission_span" in _KNOWN_KEYS
+
+    raw = _legal_scenario("tone")
+    raw.update({"emission_span": "window", "dwell_s": 5.0})
+    assert validate_scenario_schema(raw) == []
+    raw = _legal_scenario("tone")
+    raw["emission_spans"] = "window"  # 近形键不在册
+    assert validate_scenario_schema(raw) == ["未知键: emission_spans"]
+
+
+def test_r173_window_dwell_shorter_than_window_rejected_via_public_entry():
+    """R173 验收①（公开入口）：dwell_s 小于窗时长的 window 场景被拒——恰一条错误且
+    含 dwell_shorter_than_window（入册前另叠一条未知键）；dwell_s 等于窗时长（缺省
+    10 帧 × 0.5 秒 = 5.0 秒）→ 错误清单为空。"""
+    raw = _legal_scenario("tone")
+    raw.update({"emission_span": "window", "dwell_s": 4.9})
+    errors = validate_scenario_schema(raw)
+    assert len(errors) == 1, errors
+    assert "dwell_shorter_than_window" in errors[0]
+    raw["dwell_s"] = 5.0  # 等号通过（R180 场景族取值）
+    assert validate_scenario_schema(raw) == []
+    # 零回归：同一场景去掉 emission_span（缺省 burst=现行为）——旧场景短 dwell 照旧合法
+    del raw["emission_span"]
+    raw["dwell_s"] = 0.0
+    assert validate_scenario_schema(raw) == []
+
+
+def test_r180_illegal_emission_span_enum_rejected_via_public_entry():
+    """R180 验收①（公开入口）：emission_span 非法枚举值被拒——恰一条错误且消息点名
+    该键（入册前另叠一条未知键）；大小写不敏感——'WINDOW' 配足 dwell 零错。"""
+    raw = _legal_scenario("bandlimited_noise")
+    raw.update({"emission_span": "quantum", "dwell_s": 5.0})
+    errors = validate_scenario_schema(raw)
+    assert len(errors) == 1, errors
+    assert "emission_span" in errors[0] and "quantum" in errors[0]
+    raw["emission_span"] = "WINDOW"
+    assert validate_scenario_schema(raw) == []
+
+
+@pytest.mark.parametrize(
+    "fs,bandwidth_hz",
+    [
+        (1e6, 500e3),  # esp32_2412_bln_500k：fs 1 MHz、带宽 500 kHz
+        (56e6, 20e6),  # esp32_2412_bln_20m：发射 fs 56 MHz、带宽 20 MHz
+    ],
+)
+def test_r180_esp32_scenario_family_passes_validation(fs, bandwidth_hz):
+    """R180 验收①（公开入口）：两场景通过校验——ESP32 场景族的字典形态零错
+    （bandlimited_noise；dut.source=esp32、dut_freq_hz=freq_hz=2.412e9 信道 1、
+    emission_span=window、dwell_s=5.0=缺省判据窗 10 帧 × 0.5 秒等号通过、record=true、
+    dut.link_ready_timeout_s=20）。场景文件本体属后续批次交付物，此处用 dict。"""
+    raw = {
+        "style": "bandlimited_noise",
+        "fs": fs,
+        "bandwidth_hz": bandwidth_hz,
+        "dut": {"source": "esp32", "link_ready_timeout_s": 20},
+        "dut_freq_hz": 2.412e9,
+        "freq_hz": 2.412e9,
+        "emission_span": "window",
+        "dwell_s": 5.0,
+        "record": True,
+    }
+    assert validate_scenario_schema(raw) == []
+
+
+def test_r180_dut_link_ready_timeout_s_zero_rejected_via_public_entry():
+    """R180（公开入口）：dut.link_ready_timeout_s=0 → 恰一条错误，点名该键。"""
+    raw = _legal_scenario("tone")
+    raw["dut"] = {"source": "esp32", "link_ready_timeout_s": 0}
+    errors = validate_scenario_schema(raw)
+    assert len(errors) == 1, errors
+    assert "dut.link_ready_timeout_s" in errors[0]
+
+
+@pytest.mark.parametrize("ok", [20, "20"])
+def test_r180_dut_link_ready_timeout_s_twenty_passes_via_public_entry(ok):
+    """R180（公开入口）：dut.link_ready_timeout_s=20（数值/数字 str 宽容）→ 零错。"""
+    raw = _legal_scenario("tone")
+    raw["dut"] = {"source": "esp32", "link_ready_timeout_s": ok}
+    assert validate_scenario_schema(raw) == [], ok

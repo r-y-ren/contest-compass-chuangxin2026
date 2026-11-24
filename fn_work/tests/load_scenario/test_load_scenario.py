@@ -258,3 +258,39 @@ def test_r158_adjacent_channel_note_lands(tmp_path):
     )
     res = load_scenario(_write(tmp_path, text))
     assert res["channel_note"] == "邻信道干扰（频差 10 MHz）"
+
+
+# ---- R173（演进轮⑭ 2026-11-24）：emission_span 文件路由——window 窗长拒收与原样带出 ----
+
+
+def test_r173_window_dwell_shorter_than_window_rejected_by_load_scenario(tmp_path):
+    """R173 验收①（文件路由）：emission_span=window 且 dwell_s 短于判据窗（缺省
+    10 帧 × 0.5 秒 = 5.0 秒）→ load_scenario 抛 ScenarioError，消息含
+    dwell_shorter_than_window（schema 错误清单经编号清单透传；emission_span 已入册，
+    不叠「未知键」——恰 1 处）。"""
+    text = VALID_YAML.replace(
+        "dut_scope: self_built\n",
+        "dut_scope: self_built\nemission_span: window\ndwell_s: 4.9\n",
+    )
+    with pytest.raises(ScenarioError) as ei:
+        load_scenario(_write(tmp_path, text))
+    msg = str(ei.value)
+    assert "场景字段校验未通过（1 处）" in msg
+    assert "dwell_shorter_than_window" in msg
+
+
+def test_r173_window_scenario_loads_and_emission_span_lands_top_level(tmp_path):
+    """R173（文件路由）：dwell_s 等于窗时长（5.0 秒）→ 装载成功；emission_span 随
+    normalize 尾循环原样透传，落装载输出 dict 顶层（不归一——归一归消费方）。"""
+    text = VALID_YAML.replace(
+        "dut_scope: self_built\n",
+        "dut_scope: self_built\nemission_span: window\ndwell_s: 5.0\n",
+    )
+    res = load_scenario(_write(tmp_path, text))
+    assert res["emission_span"] == "window"  # 顶层原样带出
+    assert res["dwell_s"] == 5.0
+    assert res["style"] == "tone" and res["fs"] == 2000000.0  # 规范字段照常
+    # 原样带出（不归一）：大小写/空白变体校验通过后仍是原值。
+    variant = text.replace("emission_span: window\n", 'emission_span: " Window "\n')
+    loaded = load_scenario(_write(tmp_path, variant, "window_variant.yaml"))
+    assert loaded["emission_span"] == " Window "

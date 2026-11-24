@@ -85,6 +85,12 @@ _ENVELOPE_KEYS = frozenset(
         # 采集泵块上限（b210 1000 块×65536 样本恒 65.5M 超训练帧上限），本键
         # 透传 record_run_streams max_monitor_blocks；正 int（bool/float 拒）。
         "record_max_blocks",
+        # R173 演进轮⑭（2026-11-24）：每档发射跨度——'burst'（缺省=现行为逐位
+        # 不变）｜'window'（每档发射贯穿判据窗），消费方 execute_gb42590_protocol
+        # （随 B97 接线）；枚举与 window 窗长的形状检查在 _check_envelope_keys，
+        # 归一（strip().lower()）归消费方；缺省无键零行为变；键数对账针
+        # len(_KNOWN_KEYS) 68→69（沿 R109/R158 先例注记）。
+        "emission_span",
     }
 )
 
@@ -441,10 +447,15 @@ def validate_scenario_schema(raw: dict) -> list:
       - backend: 可选，仅查 str 形状（白名单与小写归一归 normalize_scenario）；
       - 执行信封键（B21 高#1，可选，仅形状检查——值域宽松归下游，详见
         _check_envelope_keys）：scenario_type（str 四值 {'gb42590','distance',
-        'custom','emc'}，大小写不敏感归一）、judge_min_samples/baseline_samples
+        'custom','emc'}，大小写不敏感归一）、emission_span（R173：str 二值
+        {'burst','window'}，大小写不敏感，缺省 burst=现行为；取 window 时另查
+        dwell_s ≥ judge_min_samples × 0.5 秒，不足即报
+        dwell_shorter_than_window）、judge_min_samples/baseline_samples
         （正 int）、dwell_s（数值 ≥0）、ledger_entry（^[A-L]\\d{1,2}$）、
         distances（list 逐元素数值>0）、model_params/ladder/ladder_params
         （dict）、record（bool）、sim_events（list）；
+      - dut.link_ready_timeout_s（R180，可选子键）：dut 为 dict 且含该键时须为
+        正有限数（缺省归协议侧；dut 容器与其余子键形状归各消费方）；
       - components: composite 必填且为非空 list，元素须为 dict 并递归按
         同口径校验（错误前缀 'components[i]: '）；
       - 未知键 → 每键一条 error，消息形如「未知键: k」。

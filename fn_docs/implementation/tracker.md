@@ -3365,15 +3365,17 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [x] _check_envelope_keys · tested〔R173/R180〕 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/load_scenario -q → 250 passed in 0.19s (11-25)
 - [x] _check_envelope_keys · wired〔R173/R180〕 — 证据: bash -c test $(grep -c "_check_envelope_keys(raw, errors)" fn_work/src/load_scenario/validate_scenario_schema.py) -eq 1 && echo WIRED_OK_调用点validate_scenario_schema一处_既有 → WIRED_OK_调用点validate_scenario_schema一处_既有 (11-25)
 - [x] _check_envelope_keys · 清单进位〔R173/R180〕 — 证据: bash -c grep -q "| _check_envelope_keys | B96 | wired 11-25" fn_docs/implementation/functions.md && echo LIST_OK_B96行在盘 → LIST_OK_B96行在盘 (11-25)
-- [ ] _check_envelope_keys · commit〔R173/R180〕 — 证据: （待执行）
+- [x] _check_envelope_keys · commit〔R173/R180〕 — 证据: bash -c git log --oneline -1 | grep -q "fn(_check_envelope_keys)" && echo COMMIT_OK_B96①落库 → COMMIT_OK_B96①落库 (11-25)
 - 注: B96① 子代理下游提醒——B97 协议模块须 import EMISSION_SPAN_WHITELIST 并自行 strip().lower() 归一；B97 须核实 run_demo 的信封透传把 emission_span 送到 execute_scenario；B101 的 _open_dut_source 读 dut.link_ready_timeout_s 须自行 float()（校验层宽容数字 str，normalize_scenario 不数值化）
 - 登记: B96① 子代理发现两处既有潜伏问题（未改——属计划外现有代码改动，待批间门裁决是否立为新任务）——①_envelope_number(10**400) 抛 OverflowError：场景 distances: [10**400] 使 validate_scenario_schema 抛异常而非返回错误清单；②_number_field 的消息称“数字 str 将被规范化为数值”，但 normalize_scenario 对信封键与 dut 子键原样透传（不数值化） — 证据=B96① 子代理报告 /tmp/fnanalyze-1124/b96/_check_envelope_keys.report.md — 落点=本节，B96 批间门上报
 ### validate_scenario_schema（改造承载：emission_span 枚举＋window 模式 dwell_s 须≥判据窗时长否则 dwell_shorter_than_window＋dut.link_ready_timeout_s）
-- [ ] validate_scenario_schema · implemented〔R173/R180〕 — 证据: （待执行）
-- [ ] validate_scenario_schema · tested〔R173/R180〕 — 证据: （待执行）
-- [ ] validate_scenario_schema · wired〔R173/R180〕 — 证据: （待执行）
-- [ ] validate_scenario_schema · 清单进位〔R173/R180〕 — 证据: （待执行）
+- [x] validate_scenario_schema · implemented〔R173/R180〕 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/load_scenario -q -k r173_emission_span_registered → 1 passed, 259 deselected in 0.04s (11-25)
+- [x] validate_scenario_schema · tested〔R173/R180〕 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/load_scenario tests/audit_responsibility_alignment tests/guard_compliance -q → 348 passed in 0.26s (11-25)
+- [x] validate_scenario_schema · wired〔R173/R180〕 — 证据: bash -c test $(grep -c "validate_scenario_schema(scenario_fields)" fn_work/src/load_scenario/load_scenario.py) -eq 1 && echo WIRED_OK_调用点load_scenario一处_既有 → WIRED_OK_调用点load_scenario一处_既有 (11-25)
+- [x] validate_scenario_schema · 清单进位〔R173/R180〕 — 证据: bash -c grep -q "| validate_scenario_schema | B96 | wired 11-25" fn_docs/implementation/functions.md && echo LIST_OK_B96行在盘 → LIST_OK_B96行在盘 (11-25)
 - [ ] validate_scenario_schema · commit〔R173/R180〕 — 证据: （待执行）
+- 注: B96② 子代理回报的连带面——emission_span 入册后 serve_console._MERGEABLE_KEYS 自动多出该键（静态扫描无测试钉其大小/成员）；emission_span 经 load_scenario 落在返回 dict 顶层且不归一（" Window " 原样）——归一归消费方（B97）；dut.link_ready_timeout_s 数字 str 同样原样透传——B101 读取时须自行 float()
+- 登记: B96② 子代理点名的既有陈旧文字（未改，历史注记类）——审计测试第③项 docstring 首句仍写“66 键”；R158 对账针用例 docstring 仍写“==67”；validate_scenario_schema docstring 的信封键清单一直未列 record_max_blocks — 落点=本节，B96 批间门上报
 - 注: R193 的 sigmf_path/speed 两键留 B112（P1）；既有调用点=load_scenario
 ## B96 批间门
 - [ ] B96 · 评审三轴 — 证据: （待执行）
