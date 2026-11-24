@@ -3405,12 +3405,12 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [x] repeating_tx_blocks · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/shared/test_start_repeating_tx.py -q → 14 passed in 0.11s (11-25)
 - [x] repeating_tx_blocks · wired — 证据: bash -c test $(grep -c "repeating_tx_blocks(iq, stop_event)" fn_work/src/shared/start_repeating_tx.py) -eq 1 && echo WIRED_OK_调用点start_repeating_tx一处 → WIRED_OK_调用点start_repeating_tx一处 (11-25)
 - [x] repeating_tx_blocks · 清单进位 — 证据: bash -c grep -q "| repeating_tx_blocks | B97 | wired 11-25" fn_docs/implementation/functions.md && echo LIST_OK_B97行在盘 → LIST_OK_B97行在盘 (11-25)
-- [ ] repeating_tx_blocks · commit — 证据: （待执行）
+- [x] repeating_tx_blocks · commit — 证据: bash -c git log --oneline --grep="fn(repeating_tx_blocks)" -1 | grep -q wired && echo COMMIT_OK_B97循环块迭代器落库 → COMMIT_OK_B97循环块迭代器落库 (11-25)
 ### start_repeating_tx（新增 shared：起循环发射线程；启动超时→置停旗并 join 后抛 tx_thread_start_failed）
-- [ ] start_repeating_tx · implemented — 证据: （待执行）
-- [ ] start_repeating_tx · tested — 证据: （待执行）
-- [ ] start_repeating_tx · wired — 证据: （待执行）
-- [ ] start_repeating_tx · 清单进位 — 证据: （待执行）
+- [x] start_repeating_tx · implemented — 证据: bash -c F=fn_work/src/shared/start_repeating_tx.py; grep -q "def start_repeating_tx" $F && ! grep -q "unimplemented:fn:start_repeating_tx" $F && grep -q "itertools.islice" $F && echo IMPL_OK_桩已消_max_blocks在位 → IMPL_OK_桩已消_max_blocks在位 (11-25)
+- [x] start_repeating_tx · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/shared/test_start_repeating_tx.py -q → 26 passed in 0.12s (11-25)
+- [x] start_repeating_tx · wired — 证据: bash -c test $(grep -c "start_repeating_tx(backend, iq, stop_event, max_blocks=max_blocks)" fn_work/src/execute_gb42590_protocol/start_level_emission.py) -eq 1 && echo WIRED_OK_调用点start_level_emission一处 → WIRED_OK_调用点start_level_emission一处 (11-25)
+- [x] start_repeating_tx · 清单进位 — 证据: bash -c grep -q "| start_repeating_tx | B97 | wired 11-25" fn_docs/implementation/functions.md && echo LIST_OK_B97行在盘 → LIST_OK_B97行在盘 (11-25)
 - [ ] start_repeating_tx · commit — 证据: （待执行）
 ### record_emission_span（新增 shared：登记当前档发射区间起止）
 - [ ] record_emission_span · implemented — 证据: （待执行）
