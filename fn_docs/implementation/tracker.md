@@ -3466,9 +3466,9 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - Ruling: 测试隔离小修由主会话直做（2026-11-25）——守卫用例 tests/run_demo/test_r173_runtime_window_guard.py 的探针改为运行期取 SimBackend 类对象（三行改动＋注释），全量首跑 1 failed／4932 passed 系该用例假红 — 原因=再派子代理的成本（≥百万 token、数分钟）远高于改动本身 — 代价=无 — 落点=本行＋修复提交
 - 证据补记: B97 批内收尾全量——首跑 1 failed／4932 passed／4 warnings（362.09s；失败=上述守卫用例假红），修复后复跑 4933 passed／0 failed／4 warnings（364.53s）；日志 /tmp/fnanalyze-1124/b97/full_suite_after_b97.log 与 full_suite_after_b97_r2.log；=4809+B97 新增 124
 ## B97 批间门
-- [ ] B97 · 评审三轴 — 证据: （待执行）
-- [ ] B97 · 对抗审查 — 证据: （待执行）
-- [ ] B97 · 用户裁决 — 证据: （待执行）
+- [x] B97 · 评审三轴 — 证据: bash -c grep -q "B97 门处置（评审三轴）" fn_docs/implementation/tracker.md && test -s /tmp/fnanalyze-1124/b97/gate/three_axes_report.md && echo REVIEW_OK_三轴PASS_0C1I_处置在案 → REVIEW_OK_三轴PASS_0C1I_处置在案 (11-25)
+- [x] B97 · 对抗审查 — 证据: bash -c grep -q "B97 门处置（对抗审查）" fn_docs/implementation/tracker.md && test -s /tmp/fnanalyze-1124/b97/gate/adversarial_report.md && cd fn_work && .venv/bin/python -m pytest tests/execute_gb42590_protocol/test_make_failure_cb_window.py -q -k wait_budget_scales -p no:cacheprovider → 2 passed, 22 deselected in 0.18s (11-25)
+- [x] B97 · 用户裁决 — 证据: bash -c grep -q "X2: 预授权连做" fn_docs/implementation/tracker.md && grep -q "B97 门放行: X2" fn_docs/implementation/batches.md && echo 门放行X2_自动续B98 → 门放行X2_自动续B98 (11-25)
 - B97 门处置（评审三轴）: PASS（附条件）——12 项全过，0C／1I／Minor 10。I-1 责任文档五处回写缺口→已回写（_make_failure_cb 块记预算泵出与等帧上限伸缩；execute_gb42590_protocol 块记发射前窗长复核、协议侧块数上限与判据状态五键；start_level_emission 块记 max_blocks 与宽限检查；record_emission_span 块记前置域校验；_drain_queue 块记返回值与非法 keep）；M-1 用例数→functions.md 改 9 条；M-2 调用点→改两处；M-3 小节标题→已加勘正；M-4 落点→已加勘正；M-5 history“168→177”系中途读数→见勘误行；M-6“14 passed”→注明时点；M-7“随 B97 接线”注释过期→登记 B112 顺手改；M-8 docstring“上弦／撤弦”→B100 接入后成真；M-9 R173 等式按整块上取整→requirements 已加勘正注；M-10 Ruling①→补说明行 — 报告 /tmp/fnanalyze-1124/b97/gate/three_axes_report.md（子代理 376 万 token／17 分钟／23 条命令）
 - B97 门处置（对抗审查）: 0C／1I／Minor 6（14 条假设：7 成立、7 否证）——#1（Important）window 等帧上限的 8 秒硬顶使 20 帧只凑 17 帧→批内修复：window 分支等帧上限改 帧数×_WINDOW_FILL_WAIT_S_PER_FRAME（0.6 秒）、不设硬顶，burst 分支零变；新用例 test_failure_cb_window_wait_budget_scales_with_frame_count（受控时钟，10／20 帧）；主会话内存变异体复核——旧式硬顶下 17 帧、新式 20 帧；#2“绝不会把旧帧留在窗里”系绝对化表述→见勘正行；#3 起步即失败宽限只覆盖约 50 毫秒内的失败→登记为限界；#4 join 超时仍登记终点→批内修复：joined=False 时不登记（区间保持发射中），用例同步；#5“等于窗时长×fs”绝对表述→注释与 docstring 改“不小于、多出不足一块”，requirements 加勘正注；#6 档案五处→同三轴处置；#7 交付场景件口径→见勘正行；对抗方独立差分：缺省与 dwell 5.0 两轮 sim 的 events／kpi／monitor／monitor_stats／report／result／run.log 七项与改前逐字相同 — 报告 /tmp/fnanalyze-1124/b97/gate/adversarial_report.md（子代理 329 万 token／34 分钟／14 条命令）
 - Ruling: B97 门处置的两处逻辑小修由主会话直做（2026-11-25）——①_make_failure_cb 的 window 分支等帧上限去掉 8 秒硬顶（新增模块常量 _WINDOW_FILL_WAIT_S_PER_FRAME=0.6）；②stop_level_emission 在 joined=False 时不登记发射终点 — 原因=再派子代理的成本（百万 token 级、十余分钟）远高于改动本身（各数行＋一条用例） — 代价=无（两处均有用例，①另有内存变异体复核） — 落点=本行＋修复提交
@@ -3479,6 +3479,7 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - 登记: 留给后续批次——B100：joined=False 路径是否上报、看门狗接入后两个发射函数 docstring 的“上弦／撤弦”届时成真（评审 M-8）；B112：validate_scenario_schema.py 两处“随 B97 接线”注释已过期、顺手改（评审 M-7）；B99：泵出上限兜底触发时的留痕；B111：sim 预演场景的 record_max_blocks
 - 注: 对抗审查的监测流观察已解释（不立发现）——sim 实跑所用 demo_smoke 派生场景里一个 IQ 块即覆盖整个窗，故每档恰 1 块带发射功率、六档共 6 块，window 与 burst 两轮一致
 - 证据补记: B97 门处置后复跑——tests/execute_gb42590_protocol＋命令行守卫 180 passed；tests/shared＋tests/load_scenario 509 passed；全量见下一行
+- 证据补记: B97 门处置后全量=4935 passed / 0 failed / 4 warnings（366.06s；=4933+等帧上限用例 2）；日志 /tmp/fnanalyze-1124/b97/full_suite_after_b97_gate.log；门处置修复提交 27e1c4e
 
 ## B98 — 每帧原始计数入账与 kpi 四列：frame_exposed+current_emission_span（shared 新增 2）+normalize_kpi+_advance+append_kpi_rows+record_run_streams+drive_nrf24_link+drive_esp32_link（改造 6）（域四十一·演进轮⑭）
 ### frame_exposed（新增 shared：帧时间区间与发射区间是否重叠——纯函数）
