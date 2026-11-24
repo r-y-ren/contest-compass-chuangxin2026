@@ -3393,6 +3393,10 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - 勘误: 本批两条 commit 步证据命令（git log --oneline -1 加 grep）在 HEAD 前移后 exit 1（评审 M-4）；可复现形态=按提交信息寻址——主会话复核 git log --oneline --grep=fn(_check_envelope_keys) -1 命中 bf1e81b、--grep=fn(validate_scenario_schema) -1 命中 978152d；B97 起 commit 步证据一律用此形态
 
 ## B97 — 阶梯每档发射贯穿判据窗：repeating_tx_blocks+start_repeating_tx+record_emission_span（shared 新增 3）+start_level_emission+stop_level_emission（新增 2）+_drain_queue+_make_failure_cb+execute_gb42590_protocol（改造 3）（域四十一·演进轮⑭）
+- Ruling: B97 记账按波次——上游覆盖型叶子在其直接调用方实现并出测试之后才记 tested/wired（repeating_tx_blocks 依赖 start_repeating_tx；record_emission_span、start_level_emission、stop_level_emission 依赖 _make_failure_cb 与 execute_gb42590_protocol 的测试族），commit 随后；implemented 行按实现即时记 — 原因=责任块的 tested 策略即“上游覆盖”，调用方未落地时 tested/wired 无从如实成立 — 代价=账本行勾记顺序与行序不完全一致 — 落点=本节
+- Ruling: B97 子代理按波合并派发——波 A（repeating_tx_blocks→start_repeating_tx）、波 B（record_emission_span→start_level_emission→stop_level_emission）、波 C（_make_failure_cb→execute_gb42590_protocol，含 B96 门移交的发射前窗长复核、sim 实跑、NRF window 场景件）；每个子代理在波内逐函数实现并逐函数分别回报命令输出原文，主会话逐函数核验、记账、提交；_drain_queue 先核查是否零 diff — 原因=成本实测（B96 每个子代理 600–2200 万 token，11-24 曾撞 5 小时额度）；用户所选档位为子代理逐函数 — 代价=同一波内函数之间无人工隔离，靠逐函数证据与主会话核验兜底 — 落点=本节
+- Ruling: 发射相关 BackendError 的 reason 承载——异常消息含字面标记（tx_thread_start_failed／tx_aborted_in_window／tx_watchdog），并给异常实例设属性 reason — 原因=BackendError（src/manage_backend_registry/register_backend.py）为朴素 Exception 子类无 reason 字段，责任块“reason=…”未定承载方式（签名微调级） — 代价=无 — 落点=本行＋各波派发词＋batches.md 变更记录互指行
+- 登记: B96 批间门移交本批两项——I-1 window 模式发射前按有效值复核窗长并补用例（纳入 execute_gb42590_protocol 的 R173 切片）；I-2 过渡态（emission_span 无消费方）随 execute_gb42590_protocol 接线关闭
 ### repeating_tx_blocks（新增 shared：stop_event 未置位期间循环产出同一 IQ 块）
 - [ ] repeating_tx_blocks · implemented — 证据: （待执行）
 - [ ] repeating_tx_blocks · tested — 证据: （待执行）
