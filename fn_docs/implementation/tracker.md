@@ -3726,14 +3726,14 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [x] _make_failure_cb · tested〔R178〕 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/execute_gb42590_protocol/test_r178_tx_watchdog.py tests/execute_gb42590_protocol/test_make_failure_cb_window.py -q -p no:cacheprovider 2>&1 | tail -1 → 42 passed in 7.82s (11-25)
 - [x] _make_failure_cb · wired〔R178〕 — 证据: bash -c test $(grep -cF "failure_cb=_make_failure_cb(state)" fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py) -eq 1 && echo WIRED_OK_调用点协议装配阶梯判据回调一处_既有 → WIRED_OK_调用点协议装配阶梯判据回调一处_既有 (11-25)
 - [x] _make_failure_cb · 清单进位〔R178〕 — 证据: bash -c grep -qF "| _make_failure_cb | B100 | wired 11-25" fn_docs/implementation/functions.md && echo LIST_OK_B100行在盘 → LIST_OK_B100行在盘 (11-25)
-- [ ] _make_failure_cb · commit〔R178〕 — 证据: （待执行）
+- [x] _make_failure_cb · commit〔R178〕 — 证据: bash -c git log --oneline --grep='fn(execute_gb42590_protocol)' -1 | grep -q _make_failure_cb && echo COMMIT_OK_B100_判据回调随协议提交落库 → COMMIT_OK_B100_判据回调随协议提交落库 (11-25)
 ### execute_gb42590_protocol（改造承载：tx_watchdog 事件落盘、以 reason=tx_watchdog 收尾不静默）
 - [x] execute_gb42590_protocol · implemented〔R178〕 — 证据: bash -c grep -qF '_WATCHDOG_LEVEL_S = 20.0' fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py && grep -qF '_WATCHDOG_RUN_S = 240.0' fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py && grep -qF '{"type": "tx_watchdog", "scope": scope, "elapsed_s": elapsed_s}' fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py && grep -qF 'run_budget = {"emitted_s": 0.0}' fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py && echo IMPL_OK_缺省上限_单轮累计账_tx_watchdog事件在位 → IMPL_OK_缺省上限_单轮累计账_tx_watchdog事件在位 (11-25)
 - [x] execute_gb42590_protocol · tested〔R178〕 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/execute_gb42590_protocol -q -p no:cacheprovider 2>&1 | tail -1 → 451 passed in 11.96s (11-25)
 - [x] execute_gb42590_protocol · wired〔R178〕 — 证据: bash -c test $(grep -rlF "execute_gb42590_protocol(" fn_work/src --include=*.py | grep -v "src/execute_gb42590_protocol/execute_gb42590_protocol.py" | wc -l) -ge 1 && echo WIRED_OK_调用点run_demo场景分派_既有 → WIRED_OK_调用点run_demo场景分派_既有 (11-25)
 - 勘误: 本节 tx_watchdog · wired、stop_level_emission · implemented〔R178〕、execute_gb42590_protocol · implemented〔R178〕 三行首次记账时核验命令里带转义引号（\"）——记账脚本写行时吞掉反斜杠、又拿带反斜杠的原文去读回，报了假失败；行其实已写入，但证据命令少了转义符、不能原样执行 — 处置=三行就地改写为不含反斜杠的等价命令（单引号写法），逐条实跑通过后重记 — 教训=经该脚本记账的核验命令一律不含反斜杠（B97、B98 已犯两次，这是第三次）
 - [x] execute_gb42590_protocol · 清单进位〔R178〕 — 证据: bash -c grep -qF "| execute_gb42590_protocol | B100 | wired 11-25" fn_docs/implementation/functions.md && echo LIST_OK_B100行在盘 → LIST_OK_B100行在盘 (11-25)
-- [ ] execute_gb42590_protocol · commit〔R178〕 — 证据: （待执行）
+- [x] execute_gb42590_protocol · commit〔R178〕 — 证据: bash -c git log --oneline --grep='fn(execute_gb42590_protocol)' -1 | grep -q wired && echo COMMIT_OK_B100_协议接看门狗落库 → COMMIT_OK_B100_协议接看门狗落库 (11-25)
 - 注: 安全网：本批过门前不得做任何真机 window 发射（非功能“发射看门狗在位”）；超时可注入（用短超时验证）
 - Ruling: 判据回调两道检查的次序——先 joined=False（置旗后发射线程仍在途——发射可能还在继续，更重）后看门狗跳闸；停不下来且看门狗已触发时报 tx_stop_unconfirmed、消息里注明跳闸的 scope 与 elapsed_s — 原因=子代理按职责补的次序合理：叠发比超时更危险 — 代价=该组合下原因码不是 tx_watchdog（但消息与 judge_window 事件都在） — 落点=本行＋responsibility _make_failure_cb 回写
 - 登记: 限界两条（不改）——①上弦在 50 毫秒启动宽限检查之后：单档计时起点比发射起点晚约 50 毫秒、单轮累计账每档少计约 50 毫秒加 join 耗时（相对 20 秒／240 秒可忽略；真要严格自 tx_start_ts 起算须把上弦提到宽限之前并在启动失败路径撤弦，另议）；②tx_watchdog 事件（定时器线程写）与随后的 judge_window（主线程写）之间没有同步原语，先后靠调度——负载极端时理论上可能翻转，事件自带时间戳、以时间戳为序 — 落点=本行＋responsibility
@@ -3742,6 +3742,7 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - 注: 波 BC 子代理口径（主会话复核通过）——判据回调内三条落事件路径共用 _record_incomparable（既有 tx_aborted 路径改为调用它，条件与 raise 原样）；start_level_emission 的上弦失败收尾 join 上限 _ARM_FAILURE_JOIN_S=5.0、线程确已结束才登记终点；stop_level_emission 的幂等缓存把嵌套的 watchdog 字典另存副本；句柄带 trip_error 时写进异常消息；c4 的在途假后端每块睡 2.0 秒、c2 判据窗 2 帧；既有 test_start_level_emission／test_stop_level_emission／test_make_failure_cb_window 三个文件零改动（“不设看门狗时句柄三键、停发射结果两键”原样成立）；test_r173_window_emission 的探针签名增两个仅关键字形参、原第 888 行 watchdog_limits 断言改为等于缺省上限 dict；新测试文件连跑 5 遍稳定（16→18 例）
 - 注: B100 批内读数——tests/tx_watchdog 117（check_run_emission_budget 37、arm_level_watchdog 25、tx_watchdog 55）、tests/execute_gb42590_protocol 451（433→451：新增 test_r178_tx_watchdog.py 18）、run_demo 162、桩 40→37（三个看门狗桩已消）
 - 勘误: 本轮记账有一次把记账脚本从 fn_work/ 目录跑（核验命令的路径相对仓库根）——11 步全部“核验未过、零写入”，从仓库根重跑后 8 步记上；其中 3 步是上面一条勘误所述的转义引号假失败 — 落点=本行
+- 注: B100 批内收尾读数——全量 5656 passed／0 failed／0 skipped（443.67s；B210 在位；日志 /tmp/fnanalyze-1124/b100/full_suite_preclose.log）；tests/tx_watchdog 117、execute_gb42590_protocol 451、run_demo 162；桩 37（本批三桩已消）；六个代码提交 3fecd3a／84737ae／6e9953b／0ff8397／6f38ef5／af78825
 ## B100 批间门
 - [ ] B100 · 评审三轴 — 证据: （待执行）
 - [ ] B100 · 对抗审查 — 证据: （待执行）
