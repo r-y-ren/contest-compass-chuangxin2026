@@ -3390,7 +3390,7 @@
   - 调用方：execute_gb42590_protocol（协议起点之后、基线窗之前）
   - tested 策略：自有单测（合成串口流）
   - 核验命令：测试: wait_for_link_ready（继承 R181：3 秒后出首帧→waited_s≈3 且基线照常；恒 sent_delta=0→超时且发射调用次数为 0；sim 路径事件序列逐位相同）
-  〔2026-11-25 B101 开工回写：取帧抛 StopIteration（串口流空等、或脚本流耗尽）一律视为尚未连通、等到截止，不提前判未连通；waited_s 自调用起算（单次取帧至多阻塞约 0.5 秒，故可略超超时值）；入参 timeout_s 须为正有限数（否则 ValueError）、dut_iter 须可迭代（否则 TypeError）；判连通的两条件读原始 KPI 帧的 sent_delta 与 per_note（缺键按不满足计）〕
+  〔2026-11-25 B101 开工回写：取帧抛 StopIteration 时按串口流既有约定分两种：`getattr(dut_iter, "per_tick_idle", False)` 为真＝活跃流本拍无帧→视为尚未连通、等到截止，不提前判未连通；为假＝流已终结（耗尽／读线程错误终态／已 close，或缺该属性的生成器流）→立即返回未连通〔开工后更正：原写“一律等到截止”〕；waited_s 自调用起算（单次取帧至多阻塞约 0.5 秒，故可略超超时值）；入参 timeout_s 须为正有限数（否则 ValueError）、dut_iter 须可迭代（否则 TypeError）；判连通的两条件读原始 KPI 帧的 sent_delta 与 per_note（缺键按不满足计）〕
 
 ## 功能块 validate_scenario_schema（改造承载）← R173, R180, R193
 
