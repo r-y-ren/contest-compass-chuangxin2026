@@ -464,3 +464,40 @@ def test_r200_legacy_early_stopped_run_reads_back_true():
     if _LEGACY_ORIGIN.exists():
         origin = json.loads(_LEGACY_ORIGIN.read_bytes())
         assert origin["scenario_result"]["result"] == legacy
+
+
+# ---------------------------------------------------------------------------
+# 主会话补（B101 批间门处置，2026-11-26；对抗审查 A5）：存量 run 读回的末档边界
+# ---------------------------------------------------------------------------
+@pytest.mark.parametrize(
+    "stopped_at, expected",
+    [(5, False), (4, True), (0, True)],
+    ids=["trigger-at-last-planned-step", "before-last", "first-level"],
+)
+def test_r200_legacy_first_trigger_at_last_planned_step_is_not_early(stopped_at, expected):
+    """存量 run 的首个触发档恰是计划末档（六档计划的第 5 档）——旧阶梯在这一档中断，但
+    计划本就走到了末档，没有早停，回读为 False；触发在末档之前才是 True。"""
+    legacy = {
+        "status": "failed",
+        "plan": {"steps": [{"step": index} for index in range(6)]},
+        "stopped_at": stopped_at,
+        "steps_executed": stopped_at + 1,
+    }
+    assert read_stopped_early(legacy) is expected
+
+
+def test_r200_legacy_without_usable_plan_still_infers_from_stopped_at():
+    """计划缺失或形状不认识时无从判断末档——仍按“触发过即早停”推定；没触发过为 False。"""
+    assert read_stopped_early({"status": "failed", "stopped_at": 4}) is True
+    assert read_stopped_early({"status": "failed", "stopped_at": None}) is False
+    assert read_stopped_early({"status": "failed", "plan": {"steps": "坏形状"}, "stopped_at": 5}) is True
+    assert read_stopped_early({"status": "failed", "plan": {"steps": [{"step": True}]}, "stopped_at": 1}) is True
+    assert read_stopped_early({"status": "failed", "plan": {"steps": []}, "stopped_at": 0}) is True
+
+
+def test_r200_new_run_key_wins_over_the_legacy_inference():
+    """新 run 带 stopped_early 键时只读键：哪怕 stopped_at 恰是计划末档，键说 False 就是
+    False；键为 True（理论上不会出现）也照读。"""
+    base = {"status": "failed", "plan": {"steps": [{"step": index} for index in range(6)]}}
+    assert read_stopped_early({**base, "stopped_at": 5, "stopped_early": False}) is False
+    assert read_stopped_early({**base, "stopped_at": None, "stopped_early": True}) is True

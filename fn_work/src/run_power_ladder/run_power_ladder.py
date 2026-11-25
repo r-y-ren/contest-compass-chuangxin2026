@@ -307,4 +307,20 @@ def read_stopped_early(protocol_result: dict) -> bool:
         if not isinstance(stopped_early, bool):
             raise ValueError(f"stopped_early 必须为 bool，实际: {stopped_early!r}")
         return stopped_early
-    return protocol_result.get("stopped_at") is not None
+    stopped_at = protocol_result.get("stopped_at")
+    if stopped_at is None:
+        return False
+    # 存量 run 的边界（B101 批间门处置）：首个触发档恰是计划的末档——旧阶梯在这一档
+    # 中断，但计划本就走到了末档，没有早停。计划取 plan.steps（档序号自 0 起）；计划
+    # 缺失或形状不认识时无从判断，仍按“触发过即早停”推定。
+    plan = protocol_result.get("plan")
+    steps = plan.get("steps") if isinstance(plan, dict) else None
+    if isinstance(steps, list) and steps:
+        last_step = steps[-1].get("step") if isinstance(steps[-1], dict) else None
+        if (
+            isinstance(last_step, int)
+            and not isinstance(last_step, bool)
+            and stopped_at == last_step
+        ):
+            return False
+    return True

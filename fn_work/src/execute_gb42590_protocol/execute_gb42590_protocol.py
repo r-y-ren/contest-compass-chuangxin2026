@@ -1322,6 +1322,28 @@ class _BorrowedDutStream:
         return None
 
 
+def _close_dut_stream(ctx: dict) -> None:
+    """关掉并清掉 ctx 上缓存的被测流（演进轮⑭ B101 批间门处置，R181）。
+
+    R181 之后真实串口链的流由协议在等连通之前打开并写回 ctx['dut_serial_stream']。
+    协议以 baseline_rejected 收尾的两条路径（链路未连通、基线不放行）后面再没有消费方
+    ——改前这两条路径根本不开判据路的流，所以由协议在返回前关流：驱动的 close() 停读
+    线程并关串口（不关的话读线程与串口一直挂到进程退出）。关掉后把缓存清回 None
+    （run_demo 的惰性占位口径——后续若还有消费方可重新打开）。close 失败吞掉：它不得
+    掩盖即将返回的协议结果。正常走完阶梯的路径不在此列——流留给 run_demo 的录制阶段
+    等后续消费方（沿既有）。
+    """
+    shared = ctx.get("dut_serial_stream")
+    stream = shared[0] if isinstance(shared, tuple) and shared else None
+    close = getattr(stream, "close", None)
+    if callable(close):
+        try:
+            close()
+        except Exception:  # noqa: BLE001 - 收尾动作不得掩盖协议结果
+            pass
+    ctx["dut_serial_stream"] = None
+
+
 def execute_gb42590_protocol(ctx: dict, scenario: dict | None = None) -> dict:
     """GB 42590 §5.11 测法编排：样式合成+带宽校验→[真串口链] 等链路连通→基线→功率阶梯（判据触发后继续扫描）→失效电平表。
 
@@ -1444,9 +1466,9 @@ def execute_gb42590_protocol(ctx: dict, scenario: dict | None = None) -> dict:
         - 跳闸后的走向：判据回调落一条不可比的 judge_window（原因码 tx_watchdog）后上抛
           BackendError（reason=tx_watchdog），整轮中止——经阶梯与协议既有异常路径补
           protocol_stop(status='aborted')，不继续下一档；判据回调在拉帧与预算泵出的每轮
-        开头查看本档看门狗，已触发即不再等帧。同一处另上报「置旗后发射线程未在
-        join 上限内结束」（reason=tx_stop_unconfirmed，同样 aborted 收尾）；窗内发射
-        中断（tx_aborted_in_window）仍优先。协议结果字典不增键。
+          开头查看本档看门狗，已触发即不再等帧。同一处另上报「置旗后发射线程未在
+          join 上限内结束」（reason=tx_stop_unconfirmed，同样 aborted 收尾）；窗内发射
+          中断（tx_aborted_in_window）仍优先。协议结果字典不增键。
 
     R181（演进轮⑭ B101，2026-11-25）真实串口源等链路连通（source 为 'esp32'/'nrf24' 且
         serial_config.source 不是 'lines'；sim／replay 与 lines 静态注入源无等待、事件序列
@@ -1680,6 +1702,8 @@ def execute_gb42590_protocol(ctx: dict, scenario: dict | None = None) -> dict:
                     "steps_executed": 0,
                 },
             )
+            # 批间门处置：这条流是上面等连通前打开的，后面再没有消费方——协议返回前关掉。
+            _close_dut_stream(ctx)
             return {
                 "status": "baseline_rejected",
                 "plan": None,
@@ -1791,6 +1815,11 @@ def execute_gb42590_protocol(ctx: dict, scenario: dict | None = None) -> dict:
                 "steps_executed": 0,
             },
         )
+        if serial_link and not static_injection:
+            # 批间门处置：真实串口链的流是协议在等连通前打开的（基线采集拿到的只是
+            # 借用视图）——拒收后没有消费方，协议返回前关掉。lines 注入源与 sim 的流由
+            # 基线采集自建自关，不在此列。
+            _close_dut_stream(ctx)
         return {
             "status": "baseline_rejected",
             "plan": None,

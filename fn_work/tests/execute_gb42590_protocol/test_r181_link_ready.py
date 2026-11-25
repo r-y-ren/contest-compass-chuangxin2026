@@ -837,3 +837,91 @@ def test_r181_dut_without_serial_config_key_waits_for_link(tmp_path, monkeypatch
     assert seen == [_DEFAULT_TIMEOUT_S]
     assert result["status"] == "completed"
     assert _event_types(_read_events(tmp_path))[1] == "link_ready"
+
+
+# ===========================================================================
+# 主会话补（B101 批间门处置，2026-11-26；对抗审查 A8／C2）：拒收路径的关流方
+# ===========================================================================
+def test_r181_rejected_link_closes_real_stream_and_clears_cache(tmp_path, monkeypatch):
+    """链路未连通而拒收：这条真流是协议在等连通之前打开的，后面再没有消费方——改前这条
+    路径根本不开流，所以由协议在返回前关掉它（驱动的 close() 停读线程并关串口），并把
+    ctx 上的缓存清回 None（run_demo 的惰性占位口径）。恰好关一次。"""
+    stream = _ScriptedStream(endless=_no_delta_frame(0))
+    _use_fake_driver(monkeypatch, stream)
+    closes: list[int] = []
+    real_close = stream.close
+    monkeypatch.setattr(stream, "close", lambda: (closes.append(1), real_close()))
+    baseline_calls: list[dict] = []
+    _stub_baseline(monkeypatch, baseline_calls)
+    ctx = _link_ctx(tmp_path, _LazyTxBackend())
+    ctx["dut"]["link_ready_timeout_s"] = _SHORT_TIMEOUT_S
+
+    result = execute_gb42590_protocol(ctx)
+
+    assert result["status"] == "baseline_rejected" and "link_not_ready" in result["note"]
+    assert stream.closed is True and len(closes) == 1
+    assert ctx["dut_serial_stream"] is None
+    assert baseline_calls == []
+
+
+def test_r181_baseline_rejected_closes_real_stream(tmp_path, monkeypatch):
+    """基线不放行而拒收（真串口形态：首帧连通、随后基线窗读数超阈）：协议返回前关掉真流
+    并清缓存。基线采集收尾关的只是借用视图——真流是被协议关的，不是被采集关的：关流
+    发生在基线采集之后（采集记录里的对象仍能对它调 close 而不影响这次判定）。"""
+    frames = [_frame(0)] + [_frame(index + 1, 0.5) for index in range(_BASELINE_FRAMES)]
+    stream = _ScriptedStream(frames)
+    _use_fake_driver(monkeypatch, stream)
+    baseline_calls: list[dict] = []
+    _stub_baseline(monkeypatch, baseline_calls)
+    backend = _LazyTxBackend()
+    ctx = _link_ctx(tmp_path, backend)
+
+    result = execute_gb42590_protocol(ctx)
+
+    assert result["status"] == "baseline_rejected"
+    assert result["baseline"]["stop_reason"] == "baseline_per_exceeded"
+    assert len(baseline_calls) == 1 and baseline_calls[0]["n_rows"] == _BASELINE_FRAMES
+    assert stream.closed is True
+    assert ctx["dut_serial_stream"] is None
+    assert backend.start_calls == 0
+
+
+def test_r181_normal_completion_leaves_real_stream_open(tmp_path, monkeypatch):
+    """正常走完阶梯：协议不关真流（留给 run_demo 的录制阶段等后续消费方，沿既有）；ctx
+    缓存里仍是那条真流。"""
+    frames = _frames_for_run()
+    stream = _ScriptedStream(frames)
+    _use_fake_driver(monkeypatch, stream)
+    baseline_calls: list[dict] = []
+    _stub_baseline(monkeypatch, baseline_calls)
+    ctx = _link_ctx(tmp_path, _LazyTxBackend())
+
+    result = execute_gb42590_protocol(ctx)
+
+    assert result["status"] == "completed"
+    assert stream.closed is False
+    assert ctx["dut_serial_stream"][0] is stream
+
+
+def test_r181_lines_source_rejection_is_not_closed_by_protocol(tmp_path, monkeypatch):
+    """静态注入源（声明 lines）的基线拒收：协议没有提前打开流、不替它关——基线采集自建的
+    那条流由采集收尾关闭（既有），关它的只有采集这一次；事件里没有 link_ready。"""
+    stream = _ScriptedStream([_frame(index, 0.5) for index in range(_BASELINE_FRAMES)])
+    driver = _use_fake_driver(monkeypatch, stream)
+    closes: list[int] = []
+    real_close = stream.close
+    monkeypatch.setattr(stream, "close", lambda: (closes.append(1), real_close()))
+    baseline_calls: list[dict] = []
+    _stub_baseline(monkeypatch, baseline_calls)
+    ctx = _link_ctx(tmp_path, _LazyTxBackend())
+    ctx["dut"] = {"source": "nrf24", "serial_config": {"source": "lines"}}
+
+    result = execute_gb42590_protocol(ctx)
+
+    assert result["status"] == "baseline_rejected"
+    assert len(driver.calls) == 1  # 只有基线采集自建的那一次；协议没有为等连通再开流
+    assert baseline_calls[0]["closed"] is True and len(closes) == 1
+    assert stream.closed is True
+    assert _event_types(_read_events(tmp_path)) == [
+        "protocol_start", "baseline", "judge_window", "protocol_stop",
+    ]
