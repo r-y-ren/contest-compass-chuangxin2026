@@ -3663,6 +3663,7 @@
 - **cv_realdevice** [L0|新增]（脚本入口：src/cv_realdevice/＋__main__.py，`python -m src.cv_realdevice`〔2026-11-24 门口勘正：原括注 scripts/probes/cv_realdevice.py〕）
   - 职责：真机域离线交叉验证脚本编排：读录音池索引与真值清单→逐条取特征（复用平台函数）→按录音级与配置级两套分组做留一交叉验证→对模板法与逻辑回归对照臂汇总成同口径表（准确率、宏 F1、各类召回、混淆对、自助 95% 区间、六类 fallback_full 计数、in-sample 命中数）→写 JSON 快照到调用方指定路径。配置取 scenario 的波形旋钮签名（pulse 取 pulse_width_s 与 repeat_hz）。
   - 签名意图：输入: 索引路径、真值清单路径、输出路径（缺省 /tmp）、重采样次数（缺省 2000）/ 输出: JSON 快照文件与终端摘要 / 错误: 索引或清单不可读→非零退出；在库模型目录被写→视为缺陷（用例断言 sha256 不变）。
+    〔2026-11-26 B106 开工回写：签名微调——cv_realdevice(index_path, truth_path=None, out_path="/tmp/cv_realdevice.json", resamples=2000)：truth_path 由必填改为可选（R186 验收命令不带真值清单，索引条目自带 style；给了就读 JSON {run_id: style} 覆盖）；只统计真机域条目；配置级分组键＝scenario 波形旋钮签名（pulse 只保留 pulse_width_s 与 repeat_hz）；条目级失败跳过并进 skipped、不抛〕
   - 调用方：用户命令行
   - tested 策略：自有单测（小合成池）+对现存量的一次实跑读数
   - 核验命令：测试: cv_realdevice（继承 R186：命令 exit 0；运行前后在库模型 sha256 不变；in-sample 21/26、留出 9/10、全池 25/40 入快照）+R187"输出含 template 与 logreg 两臂的同口径表并落 fn_docs/results/"
