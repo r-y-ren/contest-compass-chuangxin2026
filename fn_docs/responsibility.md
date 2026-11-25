@@ -3224,11 +3224,11 @@
   - 核验命令：测试: power_ladder（继承 R200 验收：第 3 档超阈→ladder_stop 在第 6 档之后、levels_scanned=6、stopped_early=false；从未超阈→走完全程；全量回归绿）
   〔2026-11-25 B101 开工回写：终止原因 reason 的词汇不动——判据触发过仍是 "failure"（含义＝判据触发过并已走完全程，不再表示早停，早停由 stopped_early 表达；两处调用方按 reason=="failure" 定状态，零树外改动）；stopped_at＝首个超阈档序号；ladder_stop 的 failure_detail 取首个超阈档的；每档执行记录保留各自的 failed 与 failure_detail。另新增公开函数 read_stopped_early（见下，快速通道补列）〕
   - **read_stopped_early** [L0|新增]（run_power_ladder 模块的公开函数——2026-11-25 B101 开工快速通道补列）
-    - 职责：协议结果的 stopped_early 读回口径：新 run（R200 起带该键）读 stopped_early；存量 run（无该键）以 stopped_at 非 None 推定早停。
+    - 职责：协议结果的 stopped_early 读回口径：新 run（R200 起带该键）读 stopped_early；存量 run（无该键）以 stopped_at 非 None 推定早停。〔2026-11-26 B101 门处置：存量 run 的边界——首个超阈档（stopped_at）恰为计划末档（plan.steps 末项的 step）时回读 False（走完了计划，不是早停）；取不到计划（plan 缺失或 steps 不可用）仍按 stopped_at 非 None 推定〕
     - 签名意图：输入: 协议结果字典（result.json 的 scenario_result.result，或 execute_gb42590_protocol 的返回值）/ 输出: bool / 错误: 入参非 dict→TypeError；stopped_early 在位但非 bool→ValueError。
     - 调用方：B102 的报告代码（首个调用方，随批接线）
     - tested 策略：自有单测
-    - 核验命令：测试: run_power_ladder（存量 run 20261117-180842 回读 True）
+    - 核验命令：测试: run_power_ladder（存量 run 20261117-180842 回读 True；门处置补三条：末档边界回读 False／取不到计划仍推定／新 run 键优先于推定）
 
 ## 功能块 execute_gb42590_protocol（改造承载·判据窗与发射窗对齐+判据数据入账）← R173, R174, R176, R181, R200
 
@@ -3242,6 +3242,7 @@
   - 核验命令：测试: execute_gb42590_protocol 族（继承 R173 验收①②、R174 合成串口流三项、R176 键集钉住、R181 两项、R200 第 3 档超阈用例）+sim 实跑带 emission_span: window 的场景 exit 0 且每档 exposed_frames == n_frames（继承 R173 验收②）〔2026-11-25 B99 实现回写：基线行只读一次（run_baseline_check 与基线 judge_window 事件同一份回读行）；基线 judge_window 事件紧随 baseline 事件、在不放行的提前返回之前；真串口链判定取 ctx[dut][source]∈{esp32,nrf24}；各档门槛＝ceil(0.8×judge_min_samples) 经 state[min_judged] 交判据回调；结果字典增 comparable_levels（baseline_rejected 时为 0），整体嵌在 result.json 的 scenario_result.result 下；sim 运行的事件序列有意变更＝新增 judge_window 事件（基线一条、每档一条），其余事件与读数逐位不变〕〔2026-11-25 B99 批间门处置：基线事件的可比性——基线因帧数／样本／可判帧不足被拒时为 false（原因码按窗口径映射 insufficient_judged_frames／insufficient_samples）；基线门槛配置的解析与校验前移到任何事件落盘之前（真串口链下 baseline.min_frames 须为非负 int，畸形配置早拒、不留半截事件）；发射线程启动失败（reason=tx_thread_start_failed）的那一档也落一条 judge_window 事件（原因码 tx_start_failed，档信息取阶梯计划同序号的档）〕〔2026-11-25 B100 开工回写：window 模式每档上弦——一轮一个 run_budget={"emitted_s": 0.0}；limits 缺省 {level_s: 20, run_s: 240}（协议模块常量），ctx["tx_watchdog_limits"] 可覆盖（须齐备且合法）；on_trip＝append_event {type: tx_watchdog, scope, elapsed_s}（run_dir 为 None 时空操作）；看门狗跳闸即中止整轮（经判据回调的异常路径，protocol_stop aborted）；burst 不设看门狗〕〔2026-11-25 B100 实现回写：window 模式的上限覆盖校验在任何事件落盘之前（非 dict 的覆盖也报 ValueError 并点名 limits）；累计账与触发回调在每档发射钩子之前定义（闭包按调用时解析）；tx_watchdog 事件（定时器线程写）与随后的 judge_window（主线程写）之间没有同步原语——先后靠调度（到点回调先落事件、发射线程至少再送一块才结束），负载极端时理论上可能翻转，事件自带时间戳、以时间戳为序；sim 实跑三种场景读数与改前一致、无 tx_watchdog 事件〕
   〔2026-11-25 B101 开工回写：R181——协议起点之后、基线窗之前，真串口链先经 _open_dut_source 取判据源再调 wait_for_link_ready，落 link_ready{ready, waited_s}；未连通→baseline{passed False, per_mean None, n_judged 0, stop_reason link_not_ready}＋protocol_stop(baseline_rejected)，结果 baseline 为 None、comparable_levels 0、levels_scanned 0、stopped_early False，全程零发射、不落基线 judge_window；dut.link_ready_timeout_s 经模块内叶 _link_ready_timeout_s 读取与校验（快速通道补列），在 protocol_start 事件之前取值；自定义梯度路径（execute_scenario）不加连通等待。R200——结果增 levels_scanned、stopped_early（基线拒收路径同增 0／False）；failure_level 的发出条件不动；判据回调只在首次触发时登记 failure〕
   〔2026-11-26 B101 实现回写：①R181 接线条件＝真串口链（source 为 esp32／nrf24）且 serial_config.source 不是 "lines"（静态注入源是回放性质，不等待、流程逐字不变；serial_config 缺省／None／非 dict 按 "serial"）；②流的归属——协议新增模块级小类 _BorrowedDutStream（取帧透传、per_tick_idle 现读、close 空操作），只把视图交给基线采集的那份 ctx 拷贝：record_run_streams 的收尾会 close 它拿到的流，按原口径会把共享流关掉、阶梯各档 0 帧却以 completed 收尾（第二波子代理抓到的实现缺陷）；真流归协议这一轮所有；③未连通路径落 baseline{passed False, per_mean None, n_judged 0, stop_reason link_not_ready} 与 protocol_stop(baseline_rejected)，结果 baseline 为 None；④R200 结果增 levels_scanned／stopped_early，基线拒收两条路径同增 0／False（_RESULT_KEYS 十键）〕
+  〔2026-11-26 B101 批间门处置：协议新增模块级助手 _close_dut_stream(ctx) [L2|新增·快速通道补列]——职责：关闭 ctx 缓存的真串口流（ctx[dut_serial_stream] 二元组的首项）并把缓存置 None；close 抛错吞掉（收尾动作不得掩盖协议结果），缓存缺失或流不带 close 时空操作；调用方：execute_gb42590_protocol 两处——未连通与基线不放行两条拒收路径在 return 之前；正常收尾不调用（原登记口径：真流的最终关闭留真机轮评估）；tested：自有单测四条（两条拒收路径关流并清缓存／正常收尾不关／lines 静态源不被协议关）；核验命令：测试: execute_gb42590_protocol 族〕
   - **_make_failure_cb** [L1|改造]
     - 职责（改造后目标态）：构造每档判据回调。window 模式：不排空队列（_drain_queue 改造），从 dut 迭代器拉帧至 min_samples，拉帧循环每帧之间调用 tap tick 让监测与录制照常推进；窗凑齐后先 stop_level_emission（放在 finally，拉帧异常同样先停发射），再交 _aggregate_window 汇总、check_failure 判定；〔2026-11-25 B97 波 C 纠正：window 模式先经 _drain_queue(keep=0) 排空到当下（仅 state["drain_backlog"] 为真的真串口源），再拉帧至 min_samples——原“不排空队列”划分失误，见 _drain_queue 块勘正注〕随后经 summarize_judge_window 生成事件体并 append_event；判定失败且尚未记录过时调用 record_failure_level 记 `failure_level`（仅首次）。burst 模式：流程沿既有（排空、拉帧、聚合、判定），只增"发 judge_window 事件"与"失效仅首次记录"两点。〔2026-11-25 B97 批间门回写：另含 sim 预算泵出——state 带 emit_budget_blocks（本档块数上限）与 emitted_blocks（计数代理的已产出块数），拉帧循环之后、try/finally 之内循环 tap_tick 直到预算拉完（循环上限 budget×4+64），B210 等不设上限的后端不走；window 模式等帧上限随帧数伸缩（帧数×_WINDOW_FILL_WAIT_S_PER_FRAME=0.6 秒，不设 burst 分支的 8 秒硬顶——链路断流时的发射兜底归 R178 看门狗）〕〔2026-11-25 B99 开工回写：窗内发射中断（BackendError reason=tx_aborted_in_window）时先落一条 comparable=false、incomparable_reason=tx_aborted 的 judge_window 事件再上抛；回调返回增 comparable／incomparable_reason 两键（run_power_ladder 只读 failed／detail）；可比档计数，供协议结果字典的 comparable_levels〕
     - 签名意图：输入: 运行状态（含 dut_iter、模式、当前档发射句柄、tap tick、是否已记失效）/ 输出: 回调函数 (step_record) → {failed, detail, comparable, incomparable_reason} / 错误: 拉帧或聚合异常先停本档发射再上抛。
@@ -3299,8 +3300,8 @@
     - 签名意图：输入: 运行上下文（场景 dut 节）/ 输出: dut 迭代器与源信息（含 link_ready_timeout_s）/ 错误: 配置非法→ProtocolError（沿既有）。
     - tested 策略：上游覆盖: execute_gb42590_protocol
     - 核验命令：上游覆盖: execute_gb42590_protocol（继承 R181）
-      〔2026-11-25 B101 开工回写：返回保持二元组（迭代器, source）不变——调用方三处：协议与 execute_scenario 两处自定义梯度路径（“调用方”一行原只写协议，已更正）；校验经模块内叶 _link_ready_timeout_s，职责里“随数据源信息透出”改为协议经该叶取值〕
-    - 调用方：execute_gb42590_protocol；execute_scenario（run_demo 的自定义梯度／距离等路径，两处）
+      〔2026-11-25 B101 开工回写：返回保持二元组（迭代器, source）不变——调用方四处：协议两处（R181 等连通前取源＋阶段③）与 execute_scenario 两处自定义梯度路径〔2026-11-26 门处置勘正：原写三处——R181 接线后协议内多一处，“调用方”行已同步〕；校验经模块内叶 _link_ready_timeout_s，职责里“随数据源信息透出”改为协议经该叶取值〕
+    - 调用方：execute_gb42590_protocol（两处：R181 等连通前取源＋阶段③）；execute_scenario（run_demo 的自定义梯度／距离等路径，两处）
     - **_link_ready_timeout_s** [L2|新增]（模块内叶——2026-11-25 B101 开工快速通道补列）
       - 职责：读取并校验 dut.link_ready_timeout_s：缺省 20 秒；须为正有限数（bool 拒、超大 int 拒；数字串按场景校验口径宽容）。
       - 签名意图：输入: 运行上下文 / 输出: float 秒 / 错误: 非法→ProtocolError（消息点名键、带收到的值）。

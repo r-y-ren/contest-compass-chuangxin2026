@@ -217,6 +217,7 @@
 **R11 功率步进执行器 [P0]**
 - 内容：按 GB 42590 口径执行功率阶梯（−5dB 起、5dB 档递增至失效判据触发），每档写注入事件（时间戳+电平+档号）至 events.jsonl；失效即停。输入=梯度参数+失效判据回调；输出=事件流；错误=档位越界/后端增益不可达→先停发射再报错。
 - 验收：`pytest -k power_ladder` 全绿（步进序列、事件时间线、失效即停）。
+- 勘正注（2026-11-24 裁决·随 R200；2026-11-26 B101 门处置落注，原文不回改）：“失效即停”已舍弃——自 B101 起任何后端下阶梯都走完全部档位，失效判据首次触发照常记失效电平（取首个超阈档）、不中断；`ladder_stop` 在末档之后发出，是否早停改由结果键 `stopped_early` 表达（新 run 恒 false；存量早停 run 回读 true）。验收里的“失效即停”用例已如实改写为“失效后继续走完计划、首个触发档如实”。功率红线与“先停发射再报错”不变。
 - 对应清单：B6（功率面）、D3（调度面）。
 
 **R12 粗细档信道拼接器 [P0]**
@@ -287,6 +288,7 @@
 **R23 GB 42590 §5.11 步进协议执行器 [P0]**
 - 内容：国标测法编排：样式（噪声/单音/多音）、干扰带宽≥链路带宽、−5dB 起 5dB 递增、失效判据（默认 PER>10%）触发即停并记录失效电平 P_crit；输出失效电平表。输入=场景；输出=协议化运行结果；错误=判据永不触发→达上限即停并标注"未失效"。
 - 验收：`pytest -k gb42590_executor` 全绿（sim 退化模型→失效电平落预期档±1）。
+- 勘正注（2026-11-24 裁决·随 R200；2026-11-26 B101 门处置落注，原文不回改）：“失效判据……触发即停”已舍弃——判据触发即记录失效电平 P_crit（取首个超阈档，取法不变），阶梯继续扫描到末档；`protocol_status` 仍为 `failed`（含义＝链路在某一档失效，不是运行失败）。“判据永不触发→达上限即停并标注‘未失效’”不变（状态 `completed`）。依据见 R200（“失效即停”系对 GB 42590 §5.11 测法的转述，不是安全约束）。
 - 对应清单：A2、F8、F10、L3、G7（步进面）。
 
 **R24 无干扰对照段 [P0]**
@@ -1219,6 +1221,7 @@
 - 内容：自本条起，任何后端下功率阶梯都走完全部档位。失效判据（可比档 `per_mean ≥ 10%`）首次触发时照常记 `failure_level` 事件（含档位与读数），但不再中断阶梯；`ladder_stop` 与 `protocol_stop` 在末档之后发出。result.json 新增 `levels_scanned`（实际扫描档数）与 `stopped_early`（新 run 恒 false；存量早停 run 回读为 true）；`protocol_status` 沿用既有词汇——判据触发过即 `failed`（含义=链路在某一档失效，不是运行失败），否则 `completed`。报告与界面里“失效即停”字样改为“判据触发后继续扫描”；失效电平表取法不变（首个超阈档）。依据：R11/R23 的“失效即停”系对 GB 42590 §5.11 测法的转述（“递增至链路失效，记录失效电平”），不是安全约束（功率红线不变），该转述也未禁止失效后继续；用户 2026-11-24 裁决舍弃。sim 行为随之改变——在非功能“sim 零回归”中记为有意变更，相关用例与基线如实改写，不放松断言强度。
 - 验收方式：pytest（sim 与合成串口链同口径）：构造第 3 档超阈的 KPI 源——`failure_level` 档位=3、`ladder_stop` 在第 6 档之后、`levels_scanned=6`、`stopped_early=false`、失效电平表=第 3 档；从未超阈→无 `failure_level`、状态 `completed`、报告标“未失效”；存量早停 run（`runs/20261117-180842`）回读 `stopped_early=true`；全量回归绿；R11、R23 两条加“2026-11-24 勘正”注。
 - 参考映射：演进轮⑭参考⑤（协议转述出处 L26）、⑦（标准正文待核）；用户裁决 2026-11-24（第 28 题及追问）。
+- 实施注记（2026-11-26 B101 批间门处置）：①验收末句“R11、R23 两条加‘2026-11-24 勘正’注”已落注（见 R11、R23）。②内容句“报告与界面里‘失效即停’字样改为‘判据触发后继续扫描’”只落了一部分：报告侧随 B102 承接（措辞按 read_stopped_early 取）；代码内只剩 `record_failure_level.py` 模块 docstring 一处旧措辞（B101 树外、未动）；文档侧 `docs/功能演示手册.md`、`fn_docs/README.md`、`fn_docs/user-guide.md`、`fn_docs/acceptance-c19.md`、`fn_docs/responsibility.md` 仍有旧字样——以上一并移交 B110（R191 勘正包）加注，原文不回改。③存量早停 run 的回读边界：首个超阈档恰为计划末档的存量 run 回读 `false`（与同样新 run 一致——判别用 `plan.steps` 的末档序号；取不到计划时仍按 `stopped_at` 非空回读 `true`）；在库夹具 `runs/20261117-180842`（首个超阈档＝第 5 档、计划 6 档）回读 `true` 不变。
 
 **R175 末档统计在阶梯停止处截断 [P0]**
 - 内容：失效电平聚合（recompute_failure_aggregates）〔2026-11-24 门口勘正：该函数已于 B54 删除；窗上界的实际落点＝build_report._measured_link_md（报告逐档窗）与 build_link_quality_area._read_power_steps／_aggregate_by_step（档位-PER 对照），见 responsibility R175 块勘正〕与报告逐档窗、档位-PER 对照的窗上界取事件 `ladder_stop` 的时间戳（无则取 `protocol_stop`）；停机后的 kpi 行不计入任何逐档统计。两者皆无（异常中断）→沿文件末并标注 `window_end=file_end`。非末档窗语义零变。
@@ -1256,7 +1259,7 @@
 - 内容：真串口链（source∈{nrf24,esp32}）在协议起点之后、基线窗之前增加"等链路连通"：等到首帧 `sent_delta>0` 且非 `counter_reset` 的 KPI 帧即视为连通，记事件 `link_ready{waited_s}`；超过 `dut.link_ready_timeout_s`（缺省 20 秒）未连通 → `baseline_rejected`、`stop_reason=link_not_ready`，全程不发起发射。sim/replay 无等待。B 组纪律沿用：开串口 rts/dtr=False 非侵入、急停次序不变。
 - 验收方式：pytest 合成串口流：3 秒后出首帧→`link_ready.waited_s≈3` 且基线照常；恒出 `sent_delta=0` 帧→超时拒收 `link_not_ready` 且发射调用次数为 0；sim 路径事件序列与改前逐位相同。真机（随 R190）：`link_ready` 事件在盘。
 - 参考映射：演进轮⑭参考②；fn_docs/实施-B69/B70/B71 playbook（沿用）。
-- 实施注记（2026-11-26 B101）：①等待只对真实串口生效——serial_config.source 为 "lines" 的静态注入源（回放性质）不等待、流程逐字不变；serial_config 缺省按真实串口。②基线采集拿到的是串口流的借用视图（关闭操作为空）：真流由协议整轮持有，基线采完不会被关掉——否则阶梯各档取不到帧却以“完成”收尾。③未连通时除事件 link_ready{ready: false, waited_s} 外另落 baseline{passed: false, stop_reason: link_not_ready} 与 protocol_stop(baseline_rejected)，结果里 baseline 为 None。④“3 秒后出首帧→waited_s≈3 且基线照常”在 sim 上以脚本化串口流验证；真机项（link_ready 事件在盘）随 R190。
+- 实施注记（2026-11-26 B101）：①等待只对真实串口生效——serial_config.source 为 "lines" 的静态注入源（回放性质）不等待、流程逐字不变；serial_config 缺省按真实串口。②基线采集拿到的是串口流的借用视图（关闭操作为空）：真流由协议整轮持有，基线采完不会被关掉——否则阶梯各档取不到帧却以“完成”收尾。③未连通时除事件 link_ready{ready: false, waited_s} 外另落 baseline{passed: false, stop_reason: link_not_ready} 与 protocol_stop(baseline_rejected)，结果里 baseline 为 None。④“3 秒后出首帧→waited_s≈3 且基线照常”在 sim 上以脚本化串口流验证；真机项（link_ready 事件在盘）随 R190。⑤批间门处置（2026-11-26）：未连通与基线不放行两条拒收路径在返回前由协议关闭真流（模块级助手 `_close_dut_stream`——close 抛错不掩盖协议结果，并清 ctx 缓存）；正常收尾仍不关（原登记口径）。⑥勘正：事件键集为 `link_ready{ready, waited_s}`——比原文多一个 `ready` 键，未连通时也落该事件（原文只写 `link_ready{waited_s}`）。⑦观察（候选新增改动，待用户批准）：读线程出错而终结的流并入 `link_not_ready`，流的终结原因不上屏——真机上端口或波特率配错会表现成“链路未连通”；拟随 B105 评估。
 
 **R182 ESP32 编排面基线拒收根因排查与修复（2 天时间盒）[P0]**
 - 内容：现象=`runs/20261117-184605`、`20261117-185017` 的 kpi 59/59 帧 `no_delta`（sent 增量恒 0，整 29 秒无流量），基线 `insufficient_baseline_samples`。排查面：①串口归属（用 probe_serial_ports 核对两串口各接哪块板）；②频率声明（旧场景 dut_freq 2476 MHz 对 ESP 实际 2412 MHz）；③板卡关联与冷启动（直测先例：同步冷启动、约 10 秒关联）；④tx 复位后 KPI 静默（2026-11-21 评审 P1-4 在册：回绕阈不可达）。借助 R176 的原始计数与 R181 的等待定位。修复以根因为准，结论与证据入实施记录。时间盒 2 个工作日：到期 ESP 经正式编排仍过不了基线 → 触发 R183，R182 转进行中，不阻塞采集。
