@@ -3963,7 +3963,7 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [ ] predict_logreg · commit — 证据: （待执行）
 ### logreg_arm（新增：逻辑回归对照臂——与模板法同折划分）
 - [ ] logreg_arm · implemented — 证据: （待执行）
-- [ ] logreg_arm · tested — 证据: （待执行）
+- [x] logreg_arm · tested — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/cv_realdevice/test_logreg_arm.py -q -p no:cacheprovider → 3 passed in 0.23s (11-26)
 - [ ] logreg_arm · wired — 证据: （待执行）
 - [ ] logreg_arm · 清单进位 — 证据: （待执行）
 - [ ] logreg_arm · commit — 证据: （待执行）
