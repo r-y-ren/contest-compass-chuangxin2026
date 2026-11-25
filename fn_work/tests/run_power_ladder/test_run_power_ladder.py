@@ -1,4 +1,4 @@
-"""run_power_ladder 对抗测试：验收 slug=power_ladder（步进序列、事件时间线、失效即停、
+"""run_power_ladder 对抗测试：验收 slug=power_ladder（步进序列、事件时间线、判据触发后继续扫描（R200）、
 异常先停发射再透传、判据形状口径、dwell 域、返回结构与 stop_result 落位）。"""
 from __future__ import annotations
 
@@ -17,7 +17,16 @@ from src.run_power_ladder.run_power_ladder import (
 )
 from src.shared.stop_transmit_safely import stop_transmit_safely
 
-_RETURN_KEYS = {"executed", "stopped_at", "reason", "plan", "stop_result"}
+#: 返回键集：既有五键＋R200 增的 levels_scanned／stopped_early（七键精确集）。
+_RETURN_KEYS = {
+    "executed",
+    "stopped_at",
+    "reason",
+    "plan",
+    "stop_result",
+    "levels_scanned",
+    "stopped_early",
+}
 _POWER_STEP_KEYS = {
     "type",
     "step",
@@ -95,31 +104,49 @@ def test_power_ladder_full_walk_complete_reason_and_step_event_sequence(tmp_path
 
 
 def test_power_ladder_failure_at_second_rung_stops_before_final_event(tmp_path):
-    """② 判据第 2 档触发：stopped_at=1 reason failure；stop_tx 调用先于事件流末行。"""
+    """② 判据第 2 档触发：stopped_at=1 reason failure；stop_tx 调用先于事件流末行。
+
+    R200（域四十一，2026-11-25 B101 如实改写；原断言「停在第 2 档：executed 2 档、
+    power_step [0, 1]」）：判据触发不再中断阶梯——GB 缺省六档全部走完才收尾。
+    判据被征询 6 次、executed／power_step 各 6 档；触发标记只落在第 2 档（其余档
+    无 failed 键）；stop_tx 仍在末档征询之后、事件流末行（ladder_stop）之前各恰一次。"""
     backend = Mock(spec=["set_attenuation", "stop_tx"])
     lines_at_stop: list[int] = []
+    consulted: list[int] = []
+    consulted_at_stop: list[int] = []
 
     def _snapshot_event_count():
         lines_at_stop.append(len((tmp_path / "events.jsonl").read_text(encoding="utf-8").splitlines()))
+        consulted_at_stop.append(len(consulted))
 
     backend.stop_tx.side_effect = _snapshot_event_count
 
     def _cb(info):
+        consulted.append(info["step"])
         return {"failed": info["step"] == 1, "detail": "PER=12%>10%"}
 
     result = run_power_ladder(_ctx(tmp_path, backend), None, failure_cb=_cb, dwell_s=0.0, link_power_db=-20.0)
     assert result["reason"] == "failure" and result["stopped_at"] == 1
-    assert len(result["executed"]) == 2
+    assert consulted == [0, 1, 2, 3, 4, 5]  # 每档都征询：触发后不中断
+    assert len(result["executed"]) == 6
+    assert result["levels_scanned"] == 6 and result["stopped_early"] is False
+    assert [rec["step"] for rec in result["executed"]] == [0, 1, 2, 3, 4, 5]
     assert result["executed"][1]["failed"] is True
     assert result["executed"][1]["failure_detail"] == "PER=12%>10%"
+    # 触发标记只落在第 2 档：其余各档无 failed／failure_detail 键
+    assert [rec["step"] for rec in result["executed"] if rec.get("failed")] == [1]
+    assert all("failure_detail" not in rec for rec in result["executed"] if rec["step"] != 1)
     backend.stop_tx.assert_called_once()
+    assert consulted_at_stop == [6]  # 停发射发生在末档（第 6 档）征询之后
     events = _read_events(tmp_path)
     # 停发射时刻事件行数 = 终态行数−1：末行（ladder_stop）写于 stop_tx 之后
     assert lines_at_stop == [len(events) - 1]
     assert events[-1]["type"] == "ladder_stop"
     assert events[-1]["reason"] == "failure" and events[-1]["stopped_at"] == 1
+    assert events[-1]["steps_executed"] == 6
     assert events[-1]["failure_detail"] == "PER=12%>10%"
-    assert [event["step"] for event in _power_steps(events)] == [0, 1]
+    assert events[-2]["type"] == "power_step" and events[-2]["step"] == 5  # 末档事件在先
+    assert [event["step"] for event in _power_steps(events)] == [0, 1, 2, 3, 4, 5]
 
 
 def test_power_ladder_failure_cb_none_walks_all_rungs(tmp_path):
@@ -222,13 +249,17 @@ def test_power_ladder_invalid_dwell_rejected_before_any_side_effect(tmp_path):
 
 
 def test_power_ladder_return_keyset_and_plan_payload(tmp_path):
-    """⑨ 返回结构键集：executed/stopped_at/reason/plan/stop_result；plan 为原计划。"""
+    """⑨ 返回结构键集：executed/stopped_at/reason/plan/stop_result＋R200 的
+    levels_scanned/stopped_early（七键精确集）；plan 为原计划。"""
     backend = Mock(spec=["set_attenuation", "stop_tx"])
     result = run_power_ladder(_ctx(tmp_path, backend), {"start_db": -10.0, "stop_db": -10.0}, dwell_s=0.0)
     assert set(result) == _RETURN_KEYS
     assert result["plan"]["note"] == "custom"
     assert [rung["target_db"] for rung in result["plan"]["steps"]] == [-10.0]
     assert isinstance(result["stop_result"], dict)
+    # R200 两键：实际征询过的档数与早停标记（新 run 恒 False）
+    assert result["levels_scanned"] == len(result["executed"]) == 1
+    assert result["stopped_early"] is False
 
 
 def test_power_ladder_stop_result_recorded_on_completion(tmp_path):

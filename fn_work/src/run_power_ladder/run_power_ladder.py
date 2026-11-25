@@ -1,4 +1,4 @@
-"""功率阶梯执行：计划→逐档衰减下发+事件→失效即停→收尾停发射——重写规约与签名意图详见 fn_docs/responsibility.md。
+"""功率阶梯执行：计划→逐档衰减下发+事件→判据触发后继续扫描→末档后收尾停发射——重写规约与签名意图详见 fn_docs/responsibility.md。
 
 编排职责（计划归 plan_ladder_steps、档位下发归 set_channel_attenuation、落盘归
 append_event、停发射归 stop_transmit_safely，本函数只做编排）：
@@ -8,19 +8,25 @@ append_event、停发射归 stop_transmit_safely，本函数只做编排）：
   set_channel_attenuation 承载（本函数不另发衰减指令、不另算组合）。
 - 逐档次序：下发→rung_tx_cb（可选每档发射钩子，缺省 None=既有调用方零变，
   R137 域三十一）→power_step 事件（step/target_db/dwell_s+组合字段）→dwell
-  （time.sleep(dwell_s)，0 合法可测）→failure_cb(该档记录的副本)。返回
-  {'failed': True} 即先 stop_transmit_safely 再终止；返回形状错（非 dict 或缺
-  'failed' 键）视为未失效并在该档执行记录记 warning；failure_cb 自身异常与
-  下发/落盘/每档发射钩子异常同走「先停发射再透传」。
-- 终止留痕：失效终止与走完全档收尾均在停发射之后追加 ladder_stop 事件（事件流
-  末行见证 stop_tx 先于终止记录——安全动作先于终止语义落盘）；判据形状错 warning
-  留痕于该档执行记录与 ladder_stop 事件（'judge_warning' 字段，B9低#4）；异常路径
-  不补终止事件（落盘本身可能即失败源），仅停发射后原样透传。
-- reason 口径：'failure'=判据触发（stopped_at=触发档索引）；'truncated'=计划被
+  （time.sleep(dwell_s)，0 合法可测）→failure_cb(该档记录的副本)。每档都征询：
+  返回 {'failed': True} 不再中断阶梯（R200 域四十一）——该档执行记录记 failed
+  （detail 非 None 另记 failure_detail），照常走下一档直到计划末档，收尾只此一次；
+  返回形状错（非 dict 或缺 'failed' 键）视为未失效并在该档执行记录记 warning；
+  failure_cb 自身异常与下发/落盘/每档发射钩子异常同走「先停发射再透传」。
+- 终止留痕：判据触发过与从未触发同走完全部档位，收尾均在停发射之后追加
+  ladder_stop 事件（事件流末行见证 stop_tx 先于终止记录——安全动作先于终止语义
+  落盘；事件的 stopped_at 与 failure_detail 取首个触发档，之后各档再触发不改写）；
+  判据形状错 warning 留痕于该档执行记录与 ladder_stop 事件（'judge_warning' 字段，
+  B9低#4）；异常路径不补终止事件（落盘本身可能即失败源），仅停发射后原样透传。
+- reason 口径：'failure'=判据触发过（已走完全部档位——不再表示早停，早停由返回的
+  stopped_early 表达；stopped_at=首个触发档索引）；'truncated'=计划被
   0dBm 红线截断（truncated_at 非 None，截断档未执行）；'complete'=stop_db 命中的
   完整计划——含 stop 恰在第 max_steps 档命中（两条件同真时 stop 命中优先，复核遗留2）；
   'max_steps'=max_steps 用尽且未命中 stop_db 的完整步数（GB 模式无 stop 概念，
   步数尽即 max_steps，B9低#5）。
+- 汇总键（R200）：levels_scanned=实际征询过的档数（==len(executed)）、stopped_early
+  恒 False（阶梯不再早停）；R200 之前的存量早停 run（结果无 stopped_early 键）的
+  读回口径见 read_stopped_early——以 stopped_at 非 None 推定早停。
 - 每轮停发射保真（B9中#1）：ctx 未提供 run_token（缺键或 None）时每次调用自生成
   '_auto:'+uuid4().hex 写入 ctx 并贯通 set_channel_attenuation（经 ctx）/
   stop_transmit_safely（经参数）链路——同 backend 连续多轮阶梯各配独立 token，停发射按
@@ -56,6 +62,7 @@ __all__ = [
     "AttenuationError",
     "EventWriteError",
     "PlanError",
+    "read_stopped_early",
     "run_power_ladder",
 ]
 
@@ -102,7 +109,7 @@ def run_power_ladder(
     link_power_db: float = 0.0,
     rung_tx_cb: Callable[[], dict] | None = None,
 ) -> dict:
-    """执行功率阶梯：计划展开→逐档（下发+事件+dwell+判据）→失效即停/走完收尾停发射。
+    """执行功率阶梯：计划展开→逐档（下发+事件+dwell+判据）→判据触发后继续扫描，走完全部档位后收尾停发射。
 
     :param ctx: 运行上下文（backend/run_dir/run_token/attenuator_cal 等，直传
         set_channel_attenuation；run_dir 亦为本函数事件落盘目录，缺省 None=纯执行不落事件；
@@ -111,9 +118,11 @@ def run_power_ladder(
         ctx 跨轮复用时 '_auto:' 前缀旧 token 每轮换新防误继承（复核遗留1），
         外部 token（无前缀）不覆盖）
     :param ladder_params: 梯度参数（start_db/step_db/stop_db/max_steps），None=GB 缺省口径
-    :param failure_cb: 失效判据回调，逐档以该档记录 dict 征询，返回
-        {'failed': bool, 'detail': …}；None=永不失效；形状错视为未失效记 warning
-        （该档记录与 ladder_stop 事件 'judge_warning' 字段均留痕，B9低#4）
+    :param failure_cb: 失效判据回调，每档都以该档记录 dict 征询，返回
+        {'failed': bool, 'detail': …}；返回 {'failed': True} 不再中断阶梯（R200：
+        该档记录记 failed，detail 非 None 另记 failure_detail，之后照常走下一档）；
+        None=永不失效；形状错视为未失效记 warning（该档记录与 ladder_stop 事件
+        'judge_warning' 字段均留痕，B9低#4）
     :param dwell_s: 档间停留时长（秒），负/bool/非实数/NaN/±inf → ValueError（发射前拒绝）
     :param dwell_cb: 档间停留回调（R88 交错缝：发射窗监测采集 tick 的承载位，
         None=纯睡眠 time.sleep(dwell)）；逐档以规整后 dwell 秒入参调用，其异常与下发/
@@ -125,9 +134,10 @@ def run_power_ladder(
         事件盖戳，事件时序即「该档发射中」）；返回值不并入档记录/事件（阶梯
         返回结构不变）；其异常与下发/落盘异常同走「先停发射再透传」；
         非 callable 且非 None → TypeError（发射前拒绝）
-    :return: ``{'executed': [各档记录], 'stopped_at': 触发档索引|None,
-        'reason': 'complete'|'failure'|'truncated'|'max_steps', 'plan': 计划,
-        'stop_result': 停发射结果}``
+    :return: ``{'executed': [各档记录（触发档各带 failed／failure_detail）],
+        'stopped_at': 首个触发档索引|None, 'reason': 'complete'|'failure'|'truncated'|'max_steps',
+        'plan': 计划, 'stop_result': 停发射结果, 'levels_scanned': 实际征询过的档数,
+        'stopped_early': False}``
     :raises PlanError/ValueError/TypeError: 发射前拒绝（计划域/停留时长/判据与停留及发射钩子形态），透传不停发射
     :raises AttenuationError/EventWriteError/Exception: 档间任何异常（含后端方法与判据自身
         异常）——先 stop_transmit_safely 再原样透传
@@ -167,6 +177,7 @@ def run_power_ladder(
     judge_warning: str | None = None
 
     # ② 逐档：下发→每档发射钩子→power_step 事件→dwell→判据；任何异常先停发射再透传
+    # （R200：判据触发不中断，计划内每一档都走到判据这一步）
     try:
         for rung in plan["steps"]:
             combo = set_channel_attenuation(ctx, abs(rung["target_db"]))
@@ -193,12 +204,16 @@ def run_power_ladder(
                 record["warning"] = verdict["warning"]
                 judge_warning = verdict["warning"]  # 终止事件留痕（B9低#4）
             if verdict["failed"]:
-                stopped_at = rung["step"]
+                # R200（域四十一）：判据触发不再中断阶梯——不 break，照常走下一档直到
+                # 计划末档再统一收尾。执行记录各档留各自的 failed／failure_detail；
+                # stopped_at 与终止事件的 failure_detail 只认首个触发档（失效电平表
+                # 取法不变，之后各档再触发不改写）。档序号自 0 起，判 None 不判真值。
                 record["failed"] = True
-                failure_detail = verdict["detail"]
-                if failure_detail is not None:
-                    record["failure_detail"] = failure_detail
-                break
+                if verdict["detail"] is not None:
+                    record["failure_detail"] = verdict["detail"]
+                if stopped_at is None:
+                    stopped_at = rung["step"]
+                    failure_detail = verdict["detail"]
     except BaseException as exc:  # noqa: BLE001 - 先停发射再透传（含 KI/SystemExit 族）
         stop_transmit_safely(
             backend,
@@ -216,6 +231,8 @@ def run_power_ladder(
     # 「步数==max_steps」与「末档 target_db==stop_db」两条件同真——以 stop 命中
     # 优先判 'complete'；仅步数==max_steps 且未命中 stop 才判 'max_steps'。
     # GB 模式无 stop_db（无尽点口径），维持步数尽即 max_steps 的既有判法。
+    # R200：判据触发过即 'failure'——词汇与判定不动（含义=判据触发过并已走完全程，
+    # 不再表示早停）。
     if stopped_at is not None:
         reason = "failure"
     elif plan["truncated_at"] is not None:
@@ -233,7 +250,8 @@ def run_power_ladder(
         )
         reason = "complete" if stop_hit or len(plan["steps"]) != max_steps else "max_steps"
 
-    # ③/②失效 统一收尾：先停发射，终止语义其后落盘（末行见证停发射在先）
+    # 统一收尾（R200：判据触发过与从未触发同样走完计划全部档位才到此）：先停发射，
+    # 终止语义其后落盘（末行见证停发射在先）
     stop_result = stop_transmit_safely(
         backend,
         context={"origin": "run_power_ladder", "reason": reason},
@@ -253,11 +271,40 @@ def run_power_ladder(
             stop_event["judge_warning"] = judge_warning
         append_event(run_dir, stop_event)
 
-    # ④ 返回
+    # ④ 返回（R200 增两键：levels_scanned=实际征询过的档数、stopped_early 恒 False）
     return {
         "executed": executed,
         "stopped_at": stopped_at,
         "reason": reason,
         "plan": plan,
         "stop_result": stop_result,
+        "levels_scanned": len(executed),
+        "stopped_early": False,
     }
+
+
+def read_stopped_early(protocol_result: dict) -> bool:
+    """协议结果的 stopped_early 读回口径：新 run 读 stopped_early，存量 run 以 stopped_at 推定早停。
+
+    入参是协议结果字典（result.json 的 scenario_result.result，或
+    execute_gb42590_protocol 的返回值；run_power_ladder 的返回值同带两键）：
+    - 带 'stopped_early' 键（R200 起的新 run）：键值须为 bool，原样返回；
+    - 不带该键（R200 之前的存量 run——当时判据触发即中断阶梯）：以 'stopped_at'
+      非 None 推定早停（触发过即停在触发档，未走完计划）。
+
+    :param protocol_result: 协议结果字典
+    :return: 该 run 是否早停（计划末档之前被终止）
+    :raises TypeError: 入参非 dict
+    :raises ValueError: 'stopped_early' 在位但不是 bool（如 1／"false"／None——
+        结果被改坏或口径不符，不猜、不强制转换）
+    """
+    if not isinstance(protocol_result, dict):
+        raise TypeError(
+            f"protocol_result 必须为 dict（协议结果字典），实际: {type(protocol_result).__name__}"
+        )
+    if "stopped_early" in protocol_result:
+        stopped_early = protocol_result["stopped_early"]
+        if not isinstance(stopped_early, bool):
+            raise ValueError(f"stopped_early 必须为 bool，实际: {stopped_early!r}")
+        return stopped_early
+    return protocol_result.get("stopped_at") is not None

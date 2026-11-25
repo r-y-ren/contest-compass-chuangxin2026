@@ -1,0 +1,92 @@
+{
+ "status": "failed",
+ "plan": {
+  "steps": [
+   {
+    "step": 0,
+    "target_db": -25.0,
+    "relative_db": -5.0,
+    "note": "gb42590"
+   },
+   {
+    "step": 1,
+    "target_db": -20.0,
+    "relative_db": 0.0,
+    "note": "gb42590"
+   },
+   {
+    "step": 2,
+    "target_db": -15.0,
+    "relative_db": 5.0,
+    "note": "gb42590"
+   },
+   {
+    "step": 3,
+    "target_db": -10.0,
+    "relative_db": 10.0,
+    "note": "gb42590"
+   },
+   {
+    "step": 4,
+    "target_db": -5.0,
+    "relative_db": 15.0,
+    "note": "gb42590"
+   },
+   {
+    "step": 5,
+    "target_db": 0.0,
+    "relative_db": 20.0,
+    "note": "gb42590"
+   }
+  ],
+  "truncated_at": 6,
+  "redline_hit": true,
+  "note": "gb42590"
+ },
+ "failure_levels": [
+  {
+   "style": "bandlimited_noise",
+   "step": 4,
+   "failure_level_db": -5.0,
+   "level_basis": "achieved",
+   "jsr_db": "unknown",
+   "per_at_failure": 0.1,
+   "kpi_snapshot": {
+    "target_db": -5.0,
+    "achieved_attenuation_db": 5.0,
+    "achieved_level_db": -5.0,
+    "per_result": {
+     "per": 0.1,
+     "n_error": 1,
+     "n_total": 10,
+     "window": {
+      "type": "interval",
+      "last_n": 10
+     },
+     "available": true,
+     "samples_note": "low_samples(<30)"
+    },
+    "verdict_detail": "per=0.1 >= threshold=0.1 (n_total=10) -> 失效（EN 300 328 口径）"
+   },
+   "ts_ms": 8650488,
+   "recorded_at": "2026-11-17T10:09:18.535234+00:00",
+   "missing_fields": [
+    "jsr_db"
+   ]
+  }
+ ],
+ "steps_executed": 5,
+ "baseline": {
+  "passed": true,
+  "per_mean": 0.0,
+  "n_samples": 10,
+  "n_judged": 1,
+  "violations": [],
+  "stop_reason": null,
+  "advice": "基线健康，放行正式干扰注入",
+  "dut_source": "nrf24",
+  "window_basis": "frames"
+ },
+ "stopped_at": 4,
+ "note": "ladder failure: 判据于第 4 档触发（stopped_at=4），失效电平已登记 P_crit；victim_bw_hz 缺失，带宽校验跳过"
+}
