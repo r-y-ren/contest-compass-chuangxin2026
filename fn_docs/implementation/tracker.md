@@ -3688,21 +3688,24 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - Ruling: B97 门移交的裁决——stop_level_emission 的 joined=False（置旗后 join 到顶发射线程仍在途）由判据回调上报：上抛 BackendError(reason=tx_stop_unconfirmed)，协议以 aborted 收尾 — 原因=发射可能仍在途时继续下一档等于叠发，静默继续不可接受；worker 内异常仍走既有 tx_aborted_in_window（优先） — 代价=join 到顶即中止整轮 — 落点=本行＋responsibility _make_failure_cb 回写
 - Ruling: 口径（跳闸后的走向）——看门狗跳闸即中止整轮：判据回调落一条 judge_window（comparable=False、incomparable_reason=tx_watchdog、per_mean=None、样本取已拉到的帧）后上抛 BackendError(reason=tx_watchdog)，经阶梯与协议既有异常路径补 protocol_stop(aborted)，不上报后继续下一档 — 原因=R178“该档/该轮以 reason=tx_watchdog 结束（不静默）”；窗凑不齐多半是 KPI 源不出帧，逐档再空等 20 秒只是多发射 — 代价=单档超时也中止整轮 — 落点=本行
 - Ruling: 口径（注入口与事件）——上限缺省 {level_s: 20, run_s: 240}（协议模块常量），ctx["tx_watchdog_limits"] 可覆盖（须齐备且合法——测试用短超时走这里，不加场景键）；on_trip＝append_event {type: tx_watchdog, scope: level|run, elapsed_s}，run_dir 为 None 时空操作；burst 模式不设看门狗（一次性同步发送，时长由 IQ 长度界定——R178 只写 window 路径） — 原因=R178“上限参数可注入，测试用短超时” — 代价=无 — 落点=本行＋responsibility execute_gb42590_protocol 回写
+- Ruling: 到点 scope 的定法修正（主会话，2026-11-25）——由“check_run_emission_budget 判超限且计时被截短 → run”改为“有效计时被单轮余量截短（effective < level_s）即 run”，elapsed_s 仍取 check_run_emission_budget 的 total_s — 原因=子代理指出原定法要做“已发射＋本次计时 ≥ 上限”的浮点求和比较，该和可能比上限小半个 ulp（已发射 0.003、上限 0.013 → 和 0.012999…998），把 run 误判成 level、elapsed_s 记成单档上限——主会话搜出实例并复现 — 代价=无 — 落点=本行＋补用例（退回旧定法必红）
+- Ruling: 波 A 子代理报的两处由主会话处置（2026-11-25）——①句柄的 trip_error 键只在 on_trip 抛过异常时才有（读取用 .get，不要下标直取）；②“撤弦不撤定时器”的变异体存活——功能上被“作废标记”兜住、但定时器线程会空等到到点（缺省单档上限 20 秒），补一条“撤弦后定时器线程 1 秒内结束”的用例（变异体必红） — 原因=变异检查抓到的等价变异体 — 代价=无 — 落点=本行
+- 注: 波 A 子代理口径（主会话复核通过）——threading.Timer 的 daemon 与线程名经属性赋值设置（3.14 的构造器不接受这两个关键字）；“有限实数”判定把超出 float 范围的 int 也判为不合格（math.isfinite 抛 OverflowError，转 ValueError）；_is_finite_number 在三个源文件里各有一份（模块私有，未收编）；首跑抓到并修掉一个真缺陷（定时器线程把 trip_error 写在了另一个 dict 上）；子代理变异检查之外的 10 个变异体由主会话复跑：9 个必红、1 个等价存活（见上一条）
 ### arm_level_watchdog（新增：单档计时器——到期置停旗并回调记事件）
-- [ ] arm_level_watchdog · implemented — 证据: （待执行）
-- [ ] arm_level_watchdog · tested — 证据: （待执行）
-- [ ] arm_level_watchdog · wired — 证据: （待执行）
-- [ ] arm_level_watchdog · 清单进位 — 证据: （待执行）
+- [x] arm_level_watchdog · implemented — 证据: bash -c F=fn_work/src/tx_watchdog/arm_level_watchdog.py; ! grep -qF "unimplemented:fn:arm_level_watchdog" $F && grep -qF "threading.Timer(limit, _trip)" $F && echo IMPL_OK_桩已消_到点先置停旗再回调 → IMPL_OK_桩已消_到点先置停旗再回调 (11-25)
+- [x] arm_level_watchdog · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/tx_watchdog/test_arm_level_watchdog.py -q -p no:cacheprovider 2>&1 | tail -1 → 25 passed in 0.69s (11-25)
+- [x] arm_level_watchdog · wired — 证据: bash -c test $(grep -rlF "arm_level_watchdog(" fn_work/src --include=*.py | grep -v "src/tx_watchdog/arm_level_watchdog.py" | wc -l) -eq 1 && echo WIRED_OK_调用点tx_watchdog一处_不含定义文件 → WIRED_OK_调用点tx_watchdog一处_不含定义文件 (11-25)
+- [x] arm_level_watchdog · 清单进位 — 证据: bash -c grep -qF "| arm_level_watchdog | B100 | wired 11-25" fn_docs/implementation/functions.md && ! grep -qF "| arm_level_watchdog | B100 | stub" fn_docs/implementation/functions.md && echo LIST_OK_B100行在盘_桩行已消 → LIST_OK_B100行在盘_桩行已消 (11-25)
 - [ ] arm_level_watchdog · commit — 证据: （待执行）
 ### check_run_emission_budget（新增：单轮累计发射时长判定）
-- [ ] check_run_emission_budget · implemented — 证据: （待执行）
-- [ ] check_run_emission_budget · tested — 证据: （待执行）
-- [ ] check_run_emission_budget · wired — 证据: （待执行）
-- [ ] check_run_emission_budget · 清单进位 — 证据: （待执行）
+- [x] check_run_emission_budget · implemented — 证据: bash -c F=fn_work/src/tx_watchdog/check_run_emission_budget.py; ! grep -qF "unimplemented:fn:check_run_emission_budget" $F && grep -qF ">= run_limit_s" $F && echo IMPL_OK_桩已消_恰等上限算超限 → IMPL_OK_桩已消_恰等上限算超限 (11-25)
+- [x] check_run_emission_budget · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/tx_watchdog/test_check_run_emission_budget.py -q -p no:cacheprovider 2>&1 | tail -1 → 37 passed in 0.03s (11-25)
+- [x] check_run_emission_budget · wired — 证据: bash -c test $(grep -rlF "check_run_emission_budget(" fn_work/src --include=*.py | grep -v "src/tx_watchdog/check_run_emission_budget.py" | wc -l) -eq 1 && echo WIRED_OK_调用点tx_watchdog一处_不含定义文件 → WIRED_OK_调用点tx_watchdog一处_不含定义文件 (11-25)
+- [x] check_run_emission_budget · 清单进位 — 证据: bash -c grep -qF "| check_run_emission_budget | B100 | wired 11-25" fn_docs/implementation/functions.md && ! grep -qF "| check_run_emission_budget | B100 | stub" fn_docs/implementation/functions.md && echo LIST_OK_B100行在盘_桩行已消 → LIST_OK_B100行在盘_桩行已消 (11-25)
 - [ ] check_run_emission_budget · commit — 证据: （待执行）
 ### tx_watchdog（新增顶层：单档 20 秒／单轮累计 240 秒发射看门狗）
-- [ ] tx_watchdog · implemented — 证据: （待执行）
-- [ ] tx_watchdog · tested — 证据: （待执行）
+- [x] tx_watchdog · implemented — 证据: bash -c F=fn_work/src/tx_watchdog/tx_watchdog.py; ! grep -qF "unimplemented:fn:tx_watchdog" $F && grep -qF "def validate_watchdog_setup" $F && grep -qF "effective = min(level_s, remaining)" $F && echo IMPL_OK_桩已消_有效计时取小_公开校验函数在位 → IMPL_OK_桩已消_有效计时取小_公开校验函数在位 (11-25)
+- [x] tx_watchdog · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/tx_watchdog/test_tx_watchdog.py -q -p no:cacheprovider 2>&1 | tail -1 → 55 passed in 1.52s (11-25)
 - [ ] tx_watchdog · wired — 证据: （待执行）
 - [ ] tx_watchdog · 清单进位 — 证据: （待执行）
 - [ ] tx_watchdog · commit — 证据: （待执行）
