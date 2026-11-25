@@ -4084,6 +4084,8 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 
 ## B109 — 录音标注按实际发射起止＋逐档 KPI 入标注：annotation_span_from_tx+attach_kpi_to_annotations（新增 2）+_backfill_annotation_spans+write_sigmf_recording+build_recording_facts+record_run_streams（改造 4）（域四十三·演进轮⑭）
 - Ruling: 开工对账（2026-11-25，并行轨道·轨 R；HEAD c436670；两个桩在位）。口径：①attach_kpi_to_annotations 依赖 B102 的 judge_cells_from_events（responsibility 四个消费点之一）——该叶不依赖 B101、先行实现（记在 B102 节），B109 的接线波等它落库后派；②本批先做 annotation_span_from_tx（纯函数） — 原因=并行开工 — 代价=无 — 落点=本行
+- Ruling: 更正 annotation_span_from_tx 的口径（2026-11-25，第一路子代理如实指出我给的口径与责任文档两处不一致——按责任文档改）：①返回键名用 SigMF 键名——{"core:sample_start", "core:sample_count", "jam:annotation_quality", "jam:energy_ratio"}（前三个是责任文档写的；jam:energy_ratio 保留 4 位小数，供 R188 真机验收“标注窗内信号占比 ≥80%”对账），调用方直接并入标注条目；②零跨度（sample_count 为 0）一律标 low，不看 energy_ratio（责任文档“零跨度并标 low”）；③换算溢出的 OverflowError 转 ValueError（“除 ValueError 外不抛”）；取整用内建 round、恰半取偶（与同包 _ms_to_samples 一致）；入参按 numbers.Real 判定（同包 _finite_ts 口径） — 原因=责任文档是契约，我的口径让调用方多一步映射、且漏了零跨度的质量标记 — 代价=无 — 落点=本行＋responsibility 该条回写
+- 注: 接线波要用的既有事实（第一路子代理只读核对）——_backfill_annotation_spans 定义在 annotate_truth_labels.py（第 267 行），write_sigmf_recording.py 第 52 行导入、443–445 行调用；标注条目键 core:sample_start／core:sample_count／jam:style／jam:power_db／jam:params，可选 jam:params_note／jam:annotation_status（线性口径下 no_overlap）／jam:annotation_clamped；夹取在 _clamp_annotations（write_sigmf_recording.py 第 126 行，446 行调用——回填之后、写 meta 之前）；_recording_window（第 159 行）优先取实际首末块 ts、回退 facts.window；_backfill_annotation_spans 把条目按 ts 升序排序，而发射区间按档序号携带——接线须按档序号对齐 — 落点=本行
 ### annotation_span_from_tx（新增：发射区间→样本跨度＋annotation_quality 标注）
 - [ ] annotation_span_from_tx · implemented — 证据: （待执行）
 - [ ] annotation_span_from_tx · tested — 证据: （待执行）
