@@ -3529,12 +3529,12 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [x] frame_exposed · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/shared/test_frame_exposed.py -q -p no:cacheprovider → 72 passed in 0.04s (11-25)
 - [x] frame_exposed · wired — 证据: bash -c test $(grep -cF "exposed = frame_exposed(frame_ts, None, current_emission_span())" fn_work/src/normalize_kpi/normalize_kpi.py) -eq 1 && echo WIRED_OK_调用点normalize_kpi归一尾部一处 → WIRED_OK_调用点normalize_kpi归一尾部一处 (11-25)
 - [x] frame_exposed · 清单进位 — 证据: bash -c grep -qF "| frame_exposed | B98+ | wired 11-25" fn_docs/implementation/functions.md && ! grep -qF "| frame_exposed | B98+ | stub" fn_docs/implementation/functions.md && echo LIST_OK_B98plus行在盘_桩行已消 → LIST_OK_B98plus行在盘_桩行已消 (11-25)
-- [ ] frame_exposed · commit — 证据: （待执行）
+- [x] frame_exposed · commit — 证据: bash -c git log --oneline --grep="fn(frame_exposed)" -1 | grep -q wired && echo COMMIT_OK_B98plus_frame_exposed落库 → COMMIT_OK_B98plus_frame_exposed落库 (11-25)
 ### current_emission_span（新增 shared：读取当前发射区间或 None——门口快速通道补列的读取口）
 - [x] current_emission_span · implemented — 证据: bash -c F=fn_work/src/shared/current_emission_span.py; ! grep -q "unimplemented:fn:current_emission_span" $F && grep -q "_span_module._LOCK" $F && echo IMPL_OK_桩已消_锁内读副本 → IMPL_OK_桩已消_锁内读副本 (11-25)
 - [x] current_emission_span · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/shared/test_current_emission_span.py -q -p no:cacheprovider → 3 passed in 0.02s (11-25)
-- [ ] current_emission_span · wired — 证据: （待执行）
-- [ ] current_emission_span · 清单进位 — 证据: （待执行）
+- [x] current_emission_span · wired — 证据: bash -c test $(grep -cF "current_emission_span()" fn_work/src/normalize_kpi/normalize_kpi.py) -eq 1 && echo WIRED_OK_调用点normalize_kpi归一尾部一处 → WIRED_OK_调用点normalize_kpi归一尾部一处 (11-25)
+- [x] current_emission_span · 清单进位 — 证据: bash -c grep -qF "| current_emission_span | B98+ | wired 11-25" fn_docs/implementation/functions.md && ! grep -qF "| current_emission_span | B98+ | stub" fn_docs/implementation/functions.md && echo LIST_OK_B98plus行在盘_桩行已消 → LIST_OK_B98plus行在盘_桩行已消 (11-25)
 - [ ] current_emission_span · commit — 证据: （待执行）
 - 注: 波 A 子代理口径（主会话认可）——frame_exposed 在 frame_ts 为 None 时按模式立即返回、不再校验其余入参；“有限实数”只认 int/float（超大 int 抛 OverflowError，同 record_emission_span 的既有口径）；mode 经 str() 归一后比对；span 不校验 tx_stop_ts ≥ tx_start_ts（经 record_emission_span 登记的区间不会倒挂）；current_emission_span 以模块方式取锁与状态、返回 dict 副本
 - 证据补记: frame_exposed 的回推长度原用例不钉（回推成 250 ms 也绿——波 A 子代理指出）——主会话在同一参数化用例里补两项（发射 [1000,1500]：帧到达 2000→True、2001→False），内存变异体（回推长度改 250 ms）下 2000 项必红、2001 项同False；两叶 tested 读数=frame_exposed 72 passed、current_emission_span 3 passed（波 A 报告 /tmp/fnanalyze-1124/b98plus/waveA.report.md，子代理 810 万 token／21 分钟）
