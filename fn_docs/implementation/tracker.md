@@ -4130,20 +4130,22 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - 注: 先行叶由一路子代理在独立工作树 /tmp/fnanalyze-1124/b109/wt_a 上实现（首轮 310 万 token／28 分钟；按裁定返工 162 万／15 分钟）——返回恰四个 SigMF 键；零跨度一律 low；换算溢出转 ValueError；取整用内建 round（恰半取偶）；入参按 numbers.Real 判定。主会话合入后处置一处：质量标记改按写入的 4 位小数值判——子代理指出按入参原值判时占比 0.7999999 会“写成 0.8 却标 low”、对账脚本拿写盘值反推会对不上；现在标记与写盘值永远是同一个数（用例 rounds_up_to_0.8_good／rounds_down_to_0.7999_low 钉住）。wired／清单进位／commit 三行待 _backfill_annotation_spans 接线后记 — 落点=本行
 - 证据补记: 主会话合入后复核——tests/write_sigmf_recording 189 passed（先行叶 78）；桩标记 35→34；变异检查七个必红（质量按原值判→2 failed；零跨度不标 low→5 failed；阈值改 0.5→4 failed；键名去前缀→70 failed；负起点不截到 0→7 failed；换算去掉 /1000→67 failed；溢出护栏失效→红）。主会话自误一处：新加的用例期望值把 0.79999 的舍入结果写成 0.7999（实为 0.8），首跑红、改正后绿 (11-25)
 - 勘误: 本函数 implemented 行首次记账时核验命令里又带了转义引号（第五次）——行已写入但证据命令原样执行不了；已就地改写为不含反斜杠的命令并原样重跑通过。硬规则：凡要匹配带引号的源码串，改匹配不含引号的片段（如 jam:annotation_quality），记账命令里不出现反斜杠 — 落点=本行
-- [ ] annotation_span_from_tx · wired — 证据: （待执行）
-- [ ] annotation_span_from_tx · 清单进位 — 证据: （待执行）
+- [x] annotation_span_from_tx · wired — 证据: bash -c test $(grep -rnF 'annotation_span_from_tx(' fn_work/src --include=*.py | grep -vF 'def annotation_span_from_tx(' | grep -vF 'import ' | wc -l) -ge 1 && echo WIRED_OK_调用点_backfill_annotation_spans → WIRED_OK_调用点_backfill_annotation_spans (11-26)
+- [x] annotation_span_from_tx · 清单进位 — 证据: bash -c grep -qF '| annotation_span_from_tx | B109 | wired 11-26' fn_docs/implementation/functions.md && echo LIST_OK_B109行在盘 → LIST_OK_B109行在盘 (11-26)
 - [ ] annotation_span_from_tx · commit — 证据: （待执行）
 ### attach_kpi_to_annotations（新增：逐档 KPI 并入标注（按档序号对齐））
-- [ ] attach_kpi_to_annotations · implemented — 证据: （待执行）
-- [ ] attach_kpi_to_annotations · tested — 证据: （待执行）
-- [ ] attach_kpi_to_annotations · wired — 证据: （待执行）
-- [ ] attach_kpi_to_annotations · 清单进位 — 证据: （待执行）
+- [x] attach_kpi_to_annotations · implemented — 证据: bash -c grep -qF 'def attach_kpi_to_annotations(' fn_work/src/write_sigmf_recording/attach_kpi_to_annotations.py && grep -qF 'writes_numbers = kpi_source in _HARDWARE_SOURCES' fn_work/src/write_sigmf_recording/attach_kpi_to_annotations.py && test $(grep -rnF 'unimplemented:fn:attach_kpi_to_annotations' fn_work/src fn_work/tests | wc -l) -eq 0 && echo IMPL_OK_KPI并入_桩已消 → IMPL_OK_KPI并入_桩已消 (11-26)
+- [x] attach_kpi_to_annotations · tested — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/write_sigmf_recording/test_attach_kpi_to_annotations.py -q -p no:cacheprovider → 21 passed in 0.04s (11-26)
+- [x] attach_kpi_to_annotations · wired — 证据: bash -c test $(grep -cF 'attach_kpi_to_annotations(' fn_work/src/write_sigmf_recording/write_sigmf_recording.py) -eq 1 && echo WIRED_OK_调用点write_sigmf_recording一处 → WIRED_OK_调用点write_sigmf_recording一处 (11-26)
+- 注: 接线波第二路（annotation_energy_ratio＋attach_kpi_to_annotations＋_backfill_annotation_spans＋write_sigmf_recording；子代理两轮 1120 万＋353 万 token／57 分钟＋10 分钟，独立工作树 /tmp/fnanalyze-1124/b109/wt_c）。两轮之间主会话裁决三点：①发射起点已到窗口终点（含恰在终点）→本层直接判零跨度＋no_overlap（与旧法“档在窗外”的词汇一致）；②量不到占比→jam:energy_ratio 写 null、质量 low、不加状态键（子代理把“根本没传占比函数”也归到量不到——同一条原则“量不到就不声称窗内有信号”，采纳）；③tx_stop_ts 为 None 且发射起点已晚于窗口终点→零跨度、no_overlap 优先于 tx_stop_unconfirmed。超出任务书字面的改动（均采纳）：回填调用处加 try/except ValueError→_cleanup_partial→raise（落盘后抛错不留孤儿录制对；子代理建议的“形状校验前移到落盘前的预检段”记为候选改进，本批不做）；新增模块级私有助手 _energy_ratio_fn_from_file；annotation_span_from_tx 的导入上提到模块级（无循环导入，该模块既有 83 条全绿）。子代理自审中找到并修正三处自己的用例错（两处期望值手算错；端到端夹具把窗口起点与首块 ts 取成同一个值、测不出原点取法——已把两者错开并补一条无块 ts 的回退用例）。二十二个变异体全部必红 — 落点=本行
+- 证据补记: 第二路主会话合入后复核——tests/write_sigmf_recording＋tests/shared＋tests/record_run_streams 932 passed；跨两路集成 tests/run_demo＋tests/execute_gb42590_protocol＋tests/record_run_streams 899 passed（sim 录音的标注自此多一个 jam:kpi_source=sim 键——R189 明文，既有断言标注内容的用例无一受影响）；变异检查三个必红（attach 对 sim 也写数值→2 failed；回填错位一档→34 failed；非 b210 后端也走新法→3 failed） (11-26)
+- [x] attach_kpi_to_annotations · 清单进位 — 证据: bash -c grep -qF '| attach_kpi_to_annotations | B109 | wired 11-26' fn_docs/implementation/functions.md && echo LIST_OK_B109行在盘 → LIST_OK_B109行在盘 (11-26)
 - [ ] attach_kpi_to_annotations · commit — 证据: （待执行）
 ### _backfill_annotation_spans（改造：有发射区间则优先，无则沿旧法）
-- [ ] _backfill_annotation_spans · implemented — 证据: （待执行）
-- [ ] _backfill_annotation_spans · tested — 证据: （待执行）
-- [ ] _backfill_annotation_spans · wired — 证据: （待执行）
-- [ ] _backfill_annotation_spans · 清单进位 — 证据: （待执行）
+- [x] _backfill_annotation_spans · implemented — 证据: bash -c grep -qF 'emission_spans=None,' fn_work/src/write_sigmf_recording/annotate_truth_labels.py && grep -qF 'energy_ratio_fn=None,' fn_work/src/write_sigmf_recording/annotate_truth_labels.py && grep -qF tx_stop_unconfirmed fn_work/src/write_sigmf_recording/annotate_truth_labels.py && grep -qF no_overlap fn_work/src/write_sigmf_recording/annotate_truth_labels.py && echo IMPL_OK_按档序号覆盖在位 → IMPL_OK_按档序号覆盖在位 (11-26)
+- [x] _backfill_annotation_spans · tested — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/write_sigmf_recording/test_backfill_emission_spans.py -q -p no:cacheprovider → 34 passed in 0.13s (11-26)
+- [x] _backfill_annotation_spans · wired — 证据: bash -c test $(grep -cF '_backfill_annotation_spans(' fn_work/src/write_sigmf_recording/write_sigmf_recording.py) -eq 1 && echo WIRED_OK_调用点write_sigmf_recording一处 → WIRED_OK_调用点write_sigmf_recording一处 (11-26)
+- [x] _backfill_annotation_spans · 清单进位 — 证据: bash -c grep -qF '| _backfill_annotation_spans | B109 | wired 11-26' fn_docs/implementation/functions.md && echo LIST_OK_B109行在盘 → LIST_OK_B109行在盘 (11-26)
 - [ ] _backfill_annotation_spans · commit — 证据: （待执行）
 ### build_recording_facts（改造 shared：window 落实＋携带发射区间）
 - [x] build_recording_facts · implemented — 证据: bash -c grep -qF 'def build_recording_facts(scenario, selection, clock_ref, events, window=None) -> dict:' fn_work/src/shared/build_recording_facts.py && grep -qF 'def _emission_spans(' fn_work/src/shared/build_recording_facts.py && grep -qF 'def _leveled_judge_windows(' fn_work/src/shared/build_recording_facts.py && grep -qF 'def _kpi_source(' fn_work/src/shared/build_recording_facts.py && echo IMPL_OK_facts三键在位 → IMPL_OK_facts三键在位 (11-26)
@@ -4154,10 +4156,10 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [x] build_recording_facts · 清单进位 — 证据: bash -c grep -qF "| build_recording_facts | B109 | wired 11-26" fn_docs/implementation/functions.md && echo LIST_OK_B109行在盘 → LIST_OK_B109行在盘 (11-26)
 - [x] build_recording_facts · commit — 证据: bash -c git log --oneline --grep='fn(build_recording_facts)' -1 | grep -q wired && echo COMMIT_OK_B109_facts三键落库_48adf5e → COMMIT_OK_B109_facts三键落库_48adf5e (11-26)
 ### write_sigmf_recording（改造承载：标注跨度按实际发射起止；jam:window_start_ts 落盘；逐档 KPI 写入）
-- [ ] write_sigmf_recording · implemented — 证据: （待执行）
-- [ ] write_sigmf_recording · tested — 证据: （待执行）
-- [ ] write_sigmf_recording · wired — 证据: （待执行）
-- [ ] write_sigmf_recording · 清单进位 — 证据: （待执行）
+- [x] write_sigmf_recording · implemented — 证据: bash -c grep -qF 'def _energy_ratio_fn_from_file(' fn_work/src/write_sigmf_recording/write_sigmf_recording.py && grep -qF 'attach_kpi_to_annotations(' fn_work/src/write_sigmf_recording/write_sigmf_recording.py && grep -qF emission_spans fn_work/src/write_sigmf_recording/write_sigmf_recording.py && echo IMPL_OK_新法接线与KPI并入在位 → IMPL_OK_新法接线与KPI并入在位 (11-26)
+- [x] write_sigmf_recording · tested — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/write_sigmf_recording -q -p no:cacheprovider → 259 passed in 1.09s (11-26)
+- [x] write_sigmf_recording · wired — 证据: bash -c test $(grep -rnF 'write_sigmf_recording(' fn_work/src --include=*.py | grep -vF 'def write_sigmf_recording(' | wc -l) -eq 1 && echo WIRED_OK_调用方record_run_streams一处 → WIRED_OK_调用方record_run_streams一处 (11-26)
+- [x] write_sigmf_recording · 清单进位 — 证据: bash -c grep -qF '| write_sigmf_recording | B109 | wired 11-26' fn_docs/implementation/functions.md && echo LIST_OK_B109行在盘 → LIST_OK_B109行在盘 (11-26)
 - [ ] write_sigmf_recording · commit — 证据: （待执行）
 ### record_run_streams（改造：录制起止单调毫秒经 facts.window 传入）
 - [x] record_run_streams · implemented〔R188〕 — 证据: bash -c grep -qF 'def _start_recording_window(' fn_work/src/record_run_streams/record_run_streams.py && grep -qF 'def _close_recording_window(' fn_work/src/record_run_streams/record_run_streams.py && grep -qF 'def _fill_kpi_source(' fn_work/src/record_run_streams/record_run_streams.py && echo IMPL_OK_两段式窗口与回填在位 → IMPL_OK_两段式窗口与回填在位 (11-26)
