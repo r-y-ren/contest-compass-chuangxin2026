@@ -3677,9 +3677,9 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - 登记: 两套原因码并存的场合（三轴 M5）——基线全窗不可比或可判帧不足时 baseline.stop_reason 用既有码（insufficient_baseline_samples／insufficient_baseline_judged／insufficient_baseline_frames），基线 judge_window.incomparable_reason 用事件码（insufficient_judged_frames／insufficient_samples）；报告侧（B102／B103）各按其词汇读，不要 cross-map 成同一字符串 — 落点=本行＋batches.md B103 行注
 - 登记: 对抗审查的未覆盖项（如实）——四个新测试文件未逐行通读（只做跳过模式扫描与变异探针）；真串口链 window 模式的端到端（真循环发射＋排空）未实跑，发射线程启动失败路径用打桩模拟；burst 模式下 _drain_queue 保留的 5 帧旧积压计入可判帧对 R174 门槛的影响只读码未实跑 — 落点=本行
 ## B99 批间门
-- [ ] B99 · 评审三轴 — 证据: （待执行）
-- [ ] B99 · 对抗审查 — 证据: （待执行）
-- [ ] B99 · 用户裁决 — 证据: （待执行）
+- [x] B99 · 评审三轴 — 证据: bash -c test -s /tmp/fnanalyze-1124/b99/gate/three_axes_report.md && grep -qF "PASS（附条件）" /tmp/fnanalyze-1124/b99/gate/three_axes_report.md && echo 三轴PASS附条件_0C_0I_8M_两个条件已核均满足_八条Minor全处置 → 三轴PASS附条件_0C_0I_8M_两个条件已核均满足_八条Minor全处置 (11-25)
+- [x] B99 · 对抗审查 — 证据: bash -c test -s /tmp/fnanalyze-1124/b99/gate/adversarial_report.md && grep -qF "Important（误导与逻辑）4 条；Minor 9 条" /tmp/fnanalyze-1124/b99/gate/adversarial_report.md && echo 对抗0C_4I_9M_全处置_两条真实缺陷批内修复_变异检查三个存活者已补杀 → 对抗0C_4I_9M_全处置_两条真实缺陷批内修复_变异检查三个存活者已补杀 (11-25)
+- [x] B99 · 用户裁决 — 证据: bash -c grep -qF "B99 门放行: X2" fn_docs/implementation/batches.md && grep -qF "剩余: 18（B96、B97、B98、B98+、B99 门已分别于 2026-11-25 放行" fn_docs/implementation/tracker.md && echo 门放行_X2预授权连做_X2剩18_过门自动续B100 → 门放行_X2预授权连做_X2剩18_过门自动续B100 (11-25)
 
 ## B100 — 发射看门狗：arm_level_watchdog+check_run_emission_budget+tx_watchdog（新增 3）+start_level_emission+stop_level_emission+_make_failure_cb+execute_gb42590_protocol（改造 4）（域四十一·演进轮⑭）
 ### arm_level_watchdog（新增：单档计时器——到期置停旗并回调记事件）
@@ -4338,5 +4338,5 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [ ] B117 · 评审三轴 — 证据: （待执行）
 - [ ] B117 · 对抗审查 — 证据: （待执行）
 - [ ] B117 · 用户裁决 — 证据: （待执行）
-- X2: 预授权连做 | 范围: 剩余全部 | 对象: fn-implement·批间门 | 原因: 用户字面「批间自动继续」（2026-11-25 会话原话；B96 批间门两道审查进行中下达）——含义=演进轮⑭剩余批次的批间门不停人；评审三轴与对抗审查照跑、对抗 Critical 仍须批内清零、证据纪律（核验绿才改／读回断言／失败不记账）不豁免；不可逆外发四类（Zenodo 公开、arXiv 上传、会议投稿、SigMF issue）与需用户物理动作的真机步骤仍停等明批 | 剩余: 19（B96、B97、B98、B98+ 门已分别于 2026-11-25 放行；B99–B117 各一道批间门，条件批 B117 未触发则不计） | 状态: active
+- X2: 预授权连做 | 范围: 剩余全部 | 对象: fn-implement·批间门 | 原因: 用户字面「批间自动继续」（2026-11-25 会话原话；B96 批间门两道审查进行中下达）——含义=演进轮⑭剩余批次的批间门不停人；评审三轴与对抗审查照跑、对抗 Critical 仍须批内清零、证据纪律（核验绿才改／读回断言／失败不记账）不豁免；不可逆外发四类（Zenodo 公开、arXiv 上传、会议投稿、SigMF issue）与需用户物理动作的真机步骤仍停等明批 | 剩余: 18（B96、B97、B98、B98+、B99 门已分别于 2026-11-25 放行；B100–B117 各一道批间门，条件批 B117 未触发则不计） | 状态: active
 - Ruling: X2 豁免记账不落 JOURNAL、不用 fn-commit.sh — 原因=fn_docs/JOURNAL.md 已于 2026-11-21 整理轮停更（头注“历史流水不回改”）；fn-commit.sh 会 git add -A 并尝试 push，与用户 2026-11-24 批表门口裁决（每函数本地提交、不推送）冲突 — 代价=豁免痕只在 tracker，第二真值由本地提交 git log 承载 — 落点=本行＋紧随的本地提交
