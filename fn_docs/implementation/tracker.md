@@ -3545,6 +3545,7 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - 注: 波 B 子代理口径（主会话认可）——样本 frame_ts 键在但值为 None 按“不带帧到达时刻”处理（exposed→None；真实源不会产生该形状）；exposed 单元格映射 None→空、True→"1"、False→"0"（模块内 _exposed_cell，两处写行共用）；_distance_kpi_cells 追加四个空串；record_run_streams 函数体零 hunk（改造落在模块常量 KPI_HEADER 与两个子函数）
 - 登记: 观察与遗留（未改）——stream_realtime_console._KPI_HEADER_TUPLE 仍是自查抄的 8 列（zip 截断，多余列被忽略，读取不坏）；create_run_workspace.KPI_CSV_HEADER 是另一套 6 列骨架表头〔批间门勘正：原写“run_demo 不用”不准——run_demo 经 manage_run→create_run_workspace 建工作区时写的就是它，执行段距离档行一度挂在这 6 列表头下，采集段以 w 重写后才换成 12 列；终态不受影响，存量行为非本批回归〕；sim 两次运行间 window 变体的档间事件间隔有数秒级漂移（子代理交替 A/B 各 3 次证实为机器状态噪声，result.json 66 键里只有 5 个时间类键不同）
 - 登记: **B210 当前未被 USB 枚举**（2026-11-25 约 09:50 只读核查：lsusb 无 Ettus 设备；uhd_find_devices 报 No UHD Devices Found）——B98+ 批内收尾全量因此 5 skipped（全部是 B210 真硬件例，跳过原因“B210 不在位”；此前各次全量 0 skipped 即 B210 在位时这 5 例实跑，只做打开与参数回读、不发射） — 影响=纯软件批次不受影响；B104（ESP 固件听窗，零发射）起的真机批之前须重新在位 — 落点=本行＋batches.md B104 行注
+- 证据补记: B210 已重新在位——用户 2026-11-25 中午告知“设备已经连接，如有需要可以随时测试”；11:58 只读复核（只做枚举查询、未开串口、未发射）：lsusb 见 Ettus B210 与两路 CP210x 串口桥、uhd_find_devices 报 product B210、/dev/ttyUSB0 与 /dev/ttyUSB1 节点 11:26 重建。处置：串口在 B101（链路连通等待）落地前仍不开（开串口即复位、约 10 秒静默的在册观察）；B101 一落地即安排一次零发射真串口预演（干扰源用 sim 后端，自 B110 提前）；真机发射轮仍自 B105 起、且在 B100 看门狗过门之后
 ### normalize_kpi（改造承载：kpi 行追加 sent_delta/lost_delta/err_delta/exposed）
 - [x] normalize_kpi · implemented — 证据: bash -c F=fn_work/src/normalize_kpi/normalize_kpi.py; ! grep -qF "unimplemented:fn:normalize_kpi" $F && test $(grep -cE '^        "(sent_delta|lost_delta|err_delta|exposed)":' $F) -eq 4 && grep -qF "raise KpiError(" $F && echo IMPL_OK_尾部四键在位_非法frame_ts归KpiError → IMPL_OK_尾部四键在位_非法frame_ts归KpiError (11-25)
 - [x] normalize_kpi · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/normalize_kpi -q -p no:cacheprovider 2>&1 | tail -1 → 49 passed in 0.03s (11-25)
@@ -3609,23 +3610,27 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - Ruling: 计划错（改点归属）——_aggregate_window 零改动：窗计数（n_judged／n_sent／n_lost）由 summarize_judge_window 对归一后的行一遍完成 — 原因=职责块写“聚合结果（既有键加 n_judged、n_sent、n_lost）”，但既有返回是 (n_error, n_total) 二元组、加不了键 — 代价=本节 _aggregate_window 的五行步骤改为一条零 diff 核查行（批收口时执行） — 落点=本行＋responsibility 回写
 - Ruling: 新增改动（树外，随 X2 自动续随批实施）——_baseline_rows 的回读行增带三格增量（sent_delta／lost_delta／err_delta，取不到或非整数写 None） — 原因=基线 judge_window 事件的包级区间需要增量，而基线行只经 _baseline_rows 读回；run_baseline_check 只读 judge_per／rssi_dbm／source，判定与输出不变 — 代价=B98+ 验收句“回读形态逐位零变”自本批起多三键（判定逐位不变，用例钉住）；已在 B98+ 批间报告里报用户 — 落点=本行＋batches.md 变更记录＋responsibility 快速通道补列
 - Ruling: 口径（回调返回与事件）——判据回调返回增 comparable／incomparable_reason 两键（run_power_ladder 只读 failed／detail，不受影响；两处键集断言如实改写）；sim 运行的事件序列有意变更＝新增 judge_window 事件（基线一条、每档一条），其余事件与读数逐位不变；协议结果字典增 comparable_levels（整轮无可比档时为 0、状态 completed） — 原因=R174／R176 原文 — 代价=sim 对拍须剔除新增事件 — 落点=本行
+- Ruling: 既有用例与 R174 直接矛盾，如实改写——tests/run_baseline_check 的 B71 先例用例“nrf24 10 帧仅 3 判据样本→放行”自 R174 起改为拒收（passed=False、stop_reason=insufficient_baseline_judged），并保住“显式松绑门槛 min_judged=3 时放行”一形态 — 原因=R174 的本意就是修掉“基线放行 15 个里 12 个凭单帧”（3<8 必拒），波 B2 子代理按约束未越界改、交主会话裁决 — 代价=该用例改前断言不再成立（有意变更，非回归） — 落点=本行＋该用例 docstring 内注明
+- 注: 波 B1／B2 子代理口径（主会话复核通过）——check_failure：judged 给定时返回八键、basis 增 insufficient_judged_frames，缺省六键逐位不变（六种 per_result 下值相等、键序相等）；judged 两值须为内置 int（numpy 整数会被拒——调用方给 math.ceil 或 len 的结果即可）。run_baseline_check：threshold 增可选键 min_judged（缺省 ceil(0.8×min_frames)，校验与窗口径无关）；帧数口径判定序＝帧数不足→n_judged=0（仍 insufficient_baseline_samples）→可判帧不足→超阈→放行；样本数口径逐位不变；报告键集——带 source 的行 9 键（sim 行亦附 dut_source／window_basis）、不带 source 的 CSV 回读形态行 7 键（派发词“真串口链行另附”一句不准，子代理已按代码事实钉住）。主会话补一条参数化用例：min_frames 取 0–64 时缺省门槛与整数算式 (4n+4)//5 逐值相同（0.8 的浮点表示不精确，实测 0–200 无偏差，钉住以防回归）
 ### summarize_judge_window（新增：判据窗汇总——judge_window 事件体）
-- [ ] summarize_judge_window · implemented — 证据: （待执行）
-- [ ] summarize_judge_window · tested — 证据: （待执行）
+- Ruling: 波 A 子代理报的两个角落由主会话定并直做（2026-11-25）——①summarize_judge_window 的帧数口径可比判定改为“可判帧数 ≥ max(门槛, 1)”：门槛为 0 时一帧可判都没有的窗仍不可比（按派发词字面会给出 comparable=True 而 wilson95=[None, None] 的自相矛盾事件）；②强制不可比原因纯空白串拒收 — 原因=两处都是我定口径时没写严 — 代价=无 — 落点=本行＋各补一条用例（撤掉①的补丁时新用例必红）
+- 注: 波 A／B 子代理口径（主会话复核通过）——wilson_interval 校验消息用中文（与 shared 近邻 frame_exposed／record_emission_span 一致）、桩注解 k: int 按签名微调改为 int | float；两个新测试文件用例名取 test_wilson_*／test_judge_window_*（pytest 缺省只收 test 前缀，派发词写的“wilson_ 前缀”收不到用例）；summarize_judge_window 的求和规则由两条规则各自钉住——窗注记规则（带注记、数值上可求和的行不计入）与数值规则（无注记但增量不合格的七种行不计入），因为派发用例里 blocked 行“发 0 丢 5”单靠数值规则就会被挡、钉不住注记规则
+- [x] summarize_judge_window · implemented — 证据: bash -c F=fn_work/src/execute_gb42590_protocol/summarize_judge_window.py; ! grep -qF "unimplemented:fn:summarize_judge_window" $F && test $(grep -cF "from src.shared.wilson_interval import wilson_interval" $F) -eq 1 && echo IMPL_OK_桩已消_调用Wilson区间 → IMPL_OK_桩已消_调用Wilson区间 (11-25)
+- [x] summarize_judge_window · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/execute_gb42590_protocol/test_summarize_judge_window.py -q -p no:cacheprovider 2>&1 | tail -1 → 150 passed in 0.06s (11-25)
 - [ ] summarize_judge_window · wired — 证据: （待执行）
 - [ ] summarize_judge_window · 清单进位 — 证据: （待执行）
 - [ ] summarize_judge_window · commit — 证据: （待执行）
 ### wilson_interval（新增 shared：Wilson 得分区间——纯函数）
-- [ ] wilson_interval · implemented — 证据: （待执行）
-- [ ] wilson_interval · tested — 证据: （待执行）
-- [ ] wilson_interval · wired — 证据: （待执行）
-- [ ] wilson_interval · 清单进位 — 证据: （待执行）
+- [x] wilson_interval · implemented — 证据: bash -c F=fn_work/src/shared/wilson_interval.py; ! grep -qF "unimplemented:fn:wilson_interval" $F && grep -qF "statistics.NormalDist().inv_cdf" $F && echo IMPL_OK_桩已消_分位点取标准库 → IMPL_OK_桩已消_分位点取标准库 (11-25)
+- [x] wilson_interval · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/shared/test_wilson_interval.py -q -p no:cacheprovider 2>&1 | tail -1 → 142 passed in 0.07s (11-25)
+- [x] wilson_interval · wired — 证据: bash -c test $(grep -rlF "wilson_interval(" fn_work/src --include=*.py | grep -v "src/shared/wilson_interval.py" | wc -l) -eq 1 && echo WIRED_OK_调用点summarize_judge_window一处_不含定义文件 → WIRED_OK_调用点summarize_judge_window一处_不含定义文件 (11-25)
+- [x] wilson_interval · 清单进位 — 证据: bash -c grep -qF "| wilson_interval | B99 | wired 11-25" fn_docs/implementation/functions.md && ! grep -qF "| wilson_interval | B99 | stub" fn_docs/implementation/functions.md && echo LIST_OK_B99行在盘_桩行已消 → LIST_OK_B99行在盘_桩行已消 (11-25)
 - [ ] wilson_interval · commit — 证据: （待执行）
 ### _aggregate_window（原划“改造：计可判帧数与发包/丢包增量——既有子函数首次入树”；开工 Ruling 改为零改动，五行并为一行零 diff 核查，批收口时执行）
 - [ ] _aggregate_window · 零 diff 核查 — 证据: （待执行：批收口时以 AST 比对本批基点 0d898f1，确认函数体逐字不变）
 ### check_failure（改造：可判帧不足→comparable=false 不判失效）
-- [ ] check_failure · implemented — 证据: （待执行）
-- [ ] check_failure · tested — 证据: （待执行）
+- [x] check_failure · implemented — 证据: bash -c grep -qF "judged: dict | None = None" fn_work/src/execute_gb42590_protocol/check_failure.py && grep -qF "insufficient_judged_frames" fn_work/src/execute_gb42590_protocol/check_failure.py && echo IMPL_OK_可判帧门槛在位_缺省路径六键不变 → IMPL_OK_可判帧门槛在位_缺省路径六键不变 (11-25)
+- [x] check_failure · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/execute_gb42590_protocol/test_check_failure.py -q -p no:cacheprovider 2>&1 | tail -1 → 84 passed in 0.04s (11-25)
 - [ ] check_failure · wired — 证据: （待执行）
 - [ ] check_failure · 清单进位 — 证据: （待执行）
 - [ ] check_failure · commit — 证据: （待执行）
@@ -3642,8 +3647,8 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [ ] execute_gb42590_protocol · 清单进位〔R174/R176〕 — 证据: （待执行）
 - [ ] execute_gb42590_protocol · commit〔R174/R176〕 — 证据: （待执行）
 ### run_baseline_check（改造承载：min_judged=ceil(0.8×min_frames)＋insufficient_baseline_judged）
-- [ ] run_baseline_check · implemented — 证据: （待执行）
-- [ ] run_baseline_check · tested — 证据: （待执行）
+- [x] run_baseline_check · implemented — 证据: bash -c grep -qF "insufficient_baseline_judged" fn_work/src/run_baseline_check/run_baseline_check.py && grep -qF "_JUDGED_FRAME_RATIO" fn_work/src/run_baseline_check/run_baseline_check.py && echo IMPL_OK_可判帧门槛在位_返回不增键 → IMPL_OK_可判帧门槛在位_返回不增键 (11-25)
+- [x] run_baseline_check · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/run_baseline_check -q -p no:cacheprovider 2>&1 | tail -1 → 113 passed in 0.05s (11-25)
 - [ ] run_baseline_check · wired — 证据: （待执行）
 - [ ] run_baseline_check · 清单进位 — 证据: （待执行）
 - [ ] run_baseline_check · commit — 证据: （待执行）
