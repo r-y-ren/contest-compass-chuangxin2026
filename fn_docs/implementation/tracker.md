@@ -3708,12 +3708,12 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [x] tx_watchdog · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/tx_watchdog/test_tx_watchdog.py -q -p no:cacheprovider 2>&1 | tail -1 → 55 passed in 1.52s (11-25)
 - [x] tx_watchdog · wired — 证据: bash -c test $(grep -rlF 'tx_watchdog(' fn_work/src --include=*.py | grep -v 'src/tx_watchdog/tx_watchdog.py' | wc -l) -eq 1 && grep -qF 'handle["watchdog"] = tx_watchdog(' fn_work/src/execute_gb42590_protocol/start_level_emission.py && echo WIRED_OK_调用点start_level_emission一处_不含定义文件 → WIRED_OK_调用点start_level_emission一处_不含定义文件 (11-25)
 - [x] tx_watchdog · 清单进位 — 证据: bash -c grep -qF "| tx_watchdog | B100 | wired 11-25" fn_docs/implementation/functions.md && ! grep -qF "| tx_watchdog | B100 | stub" fn_docs/implementation/functions.md && echo LIST_OK_B100行在盘_桩行已消 → LIST_OK_B100行在盘_桩行已消 (11-25)
-- [ ] tx_watchdog · commit — 证据: （待执行）
+- [x] tx_watchdog · commit — 证据: bash -c git log --oneline --grep='fn(tx_watchdog)' -1 | grep -q wired && echo COMMIT_OK_B100_看门狗编排落库 → COMMIT_OK_B100_看门狗编排落库 (11-25)
 ### start_level_emission（改造：上弦看门狗）
 - [x] start_level_emission · implemented〔R178〕 — 证据: bash -c grep -qF "watchdog_on_trip: Callable[[str, float], None] | None = None" fn_work/src/execute_gb42590_protocol/start_level_emission.py && grep -qF "validate_watchdog_setup(" fn_work/src/execute_gb42590_protocol/start_level_emission.py && echo IMPL_OK_三入参发射前校验_登记起点后上弦 → IMPL_OK_三入参发射前校验_登记起点后上弦 (11-25)
 - [x] start_level_emission · tested〔R178〕 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/execute_gb42590_protocol/test_start_level_emission.py tests/execute_gb42590_protocol/test_r178_tx_watchdog.py -q -p no:cacheprovider 2>&1 | tail -1 → 43 passed in 5.70s (11-25)
 - [x] start_level_emission · wired〔R178〕 — 证据: bash -c test $(grep -rnF "start_level_emission(" fn_work/src --include=*.py | grep -vF "def start_level_emission" | wc -l) -eq 1 && grep -qF "watchdog_on_trip=_on_watchdog_trip if _window_mode else None" fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py && echo WIRED_OK_调用点协议每档发射钩子一处_window传三实参 → WIRED_OK_调用点协议每档发射钩子一处_window传三实参 (11-25)
-- [ ] start_level_emission · 清单进位〔R178〕 — 证据: （待执行）
+- [x] start_level_emission · 清单进位〔R178〕 — 证据: bash -c grep -qF "| start_level_emission | B100 | wired 11-25" fn_docs/implementation/functions.md && echo LIST_OK_B100行在盘 → LIST_OK_B100行在盘 (11-25)
 - [ ] start_level_emission · commit〔R178〕 — 证据: （待执行）
 ### stop_level_emission（改造：撤弦并累计已发射时长）
 - [x] stop_level_emission · implemented〔R178〕 — 证据: bash -c grep -qF 'elapsed = watchdog["cancel"]()' fn_work/src/execute_gb42590_protocol/stop_level_emission.py && grep -qF 'result["watchdog"] = watchdog_info' fn_work/src/execute_gb42590_protocol/stop_level_emission.py && echo IMPL_OK_先撤弦再停发射_返回带watchdog信息 → IMPL_OK_先撤弦再停发射_返回带watchdog信息 (11-25)
