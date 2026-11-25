@@ -243,6 +243,7 @@
   - _rule_decision（改造：pulse 首判据谱平坦护栏——R153）
   - launch_classifier_training / infer_style_entry / view_cv_evaluation / build_report / serve_console（改造：模型路径五消费点经 resolve_domain_model 按域解析——R152）
 - run_power_ladder（改造承载：失效不中断，走完全部档位）← R200（域四十一）
+  - read_stopped_early（新增：协议结果 stopped_early 的读回口径——存量早停 run 回读为 true）
 - execute_gb42590_protocol（改造承载：判据窗与发射窗对齐+判据数据入账+可判帧门槛+链路连通等待+失效仅首次记录）← R173, R174, R176, R181, R200
   - _make_failure_cb（改造：window 模式不排空/窗内 tick/finally 停发射/judge_window 事件/失效仅首次记录）
     - start_level_emission（新增：按 emission_span 启动本档发射）
@@ -3220,6 +3221,13 @@
   - 调用方：execute_gb42590_protocol；run_demo（非国标自定义梯度）——两处同步变为全程扫描
   - tested 策略：自有单测（既有 power_ladder 族改写：失效后继续）
   - 核验命令：测试: power_ladder（继承 R200 验收：第 3 档超阈→ladder_stop 在第 6 档之后、levels_scanned=6、stopped_early=false；从未超阈→走完全程；全量回归绿）
+  〔2026-11-25 B101 开工回写：终止原因 reason 的词汇不动——判据触发过仍是 "failure"（含义＝判据触发过并已走完全程，不再表示早停，早停由 stopped_early 表达；两处调用方按 reason=="failure" 定状态，零树外改动）；stopped_at＝首个超阈档序号；ladder_stop 的 failure_detail 取首个超阈档的；每档执行记录保留各自的 failed 与 failure_detail。另新增公开函数 read_stopped_early（见下，快速通道补列）〕
+  - **read_stopped_early** [L0|新增]（run_power_ladder 模块的公开函数——2026-11-25 B101 开工快速通道补列）
+    - 职责：协议结果的 stopped_early 读回口径：新 run（R200 起带该键）读 stopped_early；存量 run（无该键）以 stopped_at 非 None 推定早停。
+    - 签名意图：输入: 协议结果字典（result.json 的 scenario_result.result，或 execute_gb42590_protocol 的返回值）/ 输出: bool / 错误: 入参非 dict→TypeError；stopped_early 在位但非 bool→ValueError。
+    - 调用方：B102 的报告代码（首个调用方，随批接线）
+    - tested 策略：自有单测
+    - 核验命令：测试: run_power_ladder（存量 run 20261117-180842 回读 True）
 
 ## 功能块 execute_gb42590_protocol（改造承载·判据窗与发射窗对齐+判据数据入账）← R173, R174, R176, R181, R200
 
@@ -3231,6 +3239,7 @@
   - 调用方：execute_scenario._run_gb42590（沿既有）
   - tested 策略：自有单测（合成串口流与 sim 双口径）
   - 核验命令：测试: execute_gb42590_protocol 族（继承 R173 验收①②、R174 合成串口流三项、R176 键集钉住、R181 两项、R200 第 3 档超阈用例）+sim 实跑带 emission_span: window 的场景 exit 0 且每档 exposed_frames == n_frames（继承 R173 验收②）〔2026-11-25 B99 实现回写：基线行只读一次（run_baseline_check 与基线 judge_window 事件同一份回读行）；基线 judge_window 事件紧随 baseline 事件、在不放行的提前返回之前；真串口链判定取 ctx[dut][source]∈{esp32,nrf24}；各档门槛＝ceil(0.8×judge_min_samples) 经 state[min_judged] 交判据回调；结果字典增 comparable_levels（baseline_rejected 时为 0），整体嵌在 result.json 的 scenario_result.result 下；sim 运行的事件序列有意变更＝新增 judge_window 事件（基线一条、每档一条），其余事件与读数逐位不变〕〔2026-11-25 B99 批间门处置：基线事件的可比性——基线因帧数／样本／可判帧不足被拒时为 false（原因码按窗口径映射 insufficient_judged_frames／insufficient_samples）；基线门槛配置的解析与校验前移到任何事件落盘之前（真串口链下 baseline.min_frames 须为非负 int，畸形配置早拒、不留半截事件）；发射线程启动失败（reason=tx_thread_start_failed）的那一档也落一条 judge_window 事件（原因码 tx_start_failed，档信息取阶梯计划同序号的档）〕〔2026-11-25 B100 开工回写：window 模式每档上弦——一轮一个 run_budget={"emitted_s": 0.0}；limits 缺省 {level_s: 20, run_s: 240}（协议模块常量），ctx["tx_watchdog_limits"] 可覆盖（须齐备且合法）；on_trip＝append_event {type: tx_watchdog, scope, elapsed_s}（run_dir 为 None 时空操作）；看门狗跳闸即中止整轮（经判据回调的异常路径，protocol_stop aborted）；burst 不设看门狗〕〔2026-11-25 B100 实现回写：window 模式的上限覆盖校验在任何事件落盘之前（非 dict 的覆盖也报 ValueError 并点名 limits）；累计账与触发回调在每档发射钩子之前定义（闭包按调用时解析）；tx_watchdog 事件（定时器线程写）与随后的 judge_window（主线程写）之间没有同步原语——先后靠调度（到点回调先落事件、发射线程至少再送一块才结束），负载极端时理论上可能翻转，事件自带时间戳、以时间戳为序；sim 实跑三种场景读数与改前一致、无 tx_watchdog 事件〕
+  〔2026-11-25 B101 开工回写：R181——协议起点之后、基线窗之前，真串口链先经 _open_dut_source 取判据源再调 wait_for_link_ready，落 link_ready{ready, waited_s}；未连通→baseline{passed False, per_mean None, n_judged 0, stop_reason link_not_ready}＋protocol_stop(baseline_rejected)，结果 baseline 为 None、comparable_levels 0、levels_scanned 0、stopped_early False，全程零发射、不落基线 judge_window；dut.link_ready_timeout_s 经模块内叶 _link_ready_timeout_s 读取与校验（快速通道补列），在 protocol_start 事件之前取值；自定义梯度路径（execute_scenario）不加连通等待。R200——结果增 levels_scanned、stopped_early（基线拒收路径同增 0／False）；failure_level 的发出条件不动；判据回调只在首次触发时登记 failure〕
   - **_make_failure_cb** [L1|改造]
     - 职责（改造后目标态）：构造每档判据回调。window 模式：不排空队列（_drain_queue 改造），从 dut 迭代器拉帧至 min_samples，拉帧循环每帧之间调用 tap tick 让监测与录制照常推进；窗凑齐后先 stop_level_emission（放在 finally，拉帧异常同样先停发射），再交 _aggregate_window 汇总、check_failure 判定；〔2026-11-25 B97 波 C 纠正：window 模式先经 _drain_queue(keep=0) 排空到当下（仅 state["drain_backlog"] 为真的真串口源），再拉帧至 min_samples——原“不排空队列”划分失误，见 _drain_queue 块勘正注〕随后经 summarize_judge_window 生成事件体并 append_event；判定失败且尚未记录过时调用 record_failure_level 记 `failure_level`（仅首次）。burst 模式：流程沿既有（排空、拉帧、聚合、判定），只增"发 judge_window 事件"与"失效仅首次记录"两点。〔2026-11-25 B97 批间门回写：另含 sim 预算泵出——state 带 emit_budget_blocks（本档块数上限）与 emitted_blocks（计数代理的已产出块数），拉帧循环之后、try/finally 之内循环 tap_tick 直到预算拉完（循环上限 budget×4+64），B210 等不设上限的后端不走；window 模式等帧上限随帧数伸缩（帧数×_WINDOW_FILL_WAIT_S_PER_FRAME=0.6 秒，不设 burst 分支的 8 秒硬顶——链路断流时的发射兜底归 R178 看门狗）〕〔2026-11-25 B99 开工回写：窗内发射中断（BackendError reason=tx_aborted_in_window）时先落一条 comparable=false、incomparable_reason=tx_aborted 的 judge_window 事件再上抛；回调返回增 comparable／incomparable_reason 两键（run_power_ladder 只读 failed／detail）；可比档计数，供协议结果字典的 comparable_levels〕
     - 签名意图：输入: 运行状态（含 dut_iter、模式、当前档发射句柄、tap tick、是否已记失效）/ 输出: 回调函数 (step_record) → {failed, detail, comparable, incomparable_reason} / 错误: 拉帧或聚合异常先停本档发射再上抛。
@@ -3238,6 +3247,7 @@
     - tested 策略：自有单测
     - 核验命令：测试: execute_gb42590_protocol 族（继承 R173 验收①、R174 合成串口流三项、R176 键集钉住、R200 第 3 档超阈用例）
       〔2026-11-25 B99 实现回写：两种模式汇合后无条件把已拉到的样本归一成行（此前只在 kpi_rows 在位时归一）；每档落一条 judge_window 事件（落盘在判定之后、回调返回之前）；回调返回四键；窗内发射中断（finally 里 stop_level_emission 抛的 BackendError）在外层另包 try/except 捕获——先落 tx_aborted 事件再上抛，落事件出错不掩盖原异常〕〔2026-11-25 B99 批间门处置：纯比值路窗的判据 per 改取 _exact_ratio_per 的精确均值（per_result 另记 judge_basis）；回调返回与事件的 per_mean 同取该值〕〔2026-11-25 B100 开工回写：window 分支拉帧循环每轮查看看门狗是否已触发、触发即不再等帧；停发射后据 stop 结果的 watchdog.fired 落一条 judge_window（comparable=False、incomparable_reason=tx_watchdog、per_mean=None）并上抛 BackendError(reason=tx_watchdog)；joined=False 且无 worker 异常→上抛 BackendError(reason=tx_stop_unconfirmed)〕〔2026-11-25 B100 实现回写：两道检查按序——先 joined=False（发射可能仍在途，更重；看门狗已触发时在异常消息里注明）、后看门狗已触发；三条落事件路径（tx_aborted／tx_stop_unconfirmed／tx_watchdog）共用回调内的 _record_incomparable（run_dir 为 None 不落、落事件出错不掩盖将上抛的异常）；预算泵出循环同样每轮开头查看水位；句柄带 trip_error 时写进异常消息〕
+      〔2026-11-25 B101 开工回写：失效仅首次触发登记 state["failure"]（R200——阶梯不再早停后，每档覆写会丢掉首个超阈档；返回值仍逐档如实报 failed）〕
     - **_judge_window_event** [L2|新增]（模块内叶——2026-11-25 B99 快速通道补列：判据回调两处共用）
       - 职责：把一个判据窗的归一行汇总成 judge_window 事件体（summarize_judge_window 的 14 键加 type="judge_window"）：档信息取档记录的 step／target_db，发射区间取 current_emission_span()，门槛与模式取 state；不落盘。
       - 签名意图：输入: state、档记录、归一行列表、per_mean、incomparable_reason / 输出: 事件 dict / 错误: 同 summarize_judge_window（入参非法→ValueError）。
@@ -3285,9 +3295,16 @@
   - **_open_dut_source** [L1|改造]（既有子函数首次入树）
     - 职责（现状→目标态）：现状：按 dut.source 选驱动并建 dut 迭代器。改造：读取并校验 `dut.link_ready_timeout_s`（正有限数秒，缺省 20；非法→ProtocolError），随数据源信息透出，供 execute_gb42590_protocol 调 wait_for_link_ready 使用。
     - 签名意图：输入: 运行上下文（场景 dut 节）/ 输出: dut 迭代器与源信息（含 link_ready_timeout_s）/ 错误: 配置非法→ProtocolError（沿既有）。
-    - 调用方：execute_gb42590_protocol
     - tested 策略：上游覆盖: execute_gb42590_protocol
     - 核验命令：上游覆盖: execute_gb42590_protocol（继承 R181）
+      〔2026-11-25 B101 开工回写：返回保持二元组（迭代器, source）不变——调用方三处：协议与 execute_scenario 两处自定义梯度路径（“调用方”一行原只写协议，已更正）；校验经模块内叶 _link_ready_timeout_s，职责里“随数据源信息透出”改为协议经该叶取值〕
+    - 调用方：execute_gb42590_protocol；execute_scenario（run_demo 的自定义梯度／距离等路径，两处）
+    - **_link_ready_timeout_s** [L2|新增]（模块内叶——2026-11-25 B101 开工快速通道补列）
+      - 职责：读取并校验 dut.link_ready_timeout_s：缺省 20 秒；须为正有限数（bool 拒、超大 int 拒；数字串按场景校验口径宽容）。
+      - 签名意图：输入: 运行上下文 / 输出: float 秒 / 错误: 非法→ProtocolError（消息点名键、带收到的值）。
+      - 调用方：_open_dut_source（入口校验）；execute_gb42590_protocol（取值）
+      - tested 策略：自有单测
+      - 核验命令：测试: execute_gb42590_protocol 族
   - **_baseline_rows** [L1|改造]（既有子函数——2026-11-25 B99 开工快速通道补列：原划分未列；基线 judge_window 事件的包级区间需要它透出增量）
     - 职责（改造后目标态）：基线窗口 KPI 行读回：kpi.csv → 基线判据输入行。既有投影 judge_per／rssi_dbm／source 逐字不变；R176 ②：另透出 sent_delta／lost_delta／err_delta（取不到或非整数写 None），供基线 judge_window 事件计包级计数。run_baseline_check 只读既有三键，判定与输出不变。
     - 签名意图：输入: run 目录 / 输出: 行列表（既有三键加三格增量）/ 错误: 无（文件缺失→空列表）。
@@ -3373,6 +3390,7 @@
   - 调用方：execute_gb42590_protocol（协议起点之后、基线窗之前）
   - tested 策略：自有单测（合成串口流）
   - 核验命令：测试: wait_for_link_ready（继承 R181：3 秒后出首帧→waited_s≈3 且基线照常；恒 sent_delta=0→超时且发射调用次数为 0；sim 路径事件序列逐位相同）
+  〔2026-11-25 B101 开工回写：取帧抛 StopIteration（串口流空等、或脚本流耗尽）一律视为尚未连通、等到截止，不提前判未连通；waited_s 自调用起算（单次取帧至多阻塞约 0.5 秒，故可略超超时值）；入参 timeout_s 须为正有限数（否则 ValueError）、dut_iter 须可迭代（否则 TypeError）；判连通的两条件读原始 KPI 帧的 sent_delta 与 per_note（缺键按不满足计）〕
 
 ## 功能块 validate_scenario_schema（改造承载）← R173, R180, R193
 
