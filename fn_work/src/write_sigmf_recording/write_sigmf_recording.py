@@ -31,6 +31,14 @@
   截取到录制域内（start 夹 min(start, num)，count 夹 num-start），被截
   的标注附 'jam:annotation_clamped': true（档窗口长于实际录制是编排层
   常态——录制 tick 数由采集进度决定，非标注窗决定）；
+- 标注跨度按发射起止（R188，B109）：真机录音（facts.backend 为 b210）且 facts
+  带各档发射区间（emission_spans）时，各档跨度改由发射区间经采集钟换算
+  （_backfill_annotation_spans → annotation_span_from_tx），并标
+  jam:annotation_quality／jam:energy_ratio（占比取自刚落盘的 IQ，shared
+  annotation_energy_ratio；读不回来量不到 → jam:energy_ratio=null、质量 low）；
+  sim／replay 录音与没有发射区间的情形沿旧法；
+- 逐档 KPI 入标注（R189，B109）：夹取之后把各档 judge_window 的逐格数字按档序号
+  并入第 k 条标注（attach_kpi_to_annotations；来源取 facts.kpi_source）；
 - 完整性：数据写毕核对「write 返回的实际写入字节计数」与「盘上文件
   大小」均等于 num_samples×8，任一不符 → StorageError（截断/超长双向，
   附路径与两数）；
@@ -50,6 +58,8 @@ from numbers import Real
 import numpy as np
 
 from .annotate_truth_labels import _backfill_annotation_spans, annotate_truth_labels
+from .attach_kpi_to_annotations import attach_kpi_to_annotations
+from src.shared.annotation_energy_ratio import annotation_energy_ratio
 
 __all__ = ["StorageError", "write_sigmf_recording"]
 
@@ -173,6 +183,26 @@ def _recording_window(first_ts, last_ts, facts: dict):
     return None
 
 
+def _energy_ratio_fn_from_file(data_path: str, sample_rate):
+    """R188：从刚落盘的数据文件读回 IQ 的占比函数 energy_ratio_fn(sample_start, sample_count)。
+
+    按本模块写数据的同一口径读回（cf32_le＝'<c8' 小端；np.memmap 只读——按需分页，
+    不整段进内存），交给 shared 的 annotation_energy_ratio：生产路径与能量门复核脚本
+    共用这一个定义。读不回来（文件缺失、空文件、映射失败等 OSError／ValueError）→
+    None：调用方按"量不到"记——jam:energy_ratio=null、质量 low，不因为量不了占比
+    丢掉已落盘的录音，也不声称窗内有信号。
+    """
+    try:
+        recorded = np.memmap(data_path, dtype=_CF32, mode="r")
+    except (OSError, ValueError):
+        return None
+
+    def energy_ratio_fn(sample_start, sample_count):
+        return annotation_energy_ratio(recorded, sample_start, sample_count, sample_rate)
+
+    return energy_ratio_fn
+
+
 def _enrich_power_steps(power_steps, facts: dict, original_annotations: list) -> list:
     """功率档补标注素材：style/power_db 取 facts；params 直接复制 annotate 原标注
     的 jam:params（同序一一对应，沿用其 stringified 序列化口径）。"""
@@ -263,7 +293,10 @@ def write_sigmf_recording(iq_stream, ctx: dict) -> dict:
 
     输入: iq_stream 为块 dict 的可迭代序列（每块 {'samples': list[complex]|
     ndarray, 'ts'…}，ts 等余键忽略——录原始 IQ）；ctx 须含 'run_dir'
-    （其下 recordings/ 落盘）与 'facts'（annotate_truth_labels 标注素材）。
+    （其下 recordings/ 落盘）与 'facts'（annotate_truth_labels 标注素材；可带
+    R188／R189 的 emission_spans——{档序号: {tx_start_ts, tx_stop_ts}}，仅 backend
+    为 b210 时生效、judge_windows——带档序号的 judge_window 事件列表、kpi_source
+    ——nrf24／esp32／sim）。
     输出: {'data_path','meta_path','num_samples','bytes_written'}（路径为
     str，data/meta 同目录同 stem 成对）。
     错误: ctx 缺 run_dir/facts、块非 dict/缺 samples 键/samples 不可迭代、
@@ -271,7 +304,8 @@ def write_sigmf_recording(iq_stream, ctx: dict) -> dict:
     复查 < 50MB、写失败（OSError）、datatype/完整性（num_samples×8 与实写及
     盘上大小任一不符，截断/超长双向）→ StorageError（附路径与原因；停发射是
     调用方责任）。异常返回统一清理半截 data/meta（不留孤儿录制对）；annotations
-    超实录域自动夹取并附 jam:annotation_clamped。
+    超实录域自动夹取并附 jam:annotation_clamped。facts['emission_spans'] 形状坏
+    同样 ValueError（数据已落盘，回填处清理半截 data）。
     """
     if not isinstance(ctx, dict):
         raise ValueError(f"ctx 必须为 dict，实际为 {type(ctx).__name__}")
@@ -440,10 +474,45 @@ def write_sigmf_recording(iq_stream, ctx: dict) -> dict:
             meta["annotations"] = _zero_span_annotations(enriched_steps)
             global_meta["jam:annotation_status"] = "no_window"
         else:
-            meta["annotations"] = _backfill_annotation_spans(
-                enriched_steps, num_samples, window, tx_blocks=tx_blocks or None
+            # R188（B109 接线波）：真机录音（facts.backend 为 b210）且 facts 带各档发射区间
+            # 时走新法——_backfill_annotation_spans 仍先按上面的口径算一遍旧法，再按档序号
+            # 用发射区间覆盖；换算原点取有效录制窗口的起点（首块到达时刻优先），占比由
+            # 刚落盘的 IQ 量出（读不回来量不到：占比 null、质量 low）。其余后端与没有
+            # 发射区间的情形一个键都不传——sim／replay 录音的标注沿旧法，逐字不变。
+            facts = ctx["facts"]
+            emission_spans = (
+                facts.get("emission_spans") if facts.get("backend") == "b210" else None
             )
+            emission_kwargs = {}
+            if emission_spans:
+                emission_kwargs = {
+                    "emission_spans": emission_spans,
+                    "sample_rate": facts["sample_rate"],
+                    "energy_ratio_fn": _energy_ratio_fn_from_file(
+                        data_path, facts["sample_rate"]
+                    ),
+                }
+            try:
+                meta["annotations"] = _backfill_annotation_spans(
+                    enriched_steps,
+                    num_samples,
+                    window,
+                    tx_blocks=tx_blocks or None,
+                    **emission_kwargs,
+                )
+            except ValueError:
+                # 发射区间形状坏（facts 错误，不静默造标注）：数据已落盘，同样不留孤儿录制对。
+                _cleanup_partial(data_path, meta_path, recordings_dir)
+                raise
     _clamp_annotations(meta, num_samples)
+    # R189（B109 接线波）：逐档 KPI 并入标注——按档序号把各档 judge_window 的逐格数字挂到
+    # 第 k 条标注（夹取之后、写 meta 之前）；来源取 facts.kpi_source：nrf24／esp32 写数值，
+    # sim 只写 jam:kpi_source=sim，None 或不认识的取值不写。只动 annotations，不加 global 键。
+    meta["annotations"], _ = attach_kpi_to_annotations(
+        meta["annotations"],
+        ctx["facts"].get("judge_windows") or [],
+        kpi_source=ctx["facts"].get("kpi_source"),
+    )
     try:
         with open(meta_path, "w", encoding="utf-8") as meta_file:
             json.dump(meta, meta_file, ensure_ascii=False, indent=2)
