@@ -3231,7 +3231,7 @@
   - tested 策略：自有单测（合成串口流与 sim 双口径）
   - 核验命令：测试: execute_gb42590_protocol 族（继承 R173 验收①②、R174 合成串口流三项、R176 键集钉住、R181 两项、R200 第 3 档超阈用例）+sim 实跑带 emission_span: window 的场景 exit 0 且每档 exposed_frames == n_frames（继承 R173 验收②）
   - **_make_failure_cb** [L1|改造]
-    - 职责（改造后目标态）：构造每档判据回调。window 模式：不排空队列（_drain_queue 改造），从 dut 迭代器拉帧至 min_samples，拉帧循环每帧之间调用 tap tick 让监测与录制照常推进；窗凑齐后先 stop_level_emission（放在 finally，拉帧异常同样先停发射），再交 _aggregate_window 汇总、check_failure 判定；〔2026-11-25 B97 波 C 纠正：window 模式先经 _drain_queue(keep=0) 排空到当下（仅 state["drain_backlog"] 为真的真串口源），再拉帧至 min_samples——原“不排空队列”划分失误，见 _drain_queue 块勘正注〕随后经 summarize_judge_window 生成事件体并 append_event；判定失败且尚未记录过时调用 record_failure_level 记 `failure_level`（仅首次）。burst 模式：流程沿既有（排空、拉帧、聚合、判定），只增"发 judge_window 事件"与"失效仅首次记录"两点。〔2026-11-25 B97 批间门回写：另含 sim 预算泵出——state 带 emit_budget_blocks（本档块数上限）与 emitted_blocks（计数代理的已产出块数），拉帧循环之后、try/finally 之内循环 tap_tick 直到预算拉完（循环上限 budget×4+64），B210 等不设上限的后端不走；window 模式等帧上限随帧数伸缩（帧数×_WINDOW_FILL_WAIT_S_PER_FRAME=0.6 秒，不设 burst 分支的 8 秒硬顶——链路断流时的发射兜底归 R178 看门狗）〕
+    - 职责（改造后目标态）：构造每档判据回调。window 模式：不排空队列（_drain_queue 改造），从 dut 迭代器拉帧至 min_samples，拉帧循环每帧之间调用 tap tick 让监测与录制照常推进；窗凑齐后先 stop_level_emission（放在 finally，拉帧异常同样先停发射），再交 _aggregate_window 汇总、check_failure 判定；〔2026-11-25 B97 波 C 纠正：window 模式先经 _drain_queue(keep=0) 排空到当下（仅 state["drain_backlog"] 为真的真串口源），再拉帧至 min_samples——原“不排空队列”划分失误，见 _drain_queue 块勘正注〕随后经 summarize_judge_window 生成事件体并 append_event；判定失败且尚未记录过时调用 record_failure_level 记 `failure_level`（仅首次）。burst 模式：流程沿既有（排空、拉帧、聚合、判定），只增"发 judge_window 事件"与"失效仅首次记录"两点。〔2026-11-25 B97 批间门回写：另含 sim 预算泵出——state 带 emit_budget_blocks（本档块数上限）与 emitted_blocks（计数代理的已产出块数），拉帧循环之后、try/finally 之内循环 tap_tick 直到预算拉完（循环上限 budget×4+64），B210 等不设上限的后端不走；window 模式等帧上限随帧数伸缩（帧数×_WINDOW_FILL_WAIT_S_PER_FRAME=0.6 秒，不设 burst 分支的 8 秒硬顶——链路断流时的发射兜底归 R178 看门狗）〕〔2026-11-25 B99 开工回写：窗内发射中断（BackendError reason=tx_aborted_in_window）时先落一条 comparable=false、incomparable_reason=tx_aborted 的 judge_window 事件再上抛；回调返回增 comparable／incomparable_reason 两键（run_power_ladder 只读 failed／detail）；可比档计数，供协议结果字典的 comparable_levels〕
     - 签名意图：输入: 运行状态（含 dut_iter、模式、当前档发射句柄、tap tick、是否已记失效）/ 输出: 回调函数 (step_record) → {failed, detail, comparable, incomparable_reason} / 错误: 拉帧或聚合异常先停本档发射再上抛。
     - 调用方：execute_gb42590_protocol（构造）→run_power_ladder（每档调用）
     - tested 策略：自有单测
@@ -3250,7 +3250,7 @@
       - 核验命令：上游覆盖: execute_gb42590_protocol（继承 R173 验收①"发射中断路径先停发射后抛"）
     - **summarize_judge_window** [L2|新增]
       - 职责：把一个判据窗（基线窗或某档窗）的样本列表汇总为 `judge_window` 事件体（纯函数，不落盘）：n_frames（帧数）、n_judged（可判帧，per_note 为空或 blocked）、n_sent 与 n_lost（发包与丢包增量的和，无原始增量时为 None）、per_mean（可判帧比值的均值，口径沿既有）、exposed_frames（经 frame_exposed）、wilson95（经 wilson_interval——有包级计数用包级并标 ci_basis=packets，否则帧级 ci_basis=frames）、comparable 与 incomparable_reason（可判帧不足→insufficient_judged_frames；发射中断→tx_aborted；看门狗触发→tx_watchdog）、tx_start_ts 与 tx_stop_ts。
-      - 签名意图：输入: 窗内样本列表+档位信息（level_index、level_db、窗类别 baseline 或 level）+发射区间+门槛 min_judged / 输出: 事件体 dict / 错误: 无（空窗也返回 n_frames=0、comparable=false，不抛）。
+      - 签名意图：输入: 窗内样本列表+档位信息（level_index、level_db、窗类别 baseline 或 level）+发射区间+门槛 min_judged / 输出: 事件体 dict / 错误: 无（空窗也返回 n_frames=0、comparable=false，不抛）。〔2026-11-25 B99 开工回写：samples＝归一后的 KPI 行（本函数不再归一）；增两个仅关键字可选入参——per_mean（既有判据口径的均值，由调用方给：档窗取 compute_per 的 per、基线窗取 run_baseline_check 的 per_mean）与 incomparable_reason（强制不可比原因：tx_aborted／insufficient_samples，B100 增 tx_watchdog）；min_judged 只对真串口链行（帧数口径）生效；事件键集 14 键＝R176 ② 的 13 键＋exposed_frames；包级求和与区间中心口径见 tracker B99 节 Ruling〕
       - 调用方：execute_gb42590_protocol（基线窗后）；_make_failure_cb（每档窗后）；esp32_leg_direct.collect_level_kpi
       - tested 策略：自有单测（纯函数）
       - 核验命令：测试: summarize_judge_window（继承 R176 键集钉住：judge_window 键集精确 set）
@@ -3261,14 +3261,14 @@
       - tested 策略：上游覆盖: execute_gb42590_protocol
       - 核验命令：上游覆盖: execute_gb42590_protocol（继承 R173 验收①）
     - **_aggregate_window** [L2|改造]（既有子函数首次入树）
-      - 职责（现状→目标态）：现状：窗内样本聚合——样本带 sent 与 err 计数走计数路，否则走比值路；串口样本从不带计数，恒走比值路。改造：串口样本新增的 sent_delta、lost_delta、err_delta 用新键名承载（不占用 sample["sent"] 与 sample["err"]，既有分流零变），本函数在比值均值之外另计 n_judged、n_sent、n_lost，供 summarize_judge_window 与判定使用；per_mean 口径不变。
+      - 职责（现状→目标态）：现状：窗内样本聚合——样本带 sent 与 err 计数走计数路，否则走比值路；串口样本从不带计数，恒走比值路。改造：串口样本新增的 sent_delta、lost_delta、err_delta 用新键名承载（不占用 sample["sent"] 与 sample["err"]，既有分流零变），本函数在比值均值之外另计 n_judged、n_sent、n_lost，供 summarize_judge_window 与判定使用；per_mean 口径不变。〔2026-11-25 B99 开工回写：零改动——既有返回是 (n_error, n_total) 二元组、加不了键；窗计数由 summarize_judge_window 对归一后的行一遍完成，见 tracker B99 节 Ruling〕
       - 签名意图：输入: 窗内样本列表 / 输出: 聚合结果（既有键加 n_judged、n_sent、n_lost）/ 错误: 沿既有。
       - 调用方：_make_failure_cb
       - tested 策略：上游覆盖: execute_gb42590_protocol
       - 核验命令：上游覆盖: execute_gb42590_protocol（继承 R174、R176）
     - **check_failure** [L1|改造]
       - 职责（改造后目标态）：失效判据。真串口链帧数口径：窗可判帧 n_judged ≥ min_judged（=ceil(0.8×min_frames)）且 per_mean ≥ threshold（缺省 0.10）→failed；可判帧不足→不判失效，返回 comparable=false、incomparable_reason=insufficient_judged_frames；可判帧够而未超阈→comparable=true、failed=false。sim 样本数口径沿既有判定。
-      - 签名意图：输入: per_result（聚合结果，含 n_judged 或样本数）、threshold / 输出: {failed, comparable, incomparable_reason} / 错误: 无（不抛）。
+      - 签名意图：输入: per_result（聚合结果，含 n_judged 或样本数）、threshold / 输出: {failed, comparable, incomparable_reason} / 错误: 无（不抛）。〔2026-11-25 B99 开工回写：可判帧数经仅关键字可选入参 judged=None（{"n_judged", "min_judged"}）传入——per_result 是 compute_per 的产出、被失效登记与溯源消费，形状不改；judged 缺省时行为与输出逐位不变，给定时输出增 comparable／incomparable_reason 两键、basis 增 insufficient_judged_frames；入参非法（形状错）→ValueError〕
       - 调用方：_make_failure_cb
       - tested 策略：自有单测
       - 核验命令：测试: check_failure（继承 R174：某档仅 6 帧可判→comparable=false、阶梯继续、后续可比档仍可判失效；sim 读数逐位相同）
@@ -3278,6 +3278,12 @@
     - 调用方：execute_gb42590_protocol
     - tested 策略：上游覆盖: execute_gb42590_protocol
     - 核验命令：上游覆盖: execute_gb42590_protocol（继承 R181）
+  - **_baseline_rows** [L1|改造]（既有子函数——2026-11-25 B99 开工快速通道补列：原划分未列；基线 judge_window 事件的包级区间需要它透出增量）
+    - 职责（改造后目标态）：基线窗口 KPI 行读回：kpi.csv → 基线判据输入行。既有投影 judge_per／rssi_dbm／source 逐字不变；R176 ②：另透出 sent_delta／lost_delta／err_delta（取不到或非整数写 None），供基线 judge_window 事件计包级计数。run_baseline_check 只读既有三键，判定与输出不变。
+    - 签名意图：输入: run 目录 / 输出: 行列表（既有三键加三格增量）/ 错误: 无（文件缺失→空列表）。
+    - 调用方：execute_gb42590_protocol（基线窗后）
+    - tested 策略：上游覆盖: execute_gb42590_protocol
+    - 核验命令：上游覆盖: execute_gb42590_protocol（继承 R176 ②“每档（含基线）新增一条 judge_window 事件”）
 
 ## 功能块 run_baseline_check（改造承载·可判帧门槛）← R174
 
@@ -3285,7 +3291,7 @@
 
 - **run_baseline_check** [L0|改造]
   - 职责（改造后目标态）：基线健康判定。真串口链帧数口径：帧数不足→insufficient_baseline_frames（沿既有）；帧数够而可判帧 n_judged < min_judged（=ceil(0.8×min_frames)）→passed=false、stop_reason=insufficient_baseline_judged（新原因码）；可判帧够且 per_mean < 基线阈值（0.05）→放行，否则 baseline_per_exceeded（沿既有）。返回值增 n_judged 与 n_frames。sim 样本数口径逐位不变。
-  - 签名意图：输入: 基线窗行或样本、min_frames、min_judged、基线阈值 / 输出: {passed, per_mean, n_judged, n_frames, stop_reason} / 错误: 无（结论以返回值表达）。
+  - 签名意图：输入: 基线窗行或样本、min_frames、min_judged、基线阈值 / 输出: {passed, per_mean, n_judged, n_frames, stop_reason} / 错误: 无（结论以返回值表达）。〔2026-11-25 B99 开工回写：min_judged 经 threshold 可选键传入（缺省 ceil(0.8×min_frames)）；返回形状不增键——n_judged 既有、帧数即 n_samples；帧数口径下 n_judged=0 仍为 insufficient_baseline_samples，1≤n_judged<min_judged 才是 insufficient_baseline_judged；threshold 形状错仍 ValueError〕
   - 调用方：execute_gb42590_protocol（沿既有）
   - tested 策略：自有单测
   - 核验命令：测试: baseline_check（继承 R174：10 帧仅 7 帧可判→拒收 reason=insufficient_baseline_judged；8 帧可判且 PER<5%→放行；sim 逐位相同）

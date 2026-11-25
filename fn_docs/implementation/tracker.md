@@ -3597,6 +3597,18 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [x] B98+ · 用户裁决 — 证据: bash -c grep -qF "B98+ 门放行: X2" fn_docs/implementation/batches.md && grep -qF "剩余: 19（B96、B97、B98、B98+ 门已分别于 2026-11-25 放行" fn_docs/implementation/tracker.md && echo 门放行_X2预授权连做_X2剩19_过门自动续B99 → 门放行_X2预授权连做_X2剩19_过门自动续B99 (11-25)
 
 ## B99 — 判据窗事件与可判帧门槛：summarize_judge_window+wilson_interval（新增 2）+_aggregate_window+check_failure+_make_failure_cb+execute_gb42590_protocol+run_baseline_check（改造 5）（域四十一·演进轮⑭）
+- Ruling: 开工对账（2026-11-25，X2 自动续；以下十条为本批口径，批间报告里用白话向用户列出、可否决）
+- Ruling: 计划错（需求漏列）——judge_window 键集取 R176 ② 的 13 键＋exposed_frames（共 14 键，精确 set 钉住） — 原因=R173 验收②与职责块都要求事件里有 exposed_frames，R176 ② 的键列表漏写 — 代价=键集用例按 14 键写 — 落点=本行＋requirements R176 勘正注
+- Ruling: 计划错（验收读法）——R173 验收②“result.json 每档 judge_window 的 exposed_frames == n_frames”按“run 目录 events.jsonl 的每档 judge_window 事件”核对，协议结果字典不复制事件 — 原因=R176 ② 定的是事件（append_event 落 events.jsonl），结果字典再复制一份是多一处真值 — 代价=R173 ② 的核对对象改名 — 落点=本行＋requirements R173 勘正注
+- Ruling: 口径（包级求和）——n_sent／n_lost 只对“比值有效帧”（无 per_note 的行）求和；blocked／no_delta／counter_reset／counter_reset_err／delta_overflow 行不计入（blocked 计入 n_judged，其 per_raw=1.0 进均值）；ESP32 的 n_lost＝Σ err_delta — 原因=blocked 行 sent 增量为 0 而 lost 增量大于 0，计入会让命中数大于样本数；回退窗的负增量同理 — 代价=包级 n 略小于窗内全部发包 — 落点=本行＋summarize_judge_window docstring
+- 登记: 限界（流首样本）——驱动流首样本的增量是计数器绝对读数（prev=0），若落入判据窗会进入包级求和与均值（既有基线行为，B98 门已提醒）；样本自身无从辨识 — 处置=本批不做特殊处理；B101 的 wait_for_link_ready 落地后流首样本必在基线窗之前被消费（link_ready 判据本身要读到 sent_delta>0 的帧），届时加用例钉住“基线窗首样本不是流首样本”；B101 之前零真机采集 — 落点=本行＋batches.md B101 行注
+- Ruling: 口径（区间）——wilson95：有包级计数（比值有效行的 Σsent>0）用包级——k＝Σlost、n＝Σsent（合并比：区间中心是 Σlost/Σsent，可与 per_mean 不同）、ci_basis=packets；否则帧级——k_eff＝per_mean×n_judged、n＝n_judged（区间中心即 per_mean）、ci_basis=frames；n=0→[None, None]、ci_basis=None — 原因=R176 只定了“以包级 n 计、无包级计数退回帧级”，未定区间中心与帧级的命中数 — 代价=包级区间的中心与 per_mean 口径不同，报告须注明 — 落点=本行＋wilson_interval 与 summarize_judge_window docstring
+- Ruling: 签名微调——wilson_interval 的 k 允许实数（0≤k≤n，bool 拒——帧级口径的等效命中数）；summarize_judge_window 增两个仅关键字可选入参 per_mean（既有判据口径的均值，由调用方给）与 incomparable_reason（强制不可比原因：tx_aborted／insufficient_samples；B100 增 tx_watchdog） — 原因=职责块定签名时没定“per_mean 取谁”与“发射中断怎么传进来” — 代价=无 — 落点=本行＋batches.md 变更记录＋responsibility 回写
+- Ruling: 签名微调——check_failure 增仅关键字可选入参 judged=None（{"n_judged","min_judged"}）：不给时行为与输出逐位不变（sim 与既有调用方）；给时输出增 comparable／incomparable_reason 两键、basis 增 insufficient_judged_frames — 原因=职责块写“输入: per_result（聚合结果，含 n_judged 或样本数）”，而 per_result 是 compute_per 的产出、被失效登记与溯源消费，往里加键会改存量形状 — 代价=多一个入参 — 落点=本行＋batches.md 变更记录＋responsibility 回写
+- Ruling: 计划错（返回形状）——run_baseline_check 的返回不增键：n_judged 既有，帧数即 n_samples（帧数口径下二者相等）；门槛经 threshold 可选键 min_judged 传入（缺省 ceil(0.8×min_frames)）；帧数口径下 n_judged=0 仍报 insufficient_baseline_samples（既有“全窗不可比”语义不变），1≤n_judged<min_judged 才报 insufficient_baseline_judged — 原因=职责块写“返回值增 n_judged 与 n_frames”，前者已在、后者与 n_samples 重复 — 代价=基线 judge_window 事件的 n_frames 取 n_samples — 落点=本行＋responsibility 回写
+- Ruling: 计划错（改点归属）——_aggregate_window 零改动：窗计数（n_judged／n_sent／n_lost）由 summarize_judge_window 对归一后的行一遍完成 — 原因=职责块写“聚合结果（既有键加 n_judged、n_sent、n_lost）”，但既有返回是 (n_error, n_total) 二元组、加不了键 — 代价=本节 _aggregate_window 的五行步骤改为一条零 diff 核查行（批收口时执行） — 落点=本行＋responsibility 回写
+- Ruling: 新增改动（树外，随 X2 自动续随批实施）——_baseline_rows 的回读行增带三格增量（sent_delta／lost_delta／err_delta，取不到或非整数写 None） — 原因=基线 judge_window 事件的包级区间需要增量，而基线行只经 _baseline_rows 读回；run_baseline_check 只读 judge_per／rssi_dbm／source，判定与输出不变 — 代价=B98+ 验收句“回读形态逐位零变”自本批起多三键（判定逐位不变，用例钉住）；已在 B98+ 批间报告里报用户 — 落点=本行＋batches.md 变更记录＋responsibility 快速通道补列
+- Ruling: 口径（回调返回与事件）——判据回调返回增 comparable／incomparable_reason 两键（run_power_ladder 只读 failed／detail，不受影响；两处键集断言如实改写）；sim 运行的事件序列有意变更＝新增 judge_window 事件（基线一条、每档一条），其余事件与读数逐位不变；协议结果字典增 comparable_levels（整轮无可比档时为 0、状态 completed） — 原因=R174／R176 原文 — 代价=sim 对拍须剔除新增事件 — 落点=本行
 ### summarize_judge_window（新增：判据窗汇总——judge_window 事件体）
 - [ ] summarize_judge_window · implemented — 证据: （待执行）
 - [ ] summarize_judge_window · tested — 证据: （待执行）
@@ -3609,12 +3621,8 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [ ] wilson_interval · wired — 证据: （待执行）
 - [ ] wilson_interval · 清单进位 — 证据: （待执行）
 - [ ] wilson_interval · commit — 证据: （待执行）
-### _aggregate_window（改造：计可判帧数与发包/丢包增量——既有子函数首次入树）
-- [ ] _aggregate_window · implemented — 证据: （待执行）
-- [ ] _aggregate_window · tested — 证据: （待执行）
-- [ ] _aggregate_window · wired — 证据: （待执行）
-- [ ] _aggregate_window · 清单进位 — 证据: （待执行）
-- [ ] _aggregate_window · commit — 证据: （待执行）
+### _aggregate_window（原划“改造：计可判帧数与发包/丢包增量——既有子函数首次入树”；开工 Ruling 改为零改动，五行并为一行零 diff 核查，批收口时执行）
+- [ ] _aggregate_window · 零 diff 核查 — 证据: （待执行：批收口时以 AST 比对本批基点 0d898f1，确认函数体逐字不变）
 ### check_failure（改造：可判帧不足→comparable=false 不判失效）
 - [ ] check_failure · implemented — 证据: （待执行）
 - [ ] check_failure · tested — 证据: （待执行）
