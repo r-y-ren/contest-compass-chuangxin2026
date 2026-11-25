@@ -11,7 +11,13 @@
   映射为 {'step','target_db','ts'}；只收 ts 为有限数值的条目并按 ts 升序
   （同一毫秒顺序保持事件出现序）；
 - 可选事实（clock_ref/params/window/无功率档）缺省时不伪造：clock_ref 原样
-  透传，params 缺省空 dict，window 缺/非法 → None，无功率档 → []。
+  透传，params 缺省空 dict，window 缺/非法 → None，无功率档 → []；
+- R188、R189（演进轮⑭ B109）：另带三键供 write_sigmf_recording 取用——
+  emission_spans（{档序号: {tx_start_ts, tx_stop_ts}}，取自带档序号的
+  judge_window 事件，没有即空 dict）、judge_windows（同类事件的 dict 拷贝，按
+  档序号升序）、kpi_source（场景 dut.source，取不到 None）。window 键沿既有
+  口径不改：本函数不取钟，真机录音的录制起止由 record_run_streams 在采集时
+  直接写进 facts。
 """
 from __future__ import annotations
 
@@ -152,8 +158,78 @@ def _power_steps(events) -> list:
     return steps
 
 
+def _event_list(events) -> list:
+    """事件序列一次性物化（None → []；不可迭代 → ValueError）。
+
+    本函数对事件只遍历这一遍：功率档与 judge_window 两个收敛口径读同一份快照
+    （一次性迭代器分两遍读，第二遍会读空）。
+    """
+    if events is None:
+        return []
+    try:
+        return list(events)
+    except TypeError:
+        raise ValueError(
+            f"events 必须为可迭代事件序列，实际为 {type(events).__name__}"
+        ) from None
+
+
+def _is_level_index(value) -> bool:
+    """档序号判定：非负 int（bool 是 int 子类，语义非档序号，拒）。"""
+    return isinstance(value, int) and not isinstance(value, bool) and value >= 0
+
+
+def _leveled_judge_windows(events: list) -> list:
+    """带档序号的 judge_window 事件 → dict 拷贝列表，按 level_index 升序。
+
+    档序号只认非负 int：基线窗的 None、缺键与不合格取值都不带档；其他类型的
+    事件与非 dict 条目不计。同档序号重复的都留（稳定排序保持出现序）。拷贝是
+    浅的 dict 拷贝——facts 与入参不共用事件对象（调用方事后改事件不波及 facts，
+    反之亦然）。除"同档谁先出现"外，事件顺序不作假设。
+    """
+    leveled = [
+        dict(event)
+        for event in events
+        if isinstance(event, dict)
+        and event.get("type") == "judge_window"
+        and _is_level_index(event.get("level_index"))
+    ]
+    leveled.sort(key=lambda event: event["level_index"])
+    return leveled
+
+
+def _emission_spans(leveled: list) -> dict:
+    """各档发射区间 {档序号: {tx_start_ts, tx_stop_ts}}，取自带档序号的 judge_window 事件。
+
+    键值照抄事件（发射未停时 tx_stop_ts 为 None、缺键亦 None，不编造）；同档序号
+    重复保留先出现的那条（入参已稳定排序：同档条目保持事件出现序，先到即先出现）。
+    """
+    spans = {}
+    for event in leveled:
+        level_index = event["level_index"]
+        if level_index not in spans:
+            spans[level_index] = {
+                "tx_start_ts": event.get("tx_start_ts"),
+                "tx_stop_ts": event.get("tx_stop_ts"),
+            }
+    return spans
+
+
+def _kpi_source(scenario: dict):
+    """逐档 KPI 的被测源：场景 dut.source（字符串原样；取不到 → None，不编造）。"""
+    dut = scenario.get("dut")
+    if isinstance(dut, dict):
+        source = dut.get("source")
+        if isinstance(source, str):
+            return source
+    return None
+
+
 def build_recording_facts(scenario, selection, clock_ref, events, window=None) -> dict:
     """组装录制 facts：fs/实际 backend/clock_ref/功率档/window；缺可选给 status。
+
+    另带 R188、R189 的三键（emission_spans/judge_windows/kpi_source），见模块
+    docstring；既有键取值不变。
 
     输入: 场景+选择结果+时钟+事件序列+录制窗口 / 输出: facts dict / 错误: 必填缺失→ValueError。
     """
@@ -180,6 +256,10 @@ def build_recording_facts(scenario, selection, clock_ref, events, window=None) -
 
     params = scenario.get("params") or {}
 
+    # 事件在必填事实（采样率/载波）校验之后才物化：必填缺失仍先报必填（既有次序）。
+    events = _event_list(events)
+    judge_windows = _leveled_judge_windows(events)
+
     return {
         "style": style,
         "backend": backend,
@@ -190,4 +270,7 @@ def build_recording_facts(scenario, selection, clock_ref, events, window=None) -
         "power_steps": _power_steps(events),
         "window": _valid_window(window),
         "params": params,
+        "emission_spans": _emission_spans(judge_windows),
+        "judge_windows": judge_windows,
+        "kpi_source": _kpi_source(scenario),
     }
