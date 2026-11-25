@@ -11,7 +11,8 @@
 - 逐条：取数与特征只读复用平台训练侧函数——与在库模型的训练同一条链
   （train_classifier）：_resolve_data_file → _read_cf32 → make_spectrogram →
   _scoped_profile（联合特征）；门控诊断量另取 predict_style._signal_features。
-  nfft 取训练缺省值。
+  nfft 取训练缺省值。逐条取特征的循环抽在 _collect_entry_features——cv_realdevice
+  共用（一次运行里每条录音只取一次特征）。
 - in-sample：特征经 shared spectral_template_match（部署模板路同一实现）比对在库
   模型的 class_mean_spectra，预测标签与条目 style 相同计 1 命中（不含
   predict_style 的 no_signal 拒识分支——与 2026-11-24 探针同口径）。
@@ -116,14 +117,21 @@ def _fallback_full(feats: dict, nfft: int) -> bool:
     return longest < _ON_SEGMENT_KFFT * nfft
 
 
-def _entry_feature(entry: dict) -> tuple[str, np.ndarray, bool]:
-    """单条录音 → (真值类别, 联合特征, 是否 fallback_full)；取数与特征全走平台
-    训练侧函数。条目级失败以 ValueError／FileNotFoundError 抛出，消息即简短原因
-    （本函数自拟；平台函数的 ValueError——脏 IQ／帧规模超限——消息原样透出），
-    由调用方计跳段。"""
+def _entry_style(entry: dict) -> str:
+    """条目真值类别：索引条目的 style（缺 → ValueError，消息即跳过原因）。"""
     style = entry.get("style")
     if not isinstance(style, str) or not style:
         raise ValueError("缺 style（真值类别不可考）")
+    return style
+
+
+def _entry_feature(entry: dict, style_of=_entry_style) -> tuple[str, np.ndarray, bool]:
+    """单条录音 → (真值类别, 联合特征, 是否 fallback_full)；取数与特征全走平台
+    训练侧函数。真值类别经 style_of(entry) 取（缺省＝条目的 style；调用方可换
+    真值来源）。条目级失败以 ValueError／FileNotFoundError 抛出，消息即简短原因
+    （本函数自拟；平台函数的 ValueError——脏 IQ／帧规模超限——消息原样透出），
+    由调用方计跳段。"""
+    style = style_of(entry)
     data = _resolve_data_file(entry.get("path"))
     if data is None:
         raise FileNotFoundError("数据文件不可解析（path 非法／不存在）")
@@ -138,6 +146,39 @@ def _entry_feature(entry: dict) -> tuple[str, np.ndarray, bool]:
     spec = np.asarray(spec_res["spec"], dtype=np.float64)
     feature = _scoped_profile(iq, spec, _DEFAULT_NFFT)
     return style, feature, _fallback_full(_signal_features(iq, spec), _DEFAULT_NFFT)
+
+
+def _collect_entry_features(entries: list[dict], style_of=_entry_style) -> dict:
+    """逐条取特征的循环（gate_fallback_counts 与 cv_realdevice 共用）→ 特征池。
+
+    只走真机域条目，按索引序每条只取一次特征（真机录音一条约十秒——一次运行里
+    复用同一批特征，不为另一份读数再取一遍）。条目级失败（style_of 抛的 ValueError
+    ／FileNotFoundError，或取数与特征途中的 OSError／ValueError）跳过该条不短路，
+    如实记进 skipped。条目先交调用方校验（entries 已由调用方读过索引），调用方
+    可先把索引／模型这类调用级错误挡在取特征之前。
+
+    输出:
+        {'n_recordings': 真机域条目数（含被跳过的）,
+         'rows': [{'entry': 条目, 'style': 真值类别, 'feature': 联合特征
+                   (np.ndarray), 'fallback_full': bool}, …]（索引序，只含取到的）,
+         'skipped': [{'path': 条目 path, 'reason': 简短原因}, …]（索引序）}
+    """
+    rows: list[dict] = []
+    skipped: list[dict] = []
+    n_recordings = 0
+    for entry in entries:
+        if not _is_real_device(entry):
+            continue
+        n_recordings += 1
+        try:
+            style, feature, fallback = _entry_feature(entry, style_of)
+        except (OSError, ValueError) as exc:  # 条目级失败：跳段不短路，原因如实入清单
+            skipped.append({"path": entry.get("path"), "reason": str(exc)})
+            continue
+        rows.append(
+            {"entry": entry, "style": style, "feature": feature, "fallback_full": fallback}
+        )
+    return {"n_recordings": n_recordings, "rows": rows, "skipped": skipped}
 
 
 def gate_fallback_counts(index_path: str, model_path: str | None = None) -> dict:
@@ -167,28 +208,19 @@ def gate_fallback_counts(index_path: str, model_path: str | None = None) -> dict
             resolve_domain_model("b210", models_dir=str(resolve_models_dir()))[1]
         )
     templates, labels = _load_templates(model_path)
+    pool = _collect_entry_features(entries)
 
     fallback_by_class = {label: 0 for label in _SIX_CLASSES}
     in_sample_hits = 0
-    n_recordings = 0
-    skipped: list[dict] = []
-    for entry in entries:
-        if not _is_real_device(entry):
-            continue
-        n_recordings += 1
-        try:
-            style, feature, fallback = _entry_feature(entry)
-        except (OSError, ValueError) as exc:  # 条目级失败：跳段不短路，原因如实入清单
-            skipped.append({"path": entry.get("path"), "reason": str(exc)})
-            continue
-        if fallback and style in fallback_by_class:
-            fallback_by_class[style] += 1
-        label, _confidence = spectral_template_match(feature, templates, labels)
-        in_sample_hits += int(label == style)
+    for row in pool["rows"]:
+        if row["fallback_full"] and row["style"] in fallback_by_class:
+            fallback_by_class[row["style"]] += 1
+        label, _confidence = spectral_template_match(row["feature"], templates, labels)
+        in_sample_hits += int(label == row["style"])
     return {
         "fallback_full_by_class": fallback_by_class,
         "in_sample_hits": in_sample_hits,
-        "n_recordings": n_recordings,
-        "n_skipped": len(skipped),
-        "skipped": skipped,
+        "n_recordings": pool["n_recordings"],
+        "n_skipped": len(pool["skipped"]),
+        "skipped": pool["skipped"],
     }
