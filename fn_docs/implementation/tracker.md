@@ -3956,8 +3956,8 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [ ] fit_logreg · 清单进位 — 证据: （待执行）
 - [ ] fit_logreg · commit — 证据: （待执行）
 ### predict_logreg（新增：逻辑回归预测）
-- [ ] predict_logreg · implemented — 证据: （待执行）
-- [ ] predict_logreg · tested — 证据: （待执行）
+- [x] predict_logreg · implemented — 证据: bash -c grep -qF 'def predict_logreg(model: dict, X: np.ndarray) -> list[str]:' fn_work/src/cv_realdevice/predict_logreg.py && test $(grep -rnF 'unimplemented:fn:predict_logreg' fn_work/src fn_work/tests | wc -l) -eq 0 && echo IMPL_OK_predict_logreg → IMPL_OK_predict_logreg (11-26)
+- [x] predict_logreg · tested — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/cv_realdevice/test_predict_logreg.py -q -p no:cacheprovider → 11 passed in 0.23s (11-26)
 - [ ] predict_logreg · wired — 证据: （待执行）
 - [ ] predict_logreg · 清单进位 — 证据: （待执行）
 - [ ] predict_logreg · commit — 证据: （待执行）
