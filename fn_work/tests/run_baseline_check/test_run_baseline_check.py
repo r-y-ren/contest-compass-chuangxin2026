@@ -181,17 +181,27 @@ def test_baseline_guard_ten_rows_exact_threshold_rejected_fsum():
 # R157：窗口径分档三族（真串口链帧数口径 / sim 样本数口径零回归）
 # ---------------------------------------------------------------------------
 def test_baseline_frame_tier_serial_ten_frames_passes_with_few_judged():
-    """① 真串口链 10 帧过（B71 拒收先例修复靶）：nrf24 500ms/帧语境，10 帧窗
-    内仅 3 判据样本（首帧基线窗+no_delta 等不可比窗计帧不计判据）——帧数口径
-    放行（旧样本数口径将误拒）；判据均值超阈仍拒（帧数口径只换窗下限口径）。"""
+    """① 真串口链 10 帧（B71 拒收先例修复靶）：nrf24 500ms/帧语境，10 帧窗内仅 3
+    判据样本（首帧基线窗+no_delta 等不可比窗计帧不计判据）。
+
+    〔演进轮⑭ B99／R174 如实改写〕帧数口径自 R174 起另设可判帧门槛
+    min_judged=ceil(0.8×min_frames)=8：仅 3 帧可判不再放行——passed=False、
+    stop_reason=insufficient_baseline_judged（“基线放行 15 个里 12 个凭单帧”的
+    修法）；“计帧不计判据”的原意经显式松绑门槛仍成立（min_judged=3 → 放行）；
+    判据均值超阈仍拒（帧数口径只换窗下限口径）。"""
     rows = _rows(
         [0.01, None, None, 0.02, None, None, None, 0.0, None, None], source="nrf24"
     )
     result = run_baseline_check(rows)
     assert result["dut_source"] == "nrf24" and result["window_basis"] == "frames"
     assert result["n_samples"] == 10 and result["n_judged"] == 3
-    assert result["passed"] is True and result["violations"] == []
-    assert result["per_mean"] == pytest.approx(0.01)  # 窗内聚合既有增量 PER 样本
+    assert result["passed"] is False
+    assert result["stop_reason"] == "insufficient_baseline_judged"
+    assert result["violations"] == ["insufficient_baseline_judged"]
+    assert result["per_mean"] == pytest.approx(0.01)  # 已可判的少数样本均值仍随报告透出
+    loosened = run_baseline_check(rows, {"min_judged": 3})  # 显式松绑：B71 先例数据放行
+    assert loosened["passed"] is True and loosened["violations"] == []
+    assert loosened["per_mean"] == pytest.approx(0.01)  # 窗内聚合既有增量 PER 样本
     exceeded = run_baseline_check(_rows([0.2] * 10, source="nrf24"))
     assert exceeded["window_basis"] == "frames"
     assert exceeded["stop_reason"] == "baseline_per_exceeded"  # 均值判据沿既有

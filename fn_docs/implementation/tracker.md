@@ -3618,7 +3618,7 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [x] summarize_judge_window · implemented — 证据: bash -c F=fn_work/src/execute_gb42590_protocol/summarize_judge_window.py; ! grep -qF "unimplemented:fn:summarize_judge_window" $F && test $(grep -cF "from src.shared.wilson_interval import wilson_interval" $F) -eq 1 && echo IMPL_OK_桩已消_调用Wilson区间 → IMPL_OK_桩已消_调用Wilson区间 (11-25)
 - [x] summarize_judge_window · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/execute_gb42590_protocol/test_summarize_judge_window.py -q -p no:cacheprovider 2>&1 | tail -1 → 150 passed in 0.06s (11-25)
 - [x] summarize_judge_window · wired — 证据: bash -c test $(grep -cF 'summarize_judge_window(' fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py) -eq 2 && echo WIRED_OK_调用点协议两处_判据回调事件体与基线事件 → WIRED_OK_调用点协议两处_判据回调事件体与基线事件 (11-25)
-- [ ] summarize_judge_window · 清单进位 — 证据: （待执行）
+- [x] summarize_judge_window · 清单进位 — 证据: bash -c grep -qF "| summarize_judge_window | B99 | wired 11-25" fn_docs/implementation/functions.md && ! grep -qF "| summarize_judge_window | B99 | stub" fn_docs/implementation/functions.md && echo LIST_OK_B99行在盘_桩行已消 → LIST_OK_B99行在盘_桩行已消 (11-25)
 - [x] summarize_judge_window · commit — 证据: bash -c git log --oneline --grep='fn(summarize_judge_window)' -1 | grep -q wired && echo COMMIT_OK_B99_判据窗汇总落库 → COMMIT_OK_B99_判据窗汇总落库 (11-25)
 ### wilson_interval（新增 shared：Wilson 得分区间——纯函数）
 - [x] wilson_interval · implemented — 证据: bash -c F=fn_work/src/shared/wilson_interval.py; ! grep -qF "unimplemented:fn:wilson_interval" $F && grep -qF "statistics.NormalDist().inv_cdf" $F && echo IMPL_OK_桩已消_分位点取标准库 → IMPL_OK_桩已消_分位点取标准库 (11-25)
@@ -3632,8 +3632,8 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [x] check_failure · implemented — 证据: bash -c grep -qF "judged: dict | None = None" fn_work/src/execute_gb42590_protocol/check_failure.py && grep -qF "insufficient_judged_frames" fn_work/src/execute_gb42590_protocol/check_failure.py && echo IMPL_OK_可判帧门槛在位_缺省路径六键不变 → IMPL_OK_可判帧门槛在位_缺省路径六键不变 (11-25)
 - [x] check_failure · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/execute_gb42590_protocol/test_check_failure.py -q -p no:cacheprovider 2>&1 | tail -1 → 84 passed in 0.04s (11-25)
 - [x] check_failure · wired — 证据: bash -c test $(grep -rnF 'check_failure(' fn_work/src --include=*.py | grep -vF 'def check_failure' | wc -l) -eq 4 && grep -qF 'judged={' fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py && echo WIRED_OK_调用点四处_判据回调两处含judged门槛路径_阈值预检两处 → WIRED_OK_调用点四处_判据回调两处含judged门槛路径_阈值预检两处 (11-25)
-- [ ] check_failure · 清单进位 — 证据: （待执行）
-- [ ] check_failure · commit — 证据: （待执行）
+- [x] check_failure · 清单进位 — 证据: bash -c grep -qF "| check_failure | B99 | wired 11-25" fn_docs/implementation/functions.md && echo LIST_OK_B99行在盘 → LIST_OK_B99行在盘 (11-25)
+- [x] check_failure · commit — 证据: bash -c git log --oneline --grep='fn(check_failure)' -1 | grep -q wired && echo COMMIT_OK_B99_失效判据门槛落库 → COMMIT_OK_B99_失效判据门槛落库 (11-25)
 ### _make_failure_cb（改造：每档与基线发 judge_window 事件、可判帧门槛）
 - [ ] _make_failure_cb · implemented〔R174/R176〕 — 证据: （待执行）
 - [ ] _make_failure_cb · tested〔R174/R176〕 — 证据: （待执行）
@@ -3649,8 +3649,8 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 ### run_baseline_check（改造承载：min_judged=ceil(0.8×min_frames)＋insufficient_baseline_judged）
 - [x] run_baseline_check · implemented — 证据: bash -c grep -qF "insufficient_baseline_judged" fn_work/src/run_baseline_check/run_baseline_check.py && grep -qF "_JUDGED_FRAME_RATIO" fn_work/src/run_baseline_check/run_baseline_check.py && echo IMPL_OK_可判帧门槛在位_返回不增键 → IMPL_OK_可判帧门槛在位_返回不增键 (11-25)
 - [x] run_baseline_check · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/run_baseline_check -q -p no:cacheprovider 2>&1 | tail -1 → 113 passed in 0.05s (11-25)
-- [ ] run_baseline_check · wired — 证据: （待执行）
-- [ ] run_baseline_check · 清单进位 — 证据: （待执行）
+- [x] run_baseline_check · wired — 证据: bash -c test $(grep -rnF 'run_baseline_check(' fn_work/src --include=*.py | grep -vF 'def run_baseline_check' | wc -l) -eq 1 && grep -qF 'baseline = run_baseline_check(baseline_rows, threshold_cfg)' fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py && echo WIRED_OK_调用点协议基线窗一处_既有 → WIRED_OK_调用点协议基线窗一处_既有 (11-25)
+- [x] run_baseline_check · 清单进位 — 证据: bash -c grep -qF "| run_baseline_check | B99 | wired 11-25" fn_docs/implementation/functions.md && echo LIST_OK_B99行在盘 → LIST_OK_B99行在盘 (11-25)
 - [ ] run_baseline_check · commit — 证据: （待执行）
 - 注: wilson_interval 的上游覆盖=summarize_judge_window；R173 ② 的 exposed_frames == n_frames 在本批收口；append_distance_kpi_rows 已调回 B98+（见 B98 节切半 Ruling）
 - 注: 本批 7 函数（append_distance_kpi_rows 已调回 B98+——切半 Ruling）

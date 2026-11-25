@@ -10,9 +10,13 @@
     ``min_frames``（默认 10）：帧数=消费行总数（逐行=逐帧），窗内聚合既有
     增量 PER 样本（均值仍按 ``judge_per`` 非 None 判据样本）；帧数不足 →
     ``insufficient_baseline_frames``（与样本不足拒收形态同态）；帧数足而判据
-    全缺（全窗不可比）仍按 ``insufficient_baseline_samples`` 保守拒绝；
+    全缺（全窗不可比）仍按 ``insufficient_baseline_samples`` 保守拒绝；帧数足
+    而可判帧不足门槛 ``min_judged``（默认 ceil(0.8 × ``min_frames``)，
+    ``min_frames``=10 → 8；演进轮⑭ B99/R174）→ ``insufficient_baseline_judged``
+    保守拒绝——放行须 ``n_judged`` ≥ ``min_judged`` 且 PER 均值 < 阈值；
   - sim/replay（及不带 ``source`` 键的行——CSV 回读形态）→ 沿**样本数口径**
-    ``min_samples``（默认 10，按判据样本计）逐位零变；
+    ``min_samples``（默认 10，按判据样本计）逐位零变（``min_judged`` 不参与
+    判定）；
 - 聚合窗口健康判据：
   - PER 均值 < ``baseline_per_threshold``（默认 0.05——基线比 EN 300 328 判据
     0.10 更严：无干扰段对环境噪声敏感）→ 基线健康放行；健康要求**严格低于**
@@ -42,6 +46,10 @@ DEFAULT_MIN_SAMPLES = 10
 #: 真串口链（esp32/nrf24）帧数口径窗下限（帧=消费行，B71 拒收先例分档键）。
 DEFAULT_MIN_FRAMES = 10
 
+#: 帧数口径可判帧门槛缺省比例：min_judged = ceil(0.8 × min_frames)（演进轮⑭
+#: B99/R174——帧数足而可判帧不足，少数可判帧的均值不足以代表整窗）。
+_JUDGED_FRAME_RATIO = 0.8
+
 #: 真串口链源（帧数口径分档键）；行 source 不属此集即沿样本数口径。
 _SERIAL_LINK_SOURCES = frozenset({"esp32", "nrf24"})
 
@@ -54,24 +62,46 @@ _ADVICE_PER_EXCEEDED = "排查环境噪声或链路自身故障后再测"
 _ADVICE_INSUFFICIENT = "延长基线采集窗口"
 
 
-def _resolve_threshold(threshold: dict | None) -> tuple[float, int, float, int]:
-    """解析阈值覆盖，返回 (baseline_per_threshold, min_samples, rssi_range_db, min_frames)。"""
+def _resolve_threshold(threshold: dict | None) -> tuple[float, int, float, int, int]:
+    """解析阈值覆盖，返回 (baseline_per_threshold, min_samples, rssi_range_db, min_frames, min_judged)。
+
+    min_judged（帧数口径可判帧门槛，演进轮⑭ B99/R174）缺省 =
+    ceil(0.8 × min_frames)；显式给出须为非负 int（bool 拒）——形状校验与
+    窗口径无关（样本数口径下 min_judged 不参与判定，但给了就得合法）。
+    """
     if threshold is None:
         return (
             DEFAULT_BASELINE_PER_THRESHOLD,
             DEFAULT_MIN_SAMPLES,
             DEFAULT_RSSI_RANGE_DB,
             DEFAULT_MIN_FRAMES,
+            math.ceil(_JUDGED_FRAME_RATIO * DEFAULT_MIN_FRAMES),
         )
     if not isinstance(threshold, dict):
         raise ValueError(
             f"threshold must be dict or None, got {type(threshold).__name__}: {threshold!r}"
         )
+    min_frames = threshold.get("min_frames", DEFAULT_MIN_FRAMES)
+    if "min_judged" in threshold:
+        min_judged = threshold["min_judged"]
+        # bool 是 int 子类：isinstance 单判会放过 True/False，须先拒 bool。
+        if (
+            isinstance(min_judged, bool)
+            or not isinstance(min_judged, int)
+            or min_judged < 0
+        ):
+            raise ValueError(
+                f"threshold['min_judged'] must be a non-negative int, "
+                f"got {type(min_judged).__name__}: {min_judged!r}"
+            )
+    else:
+        min_judged = math.ceil(_JUDGED_FRAME_RATIO * min_frames)
     return (
         threshold.get("baseline_per_threshold", DEFAULT_BASELINE_PER_THRESHOLD),
         threshold.get("min_samples", DEFAULT_MIN_SAMPLES),
         threshold.get("rssi_range_db", DEFAULT_RSSI_RANGE_DB),
-        threshold.get("min_frames", DEFAULT_MIN_FRAMES),
+        min_frames,
+        min_judged,
     )
 
 
@@ -87,7 +117,9 @@ def run_baseline_check(samples: Iterable[dict], threshold: dict | None = None) -
             →样本数口径。
         threshold: 阈值覆盖 dict，可选项 ``baseline_per_threshold``（默认 0.05）、
             ``min_samples``（默认 10，样本数口径）、``rssi_range_db``（默认 20.0）、
-            ``min_frames``（默认 10，真串口链帧数口径）；None 用全默认。
+            ``min_frames``（默认 10，真串口链帧数口径）、``min_judged``（帧数口径
+            可判帧门槛，默认 ceil(0.8 × min_frames)——min_frames=10 → 8；非负
+            int，bool 拒，显式给出即校验，两种窗口径通用）；None 用全默认。
 
     Returns:
         基线报告 dict::
@@ -99,9 +131,11 @@ def run_baseline_check(samples: Iterable[dict], threshold: dict | None = None) -
              'violations': [str],           # 拒绝原因 + 'warning:rssi_unstable' 等警告条目
              'stop_reason': str | None,     # 'baseline_per_exceeded' |
                                            # 'insufficient_baseline_samples' |
-                                           # 'insufficient_baseline_frames' | None
+                                           # 'insufficient_baseline_frames' |
+                                           # 'insufficient_baseline_judged' | None
              'advice': str,                 # 排查提示（超阈→查环境噪声/链路；
-                                           # 样本/帧数不足→延长采集窗口；健康→放行）
+                                           # 样本/帧数/可判帧不足→延长采集窗口；
+                                           # 健康→放行）
              'dut_source': str,             # 〔条件键〕观察到的行 source（无 source 行不附）
              'window_basis': str}           # 〔条件键〕窗口径注记 'frames'|'samples'
                                            # （与 dut_source 同现同缺；无 source 行沿
@@ -109,9 +143,12 @@ def run_baseline_check(samples: Iterable[dict], threshold: dict | None = None) -
 
     Raises:
         ValueError: samples 非可迭代对象；或流中行非 dict（指明行号与类型，消费
-            即中止）；或 threshold 非 dict 且非 None。
+            即中止）；或 threshold 非 dict 且非 None；或 threshold['min_judged']
+            显式给出但非非负 int（bool 拒；与窗口径无关）。
     """
-    per_threshold, min_samples, rssi_range_db, min_frames = _resolve_threshold(threshold)
+    per_threshold, min_samples, rssi_range_db, min_frames, min_judged = (
+        _resolve_threshold(threshold)
+    )
 
     try:
         rows = iter(samples)
@@ -158,8 +195,9 @@ def run_baseline_check(samples: Iterable[dict], threshold: dict | None = None) -
 
     violations: list[str] = []
     if use_frames:
-        # 帧数口径：帧数不足拒收（与样本不足拒收形态同态）；帧数足后均值判据
-        # 沿用（判据样本可少于帧数——不可比窗不计判据但计帧）。
+        # 帧数口径：帧数不足拒收（与样本不足拒收形态同态）；帧数足后先过可判帧
+        # 门槛（R174：n_judged < min_judged 保守拒绝——少数可判帧的均值不足以
+        # 代表整窗），再沿用均值判据（不可比窗不计判据但计帧）。
         if n_samples < min_frames:
             passed = False
             stop_reason = "insufficient_baseline_frames"
@@ -169,6 +207,13 @@ def run_baseline_check(samples: Iterable[dict], threshold: dict | None = None) -
             # 帧数足而判据全缺（全窗不可比）：无法判健康即不放行（保守口径沿）
             passed = False
             stop_reason = "insufficient_baseline_samples"
+            advice = _ADVICE_INSUFFICIENT
+            violations.append(stop_reason)
+        elif n_judged < min_judged:
+            # 帧数足而可判帧不足门槛（0 < n_judged < min_judged）：保守不放行，
+            # 已可判的少数帧均值仍随报告透出供对照。
+            passed = False
+            stop_reason = "insufficient_baseline_judged"
             advice = _ADVICE_INSUFFICIENT
             violations.append(stop_reason)
         elif per_mean >= per_threshold:
