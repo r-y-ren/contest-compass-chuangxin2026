@@ -4147,7 +4147,7 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - 注: 接线波第一路（build_recording_facts＋record_run_streams；子代理两轮 947 万＋422 万 token／58 分钟＋8 分钟，独立工作树 /tmp/fnanalyze-1124/b109/wt_b）。时序事实：write_sigmf_recording 是流式 tee——迭代 _recording_stream 驱动采集，facts 在采集之前作为实参求值；第 301 行 annotate_truth_labels(ctx["facts"]) 在采集循环之前建 meta。故窗口两段式：新增 _start_recording_window（进入录制分支前写 start==end 的窗、仅 b210 且调用方没自带 facts）与 _close_recording_window（_recording_stream 因 done 收束处补终点），起点为录制分支入口新取的一次 time.monotonic()*1000.0（本函数没有现成的“采集起点”变量）；新增 _fill_kpi_source（裁决：facts["kpi_source"] 为 None 时用本函数已校验的被测源名回填——run_demo 的被测源是 scenario > ctx > 缺省三级回落，被测源经 ctx["dut"] 直给时场景里没有 dut；场景已声明的不覆盖；sim 路径也回填成 "sim"，按 R189 写入层会给 sim 档写 jam:kpi_source=sim）；judge_windows 不去重（去重归消费方 judge_cells_from_events）；实际是增三键（window 本来就是既有键）。子代理如实呈报：九个变异体全部只被新增用例杀死、既有测试一个也杀不死——新口径的防线完全在两个新文件上；两条“初值不进终值”的证明用例（一条直接喂 write_sigmf_recording、一条同一段假块跑 b210 与 sim 对照：落盘 annotations 与 global 逐字相同、只有 captures 的 jam:window_start_ts 不同）；两个新测试文件重复 40 轮零失败 — 落点=本行
 - 证据补记: 第一路主会话合入后复核——tests/shared＋tests/record_run_streams＋tests/run_demo＋tests/write_sigmf_recording 977 passed（在含 B101 全部改动的树上）；变异检查三个必红（sim 也写 window→2 failed；不回填 kpi_source→3 failed；收束处不补终点→1 failed） (11-26)
 - [x] build_recording_facts · 清单进位 — 证据: bash -c grep -qF "| build_recording_facts | B109 | wired 11-26" fn_docs/implementation/functions.md && echo LIST_OK_B109行在盘 → LIST_OK_B109行在盘 (11-26)
-- [ ] build_recording_facts · commit — 证据: （待执行）
+- [x] build_recording_facts · commit — 证据: bash -c git log --oneline --grep='fn(build_recording_facts)' -1 | grep -q wired && echo COMMIT_OK_B109_facts三键落库_48adf5e → COMMIT_OK_B109_facts三键落库_48adf5e (11-26)
 ### write_sigmf_recording（改造承载：标注跨度按实际发射起止；jam:window_start_ts 落盘；逐档 KPI 写入）
 - [ ] write_sigmf_recording · implemented — 证据: （待执行）
 - [ ] write_sigmf_recording · tested — 证据: （待执行）
@@ -4158,7 +4158,7 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [x] record_run_streams · implemented〔R188〕 — 证据: bash -c grep -qF 'def _start_recording_window(' fn_work/src/record_run_streams/record_run_streams.py && grep -qF 'def _close_recording_window(' fn_work/src/record_run_streams/record_run_streams.py && grep -qF 'def _fill_kpi_source(' fn_work/src/record_run_streams/record_run_streams.py && echo IMPL_OK_两段式窗口与回填在位 → IMPL_OK_两段式窗口与回填在位 (11-26)
 - [x] record_run_streams · tested〔R188〕 — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/record_run_streams -q -p no:cacheprovider → 73 passed in 0.84s (11-26)
 - [x] record_run_streams · wired〔R188〕 — 证据: bash -c test $(grep -rnF "record_run_streams(" fn_work/src --include=*.py | grep -vF "def record_run_streams(" | wc -l) -ge 1 && echo WIRED_OK_调用方协议基线窗与run_demo在位 → WIRED_OK_调用方协议基线窗与run_demo在位 (11-26)
-- [ ] record_run_streams · 清单进位〔R188〕 — 证据: （待执行）
+- [x] record_run_streams · 清单进位〔R188〕 — 证据: bash -c grep -qF "| record_run_streams | B109 | wired 11-26" fn_docs/implementation/functions.md && echo LIST_OK_B109行在盘 → LIST_OK_B109行在盘 (11-26)
 - [ ] record_run_streams · commit〔R188〕 — 证据: （待执行）
 - 注: 必须在联合采集（B111）之前——否则采到的录音标注仍按旧法
 - 注: attach_kpi_to_annotations 返回形状（list 还是 (list, n)）待门口裁决后同步 responsibility 句

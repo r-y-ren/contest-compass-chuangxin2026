@@ -40,6 +40,10 @@
 - 录制开关：record=True → 监测原始 IQ 块流式 tee 进 write_sigmf_recording
   （块到达即喂 capture 又落录制——同流分叉，录制写迭代驱动采集 tick，非
   先缓冲后写）；record=False → 'recording' 为 None，recordings/ 不创建；
+  真机（b210，facts 缺省重建）录音另经 facts['window'] 透出录制起止主机单调
+  毫秒（R188：进入采集前记起点、收束处补终点，见 _start_recording_window；
+  sim／replay 与自带 facts 路径不写）；facts 缺省重建且场景没声明被测源时，
+  kpi_source 回填本函数校验过的 ctx['dut']['source']（R189，见 _fill_kpi_source）；
 - 安全铁律：采集期任一路异常（LinkError/BackendError/EventWriteError/
   StorageError/KpiError 等）→ 先 stop_transmit_safely 再原样透传；形状错
   （ctx/caps/dut/monitor 参数域）在启动前 ValueError 直抛（链路未启，
@@ -305,17 +309,75 @@ def _tee_backend_stream(state: dict) -> Iterator[dict]:
             yield block
 
 
+def _caller_supplied_facts(ctx: dict) -> bool:
+    """调用方是否在 ctx 里自带录制 facts（ctx['facts'] 为 dict）——自带路径本函数不替它改 facts。"""
+    return isinstance(ctx.get("facts"), dict)
+
+
+def _fill_kpi_source(ctx: dict, facts: dict, dut_source: str) -> None:
+    """逐档 KPI 的被测源回填（R189，演进轮⑭ B109）：场景没声明 dut.source 时用本函数
+    已校验的被测源名。
+
+    facts['kpi_source'] 由 build_recording_facts 取场景 dut.source——被测源经
+    ctx['dut'] 直给（场景不带 dut）时取不到，为 None。写入层对 None 的口径是不写
+    任何 KPI 键、计数 0（不猜成 sim）；回填是为了让这类 run（真机轮的 esp32／nrf24）
+    的录音标注带上正确来源。dut_source 是本函数阶段 A 解析并校验过的源名
+    （ctx['dut']['source']，必属 _DUT_SOURCES）；场景已声明的（非 None）不覆盖。
+    调用方自带 facts 的既有路径不动。
+    """
+    if _caller_supplied_facts(ctx) or facts.get("kpi_source") is not None:
+        return
+    facts["kpi_source"] = dut_source
+
+
+def _start_recording_window(state: dict, ctx: dict, facts: dict) -> None:
+    """真机（b210）录音的录制窗口登记（R188，演进轮⑭ B109）：起点取采集开始时刻。
+
+    facts['window'] 沿既有形状 {"start_ts", "end_ts"}（主机单调毫秒），由本函数在
+    facts 组装之后**直接写进 facts**——不经 build_recording_facts 的 _valid_window：
+    此刻终点未到，只能先记成 end_ts == start_ts（两键皆数值即被 annotate_truth_labels
+    视作有效窗），而 _valid_window 会把 end≤start 的窗规范化成 None。两段式：
+    - 此处（进入录制分支前，同一把统一单调钟 time.monotonic()*1000.0）记起点，
+      终点先等于起点。写入层的前置干跑（annotate_truth_labels）在采集循环之前
+      就据此建 captures——jam:window_start_ts 自此非空；各档标注初值随之成为
+      "非零起点＋0 计数"，收尾回填重算，初值不进落盘 meta；
+    - 采集收束处（_recording_stream，收尾块已排空、流返回之前）由
+      _close_recording_window 把 end_ts 补成采集结束时刻——早于写入层收尾读
+      facts['window']（块无 ts 时的窗口回退）。
+    只对 facts['backend'] == "b210" 生效：sim／replay 录音的 window 一旦有效，
+    captures 会写 window_start_ts，meta 就不再是"与改前逐字相同"（R188 验收）
+    ——这两类路径 facts['window'] 保持 None。调用方在 ctx 里自带 facts
+    （ctx['facts']）的既有路径不动，不替它写窗口。
+    """
+    if _caller_supplied_facts(ctx) or facts.get("backend") != "b210":
+        return
+    start_ts = time.monotonic() * 1000.0
+    window = {"start_ts": start_ts, "end_ts": start_ts}
+    facts["window"] = window
+    state["recording_window"] = window  # 与 facts['window'] 同一对象（收束处补终点）
+
+
+def _close_recording_window(state: dict) -> None:
+    """录制窗口收束：end_ts 补成采集结束时刻（同一把统一单调钟）；无窗口即空操作。"""
+    window = state.get("recording_window")
+    if window is not None:
+        window["end_ts"] = time.monotonic() * 1000.0
+
+
 def _recording_stream(state: dict) -> Iterator[dict]:
     """录制路驱动流：write_sigmf_recording 的每次迭代 = 一个采集 tick。
 
     先排空 tee_queue（含收尾块），再推进 tick（DUT 拉取 + 监测块拉取/处理），
     采集 done 后收束——录制写迭代即采集主循环（同流分叉，无需先整体缓冲。
+    收束处（收尾块已排空、流返回之前）补记真机录制窗口的终点（R188：两段式
+    见 _start_recording_window）。
     """
     while True:
         if state["tee_queue"]:
             yield state["tee_queue"].pop(0)
             continue
         if state["done"]:
+            _close_recording_window(state)
             return
         _advance(state)
 
@@ -671,7 +733,9 @@ def record_run_streams(
           （可缺——缺省 power_only 口径）, 'record': IQ 录制开关, 'stop':
           {'flag': bool} 协作停（可缺）, 'sim_events': sim 注入事件源,
           'jam_events': 对齐共享事件 list（缺省回落 events_sink/events.jsonl）,
-          'events_sink': 事件镜像 list, 'facts': 录制标注素材（可缺）,
+          'events_sink': 事件镜像 list, 'facts': 录制标注素材（可缺——缺省
+          按场景/事件重建；真机（b210）录音另带录制窗口 window，场景没声明
+          被测源时 kpi_source 取 ctx['dut']['source']；自带时不改）,
           'run_token': 停发射运行级幂等 token（可缺）,
           'tx_window_blocks': R88 发射窗前置已归一监测块 list（可缺——
           _tee_backend_stream 前置消费，ts 不重盖）}；
@@ -850,8 +914,15 @@ def record_run_streams(
 
             if state["record"]:
                 # 流式 tee：录制写迭代驱动采集主循环（块到达即喂 capture 又落录制）。
+                # R188（演进轮⑭ B109）：录制 ctx 先于采集组装——真机（b210）录音的
+                # 录制窗口在此刻登记起点、采集收束处补终点（两段式见
+                # _start_recording_window）；录制写迭代驱动采集的结构不变。
+                # R189：场景没声明被测源时 kpi_source 回填本函数校验过的 dut_source。
+                record_ctx = _recording_ctx(ctx, run_dir, backend)
+                _fill_kpi_source(ctx, record_ctx["facts"], dut_source)
+                _start_recording_window(state, ctx, record_ctx["facts"])
                 recording_result = write_sigmf_recording(
-                    _recording_stream(state), _recording_ctx(ctx, run_dir, backend)
+                    _recording_stream(state), record_ctx
                 )
             else:
                 while not state["done"]:
