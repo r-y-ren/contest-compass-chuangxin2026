@@ -3535,7 +3535,7 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [x] current_emission_span · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/shared/test_current_emission_span.py -q -p no:cacheprovider → 3 passed in 0.02s (11-25)
 - [x] current_emission_span · wired — 证据: bash -c test $(grep -cF "current_emission_span()" fn_work/src/normalize_kpi/normalize_kpi.py) -eq 1 && echo WIRED_OK_调用点normalize_kpi归一尾部一处 → WIRED_OK_调用点normalize_kpi归一尾部一处 (11-25)
 - [x] current_emission_span · 清单进位 — 证据: bash -c grep -qF "| current_emission_span | B98+ | wired 11-25" fn_docs/implementation/functions.md && ! grep -qF "| current_emission_span | B98+ | stub" fn_docs/implementation/functions.md && echo LIST_OK_B98plus行在盘_桩行已消 → LIST_OK_B98plus行在盘_桩行已消 (11-25)
-- [ ] current_emission_span · commit — 证据: （待执行）
+- [x] current_emission_span · commit — 证据: bash -c git log --oneline --grep="fn(current_emission_span)" -1 | grep -q wired && echo COMMIT_OK_B98plus_current_emission_span落库 → COMMIT_OK_B98plus_current_emission_span落库 (11-25)
 - 注: 波 A 子代理口径（主会话认可）——frame_exposed 在 frame_ts 为 None 时按模式立即返回、不再校验其余入参；“有限实数”只认 int/float（超大 int 抛 OverflowError，同 record_emission_span 的既有口径）；mode 经 str() 归一后比对；span 不校验 tx_stop_ts ≥ tx_start_ts（经 record_emission_span 登记的区间不会倒挂）；current_emission_span 以模块方式取锁与状态、返回 dict 副本
 - 证据补记: frame_exposed 的回推长度原用例不钉（回推成 250 ms 也绿——波 A 子代理指出）——主会话在同一参数化用例里补两项（发射 [1000,1500]：帧到达 2000→True、2001→False），内存变异体（回推长度改 250 ms）下 2000 项必红、2001 项同False；两叶 tested 读数=frame_exposed 72 passed、current_emission_span 3 passed（波 A 报告 /tmp/fnanalyze-1124/b98plus/waveA.report.md，子代理 810 万 token／21 分钟）
 - Ruling: B98+ 波 A 的一处用例补强由主会话直做（2026-11-25）——回推长度两条参数项 — 原因=再派子代理的成本远高于两行改动 — 代价=无 — 落点=本行
@@ -3546,10 +3546,10 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - 登记: 观察与遗留（未改）——stream_realtime_console._KPI_HEADER_TUPLE 仍是自查抄的 8 列（zip 截断，多余列被忽略，读取不坏）；create_run_workspace.KPI_CSV_HEADER 是另一套 6 列骨架表头（run_demo 不用）；sim 两次运行间 window 变体的档间事件间隔有数秒级漂移（子代理交替 A/B 各 3 次证实为机器状态噪声，result.json 66 键里只有 5 个时间类键不同）
 - 登记: **B210 当前未被 USB 枚举**（2026-11-25 约 09:50 只读核查：lsusb 无 Ettus 设备；uhd_find_devices 报 No UHD Devices Found）——B98+ 批内收尾全量因此 5 skipped（全部是 B210 真硬件例，跳过原因“B210 不在位”；此前各次全量 0 skipped 即 B210 在位时这 5 例实跑，只做打开与参数回读、不发射） — 影响=纯软件批次不受影响；B104（ESP 固件听窗，零发射）起的真机批之前须重新在位 — 落点=本行＋batches.md B104 行注
 ### normalize_kpi（改造承载：kpi 行追加 sent_delta/lost_delta/err_delta/exposed）
-- [ ] normalize_kpi · implemented — 证据: （待执行）
-- [ ] normalize_kpi · tested — 证据: （待执行）
-- [ ] normalize_kpi · wired — 证据: （待执行）
-- [ ] normalize_kpi · 清单进位 — 证据: （待执行）
+- [x] normalize_kpi · implemented — 证据: bash -c F=fn_work/src/normalize_kpi/normalize_kpi.py; ! grep -qF "unimplemented:fn:normalize_kpi" $F && test $(grep -cE '^        "(sent_delta|lost_delta|err_delta|exposed)":' $F) -eq 4 && grep -qF "raise KpiError(" $F && echo IMPL_OK_尾部四键在位_非法frame_ts归KpiError → IMPL_OK_尾部四键在位_非法frame_ts归KpiError (11-25)
+- [x] normalize_kpi · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/normalize_kpi -q -p no:cacheprovider 2>&1 | tail -1 → 49 passed in 0.03s (11-25)
+- [x] normalize_kpi · wired — 证据: bash -c test $(grep -rlF "normalize_kpi(" fn_work/src --include=*.py | wc -l) -eq 4 && echo WIRED_OK_调用点三文件四处既有_录制协议场景 → WIRED_OK_调用点三文件四处既有_录制协议场景 (11-25)
+- [x] normalize_kpi · 清单进位 — 证据: bash -c grep -qF "| normalize_kpi | B98+ | wired 11-25" fn_docs/implementation/functions.md && echo LIST_OK_B98plus行在盘 → LIST_OK_B98plus行在盘 (11-25)
 - [ ] normalize_kpi · commit — 证据: （待执行）
 - Ruling: 计划错（改点归属）——append_distance_kpi_rows 的改动实际落在它唯一调用的模块内叶 _distance_kpi_cells（尾部四个空串），append_distance_kpi_rows 函数体零 hunk — 原因=原划分按“距离档行写入”记在 append_distance_kpi_rows 名下，单元格装配另有其叶 — 代价=该叶不另立五步行（与 append_distance_kpi_rows 同文件、同提交、同一组用例覆盖），由它的五行承载 — 落点=本行＋responsibility execute_scenario 块补列该叶（快速通道）
 ### _advance（改造：归一行序列化含新四列——既有子函数首次入树）

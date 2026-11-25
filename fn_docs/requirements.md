@@ -1227,7 +1227,7 @@
 
 **R176 判据窗事件与每帧原始计数入账 [P0]**
 - 内容：①kpi.csv 末尾追加四列 `sent_delta,lost_delta,err_delta,exposed`（前 8 列名与顺序逐字不变；旧文件缺列按空值读）。`sent_delta/lost_delta/err_delta`=该帧增量原值（counter_reset 等不可判帧如实记原值，可为负）；`exposed`=该帧时间区间与实际发射区间有重叠。sim/replay 行新列写空值。②每档（含基线）新增一条 `judge_window` 事件：`{level_index, level_db, n_frames, n_judged, n_sent, n_lost, per_mean, wilson95:[lo,hi], ci_basis, comparable, incomparable_reason, tx_start_ts, tx_stop_ts}`；区间以包级 n（Σsent_delta）计，无包级计数时退回帧级并标 `ci_basis=frames`。
-- 验收方式：pytest 键集钉住：kpi 表头前 8 列逐字不变、`judge_window` 键集精确 set；kpi 回读形态（run_baseline_check 的 CSV 回读）逐位零变；sim 运行的 kpi 前 8 列与改前逐字相同。
+- 验收方式：pytest 键集钉住：kpi 表头前 8 列逐字不变、`judge_window` 键集精确 set；kpi 回读形态（run_baseline_check 的 CSV 回读）逐位零变；sim 运行的 kpi 前 8 列与改前逐字相同〔2026-11-25 B98+ 实现勘正：kpi 第 1 列 timestamp_ms 是主机单调钟毫秒，跨运行必然不同（改前两次运行之间亦 0/40 相同）——本句按“表头与第 2–8 列逐行逐字相同、timestamp_ms 列文本形态不变（浮点毫秒、小数位数取值集合相同）”执行与验收〕。
 - 参考映射：演进轮⑭参考①（Wilson 行数口径的限界）。
 
 **R177 报告逐格呈现可判帧数与区间 [P0]**
@@ -1576,3 +1576,4 @@
 | 2026-11-24 | **演进轮⑭ fn-implement 批表门口勘正（用户批准）**：①R183／R186／R196 的脚本型入口路径按仓内先例改为 `src/<名>/`＋`__main__.py`（`python -m src.<名>`）——三条处加勘正注；②补列 shared 读取口 `current_emission_span`（responsibility 快速通道；随 B98 实现）；③R175 所引 recompute_failure_aggregates 已于 B54 删除——就地勘正注指向实际落点。需求条目数与优先级不变（28 条：P0 20／P1 8） | 门口对账发现：脚手架落点与需求文本路径不一致、划分漏列读取口、需求文本引用了已删函数；均为勘正而非需求变更（职责与调用关系未变） |
 | 2026-11-25 | **演进轮⑭ B97 批间门勘正（R173 两处）**：①sim 下“发射样本数=窗时长×fs”按整块上取整实现——实际不小于该值、多出不足一块（块数上限=ceil(窗时长×fs/单块样本数)）；真机 B210 不设上限、持续到判据窗凑齐；②window 模式等帧上限随帧数伸缩（帧数×0.6 秒），不沿 burst 分支的 8 秒硬顶——R180 的 24 帧预案需要 | 对抗审查 #1 实测（20 帧只凑 17 帧）与 #5；需求条目数与优先级不变 |
 | 2026-11-25 | **B98 开工两项计划层事件（需求条目不变）**：①B98 切半为 B98（数据源层）与 B98+（kpi 行层）；②start_serial_line_reader 入列——读线程入队行带到达时刻（R176“帧到达时刻”只有入队时才取得到；burst 模式下以取走时刻充当会让 exposed 全判未暴露） | tracker B98 节两条 Ruling；X2 自动续 |
+| 2026-11-25 | **B98+ 实现勘正（R176 验收一句）**：“sim 运行的 kpi 前 8 列与改前逐字相同”中第 1 列 timestamp_ms 为主机单调钟毫秒、跨运行必不同——按“表头与第 2–8 列逐字相同、timestamp_ms 列形态不变”执行；另：kpi 表头 8→12 列已落地（前 8 列名与顺序逐字不变；sim 行新四列为空；exposed 单元格 None→空、True→"1"、False→"0"） | 改前两次运行对拍亦 0/40 相同，非回归；需求条目数与优先级不变 |

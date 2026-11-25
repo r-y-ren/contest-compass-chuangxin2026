@@ -13,6 +13,11 @@
 - 样本窗注记 ``per_note`` 透传入 ``meta['per_note']``（样本未携带时不设键）；
 - ``rssi_dbm``：esp32/sim 透传（缺则 None）；nrf24 无 RSSI 口径，恒 None；
 - ``rpd``：nrf24 透传否则 None；``jsr_db``：sim 透传否则 None；
+- ``sent_delta``/``lost_delta``/``err_delta``：取样本同名键原值，缺则 None
+  （R176，演进轮⑭ 2026-11-25——该帧窗增量原值，负数如实带出）；``exposed``：
+  样本带帧到达时刻 ``frame_ts``（真串口源）时经 frame_exposed 判定该帧时间区间
+  与当前登记的发射区间有无重叠，否则 None（sim／lines 源样本无从判重叠——
+  新列空值）；四键在既有键之后追加，既有键名、顺序、取值逐字不变；
 - ``meta`` 附口径声明（BER→PER 以口径声明实现、F13 分辨率数字【待实测】）与
   原样本键集 ``source_fields``。
 
@@ -20,6 +25,9 @@
 源与字段；未知 source、sample 非 dict、缺 ``per_raw`` 同样抛 KpiError。
 """
 from __future__ import annotations
+
+from src.shared.current_emission_span import current_emission_span
+from src.shared.frame_exposed import frame_exposed
 
 from .compute_per import compute_per
 
@@ -83,7 +91,9 @@ def normalize_kpi(sample: dict, source: str) -> dict:
             可选 ``timestamp_ms``/``link`` 透传，含 ``n_error``/``n_total`` 时
             判据 PER 经 compute_per 重算（半指定计数忽略并标
             'partial_counts_ignored'）；``per_raw`` 为 None 时判据 PER 不可用
-            （'per_unavailable'）；样本 ``per_note``（窗注记）透传入 meta。
+            （'per_unavailable'）；样本 ``per_note``（窗注记）透传入 meta；
+            可选 ``sent_delta``/``lost_delta``/``err_delta``（窗增量原值）、
+            ``frame_ts``（帧到达时刻，主机单调毫秒——真串口源样本带）。
         source: 样本来源，'esp32' | 'nrf24' | 'sim'。
 
     Returns:
@@ -97,11 +107,20 @@ def normalize_kpi(sample: dict, source: str) -> dict:
              'meta': {'style': 口径声明, 'source_fields': 原样本键集,
                       'judge_note': 样本量警告|'per_raw_only'|'per_unavailable'|'partial_counts_ignored',
                       'judge_basis': 重算依据,
-                      ['per_model': sim 模型 PER], ['per_note': 样本窗注记透传]}}
+                      ['per_model': sim 模型 PER], ['per_note': 样本窗注记透传]},
+             'sent_delta': 样本同名键原值缺 None, 'lost_delta': 同左,
+             'err_delta': 同左,
+             'exposed': 样本带 frame_ts 时为 bool（帧时间区间与当前登记的发射
+                        区间有无重叠；无登记 False），否则 None}
+            （后四键 R176 演进轮⑭ 2026-11-25 追加，恒在位——前十个键的名、序、
+            取值与追加前逐字相同）
 
     Raises:
         KpiError: 未知 source（消息附三源清单）、sample 非 dict、缺 per_raw、
-            异源口径字段冲突（指明源与字段）、n_error/n_total 非法。
+            异源口径字段冲突（指明源与字段）、n_error/n_total 非法；
+            样本 ``frame_ts`` 在位但非有限实数（frame_exposed 的域校验包入本函数的
+            KpiError 族——KpiError 本是 ValueError 子类，按 ValueError 捕获的
+            既有调用方零变；B98+ 主会话处置）。
     """
     if source not in VALID_SOURCES:
         raise KpiError(
@@ -149,6 +168,23 @@ def normalize_kpi(sample: dict, source: str) -> dict:
         # 样本窗注记（'no_delta'/'counter_reset'/'delta_overflow' 等）透传
         meta["per_note"] = sample["per_note"]
 
+    # R176（演进轮⑭ 2026-11-25）：尾部四键在既有键之后追加（既有键名、顺序、
+    # 取值逐字不变）。exposed 只在样本带帧到达时刻时判定：发射区间取当前登记
+    # （current_emission_span——无登记即 None，frame_exposed 判 False）；归一函数
+    # 拿不到上一帧到达时刻，传 None 按标称帧周期回推帧起点。样本不带帧到达
+    # 时刻（sim／lines 源）→ None（空值，不以 False 冒充未暴露）。
+    frame_ts = sample.get("frame_ts")
+    if frame_ts is None:
+        exposed = None
+    else:
+        try:
+            exposed = frame_exposed(frame_ts, None, current_emission_span())
+        except ValueError as exc:
+            # 非法到达时刻属样本形状错——归入本函数的 KpiError 族，不裸抛 ValueError。
+            raise KpiError(
+                f"样本 frame_ts 非法（须为有限实数，主机单调毫秒）: {exc}"
+            ) from exc
+
     return {
         "timestamp_ms": sample.get("timestamp_ms"),
         "link": sample["link"] if "link" in sample else _LINK_BY_SOURCE[source],
@@ -160,4 +196,8 @@ def normalize_kpi(sample: dict, source: str) -> dict:
         "rpd": sample.get("rpd") if source == "nrf24" else None,
         "jsr_db": sample.get("jsr_db") if source == "sim" else None,
         "meta": meta,
+        "sent_delta": sample.get("sent_delta"),
+        "lost_delta": sample.get("lost_delta"),
+        "err_delta": sample.get("err_delta"),
+        "exposed": exposed,
     }

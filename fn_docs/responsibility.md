@@ -3358,9 +3358,9 @@
 （R176：kpi.csv 末尾追加 sent_delta、lost_delta、err_delta、exposed 四列；前 8 列名与顺序逐字不变，旧文件缺列按空值读。）
 
 - **normalize_kpi** [L0|改造]
-  - 职责（改造后目标态）：KPI 行组装。在既有八键之后追加四键：sent_delta、lost_delta、err_delta（取样本同名键，缺则空）与 exposed（样本带帧到达时刻时经 frame_exposed 判定，否则空）。既有键名、顺序、取值逐字不变。
-  - 签名意图：输入: 样本 dict（沿既有，可带 sent_delta、lost_delta、err_delta、frame_ts）/ 输出: kpi 行 dict（既有八键加新四键）/ 错误: 沿既有。
-  - 调用方：record_run_streams（沿既有）
+  - 职责（改造后目标态）：KPI 行组装。在既有八键之后追加四键：sent_delta、lost_delta、err_delta（取样本同名键，缺则空）与 exposed（样本带帧到达时刻时经 frame_exposed 判定，否则空）。既有键名、顺序、取值逐字不变。〔2026-11-25 B98+ 回写：归一行 dict 既有十键（csv 只取其中七键与 meta.per_note 凑成 8 列——rpd、jsr_db、meta 不入 kpi.csv），四键追加在 dict 尾部；“缺则空”指 None，空串由写行处转；exposed 取当前登记区间 current_emission_span()、上一帧到达时刻传 None（按标称帧周期回推帧起点）〕
+  - 签名意图：输入: 样本 dict（沿既有，可带 sent_delta、lost_delta、err_delta、frame_ts）/ 输出: kpi 行 dict（既有八键加新四键）/ 错误: 沿既有〔2026-11-25 B98+ 回写：样本 frame_ts 在位但非有限实数→KpiError（frame_exposed 的域校验包入本函数错误族；KpiError 是 ValueError 子类，既有捕获方零变）〕。
+  - 调用方：record_run_streams、execute_scenario、execute_gb42590_protocol（均沿既有——3 个文件 4 处；2026-11-25 B98+ 回写）
   - tested 策略：自有单测
   - 核验命令：测试: normalize_kpi（继承 R176：kpi 表头前 8 列逐字不变；sim 运行的 kpi 前 8 列与改前逐字相同）
 

@@ -1,10 +1,17 @@
 """normalize_kpi 对抗测试（slug=kpi_model）：三源归一/口径元数据/异源冲突拒/判据 PER。"""
 from __future__ import annotations
 
+import time
+
 import pytest
 
 from src.normalize_kpi.normalize_kpi import KpiError, normalize_kpi
+from src.shared import record_emission_span as span_module
+from src.shared.record_emission_span import record_emission_span
 
+#: 归一行键集。R176（演进轮⑭ 2026-11-25）：如实增四个新键（尾部追加）——原断言
+#: `set(row) == _ROW_KEYS` 钉的是行键集，加键后如实改写；键的名与序由下方
+#: _ROW_KEYS_BEFORE_R176 / _ROW_KEYS_R176 另行钉死。
 _ROW_KEYS = {
     "timestamp_ms",
     "link",
@@ -16,6 +23,10 @@ _ROW_KEYS = {
     "rpd",
     "jsr_db",
     "meta",
+    "sent_delta",
+    "lost_delta",
+    "err_delta",
+    "exposed",
 }
 
 
@@ -238,3 +249,103 @@ def test_kpi_model_cross_source_conflicts_generalized():
     with pytest.raises(KpiError) as exc:
         normalize_kpi({"per_raw": 0.1, "jsr_db": 3.0}, "nrf24")
     assert "nrf24" in str(exc.value) and "jsr_db" in str(exc.value)
+
+
+# ---------------------------------------------------------------------------
+# R176（演进轮⑭ 2026-11-25）：kpi 行尾部四键——既有键名/顺序逐字不变；三格增量
+# 取样本同名键原值；exposed 仅在样本带帧到达时刻时经 frame_exposed 判定
+# ---------------------------------------------------------------------------
+
+#: R176 追加前的行键序（逐字）——既有键的名与顺序不得因追加四键而变。
+_ROW_KEYS_BEFORE_R176 = (
+    "timestamp_ms",
+    "link",
+    "source",
+    "per",
+    "retries",
+    "rssi_dbm",
+    "judge_per",
+    "rpd",
+    "jsr_db",
+    "meta",
+)
+
+#: R176 追加的四键（尾序）。
+_ROW_KEYS_R176 = ("sent_delta", "lost_delta", "err_delta", "exposed")
+
+
+@pytest.fixture
+def clean_emission_span():
+    """用例前后在锁内把发射区间状态置回 None（模块级单一状态，避免用例间串
+    状态——写法参照 tests/shared/test_record_emission_span.py；只给登记区间的
+    用例用）。"""
+    with span_module._LOCK:
+        span_module._STATE["span"] = None
+    yield
+    with span_module._LOCK:
+        span_module._STATE["span"] = None
+
+
+def test_r176_new_keys_appended_after_existing_keys():
+    """R176：sim 样本归一后既有键的名与序逐字不变，末尾恰为四个新键、取值均为
+    None（sim 行不带逐帧增量与帧到达时刻——新列空值）。"""
+    row = normalize_kpi({"per_raw": 0.1, "jsr_db": 3.0, "per_model": 0.08}, "sim")
+
+    keys = list(row)
+    assert keys[: len(_ROW_KEYS_BEFORE_R176)] == list(_ROW_KEYS_BEFORE_R176)
+    assert keys[len(_ROW_KEYS_BEFORE_R176) :] == list(_ROW_KEYS_R176)
+    assert set(row) == _ROW_KEYS
+    assert [row[key] for key in _ROW_KEYS_R176] == [None, None, None, None]
+
+
+def test_r176_deltas_pass_through_and_exposed_follows_span(clean_emission_span):
+    """R176：三格增量取样本同名键原值透出（负数如实）；exposed 跟随当前登记的
+    发射区间——无登记 False、登记与该帧时间区间重叠的区间 True、换成早得多且
+    不重叠的区间 False。"""
+    now = time.monotonic() * 1000.0
+    sample = {
+        "per_raw": 0.05,
+        "sent_delta": 100,
+        "lost_delta": -3,
+        "err_delta": 5,
+        "frame_ts": now,
+    }
+
+    row = normalize_kpi(sample, "nrf24")  # 无发射区间登记
+    assert (row["sent_delta"], row["lost_delta"], row["err_delta"]) == (100, -3, 5)
+    assert row["exposed"] is False
+
+    # 与该帧时间区间（止于到达时刻 now）重叠的发射区间 [now-200, now+100]
+    record_emission_span("start", now - 200.0)
+    record_emission_span("stop", now + 100.0)
+    row = normalize_kpi(sample, "nrf24")
+    assert (row["sent_delta"], row["lost_delta"], row["err_delta"]) == (100, -3, 5)
+    assert row["exposed"] is True
+
+    # 早得多、不重叠的发射区间 [now-100000, now-99000]
+    record_emission_span("start", now - 100_000.0)
+    record_emission_span("stop", now - 99_000.0)
+    row = normalize_kpi(sample, "nrf24")
+    assert row["exposed"] is False
+
+
+def test_r176_sample_without_frame_ts_has_empty_exposed():
+    """R176：样本带增量但不带帧到达时刻（lines 注入源形态）→ 增量照常透出，
+    exposed 为 None（无从判重叠——新列空值，不冒充未暴露）。"""
+    row = normalize_kpi(
+        {"per_raw": 0.02, "sent_delta": 40, "err_delta": 1, "retries": 2}, "esp32"
+    )
+    assert (row["sent_delta"], row["lost_delta"], row["err_delta"]) == (40, None, 1)
+    assert row["exposed"] is None
+
+
+def test_r176_bad_frame_ts_raises_kpi_error():
+    """B98+ 主会话处置：样本 frame_ts 在位但非有限实数 → KpiError（归一函数自己的
+    错误族；frame_exposed 的域校验包入，不裸抛 ValueError——责任块"错误沿既有"）。
+    帧到达时刻在位才校验；不带 frame_ts 的样本照常归一。"""
+    for bad in ("x", float("nan"), float("inf"), True):
+        with pytest.raises(KpiError) as ei:
+            normalize_kpi({"per_raw": 0.0, "sent_delta": 1, "frame_ts": bad}, "nrf24")
+        assert "frame_ts" in str(ei.value)
+        assert isinstance(ei.value.__cause__, ValueError)  # 原域校验异常留在因果链上
+    assert normalize_kpi({"per_raw": 0.0, "sent_delta": 1}, "nrf24")["exposed"] is None
