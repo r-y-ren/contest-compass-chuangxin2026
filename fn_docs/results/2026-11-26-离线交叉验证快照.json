@@ -1,0 +1,761 @@
+{
+ "说明": [
+  "离线交叉验证快照（演进轮⑭ B106：cv_realdevice，R186＋R187；2026-11-26 主会话在主工作区实跑三轮）。",
+  "三轮索引：train26＝fn_work/dataset/index_b82_train.json（混合索引，脚本只统计真机域 26 条）；real41＝fn_work/dataset/index.json 的真机域且 failed 不为真的 41 条（与 2026-11-24 探针的全真机池同口径；条目清单见同目录 2026-11-26-离线交叉验证索引.json）；heldout10＝fn_docs/实施-B81-heldout清单-20261106.json 的 held_out 10 条在 index.json 里的条目。",
+  "命令：cd fn_work && python -m src.cv_realdevice --index <索引> --out <快照>（resamples 缺省 2000；真值取索引条目的 style）。",
+  "入库副本只改了 meta 里的路径（原样是本机绝对路径）：model_path 写成仓库相对路径，out 写成本文件内的键名，index 对两个临时索引写其来源；读数一字未动。",
+  "改前基线（R186）：在库模型训练池命中 21/26、留出 9/10、全池留一 25/40（partial_band 0/14）——三轮 in_sample 与 real41 的 template 录音级留一读数逐项相同。",
+  "在库模型 fn_work/models/style_classifier.json 的 sha256 运行前后相同（见 meta.model_sha256）。"
+ ],
+ "meta_来源": {},
+ "train26": {
+  "meta": {
+   "index": "dataset/index_b82_train.json",
+   "truth": null,
+   "out": "<本文件>/train26",
+   "resamples": 2000,
+   "model_path": "fn_work/models/style_classifier.json",
+   "model_sha256": "637c611ea8904905251e3ffe6b863add9c3c3dd762d9bf838ed1cda377cd36fe",
+   "n_recordings": 26,
+   "n_used": 26,
+   "n_skipped": 0,
+   "skipped": [],
+   "generated_at": "2026-11-26T00:54:55+08:00"
+  },
+  "in_sample": {
+   "hits": 21,
+   "n": 26
+  },
+  "fallback_full_by_class": {
+   "sweep": 0,
+   "tone": 0,
+   "chirp": 0,
+   "bandlimited_noise": 3,
+   "partial_band": 3,
+   "pulse": 3
+  },
+  "cv": {
+   "recording": {
+    "template": {
+     "accuracy": 0.7692,
+     "macro_f1": 0.7895,
+     "recall_by_class": {
+      "bandlimited_noise": 1.0,
+      "chirp": 1.0,
+      "partial_band": 0.4444,
+      "pulse": 0.6667,
+      "sweep": 1.0,
+      "tone": 1.0
+     },
+     "confusion": {
+      "labels": [
+       "bandlimited_noise",
+       "chirp",
+       "partial_band",
+       "pulse",
+       "sweep",
+       "tone"
+      ],
+      "matrix": [
+       [
+        3,
+        0,
+        0,
+        0,
+        0,
+        0
+       ],
+       [
+        0,
+        4,
+        0,
+        0,
+        0,
+        0
+       ],
+       [
+        1,
+        2,
+        4,
+        2,
+        0,
+        0
+       ],
+       [
+        1,
+        0,
+        0,
+        2,
+        0,
+        0
+       ],
+       [
+        0,
+        0,
+        0,
+        0,
+        3,
+        0
+       ],
+       [
+        0,
+        0,
+        0,
+        0,
+        0,
+        4
+       ]
+      ]
+     },
+     "accuracy_ci95": [
+      0.6154,
+      0.9231
+     ],
+     "macro_f1_ci95": [
+      0.5733,
+      0.9108
+     ],
+     "folds": 26,
+     "skipped_folds": 0
+    },
+    "logreg": {
+     "accuracy": 0.7692,
+     "macro_f1": 0.7361,
+     "recall_by_class": {
+      "bandlimited_noise": 1.0,
+      "chirp": 1.0,
+      "partial_band": 0.6667,
+      "pulse": 0.0,
+      "sweep": 1.0,
+      "tone": 1.0
+     },
+     "confusion": {
+      "labels": [
+       "bandlimited_noise",
+       "chirp",
+       "partial_band",
+       "pulse",
+       "sweep",
+       "tone"
+      ],
+      "matrix": [
+       [
+        3,
+        0,
+        0,
+        0,
+        0,
+        0
+       ],
+       [
+        0,
+        4,
+        0,
+        0,
+        0,
+        0
+       ],
+       [
+        0,
+        0,
+        6,
+        1,
+        2,
+        0
+       ],
+       [
+        0,
+        0,
+        3,
+        0,
+        0,
+        0
+       ],
+       [
+        0,
+        0,
+        0,
+        0,
+        3,
+        0
+       ],
+       [
+        0,
+        0,
+        0,
+        0,
+        0,
+        4
+       ]
+      ]
+     },
+     "accuracy_ci95": [
+      0.5769,
+      0.9231
+     ],
+     "macro_f1_ci95": [
+      0.5549,
+      0.807
+     ],
+     "folds": 26,
+     "skipped_folds": 0
+    }
+   },
+   "config": {
+    "template": {
+     "accuracy": 0.3333,
+     "macro_f1": 0.125,
+     "recall_by_class": {
+      "bandlimited_noise": null,
+      "chirp": null,
+      "partial_band": 0.3333,
+      "pulse": null
+     },
+     "confusion": {
+      "labels": [
+       "bandlimited_noise",
+       "chirp",
+       "partial_band",
+       "pulse"
+      ],
+      "matrix": [
+       [
+        0,
+        0,
+        0,
+        0
+       ],
+       [
+        0,
+        0,
+        0,
+        0
+       ],
+       [
+        1,
+        3,
+        3,
+        2
+       ],
+       [
+        0,
+        0,
+        0,
+        0
+       ]
+      ]
+     },
+     "accuracy_ci95": [
+      0.0,
+      0.75
+     ],
+     "macro_f1_ci95": [
+      0.0,
+      0.2143
+     ],
+     "folds": 9,
+     "skipped_folds": 5
+    },
+    "logreg": {
+     "accuracy": 0.6667,
+     "macro_f1": 0.2667,
+     "recall_by_class": {
+      "partial_band": 0.6667,
+      "pulse": null,
+      "sweep": null
+     },
+     "confusion": {
+      "labels": [
+       "partial_band",
+       "pulse",
+       "sweep"
+      ],
+      "matrix": [
+       [
+        6,
+        1,
+        2
+       ],
+       [
+        0,
+        0,
+        0
+       ],
+       [
+        0,
+        0,
+        0
+       ]
+      ]
+     },
+     "accuracy_ci95": [
+      0.1818,
+      1.0
+     ],
+     "macro_f1_ci95": [
+      0.1026,
+      0.3333
+     ],
+     "folds": 9,
+     "skipped_folds": 5
+    }
+   }
+  },
+  "arms": [
+   "template",
+   "logreg"
+  ]
+ },
+ "real41": {
+  "meta": {
+   "index": "index.json 的真机域且 failed 不为真的 41 条（条目清单：2026-11-26-离线交叉验证索引.json#real41）",
+   "truth": null,
+   "out": "<本文件>/real41",
+   "resamples": 2000,
+   "model_path": "fn_work/models/style_classifier.json",
+   "model_sha256": "637c611ea8904905251e3ffe6b863add9c3c3dd762d9bf838ed1cda377cd36fe",
+   "n_recordings": 41,
+   "n_used": 40,
+   "n_skipped": 1,
+   "skipped": [
+    {
+     "path": "runs/20261117-185859/recordings",
+     "reason": "谱图帧规模超上限: frames=511516 × nfft=256 = 130948096 > 67108864（2**26）——请减小样本数或加大 hop（或分块处理）"
+    }
+   ],
+   "generated_at": "2026-11-26T01:02:33+08:00"
+  },
+  "in_sample": {
+   "hits": 30,
+   "n": 40
+  },
+  "fallback_full_by_class": {
+   "sweep": 0,
+   "tone": 0,
+   "chirp": 0,
+   "bandlimited_noise": 4,
+   "partial_band": 8,
+   "pulse": 4
+  },
+  "cv": {
+   "recording": {
+    "template": {
+     "accuracy": 0.625,
+     "macro_f1": 0.6397,
+     "recall_by_class": {
+      "bandlimited_noise": 1.0,
+      "chirp": 1.0,
+      "partial_band": 0.0,
+      "pulse": 0.75,
+      "sweep": 1.0,
+      "tone": 1.0
+     },
+     "confusion": {
+      "labels": [
+       "bandlimited_noise",
+       "chirp",
+       "partial_band",
+       "pulse",
+       "sweep",
+       "tone"
+      ],
+      "matrix": [
+       [
+        4,
+        0,
+        0,
+        0,
+        0,
+        0
+       ],
+       [
+        0,
+        6,
+        0,
+        0,
+        0,
+        0
+       ],
+       [
+        5,
+        6,
+        0,
+        3,
+        0,
+        0
+       ],
+       [
+        1,
+        0,
+        0,
+        3,
+        0,
+        0
+       ],
+       [
+        0,
+        0,
+        0,
+        0,
+        6,
+        0
+       ],
+       [
+        0,
+        0,
+        0,
+        0,
+        0,
+        6
+       ]
+      ]
+     },
+     "accuracy_ci95": [
+      0.475,
+      0.775
+     ],
+     "macro_f1_ci95": [
+      0.521,
+      0.7246
+     ],
+     "folds": 40,
+     "skipped_folds": 0
+    },
+    "logreg": {
+     "accuracy": 0.825,
+     "macro_f1": 0.7643,
+     "recall_by_class": {
+      "bandlimited_noise": 1.0,
+      "chirp": 1.0,
+      "partial_band": 0.7857,
+      "pulse": 0.0,
+      "sweep": 1.0,
+      "tone": 1.0
+     },
+     "confusion": {
+      "labels": [
+       "bandlimited_noise",
+       "chirp",
+       "partial_band",
+       "pulse",
+       "sweep",
+       "tone"
+      ],
+      "matrix": [
+       [
+        4,
+        0,
+        0,
+        0,
+        0,
+        0
+       ],
+       [
+        0,
+        6,
+        0,
+        0,
+        0,
+        0
+       ],
+       [
+        0,
+        0,
+        11,
+        1,
+        2,
+        0
+       ],
+       [
+        0,
+        0,
+        3,
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        0,
+        0,
+        6,
+        0
+       ],
+       [
+        0,
+        0,
+        0,
+        0,
+        0,
+        6
+       ]
+      ]
+     },
+     "accuracy_ci95": [
+      0.7,
+      0.925
+     ],
+     "macro_f1_ci95": [
+      0.6778,
+      0.8105
+     ],
+     "folds": 40,
+     "skipped_folds": 0
+    }
+   },
+   "config": {
+    "template": {
+     "accuracy": 0.0,
+     "macro_f1": 0.0,
+     "recall_by_class": {
+      "bandlimited_noise": null,
+      "chirp": null,
+      "partial_band": 0.0,
+      "pulse": null
+     },
+     "confusion": {
+      "labels": [
+       "bandlimited_noise",
+       "chirp",
+       "partial_band",
+       "pulse"
+      ],
+      "matrix": [
+       [
+        0,
+        0,
+        0,
+        0
+       ],
+       [
+        0,
+        0,
+        0,
+        0
+       ],
+       [
+        5,
+        6,
+        0,
+        3
+       ],
+       [
+        0,
+        0,
+        0,
+        0
+       ]
+      ]
+     },
+     "accuracy_ci95": [
+      0.0,
+      0.0
+     ],
+     "macro_f1_ci95": [
+      0.0,
+      0.0
+     ],
+     "folds": 13,
+     "skipped_folds": 5
+    },
+    "logreg": {
+     "accuracy": 0.7143,
+     "macro_f1": 0.2778,
+     "recall_by_class": {
+      "partial_band": 0.7143,
+      "pulse": null,
+      "sweep": null
+     },
+     "confusion": {
+      "labels": [
+       "partial_band",
+       "pulse",
+       "sweep"
+      ],
+      "matrix": [
+       [
+        10,
+        2,
+        2
+       ],
+       [
+        0,
+        0,
+        0
+       ],
+       [
+        0,
+        0,
+        0
+       ]
+      ]
+     },
+     "accuracy_ci95": [
+      0.3684,
+      1.0
+     ],
+     "macro_f1_ci95": [
+      0.1795,
+      0.3333
+     ],
+     "folds": 13,
+     "skipped_folds": 5
+    }
+   }
+  },
+  "arms": [
+   "template",
+   "logreg"
+  ]
+ },
+ "heldout10": {
+  "meta": {
+   "index": "B81 留出清单 held_out 10 条（条目清单：2026-11-26-离线交叉验证索引.json#heldout10）",
+   "truth": null,
+   "out": "<本文件>/heldout10",
+   "resamples": 2000,
+   "model_path": "fn_work/models/style_classifier.json",
+   "model_sha256": "637c611ea8904905251e3ffe6b863add9c3c3dd762d9bf838ed1cda377cd36fe",
+   "n_recordings": 10,
+   "n_used": 10,
+   "n_skipped": 0,
+   "skipped": [],
+   "generated_at": "2026-11-26T01:04:16+08:00"
+  },
+  "in_sample": {
+   "hits": 9,
+   "n": 10
+  },
+  "fallback_full_by_class": {
+   "sweep": 0,
+   "tone": 0,
+   "chirp": 0,
+   "bandlimited_noise": 1,
+   "partial_band": 1,
+   "pulse": 1
+  },
+  "cv": {
+   "recording": {
+    "template": {
+     "accuracy": 1.0,
+     "macro_f1": 1.0,
+     "recall_by_class": {
+      "chirp": 1.0,
+      "sweep": 1.0,
+      "tone": 1.0
+     },
+     "confusion": {
+      "labels": [
+       "chirp",
+       "sweep",
+       "tone"
+      ],
+      "matrix": [
+       [
+        2,
+        0,
+        0
+       ],
+       [
+        0,
+        3,
+        0
+       ],
+       [
+        0,
+        0,
+        2
+       ]
+      ]
+     },
+     "accuracy_ci95": [
+      1.0,
+      1.0
+     ],
+     "macro_f1_ci95": [
+      0.6667,
+      1.0
+     ],
+     "folds": 10,
+     "skipped_folds": 3
+    },
+    "logreg": {
+     "accuracy": 0.8571,
+     "macro_f1": 0.8222,
+     "recall_by_class": {
+      "chirp": 1.0,
+      "sweep": 1.0,
+      "tone": 0.5
+     },
+     "confusion": {
+      "labels": [
+       "chirp",
+       "sweep",
+       "tone"
+      ],
+      "matrix": [
+       [
+        2,
+        0,
+        0
+       ],
+       [
+        0,
+        3,
+        0
+       ],
+       [
+        1,
+        0,
+        1
+       ]
+      ]
+     },
+     "accuracy_ci95": [
+      0.5714,
+      1.0
+     ],
+     "macro_f1_ci95": [
+      0.3333,
+      1.0
+     ],
+     "folds": 10,
+     "skipped_folds": 3
+    }
+   },
+   "config": {
+    "template": {
+     "accuracy": null,
+     "macro_f1": 0.0,
+     "recall_by_class": {},
+     "confusion": {
+      "labels": [],
+      "matrix": []
+     },
+     "accuracy_ci95": null,
+     "macro_f1_ci95": null,
+     "folds": 6,
+     "skipped_folds": 6
+    },
+    "logreg": {
+     "accuracy": null,
+     "macro_f1": 0.0,
+     "recall_by_class": {},
+     "confusion": {
+      "labels": [],
+      "matrix": []
+     },
+     "accuracy_ci95": null,
+     "macro_f1_ci95": null,
+     "folds": 6,
+     "skipped_folds": 6
+    }
+   }
+  },
+  "arms": [
+   "template",
+   "logreg"
+  ]
+ }
+}
