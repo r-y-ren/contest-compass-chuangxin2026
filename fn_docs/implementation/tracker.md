@@ -3702,7 +3702,7 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [x] check_run_emission_budget · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/tx_watchdog/test_check_run_emission_budget.py -q -p no:cacheprovider 2>&1 | tail -1 → 37 passed in 0.03s (11-25)
 - [x] check_run_emission_budget · wired — 证据: bash -c test $(grep -rlF "check_run_emission_budget(" fn_work/src --include=*.py | grep -v "src/tx_watchdog/check_run_emission_budget.py" | wc -l) -eq 1 && echo WIRED_OK_调用点tx_watchdog一处_不含定义文件 → WIRED_OK_调用点tx_watchdog一处_不含定义文件 (11-25)
 - [x] check_run_emission_budget · 清单进位 — 证据: bash -c grep -qF "| check_run_emission_budget | B100 | wired 11-25" fn_docs/implementation/functions.md && ! grep -qF "| check_run_emission_budget | B100 | stub" fn_docs/implementation/functions.md && echo LIST_OK_B100行在盘_桩行已消 → LIST_OK_B100行在盘_桩行已消 (11-25)
-- [ ] check_run_emission_budget · commit — 证据: （待执行）
+- [x] check_run_emission_budget · commit — 证据: bash -c git log --oneline --grep='fn(check_run_emission_budget)' -1 | grep -q wired && echo COMMIT_OK_B100_单轮累计判定落库 → COMMIT_OK_B100_单轮累计判定落库 (11-25)
 ### tx_watchdog（新增顶层：单档 20 秒／单轮累计 240 秒发射看门狗）
 - [x] tx_watchdog · implemented — 证据: bash -c F=fn_work/src/tx_watchdog/tx_watchdog.py; ! grep -qF "unimplemented:fn:tx_watchdog" $F && grep -qF "def validate_watchdog_setup" $F && grep -qF "effective = min(level_s, remaining)" $F && echo IMPL_OK_桩已消_有效计时取小_公开校验函数在位 → IMPL_OK_桩已消_有效计时取小_公开校验函数在位 (11-25)
 - [x] tx_watchdog · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/tx_watchdog/test_tx_watchdog.py -q -p no:cacheprovider 2>&1 | tail -1 → 55 passed in 1.52s (11-25)
