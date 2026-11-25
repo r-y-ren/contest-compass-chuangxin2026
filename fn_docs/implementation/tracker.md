@@ -3825,9 +3825,9 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - 勘误: 本节五处原文随门处置更正（括号内为原写）——①_open_dut_source · wired 行证据 -eq 4（原 -eq 3“调用点三处不变”）：R181 接线后协议内多一处（等连通前取源），原样重跑通过；同句“调用方三处”见 Ruling① 与职责块的勘正；②wait_for_link_ready 注“25 个函数 77 例”（原 22）；③第二波注“其余 7 条（r174 三条、r178 四条）”（原 8 条、带“等”字）；④批内收尾读数的全量算式（原“B101 新增 530＋其余 209”连加不等于 6195）；⑤小节标题“result 两键 levels_scanned／stopped_early”（原“三键”）。history.md 的 B101 行按只追加规则不回改，勘正见其后的“B101 门处置”行
 - 登记: 候选新增改动（待用户批准，未批准则不做）——流终结原因入账：读线程出错而终结的流并入 link_not_ready，终结原因（端口不存在／波特率错／读异常）不上屏，真机上配置错会表现成“链路未连通”；修法拟为 wait_for_link_ready 另回一个 reason 键并由协议写进 note（两处都是本批已入树函数的签名变更，对外结果键集不变）；拟随 B105 真机轮评估
 ## B101 批间门
-- [ ] B101 · 评审三轴 — 证据: （待执行）
-- [ ] B101 · 对抗审查 — 证据: （待执行）
-- [ ] B101 · 用户裁决 — 证据: （待执行）
+- [x] B101 · 评审三轴 — 证据: bash -c grep -qF "PASS（附条件）" /tmp/fnanalyze-1124/b101/gate/three_axes_report.md && grep -qF "门处置（三轴 PASS 附条件，0C／1I／8M）" fn_docs/implementation/tracker.md && echo 三轴PASS附条件_0C_1I_8M_九条全处置 → 三轴PASS附条件_0C_1I_8M_九条全处置 (11-26)
+- [x] B101 · 对抗审查 — 证据: bash -c grep -qF "Critical 0 ／ Important 3 ／ Minor 6" /tmp/fnanalyze-1124/b101/gate/adversarial_report.md && grep -qF "门处置（对抗 0C／3I／6M）" fn_docs/implementation/tracker.md && echo 对抗0C_3I_6M_全处置_R200余项移交B110 → 对抗0C_3I_6M_全处置_R200余项移交B110 (11-26)
+- [x] B101 · 用户裁决 — 证据: bash -c grep -qF "B101 门放行: X2" fn_docs/implementation/batches.md && grep -qF "剩余: 16（B96、B97、B98、B98+、B99、B100 门已分别于 2026-11-25 放行，B101 门于 2026-11-26 放行" fn_docs/implementation/tracker.md && echo 门放行_X2预授权连做_X2剩16_过门自动续B102 → 门放行_X2预授权连做_X2剩16_过门自动续B102 (11-26)
 
 ## B102 — 末档窗截断＋实测对照节与链路质量卡片逐格区间：judge_cells_from_events（shared 新增）+_read_power_steps+_aggregate_by_step+collect_link_quality+build_link_quality_area+_measured_link_md+build_report（改造 6）（域四十一·演进轮⑭）
 - Ruling: 先行叶（2026-11-25，并行轨道·轨 R）——judge_cells_from_events 是纯函数、只读 judge_window 事件（事件形状自 B99 起已定、B101 不改它），不依赖 B101，先行实现并记账；B102 其余六个函数待 B101 过门后开工（它们读 ladder_stop／protocol_stop 定窗上界，受 R200 全程扫描影响）。先行叶的返回形状（主会话定，四个消费方照此写）：{"cells": [每条＝带档序号的 judge_window 事件的 10 键照抄（level_index, level_db, per_mean, n_frames, n_judged, n_sent, n_lost, wilson95, ci_basis, comparable, incomparable_reason——不重算不四舍五入），按 level_index 升序], "skipped": int（基线窗事件、缺档序号或非 dict 的事件、同档序号重复的后来者）, "cells_absent": bool（levels_expected 已知且 cells 少于它——存量 run），"levels_expected": int | None（ladder_stop 的 steps_executed，没有则 protocol_stop 的）} — 原因=并行开工 — 代价=无 — 落点=本行＋responsibility judge_cells_from_events 条回写
