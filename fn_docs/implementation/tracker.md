@@ -3763,8 +3763,11 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - Ruling: 更正 R181 接线口径③（2026-11-25，开工后、实现进行中）——wait_for_link_ready 对取帧 StopIteration 的处理遵守串口流的既有约定（drive_nrf24_link._LinkSampleStream 类注释）：`getattr(dut_iter, "per_tick_idle", False)` 为真＝活跃流本拍无帧→视为尚未连通、等到截止；为假（流已终结：耗尽／读线程错误终态／已 close，或缺该属性的生成器流）→立即返回未连通，waited_s 记实际经过的秒数 — 原因=原口径“一律等到截止”会让已终结的流白等满 20 秒，且与仓内消费方的终态处置约定不一致 — 代价=无 — 落点=本行＋responsibility wait_for_link_ready 块回写（已就地更正）
 - Ruling: R200 口径（2026-11-25 开工）——①`run_power_ladder` 去掉判据触发后的 break：每档照常征询，记录保留各自的 failed 标记与 failure_detail；`stopped_at`＝首个超阈档序号（失效电平表取法不变），ladder_stop 的 failure_detail 取首个超阈档的；返回增 `levels_scanned`（实际征询过的档数）与 `stopped_early`（恒 False）。②阶梯终止原因 `reason` 的词汇不动：判据触发过仍是 "failure"（含义变为“判据触发过、已走完全程”，不再表示早停；早停由 stopped_early 表达）——原因=两处调用方按 reason=="failure" 定状态（协议的 status=failed、execute_scenario 第 708 行的 'failed'），词汇保留即零树外改动；备课笔记里“reason 不再有 failure”的草拟作废。③判据回调只在首次触发时登记 state["failure"]（此前每档覆写——因早停恰等于首次）。④协议结果增 `levels_scanned`、`stopped_early`（基线拒收的两条路径同增 0／False，键集跨状态一致）；failure_level 的发出条件不动。⑤新增公开函数 `read_stopped_early(protocol_result)`（run_power_ladder 模块）：新 run 读 stopped_early，缺键的存量 run 以 stopped_at 非 None 推定早停——首个生产调用方在 B102 的报告代码，本批只落函数、用例（含存量 run 20261117-180842 回读 True）与登记 — 原因=R200“存量早停 run 回读为 true”须有读回口径 — 代价=一个本批暂无调用方的公开函数（登记移交 B102） — 落点=本行＋batches.md 变更记录与 B102 行注＋responsibility 回写
 ### wait_for_link_ready（新增顶层：基线前等链路连通，超时 link_not_ready 且零发射）
-- [ ] wait_for_link_ready · implemented — 证据: （待执行）
-- [ ] wait_for_link_ready · tested — 证据: （待执行）
+- [x] wait_for_link_ready · implemented — 证据: bash -c grep -qF "def wait_for_link_ready(dut_iter: Iterator[dict], timeout_s: float = 20.0) -> dict:" fn_work/src/wait_for_link_ready/wait_for_link_ready.py && test $(grep -rnF "unimplemented:fn:wait_for_link_ready" fn_work/src fn_work/tests | wc -l) -eq 0 && test $(grep -rnF "fn-scaffold" fn_work/src/wait_for_link_ready | wc -l) -eq 0 && echo IMPL_OK_R181_桩已消_终态立即返回_活跃流等到截止 → IMPL_OK_R181_桩已消_终态立即返回_活跃流等到截止 (11-25)
+- [x] wait_for_link_ready · tested — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/wait_for_link_ready -q -p no:cacheprovider → 77 passed in 1.97s (11-25)
+- 注: 波 A 第一路（子代理 1033 万 token／61 分钟；独立工作树 wt_a1）实现——入参校验先于取帧；连通帧判据读原始 KPI 帧的 sent_delta（正有限数、bool 拒、缺键按不满足计）与 per_note（counter_reset／counter_reset_err 不算连通、缺键按空串）；StopIteration 每拍现读 per_tick_idle 分两种（更正后的口径③）；取帧走校验过的 __next__ 属性而不是内置 next()（后者只认类型上的槽，实例属性上的 __next__ 会绕过校验另抛一条不点名 dut_iter 的 TypeError）；非连通帧不另睡、只查截止；读线程错误（LinkError）走“其他异常原样上抛”。新测试 22 个函数 77 例（脚本流／活跃串口流／终结串口流三种合成流，每个带 5 秒防挂死阀门；小睡节拍用假时钟确定性验证）。子代理另做过载稳定性——48 个忙循环下 25 轮与整套 8 遍全绿，各场景 waited_s 抖动不超过 7 毫秒。wired／清单进位／commit 三行待协议主流程接线（第二波）后记 — 落点=本行
+- 登记: 限界——非阻塞的“非连通帧洪泛”流（取一帧立刻返回）会让本函数全速取帧到截止（真实串口流单次取帧至多阻塞约 0.5 秒，不会这样）；耗时上限即 timeout_s — 落点=本行
+- 证据补记: 主会话合入后复核——tests/wait_for_link_ready 77 passed；桩标记 37→36（本批一桩已消）；变异检查五个必红（活跃流空等直接判未连通→5 failed；终态流仍等到截止→4 failed；去掉 per_note 条件→6 failed；sent_delta>0 改成 >=0→18 failed；去掉非连通帧那一支的截止判定→4 failed、由 5 秒阀门在约 21 秒内判红） (11-25)
 - [ ] wait_for_link_ready · wired — 证据: （待执行）
 - [ ] wait_for_link_ready · 清单进位 — 证据: （待执行）
 - [ ] wait_for_link_ready · commit — 证据: （待执行）
@@ -3776,7 +3779,7 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - 证据补记: 主会话合入后复核——tests/execute_gb42590_protocol/test_link_ready_timeout.py 163 passed、tests/execute_gb42590_protocol 619 passed（456+163）；变异检查（PYTHONDONTWRITEBYTECODE=1，改坏→跑→还原并逐字节核对）三个必红（入口不校验→91 failed；叶对 bool 放行→4 failed；数字串不校验有限性→67 failed）、一个等价探针不红（校验挪到取源名那一行之后——“source = dut.get(…)”无副作用，校验仍先于选源） (11-25)
 - 登记: 范围外发现（第三路子代理只读实测，未改）——validate_scenario_schema 对 dut.link_ready_timeout_s＝十进制位数超 sys.get_int_max_str_digits 的 int（如 10**5000）会抛 ValueError：错误消息里的 {值!r} 自身抛（10**400 正常报 3 条错误）。与责任文档“B96 新增的 dut.link_ready_timeout_s 检查不因超大 int 抛出”在更大数量级上不符。处置=列为 B112 候选新增改动（与“_envelope_number 对超 float 范围 int 加护栏”同族，待用户批准） — 落点=本行＋batches.md B112 行注
 - [x] _open_dut_source · 清单进位 — 证据: bash -c grep -qF "| _open_dut_source | B101 | wired 11-25" fn_docs/implementation/functions.md && echo LIST_OK_B101行在盘 → LIST_OK_B101行在盘 (11-25)
-- [ ] _open_dut_source · commit — 证据: （待执行）
+- [x] _open_dut_source · commit — 证据: bash -c git log --oneline --grep='fn(_open_dut_source)' -1 | grep -q wired && echo COMMIT_OK_B101_链路超时校验落库_176d79a → COMMIT_OK_B101_链路超时校验落库_176d79a (11-25)
 ### run_power_ladder（改造承载：失效不中断走完全部档位、返回 levels_scanned/stopped_early）
 - [ ] run_power_ladder · implemented〔R200〕 — 证据: （待执行）
 - [ ] run_power_ladder · tested〔R200〕 — 证据: （待执行）
