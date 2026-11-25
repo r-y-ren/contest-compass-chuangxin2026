@@ -3512,6 +3512,7 @@
 ## 功能块 build_report（改造承载）← R175, R177
 
 （存量事实：逐档窗只以 power_step 的时间戳为界，末档 window_end 为空，因此延伸到文件末（build_report.py 第 420–421 行）；全仓没有代码拿 ladder_stop 或 protocol_stop 作窗上界。需求 R175"内容"所引 recompute_failure_aggregates 已于 B54 删除。失效电平对比节的节体由 shared render_failure_section 单一生成，报告与溯源校验同源，新列也走这条线。）
+  〔2026-11-26 B102 开工回写：①逐档窗上界＝ladder_stop 的 ts，无则 protocol_stop 的，皆无则沿文件末并标注 window_end=file_end；停机后的 kpi 行不进任何窗。②实测对照节表格既有四列不动、右起增六列（可判帧数/帧数｜发包数｜丢包数｜判据窗 PER｜95% 区间｜是否可比），数字经 shared judge_cells_from_events 取自 judge_window 事件并按档序号对应；没有对应格的档走存量口径（区间为帧级、后标“（帧级）”，发包数／丢包数写“—”）；不可比档新增各列写“不可比”不出数字；sim-only 运行（无真串口行）实测节不出、报告逐字不变。③签名微调：_measured_link_md(kpi_rows, events, run_dir, *, stopped_early=None)。④build_report 从 result[scenario_result][result] 取协议结果、经 read_stopped_early 得 stopped_early（R200 移交项）：新 run 写“阶梯口径：判据触发后继续扫描到末档（未早停）”、存量早停 run 写“阶梯口径：判据触发即停（存量早停 run）”、没有协议结果不出这一行。⑤失效电平对比节的增列属 B103，本批不动。口径详 tracker B102 节开工 Ruling〕
 
 - **build_report** [L0|改造]
   - 职责（改造后目标态）：报告生成，增两处：①逐档统计窗（实测链路质量对照节）的窗上界取事件 `ladder_stop` 的时间戳，无则 `protocol_stop`，两者皆无则沿文件末并标注 `window_end=file_end`，停机后的 kpi 行不计入；②失效电平对比节每格增列（可判帧数与帧数、发包数、丢包数、PER、95% 区间、是否可比），格数据经 shared judge_cells_from_events 取自 `judge_window` 事件，节体交 shared render_failure_section 渲染；不可比档写"不可比"不出数字，没有 judge_window 事件的存量档新列写"—"不回算。sim-only 运行的报告逐字不变。
@@ -3542,6 +3543,8 @@
 
 （存量事实：窗上界在 _read_power_steps，末档取无穷大（build_link_quality_area.py 第 163–170 行）。）
 
+  〔2026-11-26 B102 开工回写：①窗上界口径同 build_report 块（ladder_stop→protocol_stop→沿文件末并标注 window_end=file_end；停机后的 kpi 行不进任何窗）。②签名微调：_aggregate_by_step(samples, steps, *, cells=None)——cells 取 judge_cells_from_events 的输出；聚合结果每项在既有四键之外增 n_frames、n_judged、n_sent、n_lost、per、wilson95、ci_basis、comparable、incomparable_reason、source（judge_window 或 kpi_aggregate）；窗与格按档序号对应，一对多时不对应；没有格的窗走存量口径（帧级区间经 wilson_interval、ci_basis=frames）。③collect_link_quality 增一键 window_end={ts, source}，档位字典增 window_end，note 末尾追加上界说明；空态逐字不变。④卡片表格右起增六列（可判帧数/帧数｜发包数｜丢包数｜判据窗 PER｜95% 区间｜是否可比），写法与报告表格同一套；不可比档写“不可比”不出数字；JSON 数据层保留原值。口径详 tracker B102 节开工 Ruling〕
+
 - **build_link_quality_area** [L0|改造]
   - 职责（改造后目标态）：仪表页"链路质量"卡片：逐档窗上界按 ladder_stop 或 protocol_stop 截断；每格增可判帧数、发包数、丢包数、95% 区间、是否可比。新 run（有 judge_window 事件）直接取事件值；存量 run（无事件）沿既有聚合并给帧级区间（ci_basis=frames）。无数据空态不冒充，沿既有。
   - 签名意图：沿既有。
@@ -3563,7 +3566,7 @@
   - **collect_link_quality** [L1|改造]
     - 职责（改造后目标态）：汇总逐档格数据供卡片与报告使用：新 run 经 judge_cells_from_events 取 judge_window 事件值，存量 run 回退到 _aggregate_by_step 并标 ci_basis=frames。
     - 签名意图：沿既有（输出逐格增计数、区间与 ci_basis）。
-    - 调用方：build_link_quality_area；build_report 的实测对照节
+    - 调用方：build_link_quality_area（/api/link_quality 端点经它）〔2026-11-26 B102 开工回写：原列“build_report 的实测对照节”更正——报告侧自持实现不变、不调本函数（档位电平取法不同：本函数只读 target_db，报告侧有 achieved_db 回退），两处按同一口径各自实现〕
     - tested 策略：上游覆盖: build_link_quality_area
     - 核验命令：上游覆盖: build_link_quality_area
 
