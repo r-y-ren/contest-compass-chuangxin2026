@@ -821,7 +821,8 @@ def _judge_window_event(
 def _make_failure_cb(state: dict):
     """判据回调工厂：每档拉 state['min_samples'] 个 DUT 样本→聚合→check_failure。
 
-    失效时把该档记录副本+PER 窗口快照存入 state['failure']（P_crit 登记素材）；
+    首次失效时把该档记录副本+PER 窗口快照存入 state['failure']（P_crit 登记素材；
+    仅首次——R200，见文末）；
     样本不足（源耗尽/全不可比窗）→check_failure insufficient_samples 保守继续。
 
     走查环 F2 配套（2026-10-14）：判据窗样本同步归一落 state['kpi_rows']（主机
@@ -887,8 +888,7 @@ def _make_failure_cb(state: dict):
        BackendError；其他 reason 的 BackendError 与其他异常原样上抛、不落事件。
     state 三键（协议写入，本函数按缺键兜底）：'run_dir'（str 或 None——None 不落
     事件）、'min_judged'（非负 int 或 None——None＝样本数口径）、
-    'comparable_levels'（int，缺省按 0，可比档计数）。失效仅首次记录归后续批次，
-    本波不做。
+    'comparable_levels'（int，缺省按 0，可比档计数）。
 
     演进轮⑭ B100（R178，2026-11-25）发射看门狗——窗内不等帧、停发射后两道检查：
     本档 window 句柄带 'watchdog'（start_level_emission 上过弦）时，拉帧循环与预算
@@ -904,6 +904,11 @@ def _make_failure_cb(state: dict):
        tx_stop_unconfirmed（看门狗已触发时异常消息里注明）；
     ② 看门狗已触发（单档超时或单轮累计超限）→ incomparable_reason='tx_watchdog'、
        reason=tx_watchdog（消息带 scope 与 elapsed_s）。
+
+    演进轮⑭ B101（R200，2026-11-25）失效仅首次触发登记：阶梯不再失效即停，判据
+    触发后的各档照常征询本回调。state['failure'] 只在首次触发时登记（此前每档覆写
+    ——早停之下恰等于首次，全程扫描后会把首个超阈档换成最后一个触发档）；回调返回值
+    仍逐档如实报 failed（执行记录各档留各自的 failed 标记，run_power_ladder 只读它）。
     """
 
     def _watchdog_fired() -> bool:
@@ -1131,7 +1136,11 @@ def _make_failure_cb(state: dict):
             )
             comparable = verdict["comparable"]
             incomparable_reason = verdict["incomparable_reason"]
-        if verdict["failed"]:
+        # 演进轮⑭ B101（R200）失效仅首次触发登记：阶梯不再失效即停，之后各档仍会征询
+        # 本回调——此前每档覆写 state['failure']（早停之下恰等于首次），全程扫描后会把
+        # 首个超阈档换成最后一个触发档。只在尚未登记过时写入；回调返回值仍逐档如实
+        # 报 failed（执行记录各档留各自的 failed 标记）。
+        if verdict["failed"] and state.get("failure") is None:
             state["failure"] = {
                 "record": dict(step_record),
                 "per_result": per_result,

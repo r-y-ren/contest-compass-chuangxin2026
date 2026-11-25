@@ -3801,10 +3801,11 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - 登记: read_stopped_early 本批无生产调用方（按开工 Ruling 归 B102 接线，batches.md B102 行已加移交注）；入库夹具 fn_work/tests/fixtures/runs/20261117-180842_scenario_result.json＝存量 run 20261117-180842 的 result.json 里 scenario_result.result 的原样提取（来源文件 sha256 f68dbe32b79fe488c061f067861df206f246ce21b25442ee845b2b333c786a6b；该 run 目录不入库、顶层含本机路径，故只提取协议结果字典——已扫无敏感内容） — 落点=本行
 - 勘误: 本函数 implemented〔R200〕行首次记账时核验命令里又带了转义引号（第四次）——行已写入但证据命令被吞掉转义符、原样执行不了；已就地改写为不含反斜杠的等价命令并原样重跑通过。规则不变：经该脚本记账的核验命令一律不含反斜杠；要匹配带引号的源码串时改匹配不含引号的片段 — 落点=本行
 ### _make_failure_cb（改造：failure_level 仅首次触发记录）
-- [ ] _make_failure_cb · implemented〔R200〕 — 证据: （待执行）
-- [ ] _make_failure_cb · tested〔R200〕 — 证据: （待执行）
-- [ ] _make_failure_cb · wired〔R200〕 — 证据: （待执行）
-- [ ] _make_failure_cb · 清单进位〔R200〕 — 证据: （待执行）
+- [x] _make_failure_cb · implemented〔R200〕 — 证据: bash -c fn_work/.venv/bin/python -c "import sys; q = chr(34); s = open(str(sys.argv[1]), encoding=str(sys.argv[2])).read(); sys.exit(0 if (str(sys.argv[3]) + q + str(sys.argv[4]) + q + str(sys.argv[5]) + q + str(sys.argv[6]) + q + str(sys.argv[7])) in s else 1)" fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py utf-8 "verdict[" "failed" "] and state.get(" "failure" ") is None:" && echo IMPL_OK_R200_失效仅首次登记 → IMPL_OK_R200_失效仅首次登记 (11-26)
+- [x] _make_failure_cb · tested〔R200〕 — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/execute_gb42590_protocol/test_r200_failure_first_only.py -q -p no:cacheprovider → 13 passed in 0.14s (11-26)
+- [x] _make_failure_cb · wired〔R200〕 — 证据: bash -c test $(grep -rnF "failure_cb=_make_failure_cb(state)" fn_work/src --include=*.py | wc -l) -eq 2 && echo WIRED_OK_调用点两处不变_协议与自定义梯度 → WIRED_OK_调用点两处不变_协议与自定义梯度 (11-26)
+- [x] _make_failure_cb · 清单进位〔R200〕 — 证据: bash -c grep -qF "| _make_failure_cb | B101 | wired 11-26" fn_docs/implementation/functions.md && echo LIST_OK_B101行在盘 → LIST_OK_B101行在盘 (11-26)
+- 勘误: 本函数 implemented 行首次记账时核验命令里带了转义引号（第六次）——行已写入但证据命令原样执行不了；已就地改写（要匹配带双引号的源码串时改用 python 的 chr(34) 拼串，命令里不出现反斜杠与嵌套引号）并原样重跑通过 — 落点=本行
 - [ ] _make_failure_cb · commit〔R200〕 — 证据: （待执行）
 ### execute_gb42590_protocol（改造承载：link_ready 等待接线（R181）、result 三键与状态词汇沿既有（R200））
 - [ ] execute_gb42590_protocol · implemented〔R181/R200〕 — 证据: （待执行）
