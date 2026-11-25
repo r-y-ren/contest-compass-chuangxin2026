@@ -3627,7 +3627,7 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [x] wilson_interval · 清单进位 — 证据: bash -c grep -qF "| wilson_interval | B99 | wired 11-25" fn_docs/implementation/functions.md && ! grep -qF "| wilson_interval | B99 | stub" fn_docs/implementation/functions.md && echo LIST_OK_B99行在盘_桩行已消 → LIST_OK_B99行在盘_桩行已消 (11-25)
 - [x] wilson_interval · commit — 证据: bash -c git log --oneline --grep="fn(wilson_interval)" -1 | grep -q wired && echo COMMIT_OK_B99_Wilson区间落库 → COMMIT_OK_B99_Wilson区间落库 (11-25)
 ### _aggregate_window（原划“改造：计可判帧数与发包/丢包增量——既有子函数首次入树”；开工 Ruling 改为零改动，五行并为一行零 diff 核查，批收口时执行）
-- [ ] _aggregate_window · 零 diff 核查 — 证据: （待执行：批收口时以 AST 比对本批基点 0d898f1，确认函数体逐字不变）
+- [x] _aggregate_window · 零 diff 核查 — 证据: bash -c cd fn_work && .venv/bin/python -c 'import ast, subprocess; old = subprocess.run(["git", "show", "0d898f1:fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py"], capture_output=True, text=True).stdout; new = open("src/execute_gb42590_protocol/execute_gb42590_protocol.py").read(); pick = lambda s: [ast.get_source_segment(s, n) for n in ast.walk(ast.parse(s)) if isinstance(n, ast.FunctionDef) and n.name == "_aggregate_window"][0]; assert pick(old) == pick(new); print("ZERO_DIFF_OK__aggregate_window函数体相对批基点0d898f1逐字不变_31行")' → ZERO_DIFF_OK__aggregate_window函数体相对批基点0d898f1逐字不变_31行 (11-25)
 ### check_failure（改造：可判帧不足→comparable=false 不判失效）
 - [x] check_failure · implemented — 证据: bash -c grep -qF "judged: dict | None = None" fn_work/src/execute_gb42590_protocol/check_failure.py && grep -qF "insufficient_judged_frames" fn_work/src/execute_gb42590_protocol/check_failure.py && echo IMPL_OK_可判帧门槛在位_缺省路径六键不变 → IMPL_OK_可判帧门槛在位_缺省路径六键不变 (11-25)
 - [x] check_failure · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/execute_gb42590_protocol/test_check_failure.py -q -p no:cacheprovider 2>&1 | tail -1 → 84 passed in 0.04s (11-25)
@@ -3635,25 +3635,32 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [x] check_failure · 清单进位 — 证据: bash -c grep -qF "| check_failure | B99 | wired 11-25" fn_docs/implementation/functions.md && echo LIST_OK_B99行在盘 → LIST_OK_B99行在盘 (11-25)
 - [x] check_failure · commit — 证据: bash -c git log --oneline --grep='fn(check_failure)' -1 | grep -q wired && echo COMMIT_OK_B99_失效判据门槛落库 → COMMIT_OK_B99_失效判据门槛落库 (11-25)
 ### _make_failure_cb（改造：每档与基线发 judge_window 事件、可判帧门槛）
-- [ ] _make_failure_cb · implemented〔R174/R176〕 — 证据: （待执行）
-- [ ] _make_failure_cb · tested〔R174/R176〕 — 证据: （待执行）
-- [ ] _make_failure_cb · wired〔R174/R176〕 — 证据: （待执行）
-- [ ] _make_failure_cb · 清单进位〔R174/R176〕 — 证据: （待执行）
+- [x] _make_failure_cb · implemented〔R174/R176〕 — 证据: bash -c grep -qF 'judged={"n_judged": n_judged, "min_judged": min_judged}' fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py && grep -qF 'incomparable_reason="tx_aborted"' fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py && echo IMPL_OK_每档事件与可判帧门槛在位_发射中断先落事件 → IMPL_OK_每档事件与可判帧门槛在位_发射中断先落事件 (11-25)
+- [x] _make_failure_cb · tested〔R174/R176〕 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/execute_gb42590_protocol/test_r174_judge_window.py tests/execute_gb42590_protocol/test_make_failure_cb_window.py -q -p no:cacheprovider 2>&1 | tail -1 → 40 passed in 2.39s (11-25)
+- [x] _make_failure_cb · wired〔R174/R176〕 — 证据: bash -c test $(grep -cF 'failure_cb=_make_failure_cb(state)' fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py) -eq 1 && echo WIRED_OK_调用点协议装配阶梯判据回调一处_既有 → WIRED_OK_调用点协议装配阶梯判据回调一处_既有 (11-25)
+- [x] _make_failure_cb · 清单进位〔R174/R176〕 — 证据: bash -c grep -qF "| _make_failure_cb | B99 | wired 11-25" fn_docs/implementation/functions.md && echo LIST_OK_B99行在盘 → LIST_OK_B99行在盘 (11-25)
 - [ ] _make_failure_cb · commit〔R174/R176〕 — 证据: （待执行）
 ### execute_gb42590_protocol（改造承载：基线门槛接线、result.json comparable_levels）
-- [ ] execute_gb42590_protocol · implemented〔R174/R176〕 — 证据: （待执行）
-- [ ] execute_gb42590_protocol · tested〔R174/R176〕 — 证据: （待执行）
-- [ ] execute_gb42590_protocol · wired〔R174/R176〕 — 证据: （待执行）
-- [ ] execute_gb42590_protocol · 清单进位〔R174/R176〕 — 证据: （待执行）
+- [x] execute_gb42590_protocol · implemented〔R174/R176〕 — 证据: bash -c test $(grep -cF '"comparable_levels"' fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py) -ge 4 && grep -qF '"min_judged": (' fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py && grep -qF '"type": "judge_window"' fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py && echo IMPL_OK_基线与各档事件_可判帧门槛_结果comparable_levels在位 → IMPL_OK_基线与各档事件_可判帧门槛_结果comparable_levels在位 (11-25)
+- [x] execute_gb42590_protocol · tested〔R174/R176〕 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/execute_gb42590_protocol -q -p no:cacheprovider 2>&1 | tail -1 → 411 passed in 6.47s (11-25)
+- [x] execute_gb42590_protocol · wired〔R174/R176〕 — 证据: bash -c test $(grep -rlF 'execute_gb42590_protocol(' fn_work/src --include=*.py | grep -v 'src/execute_gb42590_protocol/execute_gb42590_protocol.py' | wc -l) -ge 1 && echo WIRED_OK_调用点run_demo场景分派_既有 → WIRED_OK_调用点run_demo场景分派_既有 (11-25)
+- [x] execute_gb42590_protocol · 清单进位〔R174/R176〕 — 证据: bash -c grep -qF "| execute_gb42590_protocol | B99 | wired 11-25" fn_docs/implementation/functions.md && grep -qF "| _baseline_rows | B99 | wired 11-25" fn_docs/implementation/functions.md && echo LIST_OK_B99两行在盘 → LIST_OK_B99两行在盘 (11-25)
 - [ ] execute_gb42590_protocol · commit〔R174/R176〕 — 证据: （待执行）
 ### run_baseline_check（改造承载：min_judged=ceil(0.8×min_frames)＋insufficient_baseline_judged）
 - [x] run_baseline_check · implemented — 证据: bash -c grep -qF "insufficient_baseline_judged" fn_work/src/run_baseline_check/run_baseline_check.py && grep -qF "_JUDGED_FRAME_RATIO" fn_work/src/run_baseline_check/run_baseline_check.py && echo IMPL_OK_可判帧门槛在位_返回不增键 → IMPL_OK_可判帧门槛在位_返回不增键 (11-25)
 - [x] run_baseline_check · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/run_baseline_check -q -p no:cacheprovider 2>&1 | tail -1 → 113 passed in 0.05s (11-25)
 - [x] run_baseline_check · wired — 证据: bash -c test $(grep -rnF 'run_baseline_check(' fn_work/src --include=*.py | grep -vF 'def run_baseline_check' | wc -l) -eq 1 && grep -qF 'baseline = run_baseline_check(baseline_rows, threshold_cfg)' fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py && echo WIRED_OK_调用点协议基线窗一处_既有 → WIRED_OK_调用点协议基线窗一处_既有 (11-25)
 - [x] run_baseline_check · 清单进位 — 证据: bash -c grep -qF "| run_baseline_check | B99 | wired 11-25" fn_docs/implementation/functions.md && echo LIST_OK_B99行在盘 → LIST_OK_B99行在盘 (11-25)
-- [ ] run_baseline_check · commit — 证据: （待执行）
+- [x] run_baseline_check · commit — 证据: bash -c git log --oneline --grep='fn(run_baseline_check)' -1 | grep -q wired && echo COMMIT_OK_B99_基线门槛落库 → COMMIT_OK_B99_基线门槛落库 (11-25)
 - 注: wilson_interval 的上游覆盖=summarize_judge_window；R173 ② 的 exposed_frames == n_frames 在本批收口；append_distance_kpi_rows 已调回 B98+（见 B98 节切半 Ruling）
 - 注: 本批 7 函数（append_distance_kpi_rows 已调回 B98+——切半 Ruling）
+- Ruling: 冗余分支删除（主会话变异检查后的处置，2026-11-25）——协议里把基线门槛“注入 threshold_cfg”的一行与 run_baseline_check 的缺省门槛恒同值，删掉后全部用例照绿（变异体存活） — 原因=两处算的是同一个 ceil(0.8×min_frames)，注入属重复 — 代价=无（行为不变） — 落点=本行＋协议基线段注释＋responsibility _baseline_rows 回写
+- 证据补记: 主会话变异检查——对本批 17 个关键新分支逐个在内存里改坏并跑对应新测试、每次还原：16 个必红（各档门槛不生效／基线事件不发／回调不传 judged／可比档不计数／回调返回少两键／基线回读不带增量／发射中断不落事件／结果 comparable_levels 恒 0／带注记的行进包级求和／exposed 为 None 不兜底／ESP32 的 err_delta 不充当丢包／有包级计数也不用包级区间／check_failure 忽略门槛／run_baseline_check 新分支失效／wilson 下限符号错／分位点取错），1 个存活（基线门槛注入）——即上一条 Ruling 删掉的冗余行；另：summarize_judge_window“门槛 0 时零可判帧仍不可比”的补丁撤掉时新用例必红 (11-25)
+- 证据补记: B99 sim 对拍（改前取自已提交树 9be692d 的导出副本，脚本与产物在 /tmp/fnanalyze-1124/b99/）——default 与 window 两变体：kpi 行数 40=40、表头逐字相同、第 2–8 列逐行逐字相同、sim 行末四格全空；events 改前 16 条、改后 23 条＝其余 16 条逐行相同（去 ts／wallclock）＋judge_window 7 条（基线 1＋各档 6，键序恰为 type＋14 键）；result.json 差异键路径 6 处＝5 个时间类键＋scenario_result.result.comparable_levels（仅改后——R174 所写 result.json.comparable_levels 落在协议结果字典整体嵌套的路径下，自动带入、无需改 run_demo）；window 变体各档 exposed_frames == n_frames；另以 40 事件场景复核：window 六档各 10/10、burst 六档各 0/10、协议 completed 且 comparable_levels=6 (11-25)
+- 注: 波 C＋D 子代理口径（主会话复核通过）——事件体由新增模块内叶 _judge_window_event 生成（判据回调与窗内发射中断两处共用）；回调两键断言实为三处（627／661／757）均如实改写为四键；钉事件类型序列的既有用例只有 test_r173_window_emission 一处需要改（期望序列里插入 judge_window），test_r173_runtime_window_guard 的前两条断言不受影响；_opt_int 对首尾带空格的整数文本可解析（“ 3 ”→3）、纯空格与非整数写法→None；sim 路径不计算基线门槛（非数值 min_frames 在 sim 下仍被忽略，读数零变）；主会话随后刷新了既有测试里五段过时的 docstring（“返回形状仍只有两键”“逐位不变”等）
+- 登记: **演示冒烟场景的缺省 sim 事件源不够六档**——run_demo._sim_events 缺省产 10 个事件（每事件 3 样本，共 30），阶梯每档判据窗要 10 帧，前两档即耗尽，后四档判据窗 0 帧（既有行为：check_failure 报样本不足、不判失效，所以“整轮零失效”对后四档是空话）；run_demo.py 注释“缺省 10 事件 ≥ GB 缺省阶梯 6 档，常规场景全覆盖”按事件数成立、按样本数不成立。此前不可见，现在 judge_window 事件里直接看得到（冒烟两变体各档 10/10、10/10、0/0…） — 处置=树外既有问题、本批不改；候选修法＝缺省事件数按“档数×judge_min_samples÷每事件样本数”生成或循环复用事件源，报用户裁决 — 落点=本行＋batches.md 变更记录
+- 登记: R174“报告写明‘无可比档’”归报告侧（B102／B103 承载） — 落点=本行＋batches.md B103 行注
+- 登记: 观察（未改）——直调判据回调时若 state[emission_mode] 为白名单外的值，选分支按 burst 走、但落事件会由 summarize_judge_window 抛 ValueError；协议入口已校验白名单，生产走不到 — 落点=本行
 ## B99 批间门
 - [ ] B99 · 评审三轴 — 证据: （待执行）
 - [ ] B99 · 对抗审查 — 证据: （待执行）

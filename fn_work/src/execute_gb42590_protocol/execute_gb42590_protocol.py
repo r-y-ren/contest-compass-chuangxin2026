@@ -50,8 +50,16 @@
   记 unknown（record_failure_level 的 missing_fields 口径）；实达电平按
   「满增益 0dBm − 实达衰减」口径换算（ladder 组合的 achieved_db 是衰减量）。
 ⑤ 汇总 {'status': 'completed'|'baseline_rejected'|'failed', 'plan',
-  'failure_levels': [条目], 'steps_executed', 'baseline', 'stopped_at', 'note'}；
-  判据永不触发走完计划/truncated/max_steps 均 status='completed'（note 标未失效）。
+  'failure_levels': [条目], 'steps_executed', 'baseline', 'stopped_at', 'note',
+  'comparable_levels'}；判据永不触发走完计划/truncated/max_steps 均 status='completed'
+  （note 标未失效）。
+
+演进轮⑭ B99（R174、R176，2026-11-25）：基线与每档各落一条 judge_window 事件
+（events.jsonl，协议结果不复制事件）；真串口链帧数口径下设可判帧门槛
+min_judged＝ceil(0.8 × 帧数)——基线可判帧不足即拒收（stop_reason=
+insufficient_baseline_judged），各档可判帧不足即 comparable=False、不参与失效
+判定、阶梯继续；comparable_levels 为可比档数（整轮无可比档 → 0）。sim 样本数
+口径零变。口径详见 execute_gb42590_protocol 与 _make_failure_cb 的 docstring。
 
 错误契约：ProtocolError（本文件定义：带宽校验/编排形状错——发射前，不涉及停发射）；
 阶段②③的下游异常（LinkError/BackendError/AttenuationError/EventWriteError/
@@ -74,6 +82,7 @@ from .record_failure_level import record_failure_level
 from .resolve_tx_n_samples import check_explicit_n_samples, resolve_tx_n_samples
 from .start_level_emission import start_level_emission
 from .stop_level_emission import stop_level_emission
+from .summarize_judge_window import summarize_judge_window
 from src.drive_esp32_link.drive_esp32_link import drive_esp32_link
 from src.drive_nrf24_link.drive_nrf24_link import drive_nrf24_link
 from src.load_scenario.validate_scenario_schema import (
@@ -81,15 +90,17 @@ from src.load_scenario.validate_scenario_schema import (
     EMISSION_SPAN_WHITELIST,
 )
 from src.lookup_jsr.lookup_jsr import lookup_jsr
+from src.manage_backend_registry.register_backend import BackendError
 from src.normalize_kpi.compute_per import compute_per
 from src.normalize_kpi.normalize_kpi import normalize_kpi
 from src.record_run_streams.record_run_streams import record_run_streams
-from src.run_baseline_check.run_baseline_check import run_baseline_check
+from src.run_baseline_check.run_baseline_check import DEFAULT_MIN_FRAMES, run_baseline_check
 from src.run_power_ladder.run_power_ladder import run_power_ladder
 from src.simulate_link_degradation.simulate_link_degradation import (
     simulate_link_degradation,
 )
 from src.shared.append_event import append_event
+from src.shared.current_emission_span import current_emission_span
 from src.shared.stop_transmit_safely import stop_transmit_safely
 from src.synthesize_style.synthesize_style import synthesize_style
 from src.switch_style.lookup_style_recipe import StyleError
@@ -134,6 +145,10 @@ _WINDOW_FILL_WAIT_S_PER_FRAME = 0.6
 #: 基线窗口行数（record_run_streams max_kpi_rows 钳位）。
 #: 基线段墙钟护栏（秒）——真串口 10 帧口径≈5s 的 4 倍余量（B91 现场快通道）。
 _BASELINE_MAX_SECONDS = 20.0
+#: 演进轮⑭ B99（R174）真串口链帧数口径的可判帧门槛比例：min_judged = ceil(比例 ×
+#: min_frames)（min_frames=10 → 8）——与 run_baseline_check 的缺省同式（那边的比例
+#: 常量是模块私有的，协议侧不 import）；各档按 ceil(比例 × judge_min_samples)。
+_JUDGED_FRAME_RATIO = 0.8
 
 _DEFAULT_BASELINE_SAMPLES = 10
 #: 失效判据 PER 阈值（EN 300 328 口径，与 check_failure 缺省一致）。
@@ -455,13 +470,28 @@ def _opt_float(text: object) -> float | None:
         return None
 
 
+def _opt_int(text: object) -> int | None:
+    """CSV 单元格→int|None：空/坏值 None（允许负号——增量原值可为负，R176）。"""
+    if text is None or text == "":
+        return None
+    try:
+        return int(text)
+    except (TypeError, ValueError):
+        return None
+
+
 def _baseline_rows(run_dir: str) -> list[dict]:
-    """基线窗口 KPI 行读回：kpi.csv → run_baseline_check 输入行（judge_per/rssi_dbm/source）。
+    """基线窗口 KPI 行读回：kpi.csv → run_baseline_check 输入行（judge_per/rssi_dbm/source＋三格增量）。
 
     A6/R158：source 列随行透传——run_baseline_check 凭行 source 分档窗口径：
     真串口链行（'esp32'/'nrf24'，B71 500ms/帧攒不满判据样本窗语境）走帧数口径
     min_frames，sim/replay 行沿样本数口径；空列归 None（无 source 的 CSV 回读
     形态沿样本数口径，既有输出形状兼容）。
+
+    演进轮⑭ B99（R174、R176）：每行另带 sent_delta／lost_delta／err_delta 三格
+    增量原值（kpi.csv 末尾四列的前三列，R176 ①）——基线 judge_window 事件的包级
+    求和与区间所需；旧文件缺列、空格或非整数写法一律 None（_opt_int，允许负号）。
+    既有三键的取值逐字不变、判定不变（run_baseline_check 不读这三键）。
     """
     path = os.path.join(run_dir, "kpi.csv")
     rows: list[dict] = []
@@ -474,6 +504,9 @@ def _baseline_rows(run_dir: str) -> list[dict]:
                     "judge_per": _opt_float(record.get("judge_per")),
                     "rssi_dbm": _opt_float(record.get("rssi_dbm")),
                     "source": record.get("source") or None,
+                    "sent_delta": _opt_int(record.get("sent_delta")),
+                    "lost_delta": _opt_int(record.get("lost_delta")),
+                    "err_delta": _opt_int(record.get("err_delta")),
                 }
             )
     return rows
@@ -633,6 +666,36 @@ def _serial_backlog_source(ctx: dict, source: str) -> bool:
     )
 
 
+def _judge_window_event(
+    state: dict,
+    step_record: dict,
+    rows: list[dict],
+    *,
+    per_mean: float | None,
+    incomparable_reason: str | None,
+) -> dict:
+    """判据窗 judge_window 事件体（演进轮⑭ B99（R174、R176））：summarize_judge_window 的 14 键加 type。
+
+    档信息取档记录的 step／target_db；发射区间取 current_emission_span()（调用时
+    本档发射已停、区间已闭合）；可判帧门槛取 state['min_judged']（None＝样本数口径，
+    事件里记 0——门槛只对帧数口径生效）；发射模式取 state['emission_mode']（缺键＝
+    burst）。per_mean 与 incomparable_reason 由调用方给：正常判据窗取判据口径的
+    per_result['per'] 与判定得出的不可比原因，窗内发射中断取 None 与 'tx_aborted'。
+    """
+    return {
+        "type": "judge_window",
+        **summarize_judge_window(
+            rows,
+            {"level_index": step_record.get("step"), "level_db": step_record.get("target_db")},
+            current_emission_span(),
+            state.get("min_judged") or 0,
+            state.get("emission_mode", "burst"),
+            per_mean=per_mean,
+            incomparable_reason=incomparable_reason,
+        ),
+    }
+
+
 def _make_failure_cb(state: dict):
     """判据回调工厂：每档拉 state['min_samples'] 个 DUT 样本→聚合→check_failure。
 
@@ -677,8 +740,33 @@ def _make_failure_cb(state: dict):
     state 三键：'emission_mode'（"burst"/"window"，strip().lower() 后比对，
     缺键＝burst——既有调用方零变）、'level_handle'（本档 window 发射句柄，
     burst 恒 None）、'tap_tick'（可调用或 None）；预算泵出另读 'emit_budget_blocks'
-    与 'emitted_blocks'（缺键或 None＝不泵出）。judge_window 事件、可判帧
-    门槛、失效仅首次记录归后续批次，本波不做。
+    与 'emitted_blocks'（缺键或 None＝不泵出）。
+
+    演进轮⑭ B99（R174、R176，2026-11-25）——judge_window 事件与可判帧门槛：两种
+    模式汇合后先把已拉到的样本无条件归一成行（此前只在 kpi_rows 在位时归一、
+    _aggregate_window 里又归一一遍，行为等价），再照旧聚合判定——
+    ① 事件：每档落一条 judge_window 事件（summarize_judge_window 的 14 键事件体加
+       type，事件体见 _judge_window_event），落盘在判定之后、回调返回之前（此刻本档
+       发射已停）；state['run_dir'] 为 None（直调／旧测试）不落事件，
+       EventWriteError 照常上抛；
+    ② 可判帧门槛：state['min_judged'] 为 None（sim 样本数口径）走既有六键判定、
+       逐位不变——样本不足（basis='insufficient_samples'）即不可比；否则（真串口链
+       帧数口径）以窗内可判行数（judge_per 非 None）过 check_failure 的 judged 入参
+       ——n_judged < min_judged 即 comparable=False、failed=False，该档不参与失效
+       判定（state['failure'] 不登记），阶梯继续；
+    ③ 回调返回形状：failed／detail 两键之外增 comparable 与 incomparable_reason
+       （run_power_ladder 只读 failed／detail）；可比档计入 state['comparable_levels']
+       （缺键按 0 起）；
+    ④ 窗内发射中断（window 模式下 finally 里 stop_level_emission 抛出的
+       BackendError，reason=tx_aborted_in_window——finally 里抛的异常到不了同层的
+       except 子句，故外面再包一层）：先用已拉到的样本落一条 judge_window 事件
+       （per_mean=None、incomparable_reason='tx_aborted'，不计入 comparable_levels）
+       再原样上抛；这条路上的任何出错（归一、落事件）都吞掉、绝不掩盖原
+       BackendError；其他 reason 的 BackendError 与其他异常原样上抛、不落事件。
+    state 三键（协议写入，本函数按缺键兜底）：'run_dir'（str 或 None——None 不落
+    事件）、'min_judged'（非负 int 或 None——None＝样本数口径）、
+    'comparable_levels'（int，缺省按 0，可比档计数）。失效仅首次记录归后续批次，
+    本波不做。
     """
 
     def failure_cb(step_record: dict) -> dict:
@@ -694,58 +782,89 @@ def _make_failure_cb(state: dict):
         #    置 state['level_handle']=None，拉帧抛错同样先停发射、原异常继续上抛。
         # ④ 预算泵出（B97 波 C2 裁决②）——拉帧循环之后、仍在 try/finally 之内，
         #    把 sim 本档的发射预算拉完（口径见下方注记）；不设上限的后端不走。
+        # ⑤ 演进轮⑭ B99（R174、R176）：外层再包一层 try，专接窗内发射中断——先落
+        #    judge_window 事件再原样上抛（口径见下方注记）。
         # 模式键缺键＝burst（非字符串等其余取值同按 burst 走，既有调用方零变）；
         # 停发射之后与 burst 共用下方同一段落账→聚合→判定→返回。
         _mode = state.get("emission_mode", "burst")
         if isinstance(_mode, str) and _mode.strip().lower() == "window":
+            # 演进轮⑭ B99（R174、R176）：外层再包一层，专接「窗内发射中断」——停发射在
+            # 内层 finally 里，它抛出的 BackendError 到不了同层的 except 子句。reason 为
+            # tx_aborted_in_window 时先用已拉到的样本落一条 judge_window 事件再原样
+            # 上抛（run_dir 为 None 不落；归一、落事件的任何出错都吞掉——绝不掩盖原
+            # BackendError；该档不计入 comparable_levels）；其他 reason 的 BackendError
+            # 与其他异常原样上抛、不落事件。
             try:
-                # 真串口积压源（state['drain_backlog']）窗前排空到当下、旧帧一帧不留——
-                # 发射起点之后队列里已有的帧全是起点之前入队的，没有暴露在本档干扰
-                # 下；sim/lines 静态注入流不排空（会吞掉后续档位的注入帧）。排空时
-                # 等来的那一帧是新鲜帧，计入判据窗（下方循环相应少拉一帧）。排在等帧
-                # deadline 起算之前：排空耗时不占等帧预算。
-                if state.get("drain_backlog"):
-                    pulled.extend(_drain_queue(state["dut_iter"], keep=0))
-                _tap_tick = state.get("tap_tick")
-                _idle_aware = getattr(state["dut_iter"], "per_tick_idle", False)
-                # 等帧上限随帧数伸缩、不设 8 秒硬顶（B97 批间门处置——对抗审查 #1；
-                # 常量注释见 _WINDOW_FILL_WAIT_S_PER_FRAME）。
-                _deadline = (
-                    time.monotonic() + state["min_samples"] * _WINDOW_FILL_WAIT_S_PER_FRAME
-                    if _idle_aware
-                    else None
-                )
-                while len(pulled) < state["min_samples"]:
-                    if callable(_tap_tick):
-                        _tap_tick()
+                try:
+                    # 真串口积压源（state['drain_backlog']）窗前排空到当下、旧帧一帧不留——
+                    # 发射起点之后队列里已有的帧全是起点之前入队的，没有暴露在本档干扰
+                    # 下；sim/lines 静态注入流不排空（会吞掉后续档位的注入帧）。排空时
+                    # 等来的那一帧是新鲜帧，计入判据窗（下方循环相应少拉一帧）。排在等帧
+                    # deadline 起算之前：排空耗时不占等帧预算。
+                    if state.get("drain_backlog"):
+                        pulled.extend(_drain_queue(state["dut_iter"], keep=0))
+                    _tap_tick = state.get("tap_tick")
+                    _idle_aware = getattr(state["dut_iter"], "per_tick_idle", False)
+                    # 等帧上限随帧数伸缩、不设 8 秒硬顶（B97 批间门处置——对抗审查 #1；
+                    # 常量注释见 _WINDOW_FILL_WAIT_S_PER_FRAME）。
+                    _deadline = (
+                        time.monotonic() + state["min_samples"] * _WINDOW_FILL_WAIT_S_PER_FRAME
+                        if _idle_aware
+                        else None
+                    )
+                    while len(pulled) < state["min_samples"]:
+                        if callable(_tap_tick):
+                            _tap_tick()
+                        try:
+                            pulled.append(next(state["dut_iter"]))
+                        except StopIteration:
+                            if not _idle_aware:
+                                break
+                            if time.monotonic() >= _deadline:
+                                break
+                            time.sleep(0.05)
+                    # R173 预算泵出（B97 波 C2 裁决②）：sim 惰性后端的发射样本只有被监测
+                    # 拉取才算产出——判据窗只拉了 judge_min_samples 轮、每轮至多一批，短块
+                    # 场景远不到本档块数上限（state['emit_budget_blocks']）；须把预算拉完，
+                    # 发射样本数才不小于窗时长×fs（按整块上取整，多出不足一块）。已产出块数
+                    # 记在计数代理的 state['emitted_blocks']
+                    # （{"n": …}）。每轮 tick 至多拉一批（tap 每 tick 块数上限 4），循环次数
+                    # 上限取 budget×4＋64（后端不拉取时防死循环）。B210 等不设上限的后端两键
+                    # 为 None、无 tap 装配时 tap_tick 不可调用——都不走这段。仍在 try/finally
+                    # 之内：泵完才轮到 finally 停本档发射，tick 抛错同样先停发射再上抛。
+                    _budget = state.get("emit_budget_blocks")
+                    _emitted = state.get("emitted_blocks")
+                    if _budget is not None and _emitted is not None and callable(_tap_tick):
+                        _pump_limit = _budget * 4 + 64
+                        _pump_rounds = 0
+                        while _emitted["n"] < _budget and _pump_rounds < _pump_limit:
+                            _tap_tick()
+                            _pump_rounds += 1
+                finally:
+                    stop_level_emission(state.get("level_handle"))
+                    state["level_handle"] = None
+            except BackendError as exc:
+                if (
+                    getattr(exc, "reason", None) == "tx_aborted_in_window"
+                    and state.get("run_dir") is not None
+                ):
                     try:
-                        pulled.append(next(state["dut_iter"]))
-                    except StopIteration:
-                        if not _idle_aware:
-                            break
-                        if time.monotonic() >= _deadline:
-                            break
-                        time.sleep(0.05)
-                # R173 预算泵出（B97 波 C2 裁决②）：sim 惰性后端的发射样本只有被监测
-                # 拉取才算产出——判据窗只拉了 judge_min_samples 轮、每轮至多一批，短块
-                # 场景远不到本档块数上限（state['emit_budget_blocks']）；须把预算拉完，
-                # 发射样本数才不小于窗时长×fs（按整块上取整，多出不足一块）。已产出块数
-                # 记在计数代理的 state['emitted_blocks']
-                # （{"n": …}）。每轮 tick 至多拉一批（tap 每 tick 块数上限 4），循环次数
-                # 上限取 budget×4＋64（后端不拉取时防死循环）。B210 等不设上限的后端两键
-                # 为 None、无 tap 装配时 tap_tick 不可调用——都不走这段。仍在 try/finally
-                # 之内：泵完才轮到 finally 停本档发射，tick 抛错同样先停发射再上抛。
-                _budget = state.get("emit_budget_blocks")
-                _emitted = state.get("emitted_blocks")
-                if _budget is not None and _emitted is not None and callable(_tap_tick):
-                    _pump_limit = _budget * 4 + 64
-                    _pump_rounds = 0
-                    while _emitted["n"] < _budget and _pump_rounds < _pump_limit:
-                        _tap_tick()
-                        _pump_rounds += 1
-            finally:
-                stop_level_emission(state.get("level_handle"))
-                state["level_handle"] = None
+                        aborted_rows = [
+                            normalize_kpi(sample, state["source"]) for sample in pulled
+                        ]
+                        append_event(
+                            state["run_dir"],
+                            _judge_window_event(
+                                state,
+                                step_record,
+                                aborted_rows,
+                                per_mean=None,
+                                incomparable_reason="tx_aborted",
+                            ),
+                        )
+                    except Exception:  # noqa: BLE001 - 绝不掩盖原 BackendError
+                        pass
+                raise
         else:
             # B92 排空队列：真串口源（state['drain_backlog']）每档拉帧前排空
             # 积压旧帧只留最近 keep 帧（口径见 _drain_queue docstring）；保留帧
@@ -772,10 +891,14 @@ def _make_failure_cb(state: dict):
                     if time.monotonic() >= _deadline:
                         break
                     time.sleep(0.05)
+        # 演进轮⑭ B99（R174、R176）：两种模式汇合后无条件把已拉到的样本归一成行——
+        # judge_window 事件按行汇总（可判行＝judge_per 非 None），落账循环直接遍历
+        # 这些行。KpiError 照旧上抛（→ladder 停发射透传）；此前只在 kpi_rows 在位时
+        # 归一、_aggregate_window 里又归一一遍，行为等价。
+        rows = [normalize_kpi(sample, state["source"]) for sample in pulled]
         if state.get("kpi_rows") is not None:
             sink = state.get("kpi_sink")
-            for sample in pulled:
-                row = normalize_kpi(sample, state["source"])  # KpiError 上抛→停发射透传
+            for row in rows:
                 # 盖戳口径：锚到拉取时刻的毫秒**下取整**再减 1µs——append_event
                 # 事件 ts 为 int 毫秒（截断），判据样本在档 dwell 窗末端拉取
                 # （下一 power_step 事件前亚毫秒），直接浮点盖戳会与下一事件
@@ -790,14 +913,52 @@ def _make_failure_cb(state: dict):
         per_result = compute_per(
             n_error, n_total, window={"type": "interval", "last_n": len(pulled)}
         )
-        verdict = check_failure(per_result, state["threshold"])
+        # 演进轮⑭ B99（R174）可判帧门槛：state['min_judged'] 为 None＝sim 样本数口径，
+        # 走既有六键判定、逐位不变——样本不足（basis='insufficient_samples'）即不可比；
+        # 否则（真串口链帧数口径）以窗内可判行数过门槛：n_judged < min_judged 即
+        # comparable=False、failed=False（check_failure 先于样本不足判定），该档不参与
+        # 失效判定、阶梯继续。
+        min_judged = state.get("min_judged")
+        if min_judged is None:
+            verdict = check_failure(per_result, state["threshold"])
+            comparable = verdict["basis"] != "insufficient_samples"
+            incomparable_reason = None if comparable else "insufficient_samples"
+        else:
+            n_judged = sum(1 for row in rows if row.get("judge_per") is not None)
+            verdict = check_failure(
+                per_result,
+                state["threshold"],
+                judged={"n_judged": n_judged, "min_judged": min_judged},
+            )
+            comparable = verdict["comparable"]
+            incomparable_reason = verdict["incomparable_reason"]
         if verdict["failed"]:
             state["failure"] = {
                 "record": dict(step_record),
                 "per_result": per_result,
                 "verdict": verdict,
             }
-        return {"failed": verdict["failed"], "detail": verdict["detail"]}
+        # 演进轮⑭ B99（R174、R176）每档一条 judge_window 事件：此刻本档发射已停
+        # （window 模式的 finally 已过），发射区间已闭合。state['run_dir'] 为 None
+        # （直调／旧测试）不落事件；EventWriteError 照常上抛。
+        if state.get("run_dir") is not None:
+            append_event(
+                state["run_dir"],
+                _judge_window_event(
+                    state,
+                    step_record,
+                    rows,
+                    per_mean=per_result["per"],
+                    incomparable_reason=incomparable_reason,
+                ),
+            )
+        state["comparable_levels"] = state.get("comparable_levels", 0) + (1 if comparable else 0)
+        return {
+            "failed": verdict["failed"],
+            "detail": verdict["detail"],
+            "comparable": comparable,
+            "incomparable_reason": incomparable_reason,
+        }
 
     return failure_cb
 
@@ -873,7 +1034,7 @@ def _record_failure_entry(
     )
 
 
-#: 汇总返回键集（精确口径，调用方/报告消费方依赖）。
+#: 汇总返回键集（精确口径，调用方/报告消费方依赖；comparable_levels 见 R174）。
 _RESULT_KEYS = (
     "status",
     "plan",
@@ -882,6 +1043,7 @@ _RESULT_KEYS = (
     "baseline",
     "stopped_at",
     "note",
+    "comparable_levels",
 )
 
 _COMPLETED_NOTES = {
@@ -925,7 +1087,8 @@ def execute_gb42590_protocol(ctx: dict, scenario: dict | None = None) -> dict:
         {'status': 'completed'|'baseline_rejected'|'failed', 'plan': 阶梯计划
         （baseline_rejected 时 None）, 'failure_levels': [record_failure_level 条目],
         'steps_executed': int, 'baseline': run_baseline_check 报告, 'stopped_at':
-        失效档索引|None, 'note': 人读汇总注（含 ladder reason/带宽校验跳过注记）}。
+        失效档索引|None, 'note': 人读汇总注（含 ladder reason/带宽校验跳过注记）,
+        'comparable_levels': int（可比档数，R174；baseline_rejected 时 0）}。
 
     错误:
         ProtocolError: 干扰带宽<链路带宽（附 jam_bw_hz/victim_bw_hz）/ 场景与
@@ -968,6 +1131,22 @@ def execute_gb42590_protocol(ctx: dict, scenario: dict | None = None) -> dict:
           （reason=tx_thread_start_failed／tx_aborted_in_window；先停发射，阶梯
           段异常口径同前补 protocol_stop aborted）；阶梯收尾的 finally 另做一次
           幂等的防御性停本档发射（停发射自身抛错不掩盖在途异常）。
+
+    R174、R176（演进轮⑭ B99，2026-11-25）judge_window 事件与可判帧门槛：
+        - 事件：基线与每档各落一条 judge_window 事件（events.jsonl；键集与口径见
+          summarize_judge_window）——基线一条紧随 baseline 事件（不放行的提前
+          返回之前也落盘），每档一条在该档判据之后（见 _make_failure_cb）；协议
+          结果字典不复制事件；
+        - 真串口链（ctx['dut']['source'] 为 'esp32'/'nrf24'）帧数口径下可判帧门槛
+          min_judged＝ceil(0.8 × 帧数)（scenario['baseline']／ctx['baseline'] 显式
+          给了 min_judged 则用其值）：基线帧数＝min_frames（缺省 10 → 门槛 8），
+          n_judged ≥ min_judged 且 PER 均值 < 0.05 才放行——帧数足而可判帧不足 →
+          passed=False、stop_reason='insufficient_baseline_judged'；各档帧数＝
+          judge_min_samples，n_judged < min_judged → 该档 comparable=False、不参与
+          失效判定、阶梯继续；整轮无可比档 → status='completed' 且
+          comparable_levels=0（不判通过也不判失效）；
+        - sim 样本数口径零变（门槛不参与判定，threshold_cfg 原样传
+          run_baseline_check）。
     """
     if not isinstance(ctx, dict):
         raise ProtocolError(f"ctx 必须为 dict，收到 {type(ctx).__name__}")
@@ -1042,6 +1221,28 @@ def execute_gb42590_protocol(ctx: dict, scenario: dict | None = None) -> dict:
     threshold_cfg = scenario.get("baseline")
     if not isinstance(threshold_cfg, dict):
         threshold_cfg = ctx.get("baseline") if isinstance(ctx.get("baseline"), dict) else None
+    # 演进轮⑭ B99（R174）基线可判帧门槛与窗口径：真串口链（ctx['dut']['source'] 为
+    # esp32／nrf24）走帧数口径——门槛 min_judged＝ceil(0.8 × min_frames)（min_frames=10
+    # → 8，与 run_baseline_check 的缺省同式）；sim 样本数口径不设门槛（事件里记 0、
+    # threshold_cfg 原样——读数零变）。有效门槛：threshold_cfg 是 dict 时取其显式给的
+    # min_judged，没给则按其 min_frames（没给取 DEFAULT_MIN_FRAMES）算；threshold_cfg
+    # 为 None 时按 DEFAULT_MIN_FRAMES 算。门槛不另注入 threshold_cfg（主会话 B99
+    # 处置：原注入行与 run_baseline_check 的缺省门槛恒同值、删掉也没有用例能察觉——
+    # 冗余分支不留）：threshold_cfg 原样传 run_baseline_check，那边缺省即
+    # ceil(0.8×min_frames)、显式给了 min_judged 则用其值，与这里算出的有效门槛同值；
+    # 这里算出来只为基线 judge_window 事件的可比性。
+    serial_link = (
+        isinstance(ctx.get("dut"), dict)
+        and ctx["dut"].get("source") in ("esp32", "nrf24")
+    )
+    baseline_min_judged = 0
+    if serial_link:
+        cfg = threshold_cfg if isinstance(threshold_cfg, dict) else {}
+        if "min_judged" in cfg:
+            baseline_min_judged = cfg["min_judged"]
+        else:
+            min_frames_eff = cfg.get("min_frames", DEFAULT_MIN_FRAMES)
+            baseline_min_judged = math.ceil(_JUDGED_FRAME_RATIO * min_frames_eff)
     baseline_ctx = dict(ctx)
     baseline_ctx["scenario"] = scenario  # 直给 scenario 时共享给采集（信号电平等）
     baseline_ctx["record"] = False  # 基线段不录制（录制归 run_demo 采集阶段）
@@ -1066,7 +1267,11 @@ def execute_gb42590_protocol(ctx: dict, scenario: dict | None = None) -> dict:
         max_kpi_rows=baseline_samples,
         max_seconds=_BASELINE_MAX_SECONDS,
     )
-    baseline = run_baseline_check(_baseline_rows(run_dir), threshold_cfg)
+    # 演进轮⑭ B99（R174、R176）：基线行只读一次——run_baseline_check 的输入与基线
+    # judge_window 事件的样本是同一份回读行（kpi.csv → judge_per/rssi_dbm/source＋
+    # 三格增量，见 _baseline_rows）。
+    baseline_rows = _baseline_rows(run_dir)
+    baseline = run_baseline_check(baseline_rows, threshold_cfg)
     append_event(
         run_dir,
         {
@@ -1075,6 +1280,25 @@ def execute_gb42590_protocol(ctx: dict, scenario: dict | None = None) -> dict:
             "per_mean": baseline["per_mean"],
             "n_judged": baseline["n_judged"],
             "stop_reason": baseline["stop_reason"],
+        },
+    )
+    # 演进轮⑭ B99（R176 ②）基线窗的 judge_window 事件：紧随 baseline 事件、先于不放行
+    # 的提前返回落盘（拒收的基线同样如实留事件）。档信息两者皆 None（基线窗无档）、
+    # 发射区间 None（基线段不发射）；per_mean 取 run_baseline_check 的判据均值；可比性
+    # 由 summarize_judge_window 按行 source 自判窗口径（真串口链：n_judged ≥ min_judged
+    # 且至少一帧可判——R174；样本数口径：至少一帧可判且有均值），不另给强制原因。
+    append_event(
+        run_dir,
+        {
+            "type": "judge_window",
+            **summarize_judge_window(
+                baseline_rows,
+                {"level_index": None, "level_db": None},
+                None,
+                baseline_min_judged,
+                emission_mode,
+                per_mean=baseline["per_mean"],
+            ),
         },
     )
     if not baseline["passed"]:
@@ -1099,6 +1323,7 @@ def execute_gb42590_protocol(ctx: dict, scenario: dict | None = None) -> dict:
                 f"baseline_rejected: {baseline['stop_reason']}"
                 f"（{baseline['advice']}）"
             ),
+            "comparable_levels": 0,
         }
 
     # ---------- ③ 阶梯：判据路自管 DUT 采集，每档重发（R137）→run_power_ladder ----------
@@ -1254,6 +1479,15 @@ def execute_gb42590_protocol(ctx: dict, scenario: dict | None = None) -> dict:
             # tap_tick 可调用时，判据回调在拉帧循环之后把本档预算拉完。
             "emit_budget_blocks": None,
             "emitted_blocks": None,
+            # 演进轮⑭ B99（R174、R176）判据回调的 judge_window 三键（口径见
+            # _make_failure_cb docstring）：run_dir（事件落盘目录）、min_judged（真串口
+            # 链帧数口径的可判帧门槛＝ceil(0.8 × judge_min_samples)；sim 样本数口径
+            # None）、comparable_levels（可比档计数，从 0 起——汇总结果透出）。
+            "run_dir": run_dir,
+            "min_judged": (
+                math.ceil(_JUDGED_FRAME_RATIO * min_samples) if serial_link else None
+            ),
+            "comparable_levels": 0,
         }
         # R173（演进轮⑭ 2026-11-25）sim 惰性后端的循环发射块数上限：SimBackend 的
         # start_tx 只登记迭代器，发射样本数取决于窗内拉了多少监测块——给块迭代器
@@ -1458,4 +1692,7 @@ def execute_gb42590_protocol(ctx: dict, scenario: dict | None = None) -> dict:
         "baseline": baseline,
         "stopped_at": stopped_at,
         "note": note,
+        # 演进轮⑭ B99（R174）：可比档计数（judge_window.comparable 为真的档数；整轮
+        # 无可比档即 0——不判通过也不判失效）。
+        "comparable_levels": state["comparable_levels"],
     }

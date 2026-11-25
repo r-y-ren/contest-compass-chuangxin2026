@@ -5,7 +5,8 @@ burst）→ window 下每档发射改走 start_level_emission（循环发射、�
 回调结束后停发射 → 传给阶梯的停留回调改为立即返回（tick 已在判据窗内）→ sim 惰性
 后端的块数上限与预算泵出（判据回调在拉帧循环之后把本档预算拉完——任意块长下发射
 样本数＝窗时长×fs）→ 发射前窗长复核（被拒时补 protocol_stop aborted）→ 白名单外
-拒收 → 防御性收尾；另锁「不带新键与 emission_span: burst 逐位不变」，以及 R190 场景
+拒收 → 防御性收尾；另锁「不带新键与 emission_span: burst 的发射样本数与 send 次数逐位不变」
+（事件序列自演进轮⑭ B99 起每档含基线多一条 judge_window，期望如实更新），以及 R190 场景
 交付物可装载。
 
 无硬件：发射后端一律是在途假件（发射线程内同步消费块迭代器，仿 B210 形态）或真
@@ -668,15 +669,21 @@ class _ThreadProbe(threading.Thread):
 def test_burst_and_default_send_counts_unchanged(tmp_path, monkeypatch):
     monkeypatch.setattr(threading, "Thread", _ThreadProbe)
     _ThreadProbe.created = []
+    # 演进轮⑭ B99（R174、R176）如实更新：基线一条 judge_window 紧随 baseline、每档一条
+    # 落在该档 power_step 之后（判据回调在 dwell 之后被阶梯征询）。
     ladder_types = [
         "protocol_start",
         "baseline",
+        "judge_window",
         "attenuation",
         "power_step",
+        "judge_window",
         "attenuation",
         "power_step",
+        "judge_window",
         "attenuation",
         "power_step",
+        "judge_window",
         "ladder_stop",
         "protocol_stop",
     ]

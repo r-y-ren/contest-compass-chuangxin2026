@@ -8,8 +8,9 @@ burst 同帧同结果）／拉帧异常先停发射再原样上抛／窗内发�
 tx_aborted_in_window)／burst 模式零变（仍只留最近 keep 帧、不 tick）；另有 _drain_queue 的
 keep=0 口径直测（真实 serial_queue_lines 下的等帧判别／保守丢弃／安全上限／keep 域校验）。
 
-本波只做 R173 的「窗前排空到当下＋窗内 tick＋finally 先停发射」三点；judge_window 事件、可判帧
-门槛、失效仅首次记录归后续批次，本文件不涉。判据样本照 test_execute_gb42590_protocol 的 sim 写法
+本文件只做 R173 的「窗前排空到当下＋窗内 tick＋finally 先停发射」三点；judge_window 事件与可判帧
+门槛自演进轮⑭ B99 起已落地（见 test_r174_judge_window.py），本文件只把回调返回形状的断言如实
+更新为四键；失效仅首次记录归后续批次，本文件不涉。判据样本照 test_execute_gb42590_protocol 的 sim 写法
 （power_step 事件 jsr_db 直给，经真实 simulate_link_degradation 产出，每事件一样本）。
 无硬件：发射后端为在途假件（发射线程内同步消费块迭代器，仿 B210 形态——sim 惰性后端的
 发射线程起后即退，「线程在途」不是它的活性判据，本文件不以它作 sim 的见证）。
@@ -599,7 +600,8 @@ def test_failure_cb_window_emission_covers_whole_window():
     了在途与否，整窗全为 True）；相邻两帧之间发射至少又送出一块（窗内一直在发），后端
     记下的发送时刻落在首末帧取帧时刻之间的块 ≥ min_samples−2；首末帧取帧时刻落在发射
     区间 [tx_start_ts, tx_stop_ts] 内。回调返回后：停旗已置、线程已结束、句柄的
-    stop_result 已在、state['level_handle'] 为 None；返回形状仍只有 failed、detail 两键。"""
+    stop_result 已在、state['level_handle'] 为 None；返回形状为 failed、detail、comparable、
+    incomparable_reason 四键（演进轮⑭ B99 起）。"""
     state, cb, tx, stream = _open_window(
         _sim_frames(*([_HEALTHY_JSR_DB] * _MIN_SAMPLES))
     )
@@ -624,7 +626,8 @@ def test_failure_cb_window_emission_covers_whole_window():
     ]
     assert len(sent_in_window) >= _MIN_SAMPLES - 2
 
-    assert set(verdict) == {"failed", "detail"}
+    # 演进轮⑭ B99（R174、R176）如实更新：回调返回由两键增为四键
+    assert set(verdict) == {"failed", "detail", "comparable", "incomparable_reason"}
     assert verdict["failed"] is False
     # 回调返回后（测试收尾之前）：发射已停、句柄已清。
     assert after["stop_set"] is True
@@ -641,8 +644,8 @@ def test_failure_cb_window_emission_covers_whole_window():
 def test_failure_cb_window_verdict_matches_burst(monkeypatch, degraded):
     """e) 判定同口径：同一批帧分别以「无 emission_mode 的 state」（burst）与「window 的
     state」跑——failed/detail 相同、kpi_rows 逐行相同（盖戳经冻结时钟确定）、
-    state['failure'] 相同（未失效档与失效档各一）；window 侧返回形状仍只有 failed、
-    detail 两键，且确经 window 分支（发射被回调停掉）。"""
+    state['failure'] 相同（未失效档与失效档各一）；window 侧返回形状为四键（演进轮⑭
+    B99 起增 comparable、incomparable_reason），且确经 window 分支（发射被回调停掉）。"""
     jsr = _DEGRADED_JSR_DB if degraded else _HEALTHY_JSR_DB
     frames = _sim_frames(*([jsr] * _MIN_SAMPLES))
     burst_state = _state(_ScriptedDutStream(frames))
@@ -658,7 +661,8 @@ def test_failure_cb_window_verdict_matches_burst(monkeypatch, degraded):
 
     assert burst_verdict["failed"] is degraded
     assert window_verdict == burst_verdict
-    assert set(window_verdict) == {"failed", "detail"}
+    # 演进轮⑭ B99（R174、R176）如实更新：回调返回由两键增为四键
+    assert set(window_verdict) == {"failed", "detail", "comparable", "incomparable_reason"}
     assert len(burst_state["kpi_rows"]) == _MIN_SAMPLES
     assert window_state["kpi_rows"] == burst_state["kpi_rows"]
     assert window_state["failure"] == burst_state["failure"]
@@ -741,7 +745,8 @@ def test_failure_cb_window_tx_abort_surfaces_as_backend_error():
 def test_failure_cb_burst_still_drains_backlog(monkeypatch, mode):
     """h) burst 模式零变：无 emission_mode（缺键／显式 "burst"）的 state 在 drain_backlog
     为 True 时仍调 _drain_queue——探针恰记一次，实参是该流与模块常量 keep；探针转调真
-    函数，排空确实多消费了流；tap_tick 在位也一次不被调；返回形状仍只有两键。"""
+    函数，排空确实多消费了流；tap_tick 在位也一次不被调；返回形状为四键（演进轮⑭
+    B99 起）。"""
     drain_calls = _spy_drain(monkeypatch)
     frames = _sim_frames(*([_HEALTHY_JSR_DB] * 20 + [_DEGRADED_JSR_DB] * 10))
     stream = _ScriptedDutStream(frames)
@@ -754,7 +759,8 @@ def test_failure_cb_burst_still_drains_backlog(monkeypatch, mode):
 
     assert drain_calls == [(stream, protocol_module._DRAIN_KEEP_FRAMES)]
     assert stream.next_calls > _MIN_SAMPLES  # 排空消费在前，判据窗拉帧在后
-    assert set(verdict) == {"failed", "detail"}
+    # 演进轮⑭ B99（R174、R176）如实更新：回调返回由两键增为四键
+    assert set(verdict) == {"failed", "detail", "comparable", "incomparable_reason"}
     assert tick.calls == 0
 
 

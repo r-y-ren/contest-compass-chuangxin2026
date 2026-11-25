@@ -35,6 +35,8 @@ RESULT_KEYS = {
     "baseline",
     "stopped_at",
     "note",
+    # 演进轮⑭ B99（R174）增键（如实更新）：可比档计数（judge_window.comparable 为真的档数）
+    "comparable_levels",
 }
 BASELINE_KEYS = {
     "passed",
