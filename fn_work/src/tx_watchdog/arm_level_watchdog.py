@@ -17,6 +17,10 @@ from typing import Callable
 #: 定时器线程名（线程转储／排障可辨；与循环发射线程 repeating-tx 并列）。
 _TIMER_THREAD_NAME = "tx-watchdog-level"
 
+#: 已触发后 cancel() 等到点回调收尾的上限（秒）：回调只落一条事件，正常在毫秒内；
+#: 到顶仍未收尾也如实返回（trip_error 此刻可能尚未落键）。
+_TRIP_JOIN_S = 2.0
+
 
 def _is_finite_number(value: object) -> bool:
     """value 是否为可按 float 表示的有限数：int 或 float（bool 拒），NaN／±inf 拒。
@@ -41,7 +45,8 @@ def arm_level_watchdog(stop_event: threading.Event, limit_s: float, on_trip: Cal
         ("level", limit_s)） /
     输出: 句柄 {'cancel', 'elapsed_s', 'fired', 'scope'}（四个可调用）——
         cancel()：未触发且未撤过→撤弦、冻结时长并返回自上弦起的秒数（float）；
-        已撤过→同一冻结值（幂等、无副作用）；已触发→limit_s（无副作用）。
+        已撤过→同一冻结值（幂等、无副作用）；已触发→limit_s，并等到点回调收尾（至多
+        _TRIP_JOIN_S 秒）再返回——回调出错时 trip_error 是事后补键，不等则调用方读不到。
         elapsed_s()：自上弦起的秒数；撤弦后为冻结值；触发后为 limit_s。
         fired()：是否已触发。scope()：未触发→None；触发后→"level"。句柄另含
         'trip_error'（仅当到点路径抛过异常：repr 字符串） /
@@ -81,8 +86,13 @@ def arm_level_watchdog(stop_event: threading.Event, limit_s: float, on_trip: Cal
     timer.start()
 
     def _cancel() -> float:
+        # 到点回调此刻仍在定时器线程里跑（它出错时事后往句柄补 trip_error）——已触发
+        # 的那一支等它收尾（有上限）再返回：否则调用方紧接着读句柄读不到 trip_error
+        # （B100 批间门处置·三轴 Minor-2）。_trip 只在开头取锁，此刻早已放锁，这里持锁
+        # 等它不会死锁。
         with lock:
             if state["fired"]:  # 触发抢先：发射已停，撤弦无事可做
+                timer.join(timeout=_TRIP_JOIN_S)
                 return limit
             if not state["cancelled"]:
                 state["cancelled"] = True

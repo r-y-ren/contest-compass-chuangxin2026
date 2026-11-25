@@ -254,3 +254,21 @@ def test_arm_level_watchdog_cancel_stops_the_timer_thread() -> None:
     assert handle["fired"]() is False
     assert stop_event.is_set() is False
     assert trips == []
+
+
+def test_arm_level_watchdog_cancel_after_trip_waits_for_callback() -> None:
+    """主会话补（B100 批间门处置）：已触发后的 cancel() 等到点回调收尾再返回——回调慢且
+    出错时，cancel() 返回后句柄上已有 trip_error（此前立刻返回，调用方紧接着读句柄读
+    不到那条“记事件出错”）。"""
+    def _slow_raise(scope: str, elapsed_s: float) -> None:
+        time.sleep(0.2)
+        raise RuntimeError("slow-fail")
+
+    stop_event = threading.Event()
+    handle = arm_level_watchdog(stop_event, 0.05, _slow_raise)
+    try:
+        assert _wait_until(stop_event.is_set)
+        assert handle["cancel"]() == 0.05
+        assert "RuntimeError('slow-fail')" in handle["trip_error"]
+    finally:
+        stop_event.set()

@@ -9,6 +9,13 @@ R178（演进轮⑭ 2026-11-25 B100）：window 模式下干扰发射由线程�
 单轮累计账 run_budget={"emitted_s": …} 由调用方跨档持有：本档正常结束 cancel() 撤弦
 时把实际发射时长计入；看门狗触发则不计（该轮已中止）。有效计时＝min(level_s,
 run_s − emitted_s)——单轮账先到顶时定时器提前到点，余量已用尽则不起定时器立即触发。
+
+批间门处置（2026-11-25）两处补齐：①停发射的粒度是一整块 IQ——置停旗之后发射线程要把
+在途的一块发完才退出（块长＝dwell_s 秒，缺省场景 5 秒），这一段也是实际发射，由停发射方
+在 join 之后经 settle() 补进单轮累计账（撤弦那一刻的时长之外再加收尾那一段）；②上弦时
+“单轮账是否已到顶”取 check_run_emission_budget 的判定 exceeded（此前只有 total_s 被取用），
+到点的 scope 仍取“有效计时是否被单轮余量截短”（不取 exceeded——浮点求和在半 ulp 平局处会
+把 run 误判成 level；余量恰等于单档上限的精确平局报 level）。
 """
 from __future__ import annotations
 
@@ -86,12 +93,15 @@ def tx_watchdog(stop_event: threading.Event, limits: dict, on_trip: Callable[[st
         须齐备 "level_s" 与 "run_s"，均为正有限数；多余键忽略）、on_trip（触发回调，
         签名 (scope, elapsed_s)，scope 为 "level" 或 "run"）、run_budget（调用方跨档
         持有的单轮累计账 {"emitted_s": 已累计秒}——上弦时读数，撤弦时回写） /
-    输出: 句柄 {'cancel', 'elapsed_s', 'fired', 'scope'}（四个可调用）——
-        cancel()：撤弦并返回本档实际发射时长 elapsed；内层未触发时把 elapsed 累加进
-        run_budget["emitted_s"]（只加一次：再调返回同一值、不重复累加）；已触发则
-        不累加（该轮已中止）。elapsed_s()：透传内层（余量已用尽而立即触发的那一支
-        恒为 emitted）。fired()：是否已触发。scope()：未触发→None；触发后→"level"
-        或 "run"。句柄另含 'trip_error'（仅当 on_trip 抛过异常：repr 字符串） /
+    输出: 句柄 {'cancel', 'elapsed_s', 'fired', 'scope', 'settle'}（五个可调用）——
+        cancel()：撤弦并返回撤弦那一刻自上弦起的秒数 elapsed；内层未触发时把 elapsed
+        累加进 run_budget["emitted_s"]（只加一次：再调返回同一值、不重复累加）；已触发
+        则不累加（该轮已中止）。settle(tail_s)：本档正常收尾后把“撤弦之后才停下的那段
+        发射”（置停旗后发完在途的一块）补进 run_budget["emitted_s"]——只在撤过弦且未
+        触发时有效、只补一次；tail_s 须为非负有限数（bool 拒），否则 ValueError。
+        elapsed_s()：透传内层（余量已用尽而立即触发的那一支恒为 emitted——那是上弦
+        时的累计账，不是本档时长）。fired()：是否已触发。scope()：未触发→None；触发
+        后→"level"或"run"。句柄另含 'trip_error'（仅当 on_trip 抛过异常：repr 字符串） /
     错误: 入参不合格→ValueError（经 validate_watchdog_setup——先于任何停旗与定时
         器）；触发路径本身不抛：回调异常的处置同 arm_level_watchdog，停发射已完成、
         不回滚，以 repr 留档句柄 'trip_error'。
@@ -103,7 +113,7 @@ def tx_watchdog(stop_event: threading.Event, limits: dict, on_trip: Callable[[st
     # 上弦时的读数：此后本档的计时基准——累计账只在撤弦时由 cancel() 回写。
     emitted = float(run_budget["emitted_s"])
     lock = threading.Lock()
-    state = {"charged": False}
+    state = {"charged": False, "settled": False}
     # 句柄即回调持有的那个 dict（trip_error 事后补键）。
     handle: dict = {}
     inner: dict | None = None
@@ -116,14 +126,14 @@ def tx_watchdog(stop_event: threading.Event, limits: dict, on_trip: Callable[[st
         except Exception as exc:  # noqa: BLE001
             handle["trip_error"] = repr(exc)
 
-    remaining = run_s - emitted
-    if remaining <= 0:
-        # 单轮余量已用尽：不起定时器，立即触发（顺序同到点回调：已触发→停发射→记事件）。
+    if check_run_emission_budget(emitted, 0.0, run_s)["exceeded"]:
+        # 单轮余量已用尽（上弦时账已到顶，恰等于上限亦算——判定取 check_run_emission_budget
+        # 的 exceeded）：不起定时器，立即触发（顺序同到点回调：已触发→停发射→记事件）。
         stop_event.set()
         _report("run", emitted)
     else:
         # 有效计时：单档上限与单轮余量取小——单轮账先到顶时定时器提前到点。
-        effective = min(level_s, remaining)
+        effective = min(level_s, run_s - emitted)
 
         def _decide() -> tuple[str, float]:
             """到点的 scope 与 elapsed_s（纯算术）：单轮账先到顶→run，否则 level。"""
@@ -154,6 +164,18 @@ def tx_watchdog(stop_event: threading.Event, limits: dict, on_trip: Callable[[st
                 run_budget["emitted_s"] = float(run_budget["emitted_s"]) + elapsed
             return elapsed
 
+    def _settle(tail_s: float) -> None:
+        # 撤弦之后才停下的那段发射（置停旗后发完在途的一块）也是实际发射——停发射方在
+        # join 之后报来，补进单轮累计账。只在撤过弦且未触发时有效、只补一次；账面须
+        # 保持非负有限，不合格的尾段时长拒收、不往下算。
+        if not _is_finite_number(tail_s) or tail_s < 0:
+            raise ValueError(f"tail_s 须为非负有限数（秒），收到 {tail_s!r}")
+        with lock:
+            if inner is None or not state["charged"] or state["settled"]:
+                return
+            state["settled"] = True
+            run_budget["emitted_s"] = float(run_budget["emitted_s"]) + float(tail_s)
+
     def _elapsed_s() -> float:
         return emitted if inner is None else inner["elapsed_s"]()
 
@@ -167,5 +189,5 @@ def tx_watchdog(stop_event: threading.Event, limits: dict, on_trip: Callable[[st
         # scope() 必已与之一致——回调可能还在途中。
         return _decide()[0] if inner["fired"]() else None
 
-    handle.update(cancel=_cancel, elapsed_s=_elapsed_s, fired=_fired, scope=_scope)
+    handle.update(cancel=_cancel, elapsed_s=_elapsed_s, fired=_fired, scope=_scope, settle=_settle)
     return handle

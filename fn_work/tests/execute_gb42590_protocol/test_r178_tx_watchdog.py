@@ -67,6 +67,9 @@ _WAIT_BUDGET_S_PER_FRAME = 0.6
 _BASELINE_FRAMES = 10
 #: 阶梯档数（−25／−20／−15 三档）。
 _LEVELS = 3
+#: R178 验收三“正常六档场景不触发”的档数（−25／−20／−15／−10／−5／0 六档；批间门处置：
+#: 此前 c3 用三档冒充六档）。
+_LEVELS_FULL = 6
 #: 缺省看门狗上限（秒）——R178 原文：单档 20 秒、单轮累计 240 秒。
 _DEFAULT_LIMITS = {"level_s": 20.0, "run_s": 240.0}
 #: 监测采集参数（与 test_r174_judge_window._MONITOR_PARAMS 同值）。
@@ -174,10 +177,16 @@ class _InFlightTxBackend:
 
     def start_tx(self, iq_blocks, effects=None, **kwargs):
         self.start_calls += 1
-        level = {"start_s": time.monotonic(), "end_s": None, "ended": threading.Event()}
+        level = {
+            "start_s": time.monotonic(),
+            "end_s": None,
+            "blocks": 0,  # 实际送出的块数（“余量已用尽零块发射”的断言用）
+            "ended": threading.Event(),
+        }
         self.levels.append(level)
         try:
             for _block in iq_blocks:
+                level["blocks"] += 1
                 time.sleep(self.block_s)
         finally:
             level["end_s"] = time.monotonic()
@@ -264,12 +273,15 @@ def _scenario(**over) -> dict:
     return scenario
 
 
-def _window_scenario(min_samples: int = _MIN_SAMPLES_DEFAULT) -> dict:
+def _window_scenario(
+    min_samples: int = _MIN_SAMPLES_DEFAULT, levels: int = _LEVELS
+) -> dict:
     """window 场景：dwell_s 取窗时长 judge_min_samples × 0.5 秒（等号边界）。"""
     return _scenario(
         emission_span="window",
         judge_min_samples=min_samples,
         dwell_s=min_samples * _FRAME_PERIOD_S,
+        ladder={"start_db": -25.0, "step_db": 5.0, "max_steps": levels},
     )
 
 
@@ -505,9 +517,10 @@ def test_r178_b3_level_watchdog_trips_when_nothing_else_stops_emission():
 
 def test_r178_b4_normal_cancel_counts_level_into_run_budget_once():
     """b4) 正常撤弦：limits {"level_s": 30, "run_s": 240}，本档发射约 0.05 秒后
-    stop_level_emission →watchdog 为 {fired: False, scope: None, elapsed_s≈0.05}、
-    run_budget["emitted_s"]≈0.05；再调一次返回同一份（副本）、run_budget 不重复累加；
-    没上弦的句柄停发射结果键集恰为两键。"""
+    stop_level_emission →watchdog 为 {fired: False, scope: None, elapsed_s≈0.05}；
+    run_budget["emitted_s"]＝elapsed_s 加上“撤弦之后才停下”的收尾（置停旗后发完在途的
+    一块，至多一块——批间门处置补齐）；再调一次返回同一份（副本）、run_budget 不重复
+    累加；没上弦的句柄停发射结果键集恰为两键。"""
     backend = _InFlightTxBackend()
     trips: list[tuple] = []
     run_budget = {"emitted_s": 0.0}
@@ -528,7 +541,8 @@ def test_r178_b4_normal_cancel_counts_level_into_run_budget_once():
     assert info["fired"] is False and info["scope"] is None
     assert 0.05 <= info["elapsed_s"] < 0.5
     assert first["joined"] is True and trips == []
-    assert run_budget == {"emitted_s": pytest.approx(info["elapsed_s"])}
+    # 累计账＝撤弦那一刻的时长＋收尾那一段（至多一块）；撤弦之后线程确已停下。
+    assert info["elapsed_s"] <= run_budget["emitted_s"] <= info["elapsed_s"] + _BLOCK_S + 0.05
 
     # 幂等：再调一次返回同一份——是副本（改首调返回值不污染缓存），累计账不重复累加。
     accumulated = run_budget["emitted_s"]
@@ -572,8 +586,9 @@ def test_r178_b5_burst_ignores_watchdog_args():
 def test_r178_c1_level_timeout_stops_emission_and_aborts_run(tmp_path, monkeypatch):
     """c1＋c7) R178 验收一：假 KPI 源不出帧（窗永远凑不齐）、ctx["tx_watchdog_limits"]
     ＝{"level_s": 0.3, "run_s": 10.0}——上抛 BackendError（reason=tx_watchdog）；
-    events.jsonl 里有 tx_watchdog{scope: level, elapsed_s≈0.3}，恰在该档 judge_window
-    之前、按时间在 protocol_stop 之前；该档 judge_window 不可比（原因码 tx_watchdog）；
+    events.jsonl 里有 tx_watchdog{scope: level, elapsed_s≈0.3}，与该档 judge_window 都在
+    protocol_stop 之前（两者之间的先后靠调度，不断言）；该档 judge_window 不可比（原因码
+    tx_watchdog）；
     末条是 protocol_stop(aborted)、error 含 tx_watchdog；假后端恰起过一次发射、该档线程
     已结束、该档发射持续约 0.3 秒。c7：判据窗的等待上限是 10 帧 × 0.6 秒＝6 秒，而该档
     从发射起点到异常抛出远小于它、总耗时不足 3 秒——判据回调没有干等。"""
@@ -607,12 +622,14 @@ def test_r178_c1_level_timeout_stops_emission_and_aborts_run(tmp_path, monkeypat
     assert window["comparable"] is False
     assert window["incomparable_reason"] == "tx_watchdog"
     assert window["per_mean"] is None and window["n_frames"] == 0
-    # 次序：tx_watchdog 事件恰在该档 judge_window 之前，两者都按时间在 protocol_stop 之前。
+    # 次序：tx_watchdog 与该档 judge_window 都按时间在 protocol_stop 之前。两者之间的
+    # 先后靠调度（tx_watchdog 由定时器线程落盘、judge_window 由主线程落盘，中间没有
+    # 同步原语——账本登记的限界②），本用例不断言（批间门处置：原断言在负载重时偶发失败）。
     window_index = next(
         index for index, event in enumerate(events) if event is window
     )
-    assert trip_indexes[0] < window_index < len(events) - 1
     assert types.count("protocol_stop") == 1
+    assert trip_indexes[0] < len(events) - 1 and window_index < len(events) - 1
     assert events[-1]["type"] == "protocol_stop" and events[-1]["status"] == "aborted"
     assert "tx_watchdog" in events[-1]["error"]
     # 假后端恰起过一次发射、该档线程已结束、该档发射持续约 0.3 秒。
@@ -669,29 +686,30 @@ def test_r178_c2_run_budget_timeout_stops_emission_and_aborts_run(tmp_path, monk
 
 
 def test_r178_c3_normal_run_never_trips_with_default_limits(tmp_path, monkeypatch):
-    """c3) R178 验收三：sim 判据路的 window 场景、缺省上限——status=completed、events 里
-    没有 tx_watchdog、每档都有 judge_window 且 comparable 为 True。另钉接线：window 模式
-    每档交给 start_level_emission 的是缺省上限 {level_s: 20, run_s: 240}、同一个触发回调、
-    同一个单轮累计账（正常收尾的档把实际发射时长逐档计入）。"""
+    """c3) R178 验收三：sim 判据路的 window 场景（六档，−25 到 0 dB）、缺省上限——
+    status=completed、events 里没有 tx_watchdog、每档都有 judge_window 且 comparable 为
+    True。另钉接线：window 模式每档交给 start_level_emission 的是缺省上限 {level_s: 20,
+    run_s: 240}、同一个触发回调、同一个单轮累计账（正常收尾的档把实际发射时长逐档
+    计入）。"""
     starts = _spy_start_level(monkeypatch)
     backend = open_sim_backend({"freq_hz": 2.4e9, "sample_rate": 1e6})
     ctx = _sim_ctx(tmp_path, backend)
-    ctx["scenario"] = _window_scenario(_MIN_SAMPLES)
+    ctx["scenario"] = _window_scenario(_MIN_SAMPLES, _LEVELS_FULL)
 
     result = execute_gb42590_protocol(ctx)
 
     assert result["status"] == "completed", result["note"]
-    assert result["steps_executed"] == _LEVELS
-    assert result["comparable_levels"] == _LEVELS
+    assert result["steps_executed"] == _LEVELS_FULL
+    assert result["comparable_levels"] == _LEVELS_FULL
     events = _read_events(tmp_path)
     assert "tx_watchdog" not in [event["type"] for event in events]
     windows = _level_windows(events)
-    assert [window["level_index"] for window in windows] == [0, 1, 2]
+    assert [window["level_index"] for window in windows] == list(range(_LEVELS_FULL))
     assert all(
         window["comparable"] is True and window["incomparable_reason"] is None
         for window in windows
     )
-    assert len(starts) == _LEVELS and all(call["mode"] == "window" for call in starts)
+    assert len(starts) == _LEVELS_FULL and all(call["mode"] == "window" for call in starts)
     assert all(call["watchdog_limits"] == _DEFAULT_LIMITS for call in starts)
     assert len({id(call["watchdog_on_trip"]) for call in starts}) == 1
     assert len({id(call["watchdog_run_budget"]) for call in starts}) == 1
@@ -878,3 +896,161 @@ def test_r178_c8_pump_loop_stops_once_watchdog_has_fired(monkeypatch):
     assert excinfo.value.reason == "tx_watchdog"
     assert ticks["n"] <= 6
     assert state["level_handle"] is None
+
+
+# ===========================================================================
+# 批间门处置补例（B100 门：对抗审查 3 重要＋三轴审查 7 小问题，2026-11-25）
+# ===========================================================================
+def test_r178_b7_stop_cancels_watchdog_before_setting_stop_flag():
+    """b7) 停发射先撤弦、后置停旗——撤弦被调的那一刻停旗尚未置。次序反了的后果：两次
+    动作之间恰好到点的看门狗会被当成“触发”，本档正常收尾却被报成跳闸、整轮中止
+    （对抗审查的存活变异体 X4 即“先置停旗后撤弦”）。"""
+    backend = _InFlightTxBackend()
+    stop_event = threading.Event()
+    trips: list[tuple] = []
+    handle, _ = start_level_emission(
+        "window",
+        backend,
+        _IQ,
+        stop_event,
+        watchdog_limits={"level_s": 30.0, "run_s": 240.0},
+        watchdog_on_trip=lambda scope, elapsed_s: trips.append((scope, elapsed_s)),
+        watchdog_run_budget={"emitted_s": 0.0},
+    )
+    real = handle["watchdog"]
+    flag_at_cancel: list[bool] = []
+
+    def _cancel_spy() -> float:
+        flag_at_cancel.append(stop_event.is_set())
+        return real["cancel"]()
+
+    handle["watchdog"] = {**real, "cancel": _cancel_spy}
+
+    stop_result = stop_level_emission(handle)
+
+    assert flag_at_cancel == [False]
+    assert stop_result["joined"] is True
+    assert stop_result["watchdog"]["fired"] is False
+    assert trips == []
+
+
+def test_r178_b8_watchdog_is_armed_at_emission_start():
+    """b8) 看门狗在发射起点处上弦——在途假后端下 start_level_emission 返回时已过启动即
+    失败宽限（约 50 毫秒），看门狗记的时长须覆盖这满一段时间（上弦不晚于发射起点后
+    5 毫秒）。此前上弦排在宽限检查之后：计时起点晚约 50 毫秒、单轮账每档少计同一段。"""
+    backend = _InFlightTxBackend()  # 每块 20 毫秒、持续在途：宽限检查会等满
+    handle, t0 = start_level_emission(
+        "window",
+        backend,
+        _IQ,
+        threading.Event(),
+        watchdog_limits={"level_s": 30.0, "run_s": 240.0},
+        watchdog_on_trip=_noop_trip,
+        watchdog_run_budget={"emitted_s": 0.0},
+    )
+    try:
+        since_t0_s = (time.monotonic() * 1000.0 - t0) / 1000.0
+        counted_s = handle["watchdog"]["elapsed_s"]()
+    finally:
+        stop_level_emission(handle)
+
+    assert since_t0_s >= 0.04  # 宽限检查确实等了（在途后端）
+    assert counted_s >= since_t0_s - 0.005
+
+
+def test_r178_b9_exhausted_run_budget_emits_no_block():
+    """b9) 单轮账在起发射之前已用尽——先置停旗再起线程，本档一块也不发；到点回调照旧
+    由“余量已用尽、立即触发”那一支给出：("run", 5.0)；停发射结果的 watchdog 为已触发／
+    scope=run，累计账不变。"""
+    backend = _InFlightTxBackend(block_s=0.05)
+    stop_event = threading.Event()
+    trips: list[tuple] = []
+    run_budget = {"emitted_s": 5.0}
+    handle, _ = start_level_emission(
+        "window",
+        backend,
+        _IQ,
+        stop_event,
+        watchdog_limits={"level_s": 20.0, "run_s": 5.0},
+        watchdog_on_trip=lambda scope, elapsed_s: trips.append((scope, elapsed_s)),
+        watchdog_run_budget=run_budget,
+    )
+    try:
+        assert stop_event.is_set()
+        assert backend.levels[0]["ended"].wait(_WAIT_S)
+        assert trips == [("run", 5.0)]
+    finally:
+        stop_result = stop_level_emission(handle)
+
+    assert backend.start_calls == 1 and backend.levels[0]["blocks"] == 0
+    assert stop_result["joined"] is True
+    assert stop_result["watchdog"] == {"fired": True, "scope": "run", "elapsed_s": 5.0}
+    assert run_budget == {"emitted_s": 5.0}
+
+
+def test_r178_b10_normal_stop_counts_post_cancel_tail_into_run_budget():
+    """b10) 正常收尾时单轮累计账＝撤弦那一刻的时长＋撤弦之后才停下的那段发射（置停旗后
+    把在途的一块发完；每块 0.2 秒的后端上约 0.1 秒）。此前只记前一段——每档少计至多
+    一块，真机缺省块长 5 秒、六档一轮最多少计 30 秒。"""
+    backend = _InFlightTxBackend(block_s=0.2)
+    trips: list[tuple] = []
+    run_budget = {"emitted_s": 0.0}
+    handle, _ = start_level_emission(
+        "window",
+        backend,
+        _IQ,
+        threading.Event(),
+        watchdog_limits={"level_s": 30.0, "run_s": 240.0},
+        watchdog_on_trip=lambda scope, elapsed_s: trips.append((scope, elapsed_s)),
+        watchdog_run_budget=run_budget,
+    )
+    _wait_until(lambda: handle["watchdog"]["elapsed_s"]() >= 0.1, "本档发射满 0.1 秒")
+    stop_called_at = time.monotonic()
+    stop_result = stop_level_emission(handle)
+
+    level = backend.levels[0]
+    assert stop_result["joined"] is True and level["ended"].is_set()
+    tail = level["end_s"] - stop_called_at  # 撤弦之后才停下的发射
+    assert 0.05 < tail <= 0.2 + 0.05
+    counted = stop_result["watchdog"]["elapsed_s"]
+    assert 0.1 <= counted < 0.2
+    assert run_budget["emitted_s"] == pytest.approx(counted + tail, abs=0.02)
+    assert trips == []
+
+
+def test_r178_c9_fired_watchdog_and_unconfirmed_stop_reports_stop_first(tmp_path, monkeypatch):
+    """c9) 组合情形：看门狗已跳闸、且发射线程在 join 上限内没停（块长 2 秒 > 上限 0.3
+    秒）——两道检查按序，先报“停不下来”：reason=tx_stop_unconfirmed（消息里注明看门狗
+    已触发及其 scope／elapsed_s）、该档 judge_window 的 incomparable_reason=
+    tx_stop_unconfirmed、protocol_stop(aborted)。对抗审查的存活变异体 X2 即“两道检查
+    次序颠倒”（会把这种情形报成 tx_watchdog）。"""
+    monkeypatch.setattr(stop_module, "_JOIN_TIMEOUT_S", 0.3)
+    backend = _InFlightTxBackend(block_s=_STUCK_BLOCK_S)
+    ctx = _link_ctx(
+        tmp_path, backend=backend, tx_watchdog_limits={"level_s": 0.2, "run_s": 10.0}
+    )
+    _stub_baseline(monkeypatch, _passing_baseline_rows())
+    _stub_judge_source(monkeypatch, _FramesThenSilence([]))  # 不出帧
+
+    try:
+        with pytest.raises(BackendError) as excinfo:
+            execute_gb42590_protocol(ctx)
+    finally:
+        # 收干净：停旗已置，困在本块 sleep 里的发射线程睡完即止（join 上限给足）。
+        for thread in _tx_threads():
+            thread.join(timeout=_CLEANUP_WAIT_S)
+
+    assert excinfo.value.reason == "tx_stop_unconfirmed"
+    message = str(excinfo.value)
+    assert "tx_stop_unconfirmed" in message
+    assert "看门狗已触发" in message and "scope=level" in message and "elapsed_s=0.2" in message
+    events = _read_events(tmp_path)
+    trips = [event for event in events if event["type"] == "tx_watchdog"]
+    assert len(trips) == 1 and trips[0]["scope"] == "level"
+    windows = _level_windows(events)
+    assert len(windows) == 1
+    assert windows[0]["comparable"] is False
+    assert windows[0]["incomparable_reason"] == "tx_stop_unconfirmed"
+    assert events[-1]["type"] == "protocol_stop" and events[-1]["status"] == "aborted"
+    assert "tx_stop_unconfirmed" in events[-1]["error"]
+    assert _tx_threads() == []

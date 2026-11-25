@@ -391,3 +391,53 @@ def test_tx_watchdog_run_scope_survives_float_sum_tie() -> None:
     assert trips[0][0] == "run"
     assert trips[0][1] == pytest.approx(0.013)
     assert handle["scope"]() == "run"
+
+
+def test_tx_watchdog_settle_adds_post_cancel_tail_once() -> None:
+    """主会话补（B100 批间门处置）：settle 把“撤弦之后才停下的那段发射”补进累计账——
+    只在撤过弦且未触发时有效、只补一次；没撤弦先补是空操作；负数／非法时长 ValueError
+    且不动账。"""
+    stop_event = threading.Event()
+    budget = {"emitted_s": 1.0}
+    before = set(threading.enumerate())
+    handle = tx_watchdog(stop_event, dict(_GOOD_LIMITS), _record([]), budget)
+    timer_thread = _sole_new_thread(before)
+    try:
+        handle["settle"](0.3)
+        assert budget == {"emitted_s": 1.0}  # 没撤弦：不补
+
+        elapsed = handle["cancel"]()
+        handle["settle"](0.3)
+        assert budget["emitted_s"] == pytest.approx(1.0 + elapsed + 0.3)
+        handle["settle"](0.3)
+        assert budget["emitted_s"] == pytest.approx(1.0 + elapsed + 0.3)  # 只补一次
+
+        for bad in [-0.1, math.nan, math.inf, True, "0.1", None]:
+            with pytest.raises(ValueError, match="tail_s"):
+                handle["settle"](bad)
+        assert budget["emitted_s"] == pytest.approx(1.0 + elapsed + 0.3)
+    finally:
+        stop_event.set()
+    assert _wait_until(lambda: not timer_thread.is_alive())
+
+
+@pytest.mark.parametrize("path", ["timer", "immediate"])
+def test_tx_watchdog_settle_is_noop_after_trip(path: str) -> None:
+    """主会话补（B100 批间门处置）：已触发（到点与余量用尽立即触发两路）的看门狗——
+    cancel() 之后 settle() 是空操作：该轮已中止，累计账不动。"""
+    stop_event = threading.Event()
+    budget = {"emitted_s": 0.0}
+    limits = {"level_s": 0.05, "run_s": 10}
+    if path == "immediate":
+        limits = {"level_s": 0.05, "run_s": 0.3}
+        budget = {"emitted_s": 0.5}
+
+    handle = tx_watchdog(stop_event, limits, _record([]), budget)
+    try:
+        assert _wait_until(handle["fired"])
+    finally:
+        handle["cancel"]()
+    handle["settle"](0.3)
+
+    assert budget == {"emitted_s": budget["emitted_s"]}
+    assert budget["emitted_s"] == (0.5 if path == "immediate" else 0.0)
