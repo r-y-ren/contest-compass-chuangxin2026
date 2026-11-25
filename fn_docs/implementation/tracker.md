@@ -3897,6 +3897,8 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [ ] B103 · 用户裁决 — 证据: （待执行）
 
 ## B104 — ESP32 固件发包节拍（R179）：udp_stream_task+esp32_wifi_firmware（固件改造 2）＋R180 ESP32 场景族（交付物）（域四十一·演进轮⑭）
+- Ruling: 开工对账（2026-11-25，并行轨道——代码部分先行，烧录与 60 秒听窗归用户与主会话、排在 B101 过门之后；HEAD 1ee1a89；PlatformIO 6.2.0 在环境里、工具链已在本机）。口径：①sim 预演＝在内存里把场景的 dut 节换成 sim 源再跑、场景文件本体不改——ESP32 场景带真实串口配置，直接跑会去开串口（R180 验收②“sim 实跑两场景 exit 0 并产出 run 目录”按此执行）；②esp32_2412_bln_20m 在 fs 56 MHz、dwell 5 秒下单块 IQ 约 2.8 亿样本（约 2.2 GB）——预演先估算、跑不动就做缩小 dwell 的可行性预演并如实写明它证明了什么；③子代理只编译不上传、不碰串口 — 原因=并行开工 — 代价=无 — 落点=本行＋batches.md 变更记录
+- Ruling: 波次——固件常量、两件场景与场景测试由一路子代理在独立工作树 /tmp/fnanalyze-1124/b104/wt_a 上做，交补丁；主会话合入后自己再编译一遍 — 落点=本行
 ### udp_stream_task（固件改造：kTxIntervalMs 500→100（10 包/秒））
 - [ ] udp_stream_task · implemented — 证据: （待执行）
 - [ ] udp_stream_task · tested — 证据: （待执行）
