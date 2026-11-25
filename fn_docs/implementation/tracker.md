@@ -3811,6 +3811,7 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [ ] B101 · 用户裁决 — 证据: （待执行）
 
 ## B102 — 末档窗截断＋实测对照节与链路质量卡片逐格区间：judge_cells_from_events（shared 新增）+_read_power_steps+_aggregate_by_step+collect_link_quality+build_link_quality_area+_measured_link_md+build_report（改造 6）（域四十一·演进轮⑭）
+- Ruling: 先行叶（2026-11-25，并行轨道·轨 R）——judge_cells_from_events 是纯函数、只读 judge_window 事件（事件形状自 B99 起已定、B101 不改它），不依赖 B101，先行实现并记账；B102 其余六个函数待 B101 过门后开工（它们读 ladder_stop／protocol_stop 定窗上界，受 R200 全程扫描影响） — 原因=并行开工 — 代价=无 — 落点=本行
 ### judge_cells_from_events（新增 shared：events→逐档格单元——纯函数；四消费点同源）
 - [ ] judge_cells_from_events · implemented — 证据: （待执行）
 - [ ] judge_cells_from_events · tested — 证据: （待执行）
@@ -3934,6 +3935,8 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [ ] B105 · 用户裁决 — 证据: （待执行）
 
 ## B106 — 离线交叉验证脚本＋逻辑回归对照臂：fit_logreg+predict_logreg+logreg_arm+bootstrap_interval+leave_one_out_evaluate+gate_fallback_counts+cv_realdevice（新增 7）（域四十二·演进轮⑭）
+- Ruling: 开工对账（2026-11-25，并行轨道·轨 I；HEAD c436670；七个桩在位 src/cv_realdevice/；入口 src/cv_realdevice/＋__main__.py——`python -m src.cv_realdevice`）。口径：①bootstrap_interval 签名微调——(truth, predicted, resamples=2000, seed=0, *, groups=None)：原桩只有 correct 与 truth，算不出宏 F1；给了 groups 就按组（配置级）整组重采样，不给按录音级（与 /tmp 探针 part_a_cv.py 的 boot() 两套单位同口径）；②留一的“模板臂”只读复用平台函数（grouped_cv_evaluate／make_group_splits／make_predict_style_callbacks／spectral_template_match，用法同探针），不复制实现；③逻辑回归臂只出数字，不接平台识别链（平台侧识别链代码零 diff、不新增依赖——numpy／scipy 已在环境里）；④/tmp 探针目录只当参考读、不当依据（读数以仓内函数现跑为准）；⑤子代理只跑合成池的单元用例——真数据实跑（在库模型 sha256 不变、改前基线入快照）在主工作区由主会话做，工作树里没有不入库的 dataset／models — 原因=并行开工 — 代价=无 — 落点=本行＋batches.md 变更记录＋responsibility bootstrap_interval 条回写
+- Ruling: 波次（并行轨道）——波 A 三路并行：三路各在独立工作树（wt_a：fit_logreg＋predict_logreg＋logreg_arm；wt_b：bootstrap_interval＋leave_one_out_evaluate；wt_c：gate_fallback_counts）；波 B：cv_realdevice 顶层＋__main__.py（待波 A 合入后派） — 落点=本行
 ### fit_logreg（新增：numpy/scipy 多类逻辑回归拟合（标准化＋L2））
 - [ ] fit_logreg · implemented — 证据: （待执行）
 - [ ] fit_logreg · tested — 证据: （待执行）
@@ -4078,6 +4081,7 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [ ] B108 · 用户裁决 — 证据: （待执行）
 
 ## B109 — 录音标注按实际发射起止＋逐档 KPI 入标注：annotation_span_from_tx+attach_kpi_to_annotations（新增 2）+_backfill_annotation_spans+write_sigmf_recording+build_recording_facts+record_run_streams（改造 4）（域四十三·演进轮⑭）
+- Ruling: 开工对账（2026-11-25，并行轨道·轨 R；HEAD c436670；两个桩在位）。口径：①attach_kpi_to_annotations 依赖 B102 的 judge_cells_from_events（responsibility 四个消费点之一）——该叶不依赖 B101、先行实现（记在 B102 节），B109 的接线波等它落库后派；②本批先做 annotation_span_from_tx（纯函数） — 原因=并行开工 — 代价=无 — 落点=本行
 ### annotation_span_from_tx（新增：发射区间→样本跨度＋annotation_quality 标注）
 - [ ] annotation_span_from_tx · implemented — 证据: （待执行）
 - [ ] annotation_span_from_tx · tested — 证据: （待执行）
@@ -4382,4 +4386,5 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [ ] B117 · 对抗审查 — 证据: （待执行）
 - [ ] B117 · 用户裁决 — 证据: （待执行）
 - X2: 预授权连做 | 范围: 剩余全部 | 对象: fn-implement·批间门 | 原因: 用户字面「批间自动继续」（2026-11-25 会话原话；B96 批间门两道审查进行中下达）——含义=演进轮⑭剩余批次的批间门不停人；评审三轴与对抗审查照跑、对抗 Critical 仍须批内清零、证据纪律（核验绿才改／读回断言／失败不记账）不豁免；不可逆外发四类（Zenodo 公开、arXiv 上传、会议投稿、SigMF issue）与需用户物理动作的真机步骤仍停等明批 | 剩余: 17（B96、B97、B98、B98+、B99、B100 门已分别于 2026-11-25 放行；B101–B117 各一道批间门，条件批 B117 未触发则不计） | 状态: active
+- Ruling: 并行轨道（2026-11-25，用户字面「当前进度太慢了，可以提高并行度来完成。」）——自此刻起按依赖关系分轨并行：轨 M（测法链）B101→B102→B103；轨 I（识别链）B106→B107→B108（不依赖测法链，即刻开工）；轨 R（录音与数据资产）judge_cells_from_events（B102 的纯函数叶，不依赖 B101，先行）→B109→B115；B104 的固件与场景件可先行准备，烧录与听窗归用户；真机批 B105／B111／B117 仍按前置串行。各轨的实现子代理各在独立 git 工作树里做、交补丁，主会话按依赖序合回主工作区、逐批核验记账；批间门照跑（两审查恒分立，可多批同时开审）；账本仍是主会话单写者，▶ 仍只标轨 M 的当前批，并行批在各自节内记开工对账与口径 — 原因=用户指示 — 代价=子代理 token 消耗成倍增加（每轮 6–8 路），可能更早撞额度上限；仓内会同时存在多个批的中间态（各批自己的记账与提交互不混） — 落点=本行＋batches.md 变更记录＋各并行批节的开工 Ruling
 - Ruling: X2 豁免记账不落 JOURNAL、不用 fn-commit.sh — 原因=fn_docs/JOURNAL.md 已于 2026-11-21 整理轮停更（头注“历史流水不回改”）；fn-commit.sh 会 git add -A 并尝试 push，与用户 2026-11-24 批表门口裁决（每函数本地提交、不推送）冲突 — 代价=豁免痕只在 tracker，第二真值由本地提交 git log 承载 — 落点=本行＋紧随的本地提交
