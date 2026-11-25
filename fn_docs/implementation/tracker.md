@@ -3968,8 +3968,11 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [ ] logreg_arm · 清单进位 — 证据: （待执行）
 - [ ] logreg_arm · commit — 证据: （待执行）
 ### bootstrap_interval（新增：录音级自助 95% 区间（重采样≥2000））
-- [ ] bootstrap_interval · implemented — 证据: （待执行）
-- [ ] bootstrap_interval · tested — 证据: （待执行）
+- [x] bootstrap_interval · implemented — 证据: bash -c grep -qF "truth, predicted, resamples: int = 2000, seed: int = 0, *, groups=None" fn_work/src/cv_realdevice/bootstrap_interval.py && grep -qF "np.random.default_rng(seed)" fn_work/src/cv_realdevice/bootstrap_interval.py && test $(grep -rnF "unimplemented:fn:bootstrap_interval" fn_work/src fn_work/tests | wc -l) -eq 0 && echo IMPL_OK_bootstrap_interval_签名微调在位 → IMPL_OK_bootstrap_interval_签名微调在位 (11-26)
+- [x] bootstrap_interval · tested — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/cv_realdevice/test_bootstrap_interval.py -q -p no:cacheprovider → 19 passed in 0.71s (11-26)
+- 注: bootstrap_interval 由波 A 第二路子代理实现（独立工作树 /tmp/fnanalyze-1124/b106/wt_b；1030 万 token／80 分钟）；签名按开工 Ruling 微调为 (truth, predicted, resamples=2000, seed=0, *, groups=None)——truth／predicted 不写类型注解（list／tuple／ndarray 都收）。wired／清单进位／commit 三行的“wired”待 cv_realdevice 落库后记 — 落点=本行
+- 证据补记: 主会话合入后复核 bootstrap_interval——19 passed；与按 /tmp 探针 part_a_cv.py 的 boot() 逐行重写的独立对照比较：同一组数据、同一种子下录音级 [0.6923, 0.9615]／[0.583, 0.961] 与组级 [0.7407, 0.9615]／[0.5293, 0.9578] 逐值相同（组级要把随机源起点对齐——探针的组级接着录音级用同一个随机源，两次独立调用则各自从头）；变异检查三个必红（不固定种子→5 failed；组级改成按条重采样→4 failed；百分位改 5／95→1 failed） (11-26)
+- 登记: 宏 F1 自助区间的性质（不改）——标签集固定为输入并集，某次重采样整类缺席时该类 F1 记 0 计入分母（平台 _macro_f1 既有口径，探针同）：n=26、六类各约 3–4 条时全对分类器的宏 F1 区间下界是 0.8333 而不是 1。R187 两臂同口径表里两臂受同一影响，比较仍公平；读区间下界时要知道这一点 — 落点=本行＋fn_docs/results 快照说明
 - [ ] bootstrap_interval · wired — 证据: （待执行）
 - [ ] bootstrap_interval · 清单进位 — 证据: （待执行）
 - [ ] bootstrap_interval · commit — 证据: （待执行）
