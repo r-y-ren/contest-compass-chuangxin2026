@@ -3661,8 +3661,9 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - 登记: **演示冒烟场景的缺省 sim 事件源不够六档**——run_demo._sim_events 缺省产 10 个事件（每事件 3 样本，共 30），阶梯每档判据窗要 10 帧，前两档即耗尽，后四档判据窗 0 帧（既有行为：check_failure 报样本不足、不判失效，所以“整轮零失效”对后四档是空话）；run_demo.py 注释“缺省 10 事件 ≥ GB 缺省阶梯 6 档，常规场景全覆盖”按事件数成立、按样本数不成立。此前不可见，现在 judge_window 事件里直接看得到（冒烟两变体各档 10/10、10/10、0/0…） — 处置=树外既有问题、本批不改；候选修法＝缺省事件数按“档数×judge_min_samples÷每事件样本数”生成或循环复用事件源，报用户裁决 — 落点=本行＋batches.md 变更记录
 - 登记: R174“报告写明‘无可比档’”归报告侧（B102／B103 承载） — 落点=本行＋batches.md B103 行注
 - 登记: 观察（未改）——直调判据回调时若 state[emission_mode] 为白名单外的值，选分支按 burst 走、但落事件会由 summarize_judge_window 抛 ValueError；协议入口已校验白名单，生产走不到 — 落点=本行
-- 注: B99 批内收尾读数——tests/shared 464（wilson 142）、execute_gb42590_protocol 411（179→411：check_failure +66、summarize 150、r174 16）、run_baseline_check 113（20→113）、run_demo 162；全量 5499 passed／0 failed／0 skipped（397.30s；B210 已重新在位、5 个真硬件例恢复实跑并通过；日志 /tmp/fnanalyze-1124/b99/full_suite_preclose.log）；桩计数 42→40（wilson_interval、summarize_judge_window 两桩已消）
+- 注: B99 批内收尾读数——tests/shared 465（323→465，wilson 142）、execute_gb42590_protocol 411（179→411：check_failure +66、summarize 150、r174 16）、run_baseline_check 113（20→113）、run_demo 162；全量 5499 passed／0 failed／0 skipped（397.30s；B210 已重新在位、5 个真硬件例恢复实跑并通过；日志 /tmp/fnanalyze-1124/b99/full_suite_preclose.log）；桩计数 42→40（wilson_interval、summarize_judge_window 两桩已消）
 - 勘误: 本节 summarize_judge_window 与 check_failure 的“清单进位”两行首次记账时核验命令写错（把主会话外层 shell 的函数名原样传给了子进程、未执行检查，rc=127），当时两个提交已经落库；随后以正确的 grep 核验补记 — 原因=记账脚本里图省事用了外层函数 — 代价=两行的记账晚于各自提交 — 落点=本行
+- 勘误: 收口提交 f465f95 的提交说明与 history 行把 tests/shared 的读数写成“322→464”——实为 323→465（B98+ 门处置时 current_emission_span 加过一条用例，基线是 323 不是 322） — 原因=我凭上一批收口时的记忆写基线、没有重数 — 代价=提交说明里的这个数无法更正（本地提交不重写），history 与 tracker 已就地改对 — 落点=本行
 ## B99 批间门
 - [ ] B99 · 评审三轴 — 证据: （待执行）
 - [ ] B99 · 对抗审查 — 证据: （待执行）
