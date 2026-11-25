@@ -3617,7 +3617,7 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - 注: 波 A／B 子代理口径（主会话复核通过）——wilson_interval 校验消息用中文（与 shared 近邻 frame_exposed／record_emission_span 一致）、桩注解 k: int 按签名微调改为 int | float；两个新测试文件用例名取 test_wilson_*／test_judge_window_*（pytest 缺省只收 test 前缀，派发词写的“wilson_ 前缀”收不到用例）；summarize_judge_window 的求和规则由两条规则各自钉住——窗注记规则（带注记、数值上可求和的行不计入）与数值规则（无注记但增量不合格的七种行不计入），因为派发用例里 blocked 行“发 0 丢 5”单靠数值规则就会被挡、钉不住注记规则
 - [x] summarize_judge_window · implemented — 证据: bash -c F=fn_work/src/execute_gb42590_protocol/summarize_judge_window.py; ! grep -qF "unimplemented:fn:summarize_judge_window" $F && test $(grep -cF "from src.shared.wilson_interval import wilson_interval" $F) -eq 1 && echo IMPL_OK_桩已消_调用Wilson区间 → IMPL_OK_桩已消_调用Wilson区间 (11-25)
 - [x] summarize_judge_window · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/execute_gb42590_protocol/test_summarize_judge_window.py -q -p no:cacheprovider 2>&1 | tail -1 → 150 passed in 0.06s (11-25)
-- [ ] summarize_judge_window · wired — 证据: （待执行）
+- [x] summarize_judge_window · wired — 证据: bash -c test $(grep -cF 'summarize_judge_window(' fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py) -eq 2 && echo WIRED_OK_调用点协议两处_判据回调事件体与基线事件 → WIRED_OK_调用点协议两处_判据回调事件体与基线事件 (11-25)
 - [ ] summarize_judge_window · 清单进位 — 证据: （待执行）
 - [ ] summarize_judge_window · commit — 证据: （待执行）
 ### wilson_interval（新增 shared：Wilson 得分区间——纯函数）
@@ -3625,7 +3625,7 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [x] wilson_interval · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/shared/test_wilson_interval.py -q -p no:cacheprovider 2>&1 | tail -1 → 142 passed in 0.07s (11-25)
 - [x] wilson_interval · wired — 证据: bash -c test $(grep -rlF "wilson_interval(" fn_work/src --include=*.py | grep -v "src/shared/wilson_interval.py" | wc -l) -eq 1 && echo WIRED_OK_调用点summarize_judge_window一处_不含定义文件 → WIRED_OK_调用点summarize_judge_window一处_不含定义文件 (11-25)
 - [x] wilson_interval · 清单进位 — 证据: bash -c grep -qF "| wilson_interval | B99 | wired 11-25" fn_docs/implementation/functions.md && ! grep -qF "| wilson_interval | B99 | stub" fn_docs/implementation/functions.md && echo LIST_OK_B99行在盘_桩行已消 → LIST_OK_B99行在盘_桩行已消 (11-25)
-- [ ] wilson_interval · commit — 证据: （待执行）
+- [x] wilson_interval · commit — 证据: bash -c git log --oneline --grep="fn(wilson_interval)" -1 | grep -q wired && echo COMMIT_OK_B99_Wilson区间落库 → COMMIT_OK_B99_Wilson区间落库 (11-25)
 ### _aggregate_window（原划“改造：计可判帧数与发包/丢包增量——既有子函数首次入树”；开工 Ruling 改为零改动，五行并为一行零 diff 核查，批收口时执行）
 - [ ] _aggregate_window · 零 diff 核查 — 证据: （待执行：批收口时以 AST 比对本批基点 0d898f1，确认函数体逐字不变）
 ### check_failure（改造：可判帧不足→comparable=false 不判失效）
