@@ -12,13 +12,18 @@
 [tx 节点 ESP32]                        [rx 节点 ESP32]
  STA (LINK_SSID/LINK_PASS)  ~~WiFi~~>  SoftAP 192.168.4.1（同一凭据）
  udp_stream_task                        kpi_report_task
-  · 每 20ms 发 1 包                      · UDP :3333 收包
+  · 每 100ms 发 1 包                     · UDP :3333 收包
   · 载荷 256B 定长                       · seq 缺口→err、重复→retries
   · 前 8B=seq（%08lu 零填充）            · 最大 seq→sent
   · 发往 192.168.4.1:3333               · 每 500ms 吐一帧到串口 115200
                                       |
                                       +--> USB 串口 115200 → 主机 parse_esp32_frame
 ```
+
+发包节拍：tx 节点每 100ms 发 1 包（10 包/秒）——〔演进轮⑭ R179，2026-11-25：`src/main.cpp`
+的 `kTxIntervalMs` 由 500ms（2 包/秒）改为 100ms；rx 节点 KPI 帧上报周期仍为 500ms，故
+链路正常时每帧 `sent` 增量约为 5。改常量后须重编译并烧录 tx、rx 两块板；真机验证
+（60 秒听窗）与不过即回退 500ms 的预案见需求 R179。〕
 
 ## 接线
 
@@ -47,11 +52,12 @@ PlatformIO 已装入 `fn_work/.venv`（不动全局）。在 `fn_work/firmware/e
 
 ## 串口帧示例
 
-rx 节点串口输出（每 500ms 一行，`\r\n` 结尾）：
+rx 节点串口输出（每 500ms 一行，`\r\n` 结尾；两帧间 `sent` 增量 5＝0.5 秒 × 10 包/秒，
+R179 2026-11-25 起的节拍口径）：
 
 ```
 ESP,1200,1200,3,0,NA*3c
-ESP,1225,1225,3,0,NA*4a
+ESP,1205,1205,3,0,NA*46
 ```
 
 纯 SoftAP 节点读不到 STA RSSI → 帧中 rssi 恒为 `NA`（见下方口径）；若 R87 联调改用

@@ -1250,6 +1250,7 @@
 - 内容：新增场景 `esp32_2412_bln_500k.yaml`（fs 1 MHz、bandwidth 500 kHz）与 `esp32_2412_bln_20m.yaml`（发射 fs 56 MHz、bandwidth 20 MHz，需 USB3 与写流快速路径）：`dut.source=esp32`、`dut_freq_hz=freq_hz=2.412e9`（ESP32 WiFi 信道 1，直测实证）、`emission_span: window`、`dwell_s: 5.0`、`record: true`、`dut.link_ready_timeout_s: 20`。schema 白名单接纳 `emission_span` 与 `dut.link_ready_timeout_s`（load_scenario 与 validate_scenario_schema 两处信封集合同步）。全带腿接收采样率 1 MHz（录中心 1 MHz 一片，每轮约 240 MB；发射 56 Msps 与接收 1 Msps 不同采样率，USB3 带宽最稳）。
 - 验收方式：①schema 用例：两场景通过校验，`emission_span` 非法枚举值被拒。②sim 实跑两场景 exit 0 并产出 run 目录。③真机（随 R190）：run 在盘且 `channel_guard.channel_note="同信道"`。
 - 参考映射：演进轮⑭参考②。
+- 实施注记（2026-11-26 B104）：验收②“sim 实跑两场景 exit 0 并产出 run 目录”按“内存里把 dut 节换成 sim 源再跑、场景本体不改”执行（场景带真实串口配置，直接跑会开串口）。500k 场景原样预演通过；20m 场景全量 sim 预演不可行（sim 后端逐样本纯 Python 环回，56 MHz 下每块约 0.392 秒，5 秒窗每档约 196 秒、六档缓冲约 67 GB，且每档远超单档 20 秒看门狗）——以缩小预演（dwell 0.5 秒、1 帧窗、一档、测试内调大看门狗）为 sim 证据，它只证明编排走得通，不证明 5 秒窗／六档累计／USB3 带宽；另：全带腿“接收按 1 MHz 录中心一片”在场景文件里没有承载键（schema 无此键），真机跑之前须先确认接收与录制路径。
 
 **R181 串口链路连通等待（link-ready）[P0]**
 - 内容：真串口链（source∈{nrf24,esp32}）在协议起点之后、基线窗之前增加"等链路连通"：等到首帧 `sent_delta>0` 且非 `counter_reset` 的 KPI 帧即视为连通，记事件 `link_ready{waited_s}`；超过 `dut.link_ready_timeout_s`（缺省 20 秒）未连通 → `baseline_rejected`、`stop_reason=link_not_ready`，全程不发起发射。sim/replay 无等待。B 组纪律沿用：开串口 rts/dtr=False 非侵入、急停次序不变。
