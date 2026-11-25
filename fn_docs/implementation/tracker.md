@@ -3769,10 +3769,13 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [ ] wait_for_link_ready · 清单进位 — 证据: （待执行）
 - [ ] wait_for_link_ready · commit — 证据: （待执行）
 ### _open_dut_source（改造：读取并校验 dut.link_ready_timeout_s——既有子函数首次入树）
-- [ ] _open_dut_source · implemented — 证据: （待执行）
-- [ ] _open_dut_source · tested — 证据: （待执行）
-- [ ] _open_dut_source · wired — 证据: （待执行）
-- [ ] _open_dut_source · 清单进位 — 证据: （待执行）
+- [x] _open_dut_source · implemented — 证据: bash -c grep -qF "def _link_ready_timeout_s(ctx: dict) -> float:" fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py && grep -qF "_DEFAULT_LINK_READY_TIMEOUT_S = 20.0" fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py && grep -qF "_link_ready_timeout_s(ctx)" fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py && echo IMPL_OK_链路超时叶与缺省常量在位_入口校验在位 → IMPL_OK_链路超时叶与缺省常量在位_入口校验在位 (11-25)
+- [x] _open_dut_source · tested — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/execute_gb42590_protocol/test_link_ready_timeout.py -q -p no:cacheprovider → 163 passed in 0.22s (11-25)
+- [x] _open_dut_source · wired — 证据: bash -c test $(grep -rnF "_open_dut_source(" fn_work/src --include=*.py | grep -vF "def _open_dut_source(" | wc -l) -eq 3 && echo WIRED_OK_调用点三处不变_协议与自定义梯度两处 → WIRED_OK_调用点三处不变_协议与自定义梯度两处 (11-25)
+- 注: 波 A 三路并行（各在独立 git 工作树 wt_a1／wt_a2／wt_a3 上实现、交补丁，主会话合回主工作区后逐路复核）——本函数由第三路实现（子代理 557 万 token／41 分钟）：新增模块内叶 _link_ready_timeout_s 与常量 _DEFAULT_LINK_READY_TIMEOUT_S，_open_dut_source 在 dut dict 检查之后、选源之前调它校验；新测试文件 163 例（autouse 把 simulate_link_degradation／drive_esp32_link／drive_nrf24_link 换成一调即败的哨兵，串口名写成不存在的设备兜底）。子代理如实呈报三点：数字类型按内置 int/float 严格判定（不复用 _finite_number）；天文 int 的 repr 兜底；变异体“缺键时返回 0”在 _open_dut_source 层无用例变红（该函数只校验不消费返回值——取值一侧由协议主流程的用例锁，第二波） — 落点=本行
+- 证据补记: 主会话合入后复核——tests/execute_gb42590_protocol/test_link_ready_timeout.py 163 passed、tests/execute_gb42590_protocol 619 passed（456+163）；变异检查（PYTHONDONTWRITEBYTECODE=1，改坏→跑→还原并逐字节核对）三个必红（入口不校验→91 failed；叶对 bool 放行→4 failed；数字串不校验有限性→67 failed）、一个等价探针不红（校验挪到取源名那一行之后——“source = dut.get(…)”无副作用，校验仍先于选源） (11-25)
+- 登记: 范围外发现（第三路子代理只读实测，未改）——validate_scenario_schema 对 dut.link_ready_timeout_s＝十进制位数超 sys.get_int_max_str_digits 的 int（如 10**5000）会抛 ValueError：错误消息里的 {值!r} 自身抛（10**400 正常报 3 条错误）。与责任文档“B96 新增的 dut.link_ready_timeout_s 检查不因超大 int 抛出”在更大数量级上不符。处置=列为 B112 候选新增改动（与“_envelope_number 对超 float 范围 int 加护栏”同族，待用户批准） — 落点=本行＋batches.md B112 行注
+- [x] _open_dut_source · 清单进位 — 证据: bash -c grep -qF "| _open_dut_source | B101 | wired 11-25" fn_docs/implementation/functions.md && echo LIST_OK_B101行在盘 → LIST_OK_B101行在盘 (11-25)
 - [ ] _open_dut_source · commit — 证据: （待执行）
 ### run_power_ladder（改造承载：失效不中断走完全部档位、返回 levels_scanned/stopped_early）
 - [ ] run_power_ladder · implemented〔R200〕 — 证据: （待执行）

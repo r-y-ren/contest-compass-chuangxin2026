@@ -3305,6 +3305,7 @@
       - 调用方：_open_dut_source（入口校验）；execute_gb42590_protocol（取值）
       - tested 策略：自有单测
       - 核验命令：测试: execute_gb42590_protocol 族
+      〔2026-11-25 B101 实现回写：数字类型按内置 int/float 严格判定（bool 拒；不复用接受任意 Real 的 _finite_number——与 B99／B100 的校验口径一致）；键在位但值为 None 按非法（不当作缺省）；十进制位数超 sys.get_int_max_str_digits 的天文 int，repr 自身会抛——错误消息兜底为“<int 位长 bit>”，保证只抛 ProtocolError〕
   - **_baseline_rows** [L1|改造]（既有子函数——2026-11-25 B99 开工快速通道补列：原划分未列；基线 judge_window 事件的包级区间需要它透出增量）
     - 职责（改造后目标态）：基线窗口 KPI 行读回：kpi.csv → 基线判据输入行。既有投影 judge_per／rssi_dbm／source 逐字不变；R176 ②：另透出 sent_delta／lost_delta／err_delta（取不到或非整数写 None），供基线 judge_window 事件计包级计数。run_baseline_check 只读既有三键，判定与输出不变。
     - 签名意图：输入: run 目录 / 输出: 行列表（既有三键加三格增量）/ 错误: 无（文件缺失→空列表）。

@@ -174,6 +174,9 @@ _DEFAULT_BASELINE_SAMPLES = 10
 _DEFAULT_PER_THRESHOLD = 0.10
 #: 档间停留缺省（与 run_power_ladder 缺省一致；场景 'dwell_s' 覆盖）。
 _DEFAULT_DWELL_S = 1.0
+#: 演进轮⑭ B101（R181）基线前等链路连通的超时缺省（秒）：ctx['dut'] 不含
+#: link_ready_timeout_s 时取此值；读取与校验见 _link_ready_timeout_s。
+_DEFAULT_LINK_READY_TIMEOUT_S = 20.0
 #: sim 源基线缺省中性无干扰 JSR（悬崖左远端，PER≈base_per）。
 _NEUTRAL_BASELINE_JSR_DB = -100.0
 
@@ -584,6 +587,44 @@ def _exact_ratio_per(samples: list[dict], rows: list[dict]) -> float | None:
     return math.fsum(judged) / len(judged)
 
 
+def _link_ready_timeout_s(ctx: dict) -> float:
+    """dut.link_ready_timeout_s 读取与校验（演进轮⑭ B101，R181）：缺省 20.0 秒。
+
+    ctx['dut'] 非 dict 或不含该键→_DEFAULT_LINK_READY_TIMEOUT_S；键在位须为正
+    有限数（秒）——int/float（bool 拒）或数字 str（strip 后按 float() 解析，与
+    场景校验 _envelope_number 的宽容口径一致）；非正／NaN／inf／非数字／其他
+    类型／超出 float 范围的天文 int 一律 ProtocolError（发射前拒绝）。只读、无
+    副作用；除 ProtocolError 外不抛。
+    """
+    dut = ctx.get("dut")
+    if not isinstance(dut, dict) or "link_ready_timeout_s" not in dut:
+        return _DEFAULT_LINK_READY_TIMEOUT_S
+    value = dut["link_ready_timeout_s"]
+    if isinstance(value, str):
+        try:
+            timeout = float(value.strip())
+        except ValueError:
+            timeout = None
+    elif isinstance(value, (int, float)) and not isinstance(value, bool):
+        try:
+            timeout = float(value)
+        except OverflowError:  # 天文 int：超出 float 可表示范围
+            timeout = None
+    else:
+        timeout = None
+    if timeout is None or not math.isfinite(timeout) or timeout <= 0.0:
+        try:
+            shown = repr(value)
+        except ValueError:
+            # 天文 int 的十进制转换超 sys.get_int_max_str_digits 上限：repr 自身会抛
+            shown = f"<int {value.bit_length()} bit>"
+        raise ProtocolError(
+            "dut.link_ready_timeout_s 须为正有限数（秒；bool/NaN/inf/非正/非数字拒，"
+            f"数字 str 如 '20' 可宽容），收到 {shown}"
+        )
+    return timeout
+
+
 def _open_dut_source(ctx: dict, scenario: dict) -> tuple[object, str]:
     """按 ctx['dut'] 起 DUT 源（判据路采集）：返回 (样本生成器, source 名)。
 
@@ -591,6 +632,9 @@ def _open_dut_source(ctx: dict, scenario: dict) -> tuple[object, str]:
     dut['events']，信号电平取 scenario['signal_power_db']）；真链路→
     drive_esp32_link / drive_nrf24_link（serial_config，ctx 透传共享停发射凭据）。
     配置形状错由各驱动急切校验抛 ValueError/LinkError（发射前直抛）。
+    演进轮⑭ B101（R181）：选源之前先经 _link_ready_timeout_s 校验
+    dut.link_ready_timeout_s——非法即 ProtocolError，不触碰任何源（sim 生成器／
+    串口驱动／ctx 共享实例）；返回仍是二元组，取值由协议经该叶另调。
     """
     dut = ctx.get("dut")
     if not isinstance(dut, dict):
@@ -598,6 +642,8 @@ def _open_dut_source(ctx: dict, scenario: dict) -> tuple[object, str]:
             f"ctx['dut'] 必须为 dict（source/serial_config/events…），"
             f"收到 {type(dut).__name__}"
         )
+    # R181：选源之前先校验 dut.link_ready_timeout_s——非法配置在触碰任何源之前被拒。
+    _link_ready_timeout_s(ctx)
     source = dut.get("source")
     if source == "sim":
         events = ctx.get("sim_events")
