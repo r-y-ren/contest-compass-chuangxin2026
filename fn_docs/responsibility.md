@@ -3731,14 +3731,14 @@
   - **attach_kpi_to_annotations** [L1|新增]
     - 职责：逐档 KPI 并入标注（纯函数）：按档序号把 judge_window 事件（经 judge_cells_from_events）挂到第 k 条标注，写 jam:kpi_source、jam:per、jam:n_judged、jam:n_frames、jam:n_sent、jam:n_lost、jam:comparable；sim 档只写 jam:kpi_source=sim。
     - 签名意图：输入: annotations 列表、事件列表 / 输出: (并入 KPI 的 annotations 列表, 写入条数)〔2026-11-24 门口勘正：脚手架签名已定为 tuple[list[dict], int]，原句漏写计数〕 / 错误: 事件数与标注数不等→按序号对到较短者，其余标注原样返回并计数（不抛）。
-      〔2026-11-25 B109 开工回写：签名微调——(annotations, events, *, kpi_source=None)：事件流里没有被测源信息（protocol_start／baseline／judge_window 都不带），kpi_source 由 write_sigmf_recording 从 facts.kpi_source（build_recording_facts 取自场景 dut.source）传入；kpi_source 不是 nrf24／esp32 时只写 jam:kpi_source=sim、不写数值；格数据取 judge_cells_from_events(events)["cells"]，第 k 条标注对 cells[k]（按档序号）〕
+      〔2026-11-25 B109 开工回写：签名微调——(annotations, events, *, kpi_source=None)：事件流里没有被测源信息（protocol_start／baseline／judge_window 都不带），kpi_source 由 write_sigmf_recording 从 facts.kpi_source（build_recording_facts 取自场景 dut.source）传入；nrf24／esp32 写数值与来源，sim 只写 jam:kpi_source=sim 不写数值，None 或不认识的取值不写任何键〔开工后更正：原写“不是 nrf24／esp32 就写 sim”，会把来源不明的录音错标成 sim〕；格数据取 judge_cells_from_events(events)["cells"]，第 k 条标注对 cells[k]（按档序号）〕
     - 调用方：write_sigmf_recording
     - tested 策略：自有单测（纯函数）
     - 核验命令：测试: attach_kpi_to_annotations（继承 R189 对账命令）
   - **build_recording_facts** [L1|改造]（shared）
     - 职责（改造后目标态）：录制真值 facts 组装：window（录制起止单调毫秒）落实；从 events 取各档 judge_window 的发射区间与逐档 KPI 随 facts 透出；既有字段零变。
     - 签名意图：沿既有（增 window 入参；输出 facts 增 window、emission_spans、judge_windows）。
-      〔2026-11-25 B109 开工回写：输出 facts 增四键——window（record_run_streams 实际传入录制起止单调毫秒，此前生产调用不传）、emission_spans（{档序号: {tx_start_ts, tx_stop_ts}}，取自带档序号的 judge_window 事件）、judge_windows（带档序号的 judge_window 事件按档序号升序的拷贝）、kpi_source（场景 dut.source）；既有字段零变〕
+      〔2026-11-25 B109 开工回写：输出 facts 增四键——window（record_run_streams 实际传入录制起止单调毫秒，此前生产调用不传）——沿既有字典形状 {start_ts, end_ts}，且只对 backend 为 b210 的录音写入（sim／replay 保持 None，R188“sim 录音逐字相同”）、emission_spans（{档序号: {tx_start_ts, tx_stop_ts}}，取自带档序号的 judge_window 事件）、judge_windows（带档序号的 judge_window 事件按档序号升序的拷贝）、kpi_source（场景 dut.source）；既有字段零变〕
     - **annotation_energy_ratio** [L1|新增]（shared 纯函数——2026-11-25 B109 开工快速通道补列：R188“标注窗内能量占比”仓内原无算法）
       - 职责：标注跨度的信号占比——把跨度切成 1 毫秒块，块平均功率高于“全录音块功率 10 分位＋6 dB”的块所占比例；生产路径与能量门复核脚本共用这一个定义。
       - 签名意图：输入: 录音 IQ（复数一维）、样本起点、样本数、采样率 / 输出: float（0–1；跨度为空或全在录音之外→0.0）/ 错误: 入参形状或类型不合格→ValueError。
