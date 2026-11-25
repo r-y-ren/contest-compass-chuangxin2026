@@ -445,7 +445,17 @@ def _spy_start_level(monkeypatch, tick_counter=None) -> list[dict]:
     calls: list[dict] = []
     real = protocol_module.start_level_emission
 
-    def _spy(mode, backend, iq, stop_event, watchdog_limits=None, max_blocks=None):
+    def _spy(
+        mode,
+        backend,
+        iq,
+        stop_event,
+        watchdog_limits=None,
+        max_blocks=None,
+        *,
+        watchdog_on_trip=None,
+        watchdog_run_budget=None,
+    ):
         record = {
             "mode": mode,
             "backend": backend,
@@ -457,7 +467,14 @@ def _spy_start_level(monkeypatch, tick_counter=None) -> list[dict]:
         }
         calls.append(record)
         handle, tx_start_ts = real(
-            mode, backend, iq, stop_event, watchdog_limits=watchdog_limits, max_blocks=max_blocks
+            mode,
+            backend,
+            iq,
+            stop_event,
+            watchdog_limits=watchdog_limits,
+            max_blocks=max_blocks,
+            watchdog_on_trip=watchdog_on_trip,
+            watchdog_run_budget=watchdog_run_budget,
         )
         record["handle"] = handle
         return handle, tx_start_ts
@@ -876,6 +893,8 @@ def test_sim_window_emits_window_duration_of_samples(tmp_path, monkeypatch, dura
     else:
         assert pump_ticks == 0
     # 预算与计数确经每档发射钩子挂进判据状态；计数代理逐档新建、包的是原后端。
+    # 演进轮⑭ B100（R178）如实更新：window 模式每档上弦看门狗，交给 start_level_emission
+    # 的上限自此是协议缺省 {level_s: 20, run_s: 240}（此前只接收不消费、恒 None）。
     assert len(states) == 1
     assert states[0]["emit_budget_blocks"] == max_blocks
     assert states[0]["emitted_blocks"]["n"] == max_blocks
@@ -885,7 +904,7 @@ def test_sim_window_emits_window_duration_of_samples(tmp_path, monkeypatch, dura
     assert all(
         call["mode"] == "window"
         and call["max_blocks"] == max_blocks
-        and call["watchdog_limits"] is None
+        and call["watchdog_limits"] == {"level_s": 20.0, "run_s": 240.0}
         for call in starts
     )
     assert all(

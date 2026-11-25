@@ -61,6 +61,11 @@ insufficient_baseline_judged），各档可判帧不足即 comparable=False、�
 判定、阶梯继续；comparable_levels 为可比档数（整轮无可比档 → 0）。sim 样本数
 口径零变。口径详见 execute_gb42590_protocol 与 _make_failure_cb 的 docstring。
 
+演进轮⑭ B100（R178，2026-11-25）：window 模式每档发射上弦看门狗（单档 20 秒／单轮
+累计 240 秒，ctx['tx_watchdog_limits'] 可覆盖）——超限即置停旗停发射、记 tx_watchdog
+事件，判据回调以 reason=tx_watchdog 上抛、整轮 aborted 收尾；口径详见
+execute_gb42590_protocol 与 _make_failure_cb 的 docstring。
+
 错误契约：ProtocolError（本文件定义：带宽校验/编排形状错——发射前，不涉及停发射）；
 阶段②③的下游异常（LinkError/BackendError/AttenuationError/EventWriteError/
 ValueError 族）由 record_run_streams / run_power_ladder / drive_* 按「先停发射再
@@ -107,6 +112,7 @@ from src.shared.stop_transmit_safely import stop_transmit_safely
 from src.synthesize_style.synthesize_style import synthesize_style
 from src.switch_style.lookup_style_recipe import StyleError
 from src.tap_tx_window_blocks.tap_tx_window_blocks import tap_tx_window_blocks
+from src.tx_watchdog.tx_watchdog import validate_watchdog_setup
 
 __all__ = ["ProtocolError", "execute_gb42590_protocol"]
 
@@ -144,6 +150,17 @@ _WINDOW_DRAIN_FRESH_WAIT_S = 0.05
 #: （硬顶下 20 帧×0.503 秒只能凑 17 帧就停发射，R180 的 24 帧预案也会撞上）；链路
 #: 断流时的发射时长兜底归 R178 看门狗（B100）。burst 分支沿旧式 min(帧数×0.6, 8.0) 零变。
 _WINDOW_FILL_WAIT_S_PER_FRAME = 0.6
+#: 演进轮⑭ B100（R178）发射看门狗的缺省上限（秒）：window 模式下单档自发射起点起超过
+#: _WATCHDOG_LEVEL_S、或单轮累计发射达到 _WATCHDOG_RUN_S，即置停旗停发射并记
+#: tx_watchdog 事件、该轮以 reason=tx_watchdog 中止。它是防故障安全网、不是授权预算
+#: （发射授权口径见需求非功能约束）；ctx['tx_watchdog_limits'] 可整体覆盖——测试用
+#: 短超时走这里，不加场景键。
+_WATCHDOG_LEVEL_S = 20.0
+_WATCHDOG_RUN_S = 240.0
+#: 演进轮⑭ B100（R178）两个中止原因标记——异常消息字面量与异常实例 reason 属性同出一处：
+#: 看门狗跳闸（单档超时／单轮累计超限）与置旗后发射线程未在 join 上限内结束。
+_TX_WATCHDOG = "tx_watchdog"
+_TX_STOP_UNCONFIRMED = "tx_stop_unconfirmed"
 #: 基线窗口行数（record_run_streams max_kpi_rows 钳位）。
 #: 基线段墙钟护栏（秒）——真串口 10 帧口径≈5s 的 4 倍余量（B91 现场快通道）。
 _BASELINE_MAX_SECONDS = 20.0
@@ -731,11 +748,15 @@ def _judge_window_event(
 ) -> dict:
     """判据窗 judge_window 事件体（演进轮⑭ B99（R174、R176））：summarize_judge_window 的 14 键加 type。
 
-    档信息取档记录的 step／target_db；发射区间取 current_emission_span()（调用时
-    本档发射已停、区间已闭合）；可判帧门槛取 state['min_judged']（None＝样本数口径，
-    事件里记 0——门槛只对帧数口径生效）；发射模式取 state['emission_mode']（缺键＝
-    burst）。per_mean 与 incomparable_reason 由调用方给：正常判据窗取判据口径的
-    per_result['per'] 与判定得出的不可比原因，窗内发射中断取 None 与 'tx_aborted'。
+    档信息取档记录的 step／target_db；发射区间取 current_emission_span()（正常收尾
+    与看门狗跳闸时本档发射已停、区间已闭合；置旗后未确认停止时仍是“发射中”，如实
+    透出）；可判帧门槛取 state['min_judged']（None＝样本数口径，事件里记 0——门槛只
+    对帧数口径生效）；发射模式取 state['emission_mode']（缺键＝burst）。per_mean 与
+    incomparable_reason 由调用方给：正常判据窗取判据口径的 per_result['per'] 与判定
+    得出的不可比原因；异常路径取 None 与原因码——窗内发射中断 'tx_aborted'、看门狗
+    跳闸 'tx_watchdog'、置旗后发射线程未在 join 上限内结束 'tx_stop_unconfirmed'
+    （B100，R178）；发射线程启动失败的那一档由每档发射钩子直接调
+    summarize_judge_window 落事件（原因码 'tx_start_failed'）。
     """
     return {
         "type": "judge_window",
@@ -822,7 +843,52 @@ def _make_failure_cb(state: dict):
     事件）、'min_judged'（非负 int 或 None——None＝样本数口径）、
     'comparable_levels'（int，缺省按 0，可比档计数）。失效仅首次记录归后续批次，
     本波不做。
+
+    演进轮⑭ B100（R178，2026-11-25）发射看门狗——窗内不等帧、停发射后两道检查：
+    本档 window 句柄带 'watchdog'（start_level_emission 上过弦）时，拉帧循环与预算
+    泵出循环每轮开头先看它是否已触发，触发即跳出、不再等帧（到点时停旗已由看门狗
+    置下，发射线程随块迭代器停止而结束）；finally 里接住停发射的返回值，在「停发射
+    已正常返回」（没有 worker 异常——那条路按 tx_aborted_in_window 优先上抛）之后
+    按序两道检查，任一命中即先用已拉到的样本落一条 judge_window 事件（per_mean=None、
+    不计入 comparable_levels；run_dir 为 None 不落；落事件的任何出错都吞掉、绝不掩盖
+    将要上抛的异常）再上抛 BackendError（实例属性 reason 同原因码），经阶梯与协议
+    既有异常路径以 protocol_stop(aborted) 收尾、不继续下一档：
+    ① joined=False（置旗后 join 到顶发射线程仍在途——发射可能还在继续，接着走下一
+       档等于叠发）→ incomparable_reason='tx_stop_unconfirmed'、reason=
+       tx_stop_unconfirmed（看门狗已触发时异常消息里注明）；
+    ② 看门狗已触发（单档超时或单轮累计超限）→ incomparable_reason='tx_watchdog'、
+       reason=tx_watchdog（消息带 scope 与 elapsed_s）。
     """
+
+    def _watchdog_fired() -> bool:
+        """本档看门狗是否已触发：level_handle 是 dict 且带 'watchdog' 才查，其余恒 False。"""
+        handle = state.get("level_handle")
+        watchdog = handle.get("watchdog") if isinstance(handle, dict) else None
+        return watchdog is not None and bool(watchdog["fired"]())
+
+    def _record_incomparable(step_record: dict, pulled: list[dict], reason: str) -> None:
+        """先用已拉到的样本落一条不可比的 judge_window 事件（per_mean=None）。run_dir 为
+        None 不落；这条路上的任何出错（归一、落事件）都吞掉——它只是给将要上抛的异常
+        留痕，绝不掩盖那个异常。"""
+        if state.get("run_dir") is None:
+            return
+        try:
+            rows = [normalize_kpi(sample, state["source"]) for sample in pulled]
+            append_event(
+                state["run_dir"],
+                _judge_window_event(
+                    state, step_record, rows, per_mean=None, incomparable_reason=reason
+                ),
+            )
+        except Exception:  # noqa: BLE001 - 绝不掩盖将要上抛的 BackendError
+            pass
+
+    def _abort(message: str, reason: str) -> BackendError:
+        """带 reason 属性的 BackendError（BackendError 无 reason 字段：实例上补挂，挂法同
+        stop_level_emission）。"""
+        exc = BackendError(f"{message}: {reason}")
+        exc.reason = reason  # BackendError 无 reason 字段：实例上补挂
+        return exc
 
     def failure_cb(step_record: dict) -> dict:
         pulled: list[dict] = []
@@ -839,6 +905,9 @@ def _make_failure_cb(state: dict):
         #    把 sim 本档的发射预算拉完（口径见下方注记）；不设上限的后端不走。
         # ⑤ 演进轮⑭ B99（R174、R176）：外层再包一层 try，专接窗内发射中断——先落
         #    judge_window 事件再原样上抛（口径见下方注记）。
+        # ⑥ 演进轮⑭ B100（R178）：拉帧与预算泵出每轮开头先看本档看门狗是否已触发（触发
+        #    即跳出、不再等帧）；停发射正常返回后再查「发射线程未在 join 上限内结束」与
+        #    「看门狗跳闸」两道，命中即留事件后上抛（口径见函数 docstring 末段）。
         # 模式键缺键＝burst（非字符串等其余取值同按 burst 走，既有调用方零变）；
         # 停发射之后与 burst 共用下方同一段落账→聚合→判定→返回。
         _mode = state.get("emission_mode", "burst")
@@ -868,6 +937,10 @@ def _make_failure_cb(state: dict):
                         else None
                     )
                     while len(pulled) < state["min_samples"]:
+                        if _watchdog_fired():
+                            # 演进轮⑭ B100（R178）：本档看门狗已触发（停旗已置、发射线程随
+                            # 块迭代器停止而结束）——立即出窗，不再等帧。
+                            break
                         if callable(_tap_tick):
                             _tap_tick()
                         try:
@@ -893,33 +966,44 @@ def _make_failure_cb(state: dict):
                         _pump_limit = _budget * 4 + 64
                         _pump_rounds = 0
                         while _emitted["n"] < _budget and _pump_rounds < _pump_limit:
+                            if _watchdog_fired():
+                                break  # 演进轮⑭ B100（R178）：看门狗已触发——不再泵出
                             _tap_tick()
                             _pump_rounds += 1
                 finally:
-                    stop_level_emission(state.get("level_handle"))
+                    stop_result = stop_level_emission(state.get("level_handle"))
                     state["level_handle"] = None
             except BackendError as exc:
-                if (
-                    getattr(exc, "reason", None) == "tx_aborted_in_window"
-                    and state.get("run_dir") is not None
-                ):
-                    try:
-                        aborted_rows = [
-                            normalize_kpi(sample, state["source"]) for sample in pulled
-                        ]
-                        append_event(
-                            state["run_dir"],
-                            _judge_window_event(
-                                state,
-                                step_record,
-                                aborted_rows,
-                                per_mean=None,
-                                incomparable_reason="tx_aborted",
-                            ),
-                        )
-                    except Exception:  # noqa: BLE001 - 绝不掩盖原 BackendError
-                        pass
+                if getattr(exc, "reason", None) == "tx_aborted_in_window":
+                    _record_incomparable(step_record, pulled, "tx_aborted")
                 raise
+            # 演进轮⑭ B100（R178）：停发射已正常返回（没有 worker 异常——那条路在上面按
+            # tx_aborted_in_window 优先上抛）之后的两道检查，按序；任一命中即留痕后上抛、
+            # 不继续下一档。
+            watchdog_info = stop_result.get("watchdog")
+            if stop_result.get("joined") is False:
+                # ① 置旗后 join 到顶发射线程仍在途——发射可能还在继续，接着走下一档等于
+                #    叠发、静默继续不可接受（B97 门移交的裁决）：协议以 aborted 收尾。
+                _record_incomparable(step_record, pulled, _TX_STOP_UNCONFIRMED)
+                message = "置停旗后发射线程未在 join 上限内结束（发射可能仍在途）"
+                if watchdog_info is not None and watchdog_info.get("fired"):
+                    message += (
+                        f"（看门狗已触发: scope={watchdog_info.get('scope')} "
+                        f"elapsed_s={watchdog_info.get('elapsed_s')}）"
+                    )
+                raise _abort(message, _TX_STOP_UNCONFIRMED)
+            if watchdog_info is not None and watchdog_info.get("fired"):
+                # ② 看门狗跳闸（单档超时／单轮累计超限）：发射已由看门狗置停旗停下——
+                #    R178“该档/该轮以 reason=tx_watchdog 结束（不静默）”。
+                _record_incomparable(step_record, pulled, _TX_WATCHDOG)
+                message = (
+                    f"发射看门狗跳闸（已置停旗停发射）: scope={watchdog_info.get('scope')} "
+                    f"elapsed_s={watchdog_info.get('elapsed_s')}"
+                )
+                if watchdog_info.get("trip_error") is not None:
+                    # 触发回调（记 tx_watchdog 事件）自身出错：事件可能不在盘，异常消息里带上。
+                    message += f"（记事件出错: {watchdog_info['trip_error']}）"
+                raise _abort(message, _TX_WATCHDOG)
         else:
             # B92 排空队列：真串口源（state['drain_backlog']）每档拉帧前排空
             # 积压旧帧只留最近 keep 帧（口径见 _drain_queue docstring）；保留帧
@@ -1135,6 +1219,8 @@ def execute_gb42590_protocol(ctx: dict, scenario: dict | None = None) -> dict:
             dut['serial_config']——lines 源须可重复迭代，基线与判据路各起一份）、
             'link_power_db'（被测链路发射功率 dBm，阶梯基准）、可选 'jsr_est'/
             'gain_calibration'（失效档 JSR）、'attenuator_cal'（ladder 细档标定）；
+            可选 'tx_watchdog_limits'（发射看门狗上限覆盖 {level_s, run_s}——仅
+            emission_span=window 生效，见下方 R178 段）；
         scenario: 场景 dict，None=取 ctx['scenario']——'style'（噪声/单音/多音/
             配方样式名）、'fs'、'victim_bw_hz'（链路带宽，带宽校验基准）、
             'bandwidth_hz'（噪声干扰带宽，缺省回落 victim_bw_hz）、
@@ -1162,6 +1248,8 @@ def execute_gb42590_protocol(ctx: dict, scenario: dict | None = None) -> dict:
     错误:
         ProtocolError: 干扰带宽<链路带宽（附 jam_bw_hz/victim_bw_hz）/ 场景与
         编排形状错 / StyleError 合成域错包装——均在发射前（不涉及停发射）；
+        window 模式下 ctx['tx_watchdog_limits'] 不合法（缺 level_s／run_s、非正
+        或非有限数、非 dict）→ValueError，同在任何事件落盘之前（R178）；
         其余下游异常（LinkError/BackendError/AttenuationError/EventWriteError/
         ValueError 族）按各编排函数「先停发射再透传」语义原样透传；其中阶梯段
         （含判据回调）异常透传前尽力补 protocol_stop 事件（status='aborted'+
@@ -1216,6 +1304,23 @@ def execute_gb42590_protocol(ctx: dict, scenario: dict | None = None) -> dict:
           comparable_levels=0（不判通过也不判失效）；
         - sim 样本数口径零变（门槛不参与判定，threshold_cfg 原样传
           run_baseline_check）。
+
+    R178（演进轮⑭ B100，2026-11-25）发射看门狗（window 模式；防故障安全网、不是授权
+        预算）：
+        - 单档自发射起点起超过 level_s、或单轮累计发射达到 run_s，即置停旗停发射并记
+          tx_watchdog{scope: level|run, elapsed_s} 事件；缺省上限取协议模块常量
+          （20 秒／240 秒），ctx['tx_watchdog_limits'] 给了就整体覆盖（须齐备且合法
+          ——测试用短超时走这里，不加场景键）；burst 不设看门狗、不看这个入参；
+        - 接线：每档发射钩子把上限、触发回调（定时器线程里只做一件事——落 tx_watchdog
+          事件，run_dir 为 None 空操作）与单轮累计账 {"emitted_s"}（一轮一个、跨档持有：
+          正常收尾的档把实际发射时长计入，看门狗触发的不计）交给 start_level_emission
+          上弦，stop_level_emission 撤弦；
+        - 跳闸后的走向：判据回调落一条不可比的 judge_window（原因码 tx_watchdog）后上抛
+          BackendError（reason=tx_watchdog），整轮中止——经阶梯与协议既有异常路径补
+          protocol_stop(status='aborted')，不继续下一档；判据回调在拉帧与预算泵出的每轮
+          开头查看本档看门狗，已触发即不再等帧。同一处另上报「置旗后发射线程未在
+          join 上限内结束」（reason=tx_stop_unconfirmed，同样 aborted 收尾）；窗内发射
+          中断（tx_aborted_in_window）仍优先。协议结果字典不增键。
     """
     if not isinstance(ctx, dict):
         raise ProtocolError(f"ctx 必须为 dict，收到 {type(ctx).__name__}")
@@ -1253,6 +1358,24 @@ def execute_gb42590_protocol(ctx: dict, scenario: dict | None = None) -> dict:
                 f"scenario['emission_span'] 应为 {sorted(EMISSION_SPAN_WHITELIST)} 之一"
                 f"（大小写不敏感），收到 {raw_span!r}"
             )
+
+    # 演进轮⑭ B100（R178）发射看门狗上限：缺省取协议模块常量，ctx['tx_watchdog_limits']
+    # 给了就整体覆盖（dict 副本——调用方的 dict 不被改写）。window 模式在任何事件落盘
+    # 之前校验一次：上限不合法即 ValueError、不留半截事件（与「看门狗入参不合法就不该
+    # 开始发射」同理；口径同 start_level_emission 的发射前校验——这里只校验，不起定时器、
+    # 不置停旗）。burst 模式不设看门狗、不看这个入参。
+    watchdog_limits: object = {"level_s": _WATCHDOG_LEVEL_S, "run_s": _WATCHDOG_RUN_S}
+    override = ctx.get("tx_watchdog_limits")
+    if override is not None:
+        # 是 dict 则取副本；非 dict 原样交给下方校验报 ValueError（点名 limits）。
+        watchdog_limits = dict(override) if isinstance(override, dict) else override
+    if emission_mode == "window":
+        validate_watchdog_setup(
+            threading.Event(),
+            watchdog_limits,
+            lambda scope, elapsed_s: None,
+            {"emitted_s": 0.0},
+        )
 
     # ---------- ① 样式合成 + 带宽校验（发射前，ProtocolError 域） ----------
     canonical, params = _build_style_params(scenario)
@@ -1502,6 +1625,20 @@ def execute_gb42590_protocol(ctx: dict, scenario: dict | None = None) -> dict:
         # 返回句柄挂 state['level_handle']（burst 恒 None 照写——判据回调按它停本档
         # 发射）。state 在下方 try 内才定义：闭包按调用时解析，钩子只经
         # run_power_ladder 调用、必在 state 赋值之后。阶梯调用钩子的次序不变。
+        # 演进轮⑭ B100（R178）发射看门狗的单轮累计账与触发回调：一轮一个账
+        # {"emitted_s": …}，由 start_level_emission 上弦、stop_level_emission 撤弦时跨档
+        # 累计（正常收尾的档把实际发射时长计入，看门狗触发的不计）。触发回调在定时器
+        # 线程里跑——只做一件事：run_dir 不为 None 时落 tx_watchdog 事件（落事件出错由
+        # tx_watchdog 留档在句柄，判据回调上抛时带进异常消息）。
+        run_budget = {"emitted_s": 0.0}
+
+        def _on_watchdog_trip(scope: str, elapsed_s: float) -> None:
+            if run_dir is not None:
+                append_event(
+                    run_dir,
+                    {"type": "tx_watchdog", "scope": scope, "elapsed_s": elapsed_s},
+                )
+
         def _per_rung_start_tx():
             # 本档序号（0 起，阶梯按计划档序每档恰调一次）——发射线程启动失败时定位档信息用。
             rung_index = state.get("rung_calls", 0)
@@ -1516,13 +1653,18 @@ def execute_gb42590_protocol(ctx: dict, scenario: dict | None = None) -> dict:
                 emitted = {"n": 0}
             state["emit_budget_blocks"] = max_blocks if emitted is not None else None
             state["emitted_blocks"] = emitted
+            # 演进轮⑭ B100（R178）：window 模式每档上弦看门狗（上限、触发回调、单轮累计账）；
+            # burst 不设看门狗——三者仍传 None。
+            _window_mode = emission_mode == "window"
             try:
                 handle, _tx_start_ts = start_level_emission(
                     emission_mode,
                     _LevelTxProxy(emitted) if emitted is not None else emission_backend,
                     iq,
                     stop_event,
-                    watchdog_limits=None,
+                    watchdog_limits=watchdog_limits if _window_mode else None,
+                    watchdog_on_trip=_on_watchdog_trip if _window_mode else None,
+                    watchdog_run_budget=run_budget if _window_mode else None,
                     max_blocks=max_blocks,
                 )
             except BackendError as exc:

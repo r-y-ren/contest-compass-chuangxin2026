@@ -3229,14 +3229,14 @@
   - 签名意图：输入: 运行上下文（场景可含 emission_span、dut.link_ready_timeout_s 等新键，均可缺省）/ 输出: 协议结果字典（既有键加 levels_scanned、stopped_early、comparable_levels）与事件流 / 错误: 链路未通→baseline_rejected（stop_reason=link_not_ready，全程零发射）；发射线程启动失败或窗内中断→BackendError（reason=tx_thread_start_failed 或 tx_aborted_in_window），先停发射；其余沿既有。
   - 调用方：execute_scenario._run_gb42590（沿既有）
   - tested 策略：自有单测（合成串口流与 sim 双口径）
-  - 核验命令：测试: execute_gb42590_protocol 族（继承 R173 验收①②、R174 合成串口流三项、R176 键集钉住、R181 两项、R200 第 3 档超阈用例）+sim 实跑带 emission_span: window 的场景 exit 0 且每档 exposed_frames == n_frames（继承 R173 验收②）〔2026-11-25 B99 实现回写：基线行只读一次（run_baseline_check 与基线 judge_window 事件同一份回读行）；基线 judge_window 事件紧随 baseline 事件、在不放行的提前返回之前；真串口链判定取 ctx[dut][source]∈{esp32,nrf24}；各档门槛＝ceil(0.8×judge_min_samples) 经 state[min_judged] 交判据回调；结果字典增 comparable_levels（baseline_rejected 时为 0），整体嵌在 result.json 的 scenario_result.result 下；sim 运行的事件序列有意变更＝新增 judge_window 事件（基线一条、每档一条），其余事件与读数逐位不变〕〔2026-11-25 B99 批间门处置：基线事件的可比性——基线因帧数／样本／可判帧不足被拒时为 false（原因码按窗口径映射 insufficient_judged_frames／insufficient_samples）；基线门槛配置的解析与校验前移到任何事件落盘之前（真串口链下 baseline.min_frames 须为非负 int，畸形配置早拒、不留半截事件）；发射线程启动失败（reason=tx_thread_start_failed）的那一档也落一条 judge_window 事件（原因码 tx_start_failed，档信息取阶梯计划同序号的档）〕〔2026-11-25 B100 开工回写：window 模式每档上弦——一轮一个 run_budget={"emitted_s": 0.0}；limits 缺省 {level_s: 20, run_s: 240}（协议模块常量），ctx["tx_watchdog_limits"] 可覆盖（须齐备且合法）；on_trip＝append_event {type: tx_watchdog, scope, elapsed_s}（run_dir 为 None 时空操作）；看门狗跳闸即中止整轮（经判据回调的异常路径，protocol_stop aborted）；burst 不设看门狗〕
+  - 核验命令：测试: execute_gb42590_protocol 族（继承 R173 验收①②、R174 合成串口流三项、R176 键集钉住、R181 两项、R200 第 3 档超阈用例）+sim 实跑带 emission_span: window 的场景 exit 0 且每档 exposed_frames == n_frames（继承 R173 验收②）〔2026-11-25 B99 实现回写：基线行只读一次（run_baseline_check 与基线 judge_window 事件同一份回读行）；基线 judge_window 事件紧随 baseline 事件、在不放行的提前返回之前；真串口链判定取 ctx[dut][source]∈{esp32,nrf24}；各档门槛＝ceil(0.8×judge_min_samples) 经 state[min_judged] 交判据回调；结果字典增 comparable_levels（baseline_rejected 时为 0），整体嵌在 result.json 的 scenario_result.result 下；sim 运行的事件序列有意变更＝新增 judge_window 事件（基线一条、每档一条），其余事件与读数逐位不变〕〔2026-11-25 B99 批间门处置：基线事件的可比性——基线因帧数／样本／可判帧不足被拒时为 false（原因码按窗口径映射 insufficient_judged_frames／insufficient_samples）；基线门槛配置的解析与校验前移到任何事件落盘之前（真串口链下 baseline.min_frames 须为非负 int，畸形配置早拒、不留半截事件）；发射线程启动失败（reason=tx_thread_start_failed）的那一档也落一条 judge_window 事件（原因码 tx_start_failed，档信息取阶梯计划同序号的档）〕〔2026-11-25 B100 开工回写：window 模式每档上弦——一轮一个 run_budget={"emitted_s": 0.0}；limits 缺省 {level_s: 20, run_s: 240}（协议模块常量），ctx["tx_watchdog_limits"] 可覆盖（须齐备且合法）；on_trip＝append_event {type: tx_watchdog, scope, elapsed_s}（run_dir 为 None 时空操作）；看门狗跳闸即中止整轮（经判据回调的异常路径，protocol_stop aborted）；burst 不设看门狗〕〔2026-11-25 B100 实现回写：window 模式的上限覆盖校验在任何事件落盘之前（非 dict 的覆盖也报 ValueError 并点名 limits）；累计账与触发回调在每档发射钩子之前定义（闭包按调用时解析）；tx_watchdog 事件（定时器线程写）与随后的 judge_window（主线程写）之间没有同步原语——先后靠调度（到点回调先落事件、发射线程至少再送一块才结束），负载极端时理论上可能翻转，事件自带时间戳、以时间戳为序；sim 实跑三种场景读数与改前一致、无 tx_watchdog 事件〕
   - **_make_failure_cb** [L1|改造]
     - 职责（改造后目标态）：构造每档判据回调。window 模式：不排空队列（_drain_queue 改造），从 dut 迭代器拉帧至 min_samples，拉帧循环每帧之间调用 tap tick 让监测与录制照常推进；窗凑齐后先 stop_level_emission（放在 finally，拉帧异常同样先停发射），再交 _aggregate_window 汇总、check_failure 判定；〔2026-11-25 B97 波 C 纠正：window 模式先经 _drain_queue(keep=0) 排空到当下（仅 state["drain_backlog"] 为真的真串口源），再拉帧至 min_samples——原“不排空队列”划分失误，见 _drain_queue 块勘正注〕随后经 summarize_judge_window 生成事件体并 append_event；判定失败且尚未记录过时调用 record_failure_level 记 `failure_level`（仅首次）。burst 模式：流程沿既有（排空、拉帧、聚合、判定），只增"发 judge_window 事件"与"失效仅首次记录"两点。〔2026-11-25 B97 批间门回写：另含 sim 预算泵出——state 带 emit_budget_blocks（本档块数上限）与 emitted_blocks（计数代理的已产出块数），拉帧循环之后、try/finally 之内循环 tap_tick 直到预算拉完（循环上限 budget×4+64），B210 等不设上限的后端不走；window 模式等帧上限随帧数伸缩（帧数×_WINDOW_FILL_WAIT_S_PER_FRAME=0.6 秒，不设 burst 分支的 8 秒硬顶——链路断流时的发射兜底归 R178 看门狗）〕〔2026-11-25 B99 开工回写：窗内发射中断（BackendError reason=tx_aborted_in_window）时先落一条 comparable=false、incomparable_reason=tx_aborted 的 judge_window 事件再上抛；回调返回增 comparable／incomparable_reason 两键（run_power_ladder 只读 failed／detail）；可比档计数，供协议结果字典的 comparable_levels〕
     - 签名意图：输入: 运行状态（含 dut_iter、模式、当前档发射句柄、tap tick、是否已记失效）/ 输出: 回调函数 (step_record) → {failed, detail, comparable, incomparable_reason} / 错误: 拉帧或聚合异常先停本档发射再上抛。
     - 调用方：execute_gb42590_protocol（构造）→run_power_ladder（每档调用）
     - tested 策略：自有单测
     - 核验命令：测试: execute_gb42590_protocol 族（继承 R173 验收①、R174 合成串口流三项、R176 键集钉住、R200 第 3 档超阈用例）
-      〔2026-11-25 B99 实现回写：两种模式汇合后无条件把已拉到的样本归一成行（此前只在 kpi_rows 在位时归一）；每档落一条 judge_window 事件（落盘在判定之后、回调返回之前）；回调返回四键；窗内发射中断（finally 里 stop_level_emission 抛的 BackendError）在外层另包 try/except 捕获——先落 tx_aborted 事件再上抛，落事件出错不掩盖原异常〕〔2026-11-25 B99 批间门处置：纯比值路窗的判据 per 改取 _exact_ratio_per 的精确均值（per_result 另记 judge_basis）；回调返回与事件的 per_mean 同取该值〕〔2026-11-25 B100 开工回写：window 分支拉帧循环每轮查看看门狗是否已触发、触发即不再等帧；停发射后据 stop 结果的 watchdog.fired 落一条 judge_window（comparable=False、incomparable_reason=tx_watchdog、per_mean=None）并上抛 BackendError(reason=tx_watchdog)；joined=False 且无 worker 异常→上抛 BackendError(reason=tx_stop_unconfirmed)〕
+      〔2026-11-25 B99 实现回写：两种模式汇合后无条件把已拉到的样本归一成行（此前只在 kpi_rows 在位时归一）；每档落一条 judge_window 事件（落盘在判定之后、回调返回之前）；回调返回四键；窗内发射中断（finally 里 stop_level_emission 抛的 BackendError）在外层另包 try/except 捕获——先落 tx_aborted 事件再上抛，落事件出错不掩盖原异常〕〔2026-11-25 B99 批间门处置：纯比值路窗的判据 per 改取 _exact_ratio_per 的精确均值（per_result 另记 judge_basis）；回调返回与事件的 per_mean 同取该值〕〔2026-11-25 B100 开工回写：window 分支拉帧循环每轮查看看门狗是否已触发、触发即不再等帧；停发射后据 stop 结果的 watchdog.fired 落一条 judge_window（comparable=False、incomparable_reason=tx_watchdog、per_mean=None）并上抛 BackendError(reason=tx_watchdog)；joined=False 且无 worker 异常→上抛 BackendError(reason=tx_stop_unconfirmed)〕〔2026-11-25 B100 实现回写：两道检查按序——先 joined=False（发射可能仍在途，更重；看门狗已触发时在异常消息里注明）、后看门狗已触发；三条落事件路径（tx_aborted／tx_stop_unconfirmed／tx_watchdog）共用回调内的 _record_incomparable（run_dir 为 None 不落、落事件出错不掩盖将上抛的异常）；预算泵出循环同样每轮开头查看水位；句柄带 trip_error 时写进异常消息〕
     - **_judge_window_event** [L2|新增]（模块内叶——2026-11-25 B99 快速通道补列：判据回调两处共用）
       - 职责：把一个判据窗的归一行汇总成 judge_window 事件体（summarize_judge_window 的 14 键加 type="judge_window"）：档信息取档记录的 step／target_db，发射区间取 current_emission_span()，门槛与模式取 state；不落盘。
       - 签名意图：输入: state、档记录、归一行列表、per_mean、incomparable_reason / 输出: 事件 dict / 错误: 同 summarize_judge_window（入参非法→ValueError）。
@@ -3245,13 +3245,13 @@
       - 核验命令：上游覆盖: execute_gb42590_protocol
     - **start_level_emission** [L2|新增]
       - 职责：按模式启动本档发射。burst：沿既有一次性 start_tx([iq])（行为零变），把该次突发的起止登记到 record_emission_span。window：经 start_repeating_tx 起循环发射（持续到判据窗凑齐），登记发射起点，并为看门狗上弦（tx_watchdog）。返回发射句柄（burst 为 None）。
-      - 签名意图：输入: 模式、后端、本档 IQ 块、stop_event、看门狗参数 / 输出: (句柄或 None, tx_start_ts) / 错误: 启动失败→BackendError（reason=tx_thread_start_failed）。〔2026-11-25 B97 回写：签名微调——增可选参数 max_blocks: int | None = None（透传 start_repeating_tx；None＝不设上限）；启动失败另含起发射后 50 毫秒的起步即失败宽限检查；start_repeating_tx 抛的 ValueError 原样上抛、其他非 BackendError 异常包成 tx_thread_start_failed〕〔2026-11-25 B100 开工回写：watchdog_limits 由“只接收不消费”改为上弦（window 模式），另增两个仅关键字入参 watchdog_on_trip 与 watchdog_run_budget——三者给其一须齐备且合法、发射前校验（ValueError）；上弦成功后句柄增 "watchdog" 键；上弦在登记发射起点之后〕
+      - 签名意图：输入: 模式、后端、本档 IQ 块、stop_event、看门狗参数 / 输出: (句柄或 None, tx_start_ts) / 错误: 启动失败→BackendError（reason=tx_thread_start_failed）。〔2026-11-25 B97 回写：签名微调——增可选参数 max_blocks: int | None = None（透传 start_repeating_tx；None＝不设上限）；启动失败另含起发射后 50 毫秒的起步即失败宽限检查；start_repeating_tx 抛的 ValueError 原样上抛、其他非 BackendError 异常包成 tx_thread_start_failed〕〔2026-11-25 B100 开工回写：watchdog_limits 由“只接收不消费”改为上弦（window 模式），另增两个仅关键字入参 watchdog_on_trip 与 watchdog_run_budget——三者给其一须齐备且合法、发射前校验（ValueError）；上弦成功后句柄增 "watchdog" 键；上弦在登记发射起点之后〕〔2026-11-25 B100 实现回写：上弦在 50 毫秒启动宽限检查之后——单档计时起点比发射起点晚约 50 毫秒、单轮累计账每档少计约 50 毫秒加 join 耗时（相对 20 秒／240 秒的上限可忽略，登记为限界）；上弦自身抛错（校验已过，理论不会）→先置停旗、join 发射线程（上限 5 秒）、线程确已结束才登记终点，再原样上抛〕
       - 调用方：每档发射钩子（execute_gb42590_protocol 内，经 run_power_ladder 逐档调用）
       - tested 策略：上游覆盖: execute_gb42590_protocol
       - 核验命令：上游覆盖: execute_gb42590_protocol（继承 R173 验收①③）
     - **stop_level_emission** [L2|新增]
       - 职责：停本档发射并取发射终点。句柄为 None（burst 模式）→空操作；否则置 stop_event、join 发射线程（超时也返回但如实标 joined=False），worker 内异常上抛，最后把发射终点登记到 record_emission_span、撤看门狗。幂等：重复调用无副作用。
-      - 签名意图：输入: 发射句柄或 None / 输出: {tx_stop_ts, joined}／上过弦时另含 "watchdog": {fired, scope, elapsed_s} / 错误: worker 异常→BackendError（reason=tx_aborted_in_window）。〔2026-11-25 B100 开工回写：先撤弦（cancel 看门狗并把本档实际发射时长计入累计账——未触发时）再置旗 join；joined=False 的上报归判据回调（reason=tx_stop_unconfirmed）〕
+      - 签名意图：输入: 发射句柄或 None / 输出: {tx_stop_ts, joined}／上过弦时另含 "watchdog": {fired, scope, elapsed_s} / 错误: worker 异常→BackendError（reason=tx_aborted_in_window）。〔2026-11-25 B100 开工回写：先撤弦（cancel 看门狗并把本档实际发射时长计入累计账——未触发时）再置旗 join；joined=False 的上报归判据回调（reason=tx_stop_unconfirmed）〕〔2026-11-25 B100 实现回写：撤弦经句柄的 cancel()——未触发时把本档实际发射时长累加进累计账（只加一次）；幂等缓存连嵌套的 watchdog 字典另存副本〕
       - 调用方：_make_failure_cb（窗凑齐后，及异常 finally）；execute_gb42590_protocol（协议异常收尾）
       - tested 策略：上游覆盖: execute_gb42590_protocol
       - 核验命令：上游覆盖: execute_gb42590_protocol（继承 R173 验收①"发射中断路径先停发射后抛"）
@@ -3336,22 +3336,23 @@
 
 - **tx_watchdog** [L0|新增]
   - 职责：发射看门狗编排：每档发射开始时为本档上弦（单档上限 20 秒），把本档已发射时长累计到单轮账上并对照单轮上限（240 秒）；任一超限即置 stop_event 停发射，并经回调记 `tx_watchdog{scope, elapsed_s}` 事件；本档正常结束则撤弦并把实际发射时长计入累计。跨档的单轮累计账由调用方持有并传入。
-  - 签名意图：输入: stop_event、上限 {level_s: 20, run_s: 240}、触发回调、单轮累计账 / 输出: 看门狗句柄 {cancel(), elapsed_s} / 错误: 无（触发即置停旗并回调）。
-  - 调用方：execute_gb42590_protocol（start_level_emission 上弦、stop_level_emission 撤弦）
+  - 签名意图：输入: stop_event、上限 {level_s: 20, run_s: 240}、触发回调、单轮累计账 / 输出: 看门狗句柄 {cancel(), elapsed_s}〔2026-11-25 B100 实现回写：句柄另含 fired() 与 scope()（可调用）；仅当 on_trip 抛过异常时另含 "trip_error"（repr 字符串）〕 / 错误: 入参不合格→ValueError（validate_watchdog_setup，先于任何停旗与定时器）〔B100 实现回写：原写“无”〕；触发路径本身不抛（回调异常留档句柄）。
+  - 调用方：start_level_emission（window 档上弦——由 execute_gb42590_protocol 的每档发射钩子逐档触发）；撤弦经句柄由 stop_level_emission 调 cancel()〔2026-11-25 B100 实现回写：原写“execute_gb42590_protocol（start_level_emission 上弦、stop_level_emission 撤弦）”〕
   - tested 策略：自有单测
   - 核验命令：测试: tx_watchdog（继承 R178：窗凑不齐时用注入短超时验证 stop_event 被置、线程退出、事件在盘；累计超时同理；正常六档不触发）
   〔2026-11-25 B100 开工回写：limits 须齐备 level_s 与 run_s（正有限数）；run_budget 为调用方持有的 {"emitted_s"}；有效计时＝min(level_s, run_s − emitted_s)，余量已 ≤0 则立即触发；到点 scope 由 check_run_emission_budget 判定（单轮账先到顶→run，否则 level）；句柄另含 elapsed_s() 与 fired()；cancel() 未触发时把实际发射时长累加进累计账、已触发不累加；另设公开的 validate_watchdog_setup 供 start_level_emission 发射前校验〕
+  〔2026-11-25 B100 实现回写：到点 scope 的定法——有效计时被单轮余量截短（effective < level_s）即 run，不做“已发射＋本次计时 ≥ 上限”的浮点求和比较（半 ulp 平局会把 run 误判成 level）；arm_level_watchdog 与 check_run_emission_budget 另有直接单测（tests/tx_watchdog/），下方两叶的“上游覆盖”据此更正为自有单测〕
   - **arm_level_watchdog** [L1|新增]
     - 职责：单档计时器：起一个到时置 stop_event 并调用触发回调（scope=level、elapsed_s）的定时器；到时前取消则无事。
-    - 签名意图：输入: stop_event、单档上限秒、触发回调 / 输出: 可取消句柄 / 错误: 无。
+    - 签名意图：输入: stop_event、单档上限秒、触发回调 / 输出: 可取消句柄 {cancel, elapsed_s, fired, scope}——cancel() 幂等、返回自上弦起秒数、真正撤掉定时器线程（daemon 的 threading.Timer）〔2026-11-25 B100 实现回写〕 / 错误: 入参不合格→ValueError（先于起定时器）〔B100 实现回写：原写“无”〕。
     - 调用方：tx_watchdog
-    - tested 策略：上游覆盖: tx_watchdog
+    - tested 策略：自有单测（tests/tx_watchdog/test_arm_level_watchdog.py）〔B100 实现回写：原写“上游覆盖: tx_watchdog”〕
     - 核验命令：上游覆盖: tx_watchdog
   - **check_run_emission_budget** [L1|新增]
     - 职责：单轮累计判定（纯函数）：已累计发射时长加本档已过时长达到单轮上限→应触发（scope=run）。
-    - 签名意图：输入: 已累计秒、本档已过秒、单轮上限秒 / 输出: 是否超限与总时长 / 错误: 负数输入→ValueError。
-    - 调用方：tx_watchdog
-    - tested 策略：上游覆盖: tx_watchdog
+    - 签名意图：输入: 已累计秒、本档已过秒、单轮上限秒 / 输出: {"exceeded": 是否超限（总时长 ≥ 上限）, "total_s": 总时长} / 错误: 负数、非有限、bool 或上限非正→ValueError 点名参数。
+    - 调用方：tx_watchdog（到点取累计时长）
+    - tested 策略：自有单测（tests/tx_watchdog/test_check_run_emission_budget.py）〔2026-11-25 B100 实现回写：原写“上游覆盖: tx_watchdog”〕
     - 核验命令：上游覆盖: tx_watchdog
 
 ## 功能块 wait_for_link_ready（新增）← R181
