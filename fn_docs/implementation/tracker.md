@@ -3983,8 +3983,9 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [ ] leave_one_out_evaluate · 清单进位 — 证据: （待执行）
 - [ ] leave_one_out_evaluate · commit — 证据: （待执行）
 ### gate_fallback_counts（新增：六类 fallback_full 计数与 in-sample 命中数）
-- [ ] gate_fallback_counts · implemented — 证据: （待执行）
-- [ ] gate_fallback_counts · tested — 证据: （待执行）
+- [x] gate_fallback_counts · implemented — 证据: bash -c grep -qF "def gate_fallback_counts(index_path: str, model_path: str | None = None) -> dict:" fn_work/src/cv_realdevice/gate_fallback_counts.py && grep -qF def _fallback_full fn_work/src/cv_realdevice/gate_fallback_counts.py && test $(grep -rnF "unimplemented:fn:gate_fallback_counts" fn_work/src fn_work/tests | wc -l) -eq 0 && echo IMPL_OK_gate_fallback_counts_跳过并报告在位 → IMPL_OK_gate_fallback_counts_跳过并报告在位 (11-26)
+- [x] gate_fallback_counts · tested — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/cv_realdevice/test_gate_fallback_counts.py -q -p no:cacheprovider → 10 passed in 0.24s (11-26)
+- 证据补记: gate_fallback_counts 返工版（条目级失败跳过并报告；319 万 token／11 分钟）主会话合入后复核——tests/cv_realdevice 79 passed；变异检查三个必红（跳过不计数／跳过清单不带原因／条目级失败改回上抛，各 2 failed）；子代理真数据只读复跑：{"fallback_full_by_class": {sweep 0, tone 0, chirp 0, bandlimited_noise 3, partial_band 3, pulse 3}, "in_sample_hits": 21, "n_recordings": 26, "n_skipped": 0, "skipped": []}，主仓库 models／dataset 指纹前后一致。帧规模超限的用例做法：把平台常量 _MAX_SPEC_ELEMENTS 用 monkeypatch 调低到 8000，让一条 8192 样本的录音走平台真实的拒收路径；模板匹配（spectral_template_match）仍在 try 之外——模型与特征维度不符属调用级错误，照旧上抛 (11-26)
 - [ ] gate_fallback_counts · wired — 证据: （待执行）
 - [ ] gate_fallback_counts · 清单进位 — 证据: （待执行）
 - [ ] gate_fallback_counts · commit — 证据: （待执行）
