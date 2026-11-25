@@ -3950,8 +3950,8 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - Ruling: 开工对账（2026-11-25，并行轨道·轨 I；HEAD c436670；七个桩在位 src/cv_realdevice/；入口 src/cv_realdevice/＋__main__.py——`python -m src.cv_realdevice`）。口径：①bootstrap_interval 签名微调——(truth, predicted, resamples=2000, seed=0, *, groups=None)：原桩只有 correct 与 truth，算不出宏 F1；给了 groups 就按组（配置级）整组重采样，不给按录音级（与 /tmp 探针 part_a_cv.py 的 boot() 两套单位同口径）；②留一的“模板臂”只读复用平台函数（grouped_cv_evaluate／make_group_splits／make_predict_style_callbacks／spectral_template_match，用法同探针），不复制实现；③逻辑回归臂只出数字，不接平台识别链（平台侧识别链代码零 diff、不新增依赖——numpy／scipy 已在环境里）；④/tmp 探针目录只当参考读、不当依据（读数以仓内函数现跑为准）；⑤子代理只跑合成池的单元用例——真数据实跑（在库模型 sha256 不变、改前基线入快照）在主工作区由主会话做，工作树里没有不入库的 dataset／models — 原因=并行开工 — 代价=无 — 落点=本行＋batches.md 变更记录＋responsibility bootstrap_interval 条回写
 - Ruling: 波次（并行轨道）——波 A 两路并行、各在独立工作树（wt_a：fit_logreg＋predict_logreg＋logreg_arm＋leave_one_out_evaluate——留一评估的逻辑回归臂要用真的 logreg_arm，放同一路免得跨工作树依赖；wt_b：bootstrap_interval＋gate_fallback_counts）；波 B：cv_realdevice 顶层＋__main__.py（待波 A 合入后派；真数据实跑由主会话在主工作区做） — 落点=本行
 ### fit_logreg（新增：numpy/scipy 多类逻辑回归拟合（标准化＋L2））
-- [ ] fit_logreg · implemented — 证据: （待执行）
-- [ ] fit_logreg · tested — 证据: （待执行）
+- [x] fit_logreg · implemented — 证据: bash -c grep -qF 'def fit_logreg(X: np.ndarray, y: list[str], l2: float = 1.0) -> dict:' fn_work/src/cv_realdevice/fit_logreg.py && test $(grep -rnF 'unimplemented:fn:fit_logreg' fn_work/src fn_work/tests | wc -l) -eq 0 && echo IMPL_OK_fit_logreg → IMPL_OK_fit_logreg (11-26)
+- [x] fit_logreg · tested — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/cv_realdevice/test_fit_logreg.py -q -p no:cacheprovider → 20 passed in 0.24s (11-26)
 - [ ] fit_logreg · wired — 证据: （待执行）
 - [ ] fit_logreg · 清单进位 — 证据: （待执行）
 - [ ] fit_logreg · commit — 证据: （待执行）
