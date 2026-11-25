@@ -3806,7 +3806,7 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [x] _make_failure_cb · wired〔R200〕 — 证据: bash -c test $(grep -rnF "failure_cb=_make_failure_cb(state)" fn_work/src --include=*.py | wc -l) -eq 2 && echo WIRED_OK_调用点两处不变_协议与自定义梯度 → WIRED_OK_调用点两处不变_协议与自定义梯度 (11-26)
 - [x] _make_failure_cb · 清单进位〔R200〕 — 证据: bash -c grep -qF "| _make_failure_cb | B101 | wired 11-26" fn_docs/implementation/functions.md && echo LIST_OK_B101行在盘 → LIST_OK_B101行在盘 (11-26)
 - 勘误: 本函数 implemented 行首次记账时核验命令里带了转义引号（第六次）——行已写入但证据命令原样执行不了；已就地改写（要匹配带双引号的源码串时改用 python 的 chr(34) 拼串，命令里不出现反斜杠与嵌套引号）并原样重跑通过 — 落点=本行
-- [ ] _make_failure_cb · commit〔R200〕 — 证据: （待执行）
+- [x] _make_failure_cb · commit〔R200〕 — 证据: bash -c git log --oneline --grep='fn(_make_failure_cb)' -1 | grep -q wired && echo COMMIT_OK_B101_失效仅首次登记落库_f2da218 → COMMIT_OK_B101_失效仅首次登记落库_f2da218 (11-26)
 ### execute_gb42590_protocol（改造承载：link_ready 等待接线（R181）、result 三键与状态词汇沿既有（R200））
 - [ ] execute_gb42590_protocol · implemented〔R181/R200〕 — 证据: （待执行）
 - [ ] execute_gb42590_protocol · tested〔R181/R200〕 — 证据: （待执行）
