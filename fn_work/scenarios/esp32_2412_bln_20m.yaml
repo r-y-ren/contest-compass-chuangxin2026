@@ -1,0 +1,40 @@
+# R180 ESP32 场景族②（演进轮⑭ 2026-11-25）——ESP32 WiFi 链路 2412 MHz 同信道全带腿：
+# 带限噪声 20 MHz（发射 fs 56 MHz）。与 esp32_2412_bln_500k.yaml 同构、只改两处：
+# fs 1000000.0 → 56000000.0、bandwidth_hz 500000.0 → 20000000.0；其余键（含 dut 节、
+# dut_freq_hz＝freq_hz＝2412 MHz、emission_span／dwell_s／record、duration_s）逐字相同。
+# 以 r190_nrf_cochannel_bln_window.yaml 为模板，相对模板的差异同 esp32_2412_bln_500k.yaml
+# 头注（频率、带宽、dut.source 与 dut.link_ready_timeout_s），此处不重复。
+# 【真机前置】须 USB3 与写流快速路径——56 Msps 发射的块流远超窄带腿；本场景带真实
+# 串口配置，直接跑会开串口，sim 预演须在内存里把 dut 节换成 sim 源再跑（场景本体不改）。
+# 【口径限界】全带腿「接收按 1 MHz 录中心一片」在场景文件里没有承载键（仓内 schema 无此
+# 键，宽带接收录音属演进轮⑭范围外条目）——本场景只承载发射侧的 fs 与带宽，接收采样率
+# 由采集路径落实；真机跑之前须先确认该路径，否则 record: true 下的录制量与 USB 带宽
+# 按发射采样率走。duration_s 0.01 沿模板：一块 IQ＝0.01 秒 × 56 MHz＝56 万样本（远低于
+# 2^26 样本的发射护栏），每档循环发射至覆盖整个判据窗。
+style: bandlimited_noise
+fs: 56000000.0
+freq_hz: 2412000000.0
+dut_freq_hz: 2412000000.0
+power_dbm: 0.0
+bandwidth_hz: 20000000.0
+duration_s: 0.01
+duty_cycle: 0.5
+repeats: 1
+backend: auto
+judge_per_threshold: 0.1
+record: true
+emission_span: window
+dwell_s: 5.0
+baseline_samples: 10
+rx_channel: 1
+bands:
+- - 2400
+  - 2483.5
+shielded_box: true
+dut_scope: self_built
+dut:
+  source: esp32
+  link_ready_timeout_s: 20
+  serial_config:
+    port: /dev/ttyUSB0
+    baud: 115200

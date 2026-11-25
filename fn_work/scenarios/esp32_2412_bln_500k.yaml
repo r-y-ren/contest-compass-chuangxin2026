@@ -1,0 +1,45 @@
+# R180 ESP32 场景族①（演进轮⑭ 2026-11-25）——ESP32 WiFi 链路 2412 MHz 同信道窄带腿：
+# 带限噪声 500 kHz（发射 fs 1 MHz）。以 r190_nrf_cochannel_bln_window.yaml 为模板，
+# 相对模板只改这几处，其余键（含 power_dbm／duration_s／judge_per_threshold／
+# baseline_samples／rx_channel／bands／shielded_box／dut_scope）原样：
+#   · dut_freq_hz 与 freq_hz：2476 MHz（NRF24 信道 76）→ 2412 MHz（ESP32 WiFi 信道 1，
+#     直测实证）——两者相等即同信道，守卫注记为「同信道」；
+#   · bandwidth_hz：400 kHz → 500 kHz；
+#   · dut.source：nrf24 → esp32，并新增 dut.link_ready_timeout_s: 20（R181 连通等待）；
+#     serial_config 的波特率 115200 与既有 ESP32 场景同值（固件 Serial.begin 与
+#     platformio.ini monitor_speed），口名沿仓内既有 ESP32 场景 fn_work/runs/
+#     20261117-184605、20261117-185017 的 scenario.yaml（/dev/ttyUSB0）。口名归属随现场
+#     接线变：真机前先用 probe_serial_ports 核对 rx 板（KPI 帧源）所在口再跑。
+# R173 window 口径沿模板：emission_span=window——每档发射贯穿整个判据窗（判据回调
+# 结束后才停本档发射，档间停留改为窗内 tick）；dwell_s 5.0 秒＝judge_min_samples 缺省
+# 10 帧 × 0.5 秒（串口链 KPI 帧 2 帧/秒，等号通过）；record: true 留联合采集轮的监测/录制。
+# 判据窗与发包节拍：ESP32 发包节拍随 R179 由 500 ms 改为 100 ms（10 包/秒，须重烧两块
+# ESP32），KPI 帧上报周期仍 500 ms——每帧 sent 增量约 5。节拍未改回 500 ms 时本场景的
+# 10 帧窗不适用，须按 R179 预案把判据窗改为 24 帧（judge_min_samples: 24）。
+style: bandlimited_noise
+fs: 1000000.0
+freq_hz: 2412000000.0
+dut_freq_hz: 2412000000.0
+power_dbm: 0.0
+bandwidth_hz: 500000.0
+duration_s: 0.01
+duty_cycle: 0.5
+repeats: 1
+backend: auto
+judge_per_threshold: 0.1
+record: true
+emission_span: window
+dwell_s: 5.0
+baseline_samples: 10
+rx_channel: 1
+bands:
+- - 2400
+  - 2483.5
+shielded_box: true
+dut_scope: self_built
+dut:
+  source: esp32
+  link_ready_timeout_s: 20
+  serial_config:
+    port: /dev/ttyUSB0
+    baud: 115200
