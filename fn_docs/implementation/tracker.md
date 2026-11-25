@@ -3619,7 +3619,7 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [x] summarize_judge_window · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/execute_gb42590_protocol/test_summarize_judge_window.py -q -p no:cacheprovider 2>&1 | tail -1 → 150 passed in 0.06s (11-25)
 - [x] summarize_judge_window · wired — 证据: bash -c test $(grep -cF 'summarize_judge_window(' fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py) -eq 2 && echo WIRED_OK_调用点协议两处_判据回调事件体与基线事件 → WIRED_OK_调用点协议两处_判据回调事件体与基线事件 (11-25)
 - [ ] summarize_judge_window · 清单进位 — 证据: （待执行）
-- [ ] summarize_judge_window · commit — 证据: （待执行）
+- [x] summarize_judge_window · commit — 证据: bash -c git log --oneline --grep='fn(summarize_judge_window)' -1 | grep -q wired && echo COMMIT_OK_B99_判据窗汇总落库 → COMMIT_OK_B99_判据窗汇总落库 (11-25)
 ### wilson_interval（新增 shared：Wilson 得分区间——纯函数）
 - [x] wilson_interval · implemented — 证据: bash -c F=fn_work/src/shared/wilson_interval.py; ! grep -qF "unimplemented:fn:wilson_interval" $F && grep -qF "statistics.NormalDist().inv_cdf" $F && echo IMPL_OK_桩已消_分位点取标准库 → IMPL_OK_桩已消_分位点取标准库 (11-25)
 - [x] wilson_interval · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/shared/test_wilson_interval.py -q -p no:cacheprovider 2>&1 | tail -1 → 142 passed in 0.07s (11-25)
@@ -3631,7 +3631,7 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 ### check_failure（改造：可判帧不足→comparable=false 不判失效）
 - [x] check_failure · implemented — 证据: bash -c grep -qF "judged: dict | None = None" fn_work/src/execute_gb42590_protocol/check_failure.py && grep -qF "insufficient_judged_frames" fn_work/src/execute_gb42590_protocol/check_failure.py && echo IMPL_OK_可判帧门槛在位_缺省路径六键不变 → IMPL_OK_可判帧门槛在位_缺省路径六键不变 (11-25)
 - [x] check_failure · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/execute_gb42590_protocol/test_check_failure.py -q -p no:cacheprovider 2>&1 | tail -1 → 84 passed in 0.04s (11-25)
-- [ ] check_failure · wired — 证据: （待执行）
+- [x] check_failure · wired — 证据: bash -c test $(grep -rnF 'check_failure(' fn_work/src --include=*.py | grep -vF 'def check_failure' | wc -l) -eq 4 && grep -qF 'judged={' fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py && echo WIRED_OK_调用点四处_判据回调两处含judged门槛路径_阈值预检两处 → WIRED_OK_调用点四处_判据回调两处含judged门槛路径_阈值预检两处 (11-25)
 - [ ] check_failure · 清单进位 — 证据: （待执行）
 - [ ] check_failure · commit — 证据: （待执行）
 ### _make_failure_cb（改造：每档与基线发 judge_window 事件、可判帧门槛）
