@@ -4159,7 +4159,7 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [x] record_run_streams · tested〔R188〕 — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/record_run_streams -q -p no:cacheprovider → 73 passed in 0.84s (11-26)
 - [x] record_run_streams · wired〔R188〕 — 证据: bash -c test $(grep -rnF "record_run_streams(" fn_work/src --include=*.py | grep -vF "def record_run_streams(" | wc -l) -ge 1 && echo WIRED_OK_调用方协议基线窗与run_demo在位 → WIRED_OK_调用方协议基线窗与run_demo在位 (11-26)
 - [x] record_run_streams · 清单进位〔R188〕 — 证据: bash -c grep -qF "| record_run_streams | B109 | wired 11-26" fn_docs/implementation/functions.md && echo LIST_OK_B109行在盘 → LIST_OK_B109行在盘 (11-26)
-- [ ] record_run_streams · commit〔R188〕 — 证据: （待执行）
+- [x] record_run_streams · commit〔R188〕 — 证据: bash -c git log --oneline --grep='fn(record_run_streams)' -1 | grep -q wired && echo COMMIT_OK_B109_录制窗口两段式落库_bfe0501 → COMMIT_OK_B109_录制窗口两段式落库_bfe0501 (11-26)
 - 注: 必须在联合采集（B111）之前——否则采到的录音标注仍按旧法
 - 注: attach_kpi_to_annotations 返回形状（list 还是 (list, n)）待门口裁决后同步 responsibility 句
 ## B109 批间门
