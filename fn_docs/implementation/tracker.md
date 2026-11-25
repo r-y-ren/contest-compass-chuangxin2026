@@ -3557,18 +3557,19 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [x] _advance · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/record_run_streams -q -p no:cacheprovider 2>&1 | tail -1 → 63 passed in 0.69s (11-25)
 - [x] _advance · wired — 证据: bash -c test $(grep -cF "_advance(state)" fn_work/src/record_run_streams/record_run_streams.py) -eq 2 && echo WIRED_OK_调用点录制模块内两处_既有 → WIRED_OK_调用点录制模块内两处_既有 (11-25)
 - [x] _advance · 清单进位 — 证据: bash -c grep -qF "| _advance | B98+ | wired 11-25" fn_docs/implementation/functions.md && echo LIST_OK_B98plus行在盘 → LIST_OK_B98plus行在盘 (11-25)
-- [ ] _advance · commit — 证据: （待执行）
+- [x] _advance · commit — 证据: bash -c git log --oneline --grep="fn(record_run_streams)" -1 | grep -q _advance && echo COMMIT_OK_B98plus_advance随录制模块落库 → COMMIT_OK_B98plus_advance随录制模块落库 (11-25)
 ### append_kpi_rows（改造：重追加行含新四列）
 - [x] append_kpi_rows · implemented — 证据: bash -c cd fn_work && .venv/bin/python -c 'import inspect; from src.record_run_streams.record_run_streams import append_kpi_rows as f; s = inspect.getsource(f); assert s.count("_exposed_cell(row.get") == 1 and "writerow(KPI_HEADER)" in s; print("IMPL_OK_append_kpi_rows_表头与四格在位")' → IMPL_OK_append_kpi_rows_表头与四格在位 (11-25)
 - [x] append_kpi_rows · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/record_run_streams -q -p no:cacheprovider 2>&1 | tail -1 → 63 passed in 0.69s (11-25)
 - [x] append_kpi_rows · wired — 证据: bash -c grep -qF "append_kpi_rows(run_dir" fn_work/src/run_demo/run_demo.py && echo WIRED_OK_调用点run_demo一处_既有 → WIRED_OK_调用点run_demo一处_既有 (11-25)
 - [x] append_kpi_rows · 清单进位 — 证据: bash -c grep -qF "| append_kpi_rows | B98+ | wired 11-25" fn_docs/implementation/functions.md && echo LIST_OK_B98plus行在盘 → LIST_OK_B98plus行在盘 (11-25)
-- [ ] append_kpi_rows · commit — 证据: （待执行）
+- [x] append_kpi_rows · commit — 证据: bash -c git log --oneline --grep="fn(record_run_streams)" -1 | grep -q append_kpi_rows && echo COMMIT_OK_B98plus_append_kpi_rows随录制模块落库 → COMMIT_OK_B98plus_append_kpi_rows随录制模块落库 (11-25)
 ### append_distance_kpi_rows（改造：距离档行列映射随 KPI_HEADER 同步——12 格，新四列空）
-- [ ] append_distance_kpi_rows · implemented — 证据: （待执行）
-- [ ] append_distance_kpi_rows · tested — 证据: （待执行）
-- [ ] append_distance_kpi_rows · wired — 证据: （待执行）
-- [ ] append_distance_kpi_rows · 清单进位 — 证据: （待执行）
+- 核查: execute_scenario 本体与 append_distance_kpi_rows 函数体零 diff（改动落在模块内叶 _distance_kpi_cells） — 证据: bash -c cd fn_work && .venv/bin/python -c 'import ast, subprocess; old = subprocess.run(["git", "show", "532ac17:fn_work/src/run_demo/execute_scenario.py"], capture_output=True, text=True).stdout; new = open("src/run_demo/execute_scenario.py").read(); defs = lambda s: {x.name: x for x in ast.parse(s).body if isinstance(x, ast.FunctionDef)}; a = defs(old); b = defs(new); pick = lambda s, n: ast.get_source_segment(s, (b if s is new else a)[n]); same = ["execute_scenario", "append_distance_kpi_rows"]; assert all(pick(old, n) == pick(new, n) for n in same); changed = [n for n in b if n in a and pick(old, n) != pick(new, n)]; assert changed == ["_distance_kpi_cells"], changed; print("ZERO_DIFF_OK_execute_scenario与append_distance_kpi_rows函数体逐字不变_仅_distance_kpi_cells变")' → ZERO_DIFF_OK_execute_scenario与append_distance_kpi_rows函数体逐字不变_仅_distance_kpi_cells变 (11-25)
+- [x] append_distance_kpi_rows · implemented — 证据: bash -c cd fn_work && .venv/bin/python -c 'from src.run_demo.execute_scenario import _distance_kpi_cells as f; c = f({"timestamp_ms": 1.0, "judge_per_mean": 0.5}, "sim"); assert len(c) == 12 and c[8:] == ["", "", "", ""] and c[1] == "distance"; print("IMPL_OK_距离档行12格_新四格恒空")' → IMPL_OK_距离档行12格_新四格恒空 (11-25)
+- [x] append_distance_kpi_rows · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/run_demo/test_execute_scenario.py -q -p no:cacheprovider 2>&1 | tail -1 → 34 passed in 0.10s (11-25)
+- [x] append_distance_kpi_rows · wired — 证据: bash -c test $(grep -rlF "append_distance_kpi_rows(run_dir" fn_work/src --include=*.py | wc -l) -eq 2 && echo WIRED_OK_调用点run_demo与_run_distance_既有 → WIRED_OK_调用点run_demo与_run_distance_既有 (11-25)
+- [x] append_distance_kpi_rows · 清单进位 — 证据: bash -c grep -qF "| append_distance_kpi_rows | B98+ | wired 11-25" fn_docs/implementation/functions.md && echo LIST_OK_B98plus行在盘 → LIST_OK_B98plus行在盘 (11-25)
 - [ ] append_distance_kpi_rows · commit — 证据: （待执行）
 ### record_run_streams（改造承载：KPI_HEADER 末尾追加四列（前 8 列逐字不变））
 - 核查: record_run_streams 函数体零 diff（改造落在模块常量 KPI_HEADER 与两个子函数） — 证据: bash -c cd fn_work && .venv/bin/python -c 'import ast, subprocess; old = subprocess.run(["git", "show", "532ac17:fn_work/src/record_run_streams/record_run_streams.py"], capture_output=True, text=True).stdout; new = open("src/record_run_streams/record_run_streams.py").read(); defs = lambda s: {x.name: x for x in ast.parse(s).body if isinstance(x, ast.FunctionDef)}; a = defs(old); b = defs(new); pick = lambda s, n: ast.get_source_segment(s, (b if s is new else a)[n]); assert pick(old, "record_run_streams") == pick(new, "record_run_streams"); changed = [n for n in b if n in a and pick(old, n) != pick(new, n)]; added = [n for n in b if n not in a]; assert changed == ["_advance", "append_kpi_rows"], changed; assert added == ["_exposed_cell"], added; print("ZERO_DIFF_OK_record_run_streams函数体逐字不变_仅_advance与append_kpi_rows变_新增_exposed_cell")' → ZERO_DIFF_OK_record_run_streams函数体逐字不变_仅_advance与append_kpi_rows变_新增_exposed_cell (11-25)
@@ -3576,7 +3577,7 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [x] record_run_streams · tested〔R176〕 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/record_run_streams -q -p no:cacheprovider 2>&1 | tail -1 → 63 passed in 0.69s (11-25)
 - [x] record_run_streams · wired〔R176〕 — 证据: bash -c test $(grep -rlF "record_run_streams(" fn_work/src --include=*.py | wc -l) -eq 3 && echo WIRED_OK_调用点run_demo与协议基线窗_既有 → WIRED_OK_调用点run_demo与协议基线窗_既有 (11-25)
 - [x] record_run_streams · 清单进位〔R176〕 — 证据: bash -c grep -qF "| record_run_streams | B98+ | wired 11-25" fn_docs/implementation/functions.md && echo LIST_OK_B98plus行在盘 → LIST_OK_B98plus行在盘 (11-25)
-- [ ] record_run_streams · commit〔R176〕 — 证据: （待执行）
+- [x] record_run_streams · commit〔R176〕 — 证据: bash -c git log --oneline --grep="fn(record_run_streams)" -1 | grep -q wired && echo COMMIT_OK_B98plus_KPI_HEADER12列落库 → COMMIT_OK_B98plus_KPI_HEADER12列落库 (11-25)
 - 注: current_emission_span＝门口批准补列（原划分漏列读取口，快速通道已落 responsibility）
 - 注: kpi.csv 有约 15 个读取模块（报告、溯源、操控台、实时流等）——本批须核实它们对 12 列表头与行的兼容；验收=kpi 表头前 8 列逐字不变、sim 运行 kpi 前 8 列与改前逐字相同（改前先在 HEAD 采 sim 基线）；execute_scenario 本体预计零变更（距离档为逐档汇总），确认零 diff 则记核查行
 ## B98+ 批间门

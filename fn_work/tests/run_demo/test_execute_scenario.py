@@ -11,6 +11,7 @@
 """
 from __future__ import annotations
 
+import csv
 import json
 
 import pytest
@@ -883,3 +884,43 @@ def test_r136_gb_call_site_log_passthrough_source_contract():
     assert 'log_cb = ctx.get("log") if hasattr(backend, "last_tx_stats") else None' in source
     assert 'tx_kwargs = {"log": log_cb} if log_cb is not None else {}' in source
     assert "start_tx([iq], **tx_kwargs)" in source
+
+
+# ---------- R176（演进轮⑭ 2026-11-25）：distance 档行按 KPI_HEADER 写满 12 格 ----------
+
+
+def test_r176_distance_rows_have_twelve_cells(tmp_path):
+    """R176：_distance_kpi_cells 返回 12 格、末四格为空；经 append_distance_kpi_rows
+    写出的行恰 12 格（距离档行是逐档汇总——没有逐帧增量与帧级暴露，新列空值；
+    前 8 格逐字不变）。"""
+    row = {
+        "timestamp_ms": 1234,
+        "d_m": 10.0,
+        "loss_db": 40.0,
+        "attenuation": {"achieved_db": 40.0},
+        "n_samples": 3,
+        "judge_per_mean": 0.05,
+        "rssi_dbm_mean": -60.0,
+        "source": "sim",
+    }
+    cells = es_mod._distance_kpi_cells(row, row["source"])
+    assert len(cells) == 12
+    assert cells[:8] == [
+        "1234",
+        "distance",
+        "sim",
+        "0.05",
+        "0.05",
+        "-60.0",
+        "",
+        "distance_step d=10.0m loss=40.0dB att=40.0dB n=3",
+    ]
+    assert cells[8:] == ["", "", "", ""]
+
+    assert es_mod.append_distance_kpi_rows(str(tmp_path), [row]) == 1
+    with open(tmp_path / "kpi.csv", newline="", encoding="utf-8") as handle:
+        lines = list(csv.reader(handle))
+    assert lines[0] == list(es_mod.KPI_HEADER) and len(lines[0]) == 12
+    assert len(lines) == 2  # 表头 + 1 档行
+    assert len(lines[1]) == 12
+    assert lines[1][8:] == ["", "", "", ""]

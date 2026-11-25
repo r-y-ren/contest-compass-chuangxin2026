@@ -173,7 +173,12 @@ _DISTANCE_LINK = "distance"
 
 
 def _distance_kpi_cells(row: dict, source: str) -> list:
-    """distance 档 KPI 行 → KPI_HEADER 列序单元格（None → 空串）。"""
+    """distance 档 KPI 行 → KPI_HEADER 列序单元格（None → 空串）。
+
+    R176（演进轮⑭ 2026-11-25）：尾部四格（sent_delta/lost_delta/err_delta/
+    exposed）恒空串——距离档行是逐档汇总（档均值口径），没有逐帧增量与帧级
+    暴露；既有 8 格逐字不变。
+    """
     attenuation = row.get("attenuation") if isinstance(row.get("attenuation"), dict) else {}
     note = (
         f"distance_step d={row.get('d_m')!r}m loss={row.get('loss_db')!r}dB"
@@ -188,6 +193,10 @@ def _distance_kpi_cells(row: dict, source: str) -> list:
         "" if row.get("rssi_dbm_mean") is None else str(row["rssi_dbm_mean"]),
         "",
         note,
+        "",
+        "",
+        "",
+        "",
     ]
 
 

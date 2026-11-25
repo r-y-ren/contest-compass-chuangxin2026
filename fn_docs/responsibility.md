@@ -3413,9 +3413,15 @@
   - tested 策略：自有单测
   - 核验命令：测试: execute_scenario 族（继承 R176"kpi 回读形态逐位零变"）
   - **append_distance_kpi_rows** [L1|改造]
-    - 职责（改造后目标态）：距离档 kpi 行追加：列序与新表头一致，新四列为空。
+    - 职责（改造后目标态）：距离档 kpi 行追加：列序与新表头一致，新四列为空。〔2026-11-25 B98+ 回写：单元格由模块内叶 _distance_kpi_cells 装配——改动实际落在该叶（尾部追加四个空串），append_distance_kpi_rows 函数体零 hunk；调用点 run_demo 与 _run_distance 两处（沿既有）〕
     - 签名意图：沿既有。
     - 调用方：execute_scenario._run_distance
+    - tested 策略：上游覆盖: execute_scenario
+    - 核验命令：上游覆盖: execute_scenario
+  - **_distance_kpi_cells** [L2|改造]（模块内叶——2026-11-25 B98+ 快速通道补列：原划分把改动点写在 append_distance_kpi_rows 名下，单元格装配实际在此）
+    - 职责：distance 档 KPI 行 → KPI_HEADER 列序单元格（None→空串）。R176（改造后）：尾部四格恒空串（距离档行是逐档汇总，没有逐帧增量与帧级暴露）；既有 8 格逐字不变。
+    - 签名意图：输入: kpi 行 dict 与源名 / 输出: 12 个单元格的 list / 错误: 无。
+    - 调用方：append_distance_kpi_rows
     - tested 策略：上游覆盖: execute_scenario
     - 核验命令：上游覆盖: execute_scenario
 
