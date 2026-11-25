@@ -3817,6 +3817,8 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [x] execute_gb42590_protocol · 清单进位〔R181/R200〕 — 证据: bash -c grep -qF "| execute_gb42590_protocol | B101 | wired 11-26" fn_docs/implementation/functions.md && echo LIST_OK_B101行在盘 → LIST_OK_B101行在盘 (11-26)
 - [x] execute_gb42590_protocol · commit〔R181/R200〕 — 证据: bash -c git log --oneline --grep='fn(execute_gb42590_protocol)' -1 | grep -q wired && echo COMMIT_OK_B101_协议接线落库_199d702 → COMMIT_OK_B101_协议接线落库_199d702 (11-26)
 - 注: R181 依赖 B98 的 sent_delta（已前置）；sim 零回归的有意变更例外=R200（用例与基线如实改写不放松）
+- 注: B101 批内收尾读数——全量 6195 passed／0 failed／0 skipped（414.94s；HEAD e35e446——含并行批已合入的部分：B102 先行叶 52 例、B109 先行叶 78 例、B106 五个叶 79 例；5665＋B101 新增 530＋其余 209＝6195）；日志 /tmp/fnanalyze-1124/b101/full_suite_preclose.log；tests/execute_gb42590_protocol 662、tests/run_power_ladder 123、tests/wait_for_link_ready 77；桩标记 36（本批一桩已消）；本批提交 e5c6800（开工登记更正）／176d79a／c9da7c1／75f17a9／c436670／537303a（裁决）／f2da218／0ae55a6／199d702／e35e446／91b4169（history 行）— 落点=本行
+- 登记: 留给批间门的三点——①同文件其余未变红的 _link_ctx 用例（test_r178 等）性质相同、未统一声明 lines，仍走连通等待、事件里多一条 link_ready，结果不受影响——是否统一声明待裁决；②sim 路径新用例用的是按 jsr_db 出计数样本的假 sim 驱动（三个驱动名都打了桩）；③R181 的“3 秒后出首帧”验收在 sim 上以脚本化串口流验证，真机项随 R190 — 落点=本行
 ## B101 批间门
 - [ ] B101 · 评审三轴 — 证据: （待执行）
 - [ ] B101 · 对抗审查 — 证据: （待执行）
