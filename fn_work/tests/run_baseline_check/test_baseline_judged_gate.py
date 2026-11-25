@@ -44,7 +44,7 @@ def _frames(judged, total=10, per=0.01, source="nrf24"):
 
 
 def _csv_rows(count, per=0.01):
-    """CSV 回读形态行（execute_gb42590_protocol._baseline_rows 产出：仅判据两键）。"""
+    """CSV 回读形态行（不带 source 键的旧形状；execute_gb42590_protocol._baseline_rows 自 B99 起每行另带 source 与三格增量、exposed）。"""
     return [{"judge_per": per, "rssi_dbm": None} for _ in range(count)]
 
 

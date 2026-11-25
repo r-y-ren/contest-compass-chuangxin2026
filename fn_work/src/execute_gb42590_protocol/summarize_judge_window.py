@@ -8,7 +8,11 @@ R176 ②、R174（演进轮⑭ 2026-11-25，B99）：判据回调窗与基线窗
   n_judged；丢包增量 lost_delta 缺时取 err_delta（ESP32 链路只有 err_delta）；
 - wilson95 优先取包级区间（Σ发包 > 0），否则帧级区间（等效命中数 per_mean×n_judged），
   都没有则 [None, None]；
-- 可比性按序判定：调用方给的强制原因 > 帧数口径（n_judged ≥ min_judged）> 样本数口径。
+- exposed_frames＝exposed 为 True 的行数；exposed 为 None 的行（无帧到达时刻，如 sim
+  行）按模式兜底（window→计入、burst→不计入），兜底只在窗内有发射（span 不为 None）
+  时生效——无发射的基线窗没有可重叠的发射区间，恒为 0（B99 批间门处置）；
+- 可比性按序判定：调用方给的强制原因 > 帧数口径（可判帧数 ≥ max(min_judged, 1)）>
+  样本数口径。
 帧数口径＝窗非空且所有行都来自真串口链路源（esp32／nrf24）；min_judged 只对它生效。
 per_mean 是既有判据口径的均值，由调用方给（本函数只透出、不自己算）。
 限界：流首样本的三格增量是计数器绝对读数，样本上无从辨识，数值上合格就会进包级求和
@@ -52,7 +56,8 @@ def summarize_judge_window(
         lost_delta／err_delta、exposed、source，后几者可缺）、level（档信息
         {"level_index": 非负 int 或 None, "level_db": 有限实数或 None}——基线窗两者皆
         None）、span（发射区间 {"tx_start_ts", "tx_stop_ts"}，tx_stop_ts 为 None＝发射中；
-        None＝无发射，即基线窗）、min_judged（可判帧门槛，非负 int，只对帧数口径生效——可比另须至少一帧可判）、
+        None＝无发射，即基线窗——此时 exposed 为 None 的行不按模式兜底、暴露帧恒不
+        计入）、min_judged（可判帧门槛，非负 int，只对帧数口径生效——可比另须至少一帧可判）、
         mode（"burst" 或 "window"，合法值与归一方式同 frame_exposed）、per_mean（仅关键
         字：既有判据口径的均值，None＝没有可用均值；只透出、不自己算）、
         incomparable_reason（仅关键字：强制不可比原因，None 或非空 str——纯空白拒；不写死枚举） /
@@ -122,8 +127,12 @@ def summarize_judge_window(
 
     # 模式经 frame_exposed 校验（非法模式由它抛 ValueError，原样上抛）。样本无帧到达时刻
     # 的行（exposed 为 None）按这次调用的返回值兜底：window→计入、burst→不计入——
-    # frame_ts 为 None 时它不读时钟、不看发射区间，调一次与逐行调结论相同。
-    none_exposed = frame_exposed(None, None, span, mode)
+    # frame_ts 为 None 时它不读时钟、不看发射区间，调一次与逐行调结论相同。兜底只在
+    # 窗内有发射（span 不为 None）时生效：frame_exposed 在 frame_ts 为 None 时先按模式
+    # 返回、轮不到看 span，无发射的窗（基线窗）须在这里自己把住——否则 window 模式下
+    # 基线事件会把暴露帧数报成全部帧数（B99 批间门处置·对抗 I-1）。
+    mode_fallback = frame_exposed(None, None, span, mode)
+    none_exposed = mode_fallback if span is not None else False
 
     n_frames = len(samples)
     n_judged = 0
@@ -138,7 +147,8 @@ def summarize_judge_window(
         if not (isinstance(source, str) and source in _FRAME_SOURCES):
             frame_basis = False
 
-        # 暴露帧：True 计入、False 不计入、None（样本无帧到达时刻）按模式兜底；键缺同 None。
+        # 暴露帧：True 计入、False 不计入、None（样本无帧到达时刻）按模式兜底（仅窗内有
+        # 发射时，见上方 none_exposed）；键缺同 None。
         exposed = row.get("exposed")
         if exposed is True:
             exposed_frames += 1

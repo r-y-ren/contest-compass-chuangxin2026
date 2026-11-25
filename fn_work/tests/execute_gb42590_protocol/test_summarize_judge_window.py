@@ -497,13 +497,17 @@ def test_judge_window_counts_exposed_frames_with_mode_fallback_for_none(mode, ex
         ("BURST", 0),
     ],
 )
-def test_judge_window_none_exposed_follows_normalized_mode(mode, expected):
-    """模式的大小写／空白变体照常归一（合法值与归一方式同 frame_exposed）。"""
+@pytest.mark.parametrize("span", [None, _CLOSED], ids=["no_emission", "closed_span"])
+def test_judge_window_none_exposed_follows_normalized_mode(span, mode, expected):
+    """模式的大小写／空白变体照常归一（合法值与归一方式同 frame_exposed）；无帧到达
+    时刻的行按模式兜底——只在窗内有发射时：有发射区间 window→全计入、burst→不计入。
+    无发射（基线窗，span=None）两种模式都是 0：基线帧不可能与任何发射区间重叠
+    （B99 批间门处置·对抗 I-1：此前 window 模式下基线事件把暴露帧数报成全部帧数）。"""
     event = summarize_judge_window(
-        _sim_window(2), _LEVEL, None, min_judged=0, mode=mode, per_mean=0.0
+        _sim_window(2), _LEVEL, span, min_judged=0, mode=mode, per_mean=0.0
     )
 
-    assert event["exposed_frames"] == expected
+    assert event["exposed_frames"] == (expected if span is not None else 0)
 
 
 def test_judge_window_mixed_sources_use_sample_count_basis():
@@ -632,3 +636,18 @@ def test_judge_window_blank_incomparable_reason_rejected(blank):
         )
 
     assert "incomparable_reason" in str(excinfo.value)
+
+
+def test_judge_window_frames_interval_uses_judged_count_not_frame_count():
+    """主会话补（B99 批间门处置·对抗 M-5）：帧级区间的 n 取可判帧数而不是窗内帧数——
+    10 行里 6 行可判、无可求和增量、per_mean=0.2 → wilson95 == wilson_interval(0.2×6, 6)
+    （把 n 换成 n_frames=10 的变异体在本例必红）。"""
+    rows = [_row(judge_per=0.2, sent_delta=None, lost_delta=None) for _ in range(6)]
+    rows += [_row(judge_per=None, sent_delta=0, lost_delta=0) for _ in range(4)]
+
+    event = summarize_judge_window(rows, _LEVEL, dict(_CLOSED), min_judged=1, per_mean=0.2)
+
+    assert event["n_frames"] == 10 and event["n_judged"] == 6
+    assert event["ci_basis"] == "frames"
+    assert event["wilson95"] == wilson_interval(0.2 * 6, 6)
+    assert event["wilson95"] != wilson_interval(0.2 * 10, 10)

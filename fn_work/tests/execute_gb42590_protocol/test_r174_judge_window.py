@@ -601,8 +601,8 @@ def test_r174_baseline_insufficient_judged_frames_is_rejected(tmp_path, monkeypa
 def test_r174_baseline_eight_judged_frames_low_per_passes(tmp_path, monkeypatch):
     """d2) R174 验收二：基线 10 帧里 8 帧可判且 PER<5% → 放行（status 不是
     baseline_rejected，阶梯走完三档）；基线 judge_window 事件 comparable=True、
-    n_judged=8。另：真串口链下门槛以 threshold_cfg 副本传给 run_baseline_check——
-    调用方传入的 baseline dict 不被改写（min_judged 不落进去）。"""
+    n_judged=8。另：threshold_cfg 原样传给 run_baseline_check（基线门槛由其缺省承担，
+    协议侧不注入）——调用方传入的 baseline dict 不被改写。"""
     scenario = _scenario(baseline={"min_frames": 10})
     ctx = _link_ctx(tmp_path, scenario=scenario)
     backend = ctx["backend"]
@@ -703,16 +703,19 @@ def test_r174_run_without_comparable_levels_completes(tmp_path, monkeypatch):
 
 def test_r174_baseline_rows_parse_frame_deltas(tmp_path):
     """d5) _baseline_rows 直测：12 列 kpi.csv——负增量（-2）、带空格的整数（" 3 "）、
-    纯空格、非整数（3.5／1e3）三种取值：可解析的整数（允许负号、首尾空格同 int()
-    口径）落值，纯空格与非整数写法归 None；既有三键（judge_per／rssi_dbm／source）
-    取值不变。8 列旧文件（无末尾四列）→ 三格增量都是 None。"""
+    带正号（+5）落值；纯空格、非整数（3.5／1e3／3.0）与 int() 会放宽接受的写法（1_0、
+    全角数字）归 None（只认 ASCII 数字，可带首尾空白与正负号——B99 批间门处置）；第 12
+    列 exposed（"1"／"0"／其他）回读为 True／False／None（B99 批间门处置·对抗 I-1）；
+    既有三键（judge_per／rssi_dbm／source）取值不变。8 列旧文件（无末尾四列）→
+    新四键都是 None。"""
     with open(
         os.path.join(str(tmp_path), "kpi.csv"), "w", newline="", encoding="utf-8"
     ) as handle:
         handle.write(_KPI_HEADER + "\n")
-        handle.write("1.0,nrf24,nrf24,0.0,0.0,,0,,10,0,,\n")
-        handle.write("2.0,nrf24,nrf24,0.1,0.1,,0,no_delta,-2, 3 ,5,\n")
+        handle.write("1.0,nrf24,nrf24,0.0,0.0,,0,,10,0,,0\n")
+        handle.write("2.0,nrf24,nrf24,0.1,0.1,,0,no_delta,-2, 3 ,+5,1\n")
         handle.write("3.0,esp32,esp32,0.2,0.2,-55,0,,3.5, ,1e3,\n")
+        handle.write("4.0,nrf24,nrf24,0.0,0.0,,0,,1_0,３,3.0,x\n")
     rows = _baseline_rows(str(tmp_path))
 
     assert rows == [
@@ -723,6 +726,7 @@ def test_r174_baseline_rows_parse_frame_deltas(tmp_path):
             "sent_delta": 10,
             "lost_delta": 0,
             "err_delta": None,
+            "exposed": False,
         },
         {
             "judge_per": 0.1,
@@ -731,6 +735,7 @@ def test_r174_baseline_rows_parse_frame_deltas(tmp_path):
             "sent_delta": -2,
             "lost_delta": 3,
             "err_delta": 5,
+            "exposed": True,
         },
         {
             "judge_per": 0.2,
@@ -739,6 +744,16 @@ def test_r174_baseline_rows_parse_frame_deltas(tmp_path):
             "sent_delta": None,
             "lost_delta": None,
             "err_delta": None,
+            "exposed": None,
+        },
+        {
+            "judge_per": 0.0,
+            "rssi_dbm": None,
+            "source": "nrf24",
+            "sent_delta": None,
+            "lost_delta": None,
+            "err_delta": None,
+            "exposed": None,
         },
     ]
 
@@ -760,6 +775,7 @@ def test_r174_baseline_rows_parse_frame_deltas(tmp_path):
             "sent_delta": None,
             "lost_delta": None,
             "err_delta": None,
+            "exposed": None,
         },
         {
             "judge_per": None,
@@ -768,9 +784,9 @@ def test_r174_baseline_rows_parse_frame_deltas(tmp_path):
             "sent_delta": None,
             "lost_delta": None,
             "err_delta": None,
+            "exposed": None,
         },
     ]
-
 
 def test_r174_sim_run_adds_judge_window_events_with_sample_basis(tmp_path):
     """d6) sim 路径读数不变：既有判读（completed、三档走完、未失效、基线样本数口径）
@@ -807,3 +823,215 @@ def test_r174_sim_run_adds_judge_window_events_with_sample_basis(tmp_path):
         window["tx_start_ts"] is not None and window["tx_stop_ts"] is not None
         for window in windows[1:]
     )  # 各档：事件落在该档突发闭合之后
+
+
+# ---------------------------------------------------------------------------
+# B99 批间门处置补例（2026-11-25）：判据 PER 取精确均值／基线事件暴露帧数／门槛接线值／
+# 启动失败也留事件／基线事件可比性／畸形配置早拒
+# ---------------------------------------------------------------------------
+def _ratio_frames(per_values: list) -> list[dict]:
+    """一档的真串口链判据帧：per_values 逐帧给 per_raw（None＝不可判帧）；发包 100。"""
+    frames = []
+    for seq, per in enumerate(per_values):
+        if per is None:
+            frames.append(_link_sample(None, seq))
+        else:
+            frames.append(_link_sample(per, seq, sent=100, lost=int(round(100 * per))))
+    return frames
+
+
+@pytest.mark.parametrize(
+    "per_values, failed",
+    [
+        ([0.06] * 10, False),  # 旧口径：比值和 0.6 取整成 1 → per=10% 而判失效
+        ([0.04] * 10, False),  # 旧口径：0.4 取整成 0 → 事件均值落在自身区间外
+        ([0.09] * 8 + [None] * 2, False),  # 旧口径：round(0.72)=1、per=1/8=12.5% 判失效
+        ([0.099] * 10, False),  # 旧口径：round(0.99)=1 → 10% 判失效
+        ([0.10] * 10, True),  # 恰等判失效（≥ 口径不变）
+        ([0.11] * 10, True),
+        ([0.02] * 9 + [1.0], True),  # 均值 0.118
+    ],
+    ids=["06", "04", "09x8+2", "099", "10", "11", "mixed"],
+)
+def test_r174_ratio_window_judge_uses_exact_mean(tmp_path, per_values, failed):
+    """c9) B99 批间门处置·对抗 I-2：真串口链窗（比值路）的判据 PER 取可判帧比值的精确
+    均值——判据阈值 10% 按字面生效；事件 per_mean 与判定同值；失效登记里的 per_result
+    记 judge_basis=mean_of_frame_ratios、计数两键不再用（n_error=None、n_total=可判帧数）。"""
+    judged = [per for per in per_values if per is not None]
+    mean = math.fsum(judged) / len(judged)
+    state = _state(
+        _ratio_frames(per_values), run_dir=str(tmp_path), min_judged=_MIN_JUDGED
+    )
+    state["comparable_levels"] = 0
+
+    verdict = _make_failure_cb(state)(_RECORD)
+
+    assert verdict["comparable"] is True
+    assert verdict["failed"] is failed
+    assert state["comparable_levels"] == 1
+    event = _read_events(tmp_path)[0]
+    assert event["per_mean"] == pytest.approx(mean)
+    if failed:
+        per_result = state["failure"]["per_result"]
+        assert per_result["per"] == pytest.approx(mean)
+        assert per_result["judge_basis"] == "mean_of_frame_ratios"
+        assert per_result["n_error"] is None
+        assert per_result["n_total"] == len(judged)
+    else:
+        assert state["failure"] is None
+
+
+def test_r174_count_path_judge_unchanged_for_sim_samples(tmp_path):
+    """c10) 计数路（sim：样本带 sent／err 整数计数）不走精确均值改写：per 仍＝Σerr／Σsent、
+    per_result 无 judge_basis 键（sim 读数零变）。10 个样本各发 10、其中 5 个错 1 → 5/100。"""
+    samples = [_sim_sample(0.1, sent=10, err=1) for _ in range(5)]
+    samples += [_sim_sample(0.0, sent=10, err=0) for _ in range(5)]
+    state = _state(samples, run_dir=str(tmp_path))
+    state["source"] = "sim"
+
+    verdict = _make_failure_cb(state)(_RECORD)
+
+    assert verdict["failed"] is False and verdict["comparable"] is True
+    assert state["failure"] is None
+    event = _read_events(tmp_path)[0]
+    assert event["per_mean"] == pytest.approx(0.05)
+
+
+def test_r174_window_mode_baseline_event_reports_zero_exposed_frames(tmp_path, monkeypatch):
+    """d7) B99 批间门处置·对抗 I-1：window 模式下基线段不发射——基线 judge_window 事件的
+    exposed_frames 必须为 0（此前按模式兜底报成 n_frames）；各档事件在 sim／无帧到达时刻
+    的帧上仍为 exposed_frames == n_frames（R173 ② 在 sim 上的读数）。"""
+    scenario = _scenario(emission_span="window", dwell_s=5.0)
+    ctx = _link_ctx(tmp_path, scenario=scenario)
+    baseline_rows = [_kpi_row(seq, 0.0, 10, 0) for seq in range(_MIN_SAMPLES)]
+    _stub_baseline(monkeypatch, baseline_rows)
+    _stub_judge_source(
+        monkeypatch,
+        [_link_sample(0.0, seq) for _ in range(_LEVELS) for seq in range(_MIN_SAMPLES)],
+    )
+
+    result = execute_gb42590_protocol(ctx)
+
+    assert result["status"] == "completed"
+    windows = [event for event in _read_events(tmp_path) if event["type"] == "judge_window"]
+    assert [window["level_index"] for window in windows] == [None, 0, 1, 2]
+    baseline_window = windows[0]
+    assert baseline_window["n_frames"] == _MIN_SAMPLES
+    assert baseline_window["exposed_frames"] == 0
+    assert baseline_window["tx_start_ts"] is None and baseline_window["tx_stop_ts"] is None
+    for window in windows[1:]:
+        assert window["exposed_frames"] == window["n_frames"] == _MIN_SAMPLES
+
+
+def test_r174_level_gate_is_eighty_percent_of_judge_min_samples(tmp_path, monkeypatch):
+    """d8) B99 批间门处置·对抗 I-4：协议侧各档门槛的接线值 ceil(0.8×judge_min_samples) 钉住
+    ——judge_min_samples=20 → 门槛 16：第 0 档 15 帧可判（全 1.0）不可比、阶梯继续；
+    第 1 档 16 帧可判（全 1.0）即 Comparable、照常判失效。比例改成 1.0（门槛 20：第 1 档
+    也不可比）或 0.7（门槛 14：第 0 档就判失效）本例必红。"""
+    frames = _ratio_frames([1.0] * 15 + [None] * 5) + _ratio_frames([1.0] * 16 + [None] * 4)
+    scenario = _scenario(judge_min_samples=20)
+    ctx = _link_ctx(tmp_path, scenario=scenario)
+    _stub_baseline(monkeypatch, [_kpi_row(seq, 0.0, 10, 0) for seq in range(_MIN_SAMPLES)])
+    _stub_judge_source(monkeypatch, frames)
+
+    result = execute_gb42590_protocol(ctx)
+
+    assert result["status"] == "failed" and result["stopped_at"] == 1
+    assert result["comparable_levels"] == 1
+    windows = [event for event in _read_events(tmp_path) if event["type"] == "judge_window"]
+    assert [(window["level_index"], window["n_judged"]) for window in windows[1:]] == [
+        (0, 15),
+        (1, 16),
+    ]
+    assert windows[1]["comparable"] is False
+    assert windows[2]["comparable"] is True
+
+
+@pytest.mark.parametrize("n_judged, passed", [(4, True), (3, False)], ids=["4of5", "3of5"])
+def test_r174_baseline_gate_follows_non_default_min_frames(tmp_path, monkeypatch, n_judged, passed):
+    """d9) B99 批间门处置（三轴 M6）：非缺省 min_frames=5 → 缺省门槛 ceil(0.8×5)=4——
+    基线 5 帧里 4 帧可判放行、3 帧可判拒收（insufficient_baseline_judged）；基线
+    judge_window 事件的可比性与之一致（两处门槛算式同值的跨模块对照）。"""
+    scenario = _scenario(baseline={"min_frames": 5})
+    ctx = _link_ctx(tmp_path, scenario=scenario)
+    _stub_baseline(
+        monkeypatch,
+        [_kpi_row(seq, 0.0, 10, 0) for seq in range(n_judged)]
+        + [_kpi_row(seq, None) for seq in range(n_judged, 5)],
+    )
+    _stub_judge_source(
+        monkeypatch, [_link_sample(0.0, seq) for _ in range(_LEVELS) for seq in range(_MIN_SAMPLES)]
+    )
+
+    result = execute_gb42590_protocol(ctx)
+
+    assert result["baseline"]["passed"] is passed
+    assert result["baseline"]["stop_reason"] == (
+        None if passed else "insufficient_baseline_judged"
+    )
+    baseline_window = _read_events(tmp_path)[2]
+    assert baseline_window["type"] == "judge_window"
+    assert baseline_window["n_frames"] == 5 and baseline_window["n_judged"] == n_judged
+    assert baseline_window["comparable"] is passed
+
+
+def test_r174_tx_thread_start_failure_records_incomparable_judge_window(tmp_path, monkeypatch):
+    """d10) B99 批间门处置·对抗 M-1：window 模式下发射线程启动失败（BackendError
+    reason=tx_thread_start_failed）——该档也留一条 judge_window 事件（R173“该档
+    judge_window.comparable=false”：空窗、comparable=False、原因码 tx_start_failed、档信息
+    取阶梯计划同序号的档），随后原异常照常上抛、protocol_stop(aborted) 在盘。"""
+    scenario = _scenario(emission_span="window", dwell_s=5.0)
+    ctx = _link_ctx(tmp_path, scenario=scenario)
+    _stub_baseline(monkeypatch, [_kpi_row(seq, 0.0, 10, 0) for seq in range(_MIN_SAMPLES)])
+    _stub_judge_source(monkeypatch, [_link_sample(0.0, seq) for seq in range(30)])
+
+    def _start_failure(*args, **kwargs):
+        error = BackendError("发射线程启动失败: tx_thread_start_failed")
+        error.reason = "tx_thread_start_failed"
+        raise error
+
+    monkeypatch.setattr(protocol_module, "start_level_emission", _start_failure)
+
+    with pytest.raises(BackendError):
+        execute_gb42590_protocol(ctx)
+
+    events = _read_events(tmp_path)
+    assert events[-1]["type"] == "protocol_stop" and events[-1]["status"] == "aborted"
+    windows = [event for event in events if event["type"] == "judge_window"]
+    assert len(windows) == 2
+    failed_window = windows[1]
+    assert failed_window["level_index"] == 0 and failed_window["level_db"] == -25.0
+    assert failed_window["n_frames"] == 0 and failed_window["n_judged"] == 0
+    assert failed_window["comparable"] is False
+    assert failed_window["incomparable_reason"] == "tx_start_failed"
+
+
+def test_r174_baseline_insufficient_frames_marks_baseline_event_incomparable(tmp_path, monkeypatch):
+    """d11) B99 批间门处置·对抗 M-2：基线 9 帧全可判——基线因帧数不足拒收（既有
+    insufficient_baseline_frames），基线 judge_window 事件随之不可比（原因码按窗口径映射为
+    insufficient_judged_frames；此前事件记 comparable=True，与基线结论并读易误）。"""
+    ctx = _link_ctx(tmp_path)
+    _stub_baseline(monkeypatch, [_kpi_row(seq, 0.0, 10, 0) for seq in range(9)])
+
+    result = execute_gb42590_protocol(ctx)
+
+    assert result["status"] == "baseline_rejected"
+    assert result["baseline"]["stop_reason"] == "insufficient_baseline_frames"
+    baseline_window = _read_events(tmp_path)[2]
+    assert baseline_window["n_frames"] == 9 and baseline_window["n_judged"] == 9
+    assert baseline_window["comparable"] is False
+    assert baseline_window["incomparable_reason"] == "insufficient_judged_frames"
+
+
+def test_r174_negative_min_frames_rejected_before_any_event(tmp_path, monkeypatch):
+    """d12) B99 批间门处置·对抗 M-3：真串口链下 baseline.min_frames 为负（畸形配置）——
+    在任何事件落盘之前即被拒（ValueError）：改前静默放行，本批初版则是在落完
+    protocol_start／baseline 两条事件后才抛、事件留半截。"""
+    scenario = _scenario(baseline={"min_frames": -4})
+    ctx = _link_ctx(tmp_path, scenario=scenario)
+    _stub_baseline(monkeypatch, [_kpi_row(seq, 0.0, 10, 0) for seq in range(_MIN_SAMPLES)])
+
+    with pytest.raises(ValueError):
+        execute_gb42590_protocol(ctx)
+
+    assert not os.path.exists(os.path.join(str(tmp_path), "events.jsonl"))

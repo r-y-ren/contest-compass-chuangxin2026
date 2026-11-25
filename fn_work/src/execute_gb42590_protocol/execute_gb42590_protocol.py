@@ -73,6 +73,7 @@ from __future__ import annotations
 import csv
 import math
 import os
+import re
 import threading
 import time
 from numbers import Real
@@ -95,6 +96,7 @@ from src.normalize_kpi.compute_per import compute_per
 from src.normalize_kpi.normalize_kpi import normalize_kpi
 from src.record_run_streams.record_run_streams import record_run_streams
 from src.run_baseline_check.run_baseline_check import DEFAULT_MIN_FRAMES, run_baseline_check
+from src.run_power_ladder.plan_ladder_steps import plan_ladder_steps
 from src.run_power_ladder.run_power_ladder import run_power_ladder
 from src.simulate_link_degradation.simulate_link_degradation import (
     simulate_link_degradation,
@@ -470,14 +472,33 @@ def _opt_float(text: object) -> float | None:
         return None
 
 
+#: kpi.csv 整数单元格的合法写法：可带首尾 ASCII 空白与正负号的 ASCII 数字串。
+_INT_CELL_RE = re.compile(r"[+-]?[0-9]+")
+
+
 def _opt_int(text: object) -> int | None:
-    """CSV 单元格→int|None：空/坏值 None（允许负号——增量原值可为负，R176）。"""
-    if text is None or text == "":
+    """CSV 单元格→int|None：空、纯空白或非整数写法 None（允许正负号——增量原值可为负，R176）。
+
+    只认 ASCII 数字（可带首尾空白与正负号）。int() 的宽松口径（"1_0"→10、全角与
+    非 ASCII 数字、Unicode 空白）不采用：kpi.csv 由本程序写出、取值只会是 str(int)
+    的形式，看不懂的写法宁当缺失（B99 批间门处置）。
+    """
+    if not isinstance(text, str):
         return None
-    try:
-        return int(text)
-    except (TypeError, ValueError):
+    stripped = text.strip(" \t\r\n")
+    if not _INT_CELL_RE.fullmatch(stripped):
         return None
+    return int(stripped)
+
+
+def _opt_exposed(text: object) -> bool | None:
+    """kpi.csv 第 12 列 exposed 的单元格→bool|None："1"→True、"0"→False，其余（空、缺列、
+    其他写法）None（B99 批间门处置·对抗 I-1：基线回读行须带上逐帧暴露判定）。"""
+    if text == "1":
+        return True
+    if text == "0":
+        return False
+    return None
 
 
 def _baseline_rows(run_dir: str) -> list[dict]:
@@ -491,7 +512,10 @@ def _baseline_rows(run_dir: str) -> list[dict]:
     演进轮⑭ B99（R174、R176）：每行另带 sent_delta／lost_delta／err_delta 三格
     增量原值（kpi.csv 末尾四列的前三列，R176 ①）——基线 judge_window 事件的包级
     求和与区间所需；旧文件缺列、空格或非整数写法一律 None（_opt_int，允许负号）。
-    既有三键的取值逐字不变、判定不变（run_baseline_check 不读这三键）。
+    另带 exposed（第 12 列："1"→True、"0"→False，其余 None，_opt_exposed）——基线段
+    不发射，真串口链行的逐帧暴露判定在落盘时即为 False，回读后基线 judge_window 事件
+    的 exposed_frames 如实为 0（B99 批间门处置·对抗 I-1）。
+    既有三键的取值逐字不变、判定不变（run_baseline_check 不读这些新键）。
     """
     path = os.path.join(run_dir, "kpi.csv")
     rows: list[dict] = []
@@ -507,9 +531,40 @@ def _baseline_rows(run_dir: str) -> list[dict]:
                     "sent_delta": _opt_int(record.get("sent_delta")),
                     "lost_delta": _opt_int(record.get("lost_delta")),
                     "err_delta": _opt_int(record.get("err_delta")),
+                    "exposed": _opt_exposed(record.get("exposed")),
                 }
             )
     return rows
+
+
+def _sample_has_counts(sample: dict) -> bool:
+    """样本是否带 sent／err 整数计数（与 _aggregate_window 计数路的判定同式）。"""
+    sent, err = sample.get("sent"), sample.get("err")
+    return (
+        isinstance(sent, int)
+        and not isinstance(sent, bool)
+        and isinstance(err, int)
+        and not isinstance(err, bool)
+        and sent >= 0
+        and err >= 0
+    )
+
+
+def _exact_ratio_per(samples: list[dict], rows: list[dict]) -> float | None:
+    """比值路窗的精确均值 PER（可判帧 judge_per 的 math.fsum 均值）；非比值路或无可判帧→None。
+
+    演进轮⑭ B99 批间门处置（对抗 I-2）：真串口链样本不带 sent／err 整数计数、恒走
+    比值路——_aggregate_window 的既有口径是「比值和四舍五入成错误数再除以行数」，量化
+    步长 1/n（10 帧各 6% 的窗被算成 10% 而判失效，等效阈值约 5–6% 而非 10%）。本函数
+    给出与 run_baseline_check 的基线均值、judge_window 事件的 per_mean、区间中心同一
+    口径的精确均值。比值路＝窗内没有任何样本带计数（混合窗沿既有计数路，返回 None）。
+    """
+    if any(_sample_has_counts(sample) for sample in samples):
+        return None
+    judged = [row["judge_per"] for row in rows if row.get("judge_per") is not None]
+    if not judged:
+        return None
+    return math.fsum(judged) / len(judged)
 
 
 def _open_dut_source(ctx: dict, scenario: dict) -> tuple[object, str]:
@@ -913,6 +968,20 @@ def _make_failure_cb(state: dict):
         per_result = compute_per(
             n_error, n_total, window={"type": "interval", "last_n": len(pulled)}
         )
+        # 演进轮⑭ B99 批间门处置（对抗 I-2）比值路的判据 PER 取精确均值（见
+        # _exact_ratio_per）：真串口链窗的 per 由「四舍五入计数比」改为可判帧 judge_per 的
+        # math.fsum 均值——判据阈值 10% 自此按字面生效（此前 10 帧各 6% 即判失效）；
+        # 计数路（sim：样本带 sent／err 整数）与混合窗不动。计数两键不再有意义，置 None
+        # 与可判帧数、另记 judge_basis 说明算法（per_result 随失效登记入事件）。
+        ratio_per = _exact_ratio_per(pulled, rows)
+        if ratio_per is not None:
+            per_result = {
+                **per_result,
+                "per": ratio_per,
+                "n_error": None,
+                "n_total": sum(1 for row in rows if row.get("judge_per") is not None),
+                "judge_basis": "mean_of_frame_ratios",
+            }
         # 演进轮⑭ B99（R174）可判帧门槛：state['min_judged'] 为 None＝sim 样本数口径，
         # 走既有六键判定、逐位不变——样本不足（basis='insufficient_samples'）即不可比；
         # 否则（真串口链帧数口径）以窗内可判行数过门槛：n_judged < min_judged 即
@@ -1197,27 +1266,9 @@ def execute_gb42590_protocol(ctx: dict, scenario: dict | None = None) -> dict:
     bandwidth_skip_note = (
         None if scenario.get("victim_bw_hz") is not None else "victim_bw_hz 缺失，带宽校验跳过"
     )
-    # R162 部分带占用注记：partial_band fraction<1 时 protocol_start 事件增
-    # partial_band_occupied 键（jam_bw_hz/victim_bw_hz/占比%——报告口径脚注
-    # "部分频带占用 N%"由该事件承载）；其余情形不落键（事件形状零变）。
-    partial_occupied = _partial_band_occupied(canonical, meta, scenario, jam_bw_hz)
-    protocol_start_event = {
-        "type": "protocol_start",
-        "style": meta.get("style", canonical),
-        "victim_bw_hz": scenario.get("victim_bw_hz"),
-        "jam_bw_hz": jam_bw_hz,
-        "link_power_db": float(link_power_db),
-        "n_samples": meta.get("n_samples"),
-    }
-    if partial_occupied is not None:
-        protocol_start_event["partial_band_occupied"] = partial_occupied
-    append_event(run_dir, protocol_start_event)
-
-    # ---------- ② 基线窗口：record_run_streams 无干扰采集→run_baseline_check ----------
-    baseline_samples = _positive_int(
-        scenario.get("baseline_samples", _DEFAULT_BASELINE_SAMPLES),
-        "scenario['baseline_samples']",
-    )
+    # 基线门槛配置的解析与校验放在任何事件落盘之前（B99 批间门处置·对抗 M-3：真串口链
+    # 下 baseline.min_frames 为负等畸形配置自此在 protocol_start 之前即被拒——改前是静默
+    # 放行，本批初版则是在落完 protocol_start／baseline 两条事件后才抛、事件留半截）。
     threshold_cfg = scenario.get("baseline")
     if not isinstance(threshold_cfg, dict):
         threshold_cfg = ctx.get("baseline") if isinstance(ctx.get("baseline"), dict) else None
@@ -1242,7 +1293,40 @@ def execute_gb42590_protocol(ctx: dict, scenario: dict | None = None) -> dict:
             baseline_min_judged = cfg["min_judged"]
         else:
             min_frames_eff = cfg.get("min_frames", DEFAULT_MIN_FRAMES)
+            # 帧数下限须为非负 int（bool 拒）：负值会让“帧数不足”判定恒不成立（改前静默
+            # 放行）、算出的门槛也为负——在任何事件落盘之前即拒。
+            if (
+                isinstance(min_frames_eff, bool)
+                or not isinstance(min_frames_eff, int)
+                or min_frames_eff < 0
+            ):
+                raise ValueError(
+                    "baseline.min_frames 须为非负 int（真串口链帧数口径的帧数下限），收到 "
+                    f"{type(min_frames_eff).__name__}: {min_frames_eff!r}"
+                )
             baseline_min_judged = math.ceil(_JUDGED_FRAME_RATIO * min_frames_eff)
+
+    # R162 部分带占用注记：partial_band fraction<1 时 protocol_start 事件增
+    # partial_band_occupied 键（jam_bw_hz/victim_bw_hz/占比%——报告口径脚注
+    # "部分频带占用 N%"由该事件承载）；其余情形不落键（事件形状零变）。
+    partial_occupied = _partial_band_occupied(canonical, meta, scenario, jam_bw_hz)
+    protocol_start_event = {
+        "type": "protocol_start",
+        "style": meta.get("style", canonical),
+        "victim_bw_hz": scenario.get("victim_bw_hz"),
+        "jam_bw_hz": jam_bw_hz,
+        "link_power_db": float(link_power_db),
+        "n_samples": meta.get("n_samples"),
+    }
+    if partial_occupied is not None:
+        protocol_start_event["partial_band_occupied"] = partial_occupied
+    append_event(run_dir, protocol_start_event)
+
+    # ---------- ② 基线窗口：record_run_streams 无干扰采集→run_baseline_check ----------
+    baseline_samples = _positive_int(
+        scenario.get("baseline_samples", _DEFAULT_BASELINE_SAMPLES),
+        "scenario['baseline_samples']",
+    )
     baseline_ctx = dict(ctx)
     baseline_ctx["scenario"] = scenario  # 直给 scenario 时共享给采集（信号电平等）
     baseline_ctx["record"] = False  # 基线段不录制（录制归 run_demo 采集阶段）
@@ -1284,9 +1368,21 @@ def execute_gb42590_protocol(ctx: dict, scenario: dict | None = None) -> dict:
     )
     # 演进轮⑭ B99（R176 ②）基线窗的 judge_window 事件：紧随 baseline 事件、先于不放行
     # 的提前返回落盘（拒收的基线同样如实留事件）。档信息两者皆 None（基线窗无档）、
-    # 发射区间 None（基线段不发射）；per_mean 取 run_baseline_check 的判据均值；可比性
-    # 由 summarize_judge_window 按行 source 自判窗口径（真串口链：n_judged ≥ min_judged
-    # 且至少一帧可判——R174；样本数口径：至少一帧可判且有均值），不另给强制原因。
+    # 发射区间 None（基线段不发射）；per_mean 取 run_baseline_check 的判据均值；可比性：
+    # 基线因样本／帧数／可判帧不足被拒时事件即不可比（原因码按窗口径映射——真串口链
+    # insufficient_judged_frames、样本数口径 insufficient_samples；B99 批间门处置·对抗
+    # M-2：基线 9 帧全可判时基线因帧数不足拒收、事件曾记 comparable=True），其余情形
+    # （放行或仅因 PER 超阈被拒）由 summarize_judge_window 按行 source 自判窗口径
+    # （真串口链：可判帧数 ≥ 门槛且至少一帧可判——R174；样本数口径：至少一帧可判且有均值）。
+    baseline_incomparable = None
+    if baseline["stop_reason"] in (
+        "insufficient_baseline_frames",
+        "insufficient_baseline_judged",
+        "insufficient_baseline_samples",
+    ):
+        baseline_incomparable = (
+            "insufficient_judged_frames" if serial_link else "insufficient_samples"
+        )
     append_event(
         run_dir,
         {
@@ -1298,6 +1394,7 @@ def execute_gb42590_protocol(ctx: dict, scenario: dict | None = None) -> dict:
                 baseline_min_judged,
                 emission_mode,
                 per_mean=baseline["per_mean"],
+                incomparable_reason=baseline_incomparable,
             ),
         },
     )
@@ -1406,6 +1503,9 @@ def execute_gb42590_protocol(ctx: dict, scenario: dict | None = None) -> dict:
         # 发射）。state 在下方 try 内才定义：闭包按调用时解析，钩子只经
         # run_power_ladder 调用、必在 state 赋值之后。阶梯调用钩子的次序不变。
         def _per_rung_start_tx():
+            # 本档序号（0 起，阶梯按计划档序每档恰调一次）——发射线程启动失败时定位档信息用。
+            rung_index = state.get("rung_calls", 0)
+            state["rung_calls"] = rung_index + 1
             stop_event = threading.Event()
             # B97 波 C2 裁决②（sim 预算泵出）：window＋sim（max_blocks 不为 None）每档
             # 现建一个带新计数器的代理，并把「本档块数预算／已产出块数」两个引用挂进
@@ -1416,14 +1516,51 @@ def execute_gb42590_protocol(ctx: dict, scenario: dict | None = None) -> dict:
                 emitted = {"n": 0}
             state["emit_budget_blocks"] = max_blocks if emitted is not None else None
             state["emitted_blocks"] = emitted
-            handle, _tx_start_ts = start_level_emission(
-                emission_mode,
-                _LevelTxProxy(emitted) if emitted is not None else emission_backend,
-                iq,
-                stop_event,
-                watchdog_limits=None,
-                max_blocks=max_blocks,
-            )
+            try:
+                handle, _tx_start_ts = start_level_emission(
+                    emission_mode,
+                    _LevelTxProxy(emitted) if emitted is not None else emission_backend,
+                    iq,
+                    stop_event,
+                    watchdog_limits=None,
+                    max_blocks=max_blocks,
+                )
+            except BackendError as exc:
+                # 演进轮⑭ B99 批间门处置（对抗 M-1）：发射线程启动失败（reason=
+                # tx_thread_start_failed）的那一档也留一条 judge_window 事件——R173“该档
+                # judge_window.comparable=false”、R176 ②“每档一条”；空窗、per_mean=None、
+                # 原因码 tx_start_failed。档信息取阶梯计划（与 run_power_ladder 同一
+                # plan_ladder_steps）里同序号的档。落事件的任何出错都吞掉，绝不掩盖原异常。
+                if (
+                    getattr(exc, "reason", None) == "tx_thread_start_failed"
+                    and state.get("run_dir") is not None
+                ):
+                    try:
+                        rung = {}
+                        steps = plan_ladder_steps(link_power_db, ladder_params)["steps"]
+                        if rung_index < len(steps):
+                            rung = steps[rung_index]
+                        append_event(
+                            state["run_dir"],
+                            {
+                                "type": "judge_window",
+                                **summarize_judge_window(
+                                    [],
+                                    {
+                                        "level_index": rung.get("step"),
+                                        "level_db": rung.get("target_db"),
+                                    },
+                                    None,
+                                    state.get("min_judged") or 0,
+                                    emission_mode,
+                                    per_mean=None,
+                                    incomparable_reason="tx_start_failed",
+                                ),
+                            },
+                        )
+                    except Exception:  # noqa: BLE001 - 绝不掩盖原 BackendError
+                        pass
+                raise
             state["level_handle"] = handle
             return handle
 
