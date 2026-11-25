@@ -19,6 +19,8 @@ from __future__ import annotations
 import math
 from numbers import Real
 
+from .annotation_span_from_tx import annotation_span_from_tx
+
 __all__ = ["annotate_truth_labels"]
 
 #: SigMF 核心命名空间与本项目自定义命名空间前缀。
@@ -264,11 +266,21 @@ def _normalize_tx_blocks(tx_blocks):
     return normalized
 
 
-def _backfill_annotation_spans(power_steps, num_samples, window=None, tx_blocks=None):
+def _backfill_annotation_spans(
+    power_steps,
+    num_samples,
+    window=None,
+    tx_blocks=None,
+    *,
+    emission_spans=None,
+    sample_rate=None,
+    energy_ratio_fn=None,
+):
     """按实际总样本数与各档 ts 计算/夹取 annotation sample_start/sample_count。
 
-    输入: 功率档+实际样本数+窗口+可选发射窗块到达序素材 / 输出: annotations
-    列表 / 错误: 非有限/负值→ValueError。
+    输入: 功率档+实际样本数+窗口+可选发射窗块到达序素材+可选各档发射区间（仅关键字：
+    emission_spans、sample_rate、energy_ratio_fn，R188） / 输出: annotations 列表 /
+    错误: 非有限/负值→ValueError。
 
     映射口径（R106+N3+F1）：
     - **块到达序映射**（tx_blocks 在场，N3 走查修复——生产路 record_run_streams
@@ -299,6 +311,31 @@ def _backfill_annotation_spans(power_steps, num_samples, window=None, tx_blocks=
     无窗口（缺/字段不全/非数值/end≤start）、无功率档或 num_samples≤0 → []；
     功率档非序列/条目非 dict、ts 非有限数值、tx_blocks 形状坏 → ValueError
     （不静默造标注）。
+
+    发射区间覆盖（R188，B109；三个仅关键字入参缺省即不走，行为与返回逐字不变）：
+    emission_spans＝{档序号: {"tx_start_ts", "tx_stop_ts"}}（主机单调毫秒，取自带档序号
+    的 judge_window 事件；tx_stop_ts 为 None＝发射未确认停止）。给了就先把上面的旧法
+    照旧算一遍，再**按档序号**逐档覆盖：第 level_index 条标注对 emission_spans[level_index]。
+    前提——对齐只认列表下标＝档序号：回填结果是按档时间升序的列表，阶梯按档序号依次
+    执行，所以下标即档序号；不走时间戳匹配。每档先用 energy_ratio=1.0 调
+    annotation_span_from_tx 得到跨度，再由 energy_ratio_fn(sample_start, sample_count)
+    量该跨度的窗内信号占比，量到了再调一次 annotation_span_from_tx 得最终四键并入
+    标注：core:sample_start／core:sample_count 覆盖旧值，jam:annotation_quality／
+    jam:energy_ratio 新增；换算原点＝window["start_ts"]。量不到占比（没有占比函数、
+    函数返回 None、或读数时抛 OSError／ValueError）→ jam:energy_ratio=null、
+    jam:annotation_quality="low"（量不到就不声称窗内有信号），不加状态键。
+    终点的取法：tx_stop_ts 已登记就用它——但发射起点已到窗口终点（含恰在终点）时
+    录音里没有这一档的信号，以起点为终点，零跨度；tx_stop_ts 为 None（发射未确认
+    停止）时终点取 window["end_ts"]、质量强制 "low"、另标 jam:annotation_status=
+    "tx_stop_unconfirmed"。覆盖时先清掉旧法留下的 jam:annotation_clamped／
+    jam:annotation_status，再按新结果判状态键：算出的 sample_count 为 0 →
+    jam:annotation_status="no_overlap"（沿旧法词汇，消费方认得）；零跨度与"发射未
+    确认停止"同时成立（起点已到窗口终点）时记 no_overlap——它的优先级在前，质量仍是
+    low。跳过不改的档：档序号为负或超出标注条数、tx_start_ts 为 None（沿旧法）。
+    emission_spans 缺省/空 → 旧法结果原样返回（直接 API 调用与 sim／replay 录音逐字
+    不变）；emission_spans 非 dict、键不是 int、条目不是 dict、发射起止或 sample_rate
+    不合格 → ValueError（不静默造标注）。本层不夹取到录音长度——越出实录样本域仍归
+    write_sigmf_recording 的既有夹取逻辑。
     """
     if power_steps is None:
         return []
@@ -392,4 +429,87 @@ def _backfill_annotation_spans(power_steps, num_samples, window=None, tx_blocks=
             # 只看得见已夹值，无法再判越界——标记必须在本层产生）。
             annotation["jam:annotation_clamped"] = True
         annotations.append(annotation)
+
+    # R188（B109）：facts 带各档发射区间（emission_spans 非空）→ 按**档序号**逐档覆盖上面
+    # 旧法算出的跨度；缺省／空 → 旧法结果原样返回（直接 API 调用、sim／replay 录音逐字不变）。
+    if not emission_spans:
+        return annotations
+    if not isinstance(emission_spans, dict):
+        raise ValueError(
+            f"emission_spans 必须为 dict（档序号→发射区间），实际为 {type(emission_spans).__name__}"
+        )
+
+    for level_index, span in emission_spans.items():
+        if isinstance(level_index, bool) or not isinstance(level_index, int):
+            raise ValueError(
+                f"emission_spans 的键必须为档序号（非负 int），实际为 {level_index!r}"
+            )
+        if not isinstance(span, dict):
+            raise ValueError(
+                f"emission_spans[{level_index}] 必须为 dict（{{tx_start_ts, tx_stop_ts}}），"
+                f"实际为 {type(span).__name__}"
+            )
+        if not 0 <= level_index < len(annotations):
+            continue  # 档序号超出标注条数：没有可覆盖的标注
+        tx_start_ts = span.get("tx_start_ts")
+        if tx_start_ts is None:
+            continue  # 该档没有发射起点：沿旧法
+        tx_stop_ts = span.get("tx_stop_ts")
+        tx_stop_unconfirmed = tx_stop_ts is None
+        # 发射起点已到窗口终点（含恰在终点）→ 录音里没有这一档的信号：以起点为终点，零跨度。
+        # 只在终点说得通时才这样替换（终点不早于起点）——终点早于起点是坏数据，留给下面的
+        # 换算按参数名拒。发射未确认停止时终点取窗口终点；起点已到窗口终点的话同样落进前一支。
+        # 起点本身不合格时不在这里比较，同样交给下面的换算按参数名拒。
+        start_is_sane = _is_finite_real(tx_start_ts)
+        starts_at_window_end = start_is_sane and tx_start_ts >= end_ts
+        stop_is_sane = tx_stop_unconfirmed or (
+            start_is_sane and _is_finite_real(tx_stop_ts) and tx_stop_ts >= tx_start_ts
+        )
+        if starts_at_window_end and stop_is_sane:
+            tx_stop_ts = tx_start_ts
+        elif tx_stop_unconfirmed:
+            tx_stop_ts = end_ts
+        try:
+            # 先按占比 1.0 取跨度（起点／计数与占比无关），供 energy_ratio_fn 量占比。
+            first = annotation_span_from_tx(tx_start_ts, tx_stop_ts, start_ts, sample_rate, 1.0)
+        except ValueError as exc:
+            raise ValueError(
+                f"emission_spans[{level_index}] 的发射区间换算失败：{exc}"
+            ) from exc
+        # 占比：量到了是 0–1 的数；量不到（没有占比函数、函数返回 None、或读数时抛
+        # OSError／ValueError）就是 None——量不到就不声称窗内有信号，下面记 null＋low。
+        energy_ratio = None  # 量不到就是 None
+        if energy_ratio_fn is not None:
+            try:
+                energy_ratio = energy_ratio_fn(
+                    first["core:sample_start"], first["core:sample_count"]
+                )
+            except (OSError, ValueError):
+                energy_ratio = None
+        if energy_ratio is None:
+            final = {
+                "core:sample_start": first["core:sample_start"],
+                "core:sample_count": first["core:sample_count"],
+                "jam:annotation_quality": "low",
+                "jam:energy_ratio": None,
+            }
+        else:
+            final = annotation_span_from_tx(
+                tx_start_ts, tx_stop_ts, start_ts, sample_rate, energy_ratio
+            )
+        annotation = annotations[level_index]
+        annotation["core:sample_start"] = final["core:sample_start"]
+        annotation["core:sample_count"] = final["core:sample_count"]
+        # 旧法留下的状态键先清掉，再按新结果判——不留过期的 clamped／no_overlap。
+        annotation.pop("jam:annotation_clamped", None)
+        annotation.pop("jam:annotation_status", None)
+        annotation["jam:annotation_quality"] = final["jam:annotation_quality"]
+        annotation["jam:energy_ratio"] = final["jam:energy_ratio"]
+        if final["core:sample_count"] == 0:
+            annotation["jam:annotation_status"] = "no_overlap"
+        elif tx_stop_unconfirmed:
+            annotation["jam:annotation_status"] = "tx_stop_unconfirmed"
+        if tx_stop_unconfirmed:
+            # 终点是推定的（窗口终点），不是登记的发射终点：质量一律 low，不静默。
+            annotation["jam:annotation_quality"] = "low"
     return annotations
