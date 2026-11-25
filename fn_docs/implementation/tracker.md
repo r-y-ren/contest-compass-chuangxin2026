@@ -3975,7 +3975,7 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [ ] bootstrap_interval · commit — 证据: （待执行）
 ### leave_one_out_evaluate（新增：录音级/配置级留一两套读数）
 - [ ] leave_one_out_evaluate · implemented — 证据: （待执行）
-- [ ] leave_one_out_evaluate · tested — 证据: （待执行）
+- [x] leave_one_out_evaluate · tested — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/cv_realdevice/test_leave_one_out_evaluate.py -q -p no:cacheprovider → 16 passed in 0.26s (11-26)
 - [ ] leave_one_out_evaluate · wired — 证据: （待执行）
 - [ ] leave_one_out_evaluate · 清单进位 — 证据: （待执行）
 - [ ] leave_one_out_evaluate · commit — 证据: （待执行）
