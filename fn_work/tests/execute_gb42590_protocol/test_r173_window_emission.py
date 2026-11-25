@@ -573,8 +573,15 @@ def _tx_threads_alive() -> list[str]:
 def test_window_each_level_emission_covers_judge_window(tmp_path, monkeypatch, no_serial_driver):
     min_samples = _MIN_SAMPLES
     log_rec = _LogRecorder()
+    # 演进轮⑭ B101（R181，2026-11-25 如实改写）：本例标称 esp32 真实串口形态（见下方
+    # dut 注释），真实串口源在基线前先等链路连通——它消费首帧带新发包（sent_delta>0）的
+    # KPI 帧。脚本最前面多给一帧连通头帧供它消费；基线采集（经协议的借用视图，取帧透传）
+    # 取到的仍是原来那 10 帧基线帧，其后各档的旧帧／新鲜帧脚本与排空路径零变。
+    link_frame = _frame("link", 0, 0.0)
+    link_frame["sent_delta"] = 10  # 带新发包——连通帧；缺该键的帧不算连通
     stream = _SerialLikeStream(
-        [_frame("baseline", seq, 0.0) for seq in range(_BASELINE_FRAMES)],
+        [link_frame]
+        + [_frame("baseline", seq, 0.0) for seq in range(_BASELINE_FRAMES)],
         first_fresh_delay_s=_FIRST_FRESH_DELAY_S,
         fresh_period_s=_FRESH_PERIOD_S,
     )

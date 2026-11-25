@@ -1255,6 +1255,7 @@
 - 内容：真串口链（source∈{nrf24,esp32}）在协议起点之后、基线窗之前增加"等链路连通"：等到首帧 `sent_delta>0` 且非 `counter_reset` 的 KPI 帧即视为连通，记事件 `link_ready{waited_s}`；超过 `dut.link_ready_timeout_s`（缺省 20 秒）未连通 → `baseline_rejected`、`stop_reason=link_not_ready`，全程不发起发射。sim/replay 无等待。B 组纪律沿用：开串口 rts/dtr=False 非侵入、急停次序不变。
 - 验收方式：pytest 合成串口流：3 秒后出首帧→`link_ready.waited_s≈3` 且基线照常；恒出 `sent_delta=0` 帧→超时拒收 `link_not_ready` 且发射调用次数为 0；sim 路径事件序列与改前逐位相同。真机（随 R190）：`link_ready` 事件在盘。
 - 参考映射：演进轮⑭参考②；fn_docs/实施-B69/B70/B71 playbook（沿用）。
+- 实施注记（2026-11-26 B101）：①等待只对真实串口生效——serial_config.source 为 "lines" 的静态注入源（回放性质）不等待、流程逐字不变；serial_config 缺省按真实串口。②基线采集拿到的是串口流的借用视图（关闭操作为空）：真流由协议整轮持有，基线采完不会被关掉——否则阶梯各档取不到帧却以“完成”收尾。③未连通时除事件 link_ready{ready: false, waited_s} 外另落 baseline{passed: false, stop_reason: link_not_ready} 与 protocol_stop(baseline_rejected)，结果里 baseline 为 None。④“3 秒后出首帧→waited_s≈3 且基线照常”在 sim 上以脚本化串口流验证；真机项（link_ready 事件在盘）随 R190。
 
 **R182 ESP32 编排面基线拒收根因排查与修复（2 天时间盒）[P0]**
 - 内容：现象=`runs/20261117-184605`、`20261117-185017` 的 kpi 59/59 帧 `no_delta`（sent 增量恒 0，整 29 秒无流量），基线 `insufficient_baseline_samples`。排查面：①串口归属（用 probe_serial_ports 核对两串口各接哪块板）；②频率声明（旧场景 dut_freq 2476 MHz 对 ESP 实际 2412 MHz）；③板卡关联与冷启动（直测先例：同步冷启动、约 10 秒关联）；④tx 复位后 KPI 静默（2026-11-21 评审 P1-4 在册：回绕阈不可达）。借助 R176 的原始计数与 R181 的等待定位。修复以根因为准，结论与证据入实施记录。时间盒 2 个工作日：到期 ESP 经正式编排仍过不了基线 → 触发 R183，R182 转进行中，不阻塞采集。

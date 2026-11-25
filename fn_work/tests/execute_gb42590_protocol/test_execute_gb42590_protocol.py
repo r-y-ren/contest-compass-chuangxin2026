@@ -37,6 +37,9 @@ RESULT_KEYS = {
     "note",
     # 演进轮⑭ B99（R174）增键（如实更新）：可比档计数（judge_window.comparable 为真的档数）
     "comparable_levels",
+    # 演进轮⑭ B101（R200）增键（如实更新）：实际扫描档数、计划末档之前是否被终止（新 run 恒 False）
+    "levels_scanned",
+    "stopped_early",
 }
 BASELINE_KEYS = {
     "passed",
@@ -212,12 +215,18 @@ def test_gb42590_executor_full_flow_sim_completed(tmp_path):
 # ② 第 2 档 PER 超 0.1（lines 注入高错包）→ failed + stopped_at=1 + 条目含 target/achieved
 # ---------------------------------------------------------------------------
 def test_gb42590_executor_step2_per_failure_records_level(tmp_path):
+    """第 2 档 PER 超阈→failed＋失效电平条目。R200（演进轮⑭ B101，2026-11-25 如实改写）：
+    阶梯不再失效即停——第 2 档判据触发后仍走完第 3 档，steps_executed＝计划档数 3、每档
+    发射共 3 次；stopped_at 与失效电平条目仍取首个触发档（step 1——末档 step 2 不超阈、
+    不改写），failure_level 事件仍只一条，ladder_stop 在末档之后。帧脚本不变（lines 注入源
+    是静态回放源，R181 的连通等待不适用）。"""
     backend = make_backend()
     result = execute_gb42590_protocol(esp32_ctx(tmp_path, backend=backend))
 
     assert result["status"] == "failed"
     assert result["stopped_at"] == 1
-    assert result["steps_executed"] == 2
+    assert result["steps_executed"] == 3  # R200：判据触发后继续扫描到计划末档
+    assert result["levels_scanned"] == 3 and result["stopped_early"] is False
 
     entry = result["failure_levels"][0]
     # 第 2 档 target −20dBm → 请求衰减 20dB → 实达衰减 20 → 实达电平 −20（满增益 0dBm 口径）
@@ -228,9 +237,17 @@ def test_gb42590_executor_step2_per_failure_records_level(tmp_path):
     assert snapshot["target_db"] == pytest.approx(-20.0)
     assert snapshot["achieved_attenuation_db"] == pytest.approx(20.0)
     assert entry["per_at_failure"] == pytest.approx(0.5)
-    # 域三十一 R137 新语义改写：每档重发——失效前 2 档执行即 2 次每档发射
-    # （旧口径=开场单次 start_tx_calls==1，随 R137 语义作废）。
-    assert backend.start_tx_calls == 2
+    # 域三十一 R137 新语义改写：每档重发——R200 起失效后也走完计划，三档即 3 次每档发射
+    # （旧口径=失效前 2 档执行即 2 次；更早的开场单次 start_tx_calls==1 随 R137 作废）。
+    assert backend.start_tx_calls == 3
+    assert len(result["failure_levels"]) == 1
+    types = event_types(read_events(tmp_path))
+    assert types.count("failure_level") == 1
+    assert types.count("power_step") == 3
+    assert types.index("ladder_stop") > max(
+        index for index, kind in enumerate(types) if kind == "power_step"
+    )
+    assert types[-1] == "protocol_stop"
 
 
 # ---------------------------------------------------------------------------
@@ -366,6 +383,9 @@ def test_gb42590_executor_result_key_set(tmp_path):
     assert set(result["baseline"]) == BASELINE_KEYS
     assert isinstance(result["failure_levels"], list)
     assert isinstance(result["steps_executed"], int)
+    # 演进轮⑭ B101（R200）：两新键的类型与取值——从未失效的完整计划，扫描档数＝执行档数。
+    assert result["levels_scanned"] == result["steps_executed"] == 3
+    assert result["stopped_early"] is False
 
 
 # ---------------------------------------------------------------------------

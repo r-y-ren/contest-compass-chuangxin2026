@@ -183,7 +183,10 @@ def test_demo_pipeline_demo_full_run_criterion_fires_exit1(tmp_path, monkeypatch
     阶梯档位携带绝对电平（achieved_db=−25…0 dBm，signal_power_db=−20 →
     jsr=档位+20 随档爬升）：−15dBm 档（index 2，jsr=+5）窗 per=2/20=0.10 恰达
     阈值（≥ 口径判失效）→ status=failed、failure_levels=1、stopped_at=2（中段
-    非顶档——计划顶档 0dBm 未及执行）→ exit 1。
+    非顶档）→ exit 1。
+    R200（演进轮⑭ B101，2026-11-25 如实改写）：阶梯不再失效即停——中段档判据触发后
+    照常走完计划六档（含顶档 0dBm），steps_executed＝6、levels_scanned＝6、
+    stopped_early=False；stopped_at 与唯一那条失效电平仍取首个触发档（index 2）。
     """
     monkeypatch.chdir(tmp_path)  # runs/ 落 tmp，不污染仓库
     rc = run_demo(["--demo"])
@@ -205,10 +208,28 @@ def test_demo_pipeline_demo_full_run_criterion_fires_exit1(tmp_path, monkeypatch
     inner = result_json["scenario_result"]["result"]
     assert inner["status"] == "failed"
     assert len(inner["failure_levels"]) == 1  # P_crit 失效电平登记 1 条
-    assert inner["stopped_at"] == 2  # 中段档（−15dBm，jsr=+5 恰达阈值）
-    assert inner["steps_executed"] == 3
+    assert inner["stopped_at"] == 2  # 首个触发档＝中段档（−15dBm，jsr=+5 恰达阈值）
+    assert inner["steps_executed"] == 6  # R200：判据触发后继续扫描到计划末档
     assert inner["plan"]["steps"][-1]["target_db"] == 0.0  # 计划顶档 0dBm
-    assert inner["stopped_at"] < len(inner["plan"]["steps"]) - 1  # 非跑顶
+    assert len(inner["plan"]["steps"]) == 6
+    assert inner["levels_scanned"] == 6  # R200：实际扫描档数＝计划档数
+    assert inner["stopped_early"] is False  # R200：新 run 不早停
+    # 首个触发档仍是中段档（不是顶档）；失效电平只记这一个——其后三档再触发不改写。
+    assert inner["stopped_at"] < len(inner["plan"]["steps"]) - 1
+    assert inner["failure_levels"][0]["step"] == 2
+    # 事件见证：阶梯走完六档才收尾，failure_level 一条、step=2。
+    with open(os.path.join(run_dir, "events.jsonl"), encoding="utf-8") as handle:
+        events = [json.loads(line) for line in handle if line.strip()]
+    types = [event["type"] for event in events]
+    steps = [event["step"] for event in events if event["type"] == "power_step"]
+    assert steps == [0, 1, 2, 3, 4, 5]
+    ladder_stops = [event for event in events if event["type"] == "ladder_stop"]
+    assert len(ladder_stops) == 1
+    assert ladder_stops[0]["reason"] == "failure"
+    assert ladder_stops[0]["stopped_at"] == 2
+    assert ladder_stops[0]["steps_executed"] == 6
+    last_step_index = max(index for index, kind in enumerate(types) if kind == "power_step")
+    assert types.index("ladder_stop") > last_step_index  # ladder_stop 在末条 power_step 之后
 
 
 def test_demo_pipeline_demo_double_run_distinct_dirs(tmp_path, monkeypatch, capsys):

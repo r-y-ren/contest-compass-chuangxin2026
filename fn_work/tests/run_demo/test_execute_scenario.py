@@ -365,14 +365,27 @@ def test_custom_dispatch_ladder_passthrough_and_failure_cb_wiring(
 
 
 def test_custom_real_ladder_end_to_end(tmp_path):
+    """自定义梯度端到端。R200（演进轮⑭ B101，2026-11-25 如实改写）：阶梯返回键集由五键
+    增为七键——多 levels_scanned（实际扫描档数）与 stopped_early（新 run 恒 False）；本例
+    判据永不失效、两档全部执行，两键取值 2／False。"""
     backend = FakeBackend()
     ctx = make_ctx(tmp_path, backend=backend, n_events=4)  # jsr=-20 永不失效
     out = execute_scenario(ctx, custom_scenario())
 
     res = out["result"]
-    assert set(res) == {"executed", "stopped_at", "reason", "plan", "stop_result"}
+    assert set(res) == {
+        "executed",
+        "stopped_at",
+        "reason",
+        "plan",
+        "stop_result",
+        "levels_scanned",  # R200 增键
+        "stopped_early",  # R200 增键
+    }
     assert res["reason"] == "max_steps"
     assert len(res["executed"]) == 2
+    assert res["levels_scanned"] == len(res["executed"]) == 2  # R200：两档都走到判据
+    assert res["stopped_early"] is False  # R200：新 run 不早停
     assert res["executed"][0]["target_db"] == -6.0
     assert res["executed"][0]["dwell_s"] == 0.0  # dwell 透传进档记录
     assert backend.att_calls == [6.0, 3.0]  # |target| 衰减逐档下发

@@ -45,14 +45,18 @@
   backend 返回 None）——装配非 None 则 ladder 调用传 dwell_cb=tap_kit['dwell_cb']
   （dwell 分片停检+逐 tick 拉 read_samples 块归一盖戳入 ctx['tx_window_blocks']，
   采集阶段 record_run_streams 前置消费），None 则不传 dwell_cb（调用保持现状）。
-④ 失效即 record_failure_level 记 P_crit：jsr 取 ctx['jsr_est']（数值或
+④ 判据首次触发即 record_failure_level 记 P_crit（仅首次——R200 阶梯不再失效即停，
+  触发后继续扫描，之后各档再触发不改写首个超阈档）：jsr 取 ctx['jsr_est']（数值或
   {'jsr_db': …} dict）→lookup_jsr(ctx['gain_calibration']) 兜底→两路皆缺则条目
   记 unknown（record_failure_level 的 missing_fields 口径）；实达电平按
   「满增益 0dBm − 实达衰减」口径换算（ladder 组合的 achieved_db 是衰减量）。
 ⑤ 汇总 {'status': 'completed'|'baseline_rejected'|'failed', 'plan',
   'failure_levels': [条目], 'steps_executed', 'baseline', 'stopped_at', 'note',
-  'comparable_levels'}；判据永不触发走完计划/truncated/max_steps 均 status='completed'
-  （note 标未失效）。
+  'comparable_levels', 'levels_scanned', 'stopped_early'}；判据永不触发走完计划/
+  truncated/max_steps 均 status='completed'（note 标未失效）；判据触发过即 'failed'
+  （含义＝链路在某一档失效，不是运行失败）。stopped_at＝首个超阈档序号（None＝未
+  失效）；levels_scanned＝实际扫描档数；stopped_early＝计划末档之前是否被终止（新 run
+  恒 False）。三种状态键集一致（_RESULT_KEYS）。
 
 演进轮⑭ B99（R174、R176，2026-11-25）：基线与每档各落一条 judge_window 事件
 （events.jsonl，协议结果不复制事件）；真串口链帧数口径下设可判帧门槛
@@ -66,7 +70,28 @@ insufficient_baseline_judged），各档可判帧不足即 comparable=False、�
 事件，判据回调以 reason=tx_watchdog 上抛、整轮 aborted 收尾；口径详见
 execute_gb42590_protocol 与 _make_failure_cb 的 docstring。
 
-错误契约：ProtocolError（本文件定义：带宽校验/编排形状错——发射前，不涉及停发射）；
+演进轮⑭ B101（R181、R200，2026-11-25）：
+- R181 链路连通等待：真实串口源（ctx['dut']['source'] 为 'esp32'/'nrf24' 且
+  serial_config.source 不是 'lines'）在 protocol_start 之后、基线窗之前先经 _open_dut_source
+  取判据源（首消费方——实例化串口流并写回 ctx['dut_serial_stream']，归协议这一轮所有），
+  再调 wait_for_link_ready（演进轮⑭ 新增的叶子）等到首帧带新发包的 KPI 帧，落事件
+  link_ready{ready, waited_s}；超时 dut.link_ready_timeout_s（缺省 20 秒，经模块内叶
+  _link_ready_timeout_s 读取与校验，取值在 protocol_start 之前——非法即 ProtocolError、
+  任何事件都还没落）仍无连通帧 → status='baseline_rejected'、baseline 为 None、note 含
+  link_not_ready，落 baseline{passed False, stop_reason 'link_not_ready'} 与
+  protocol_stop 两条事件，全程零发射、不落基线 judge_window。被等待消费掉的帧不再交回
+  基线窗。基线采集拿到的不是真流而是它的借用视图（_BorrowedDutStream——取帧透传、
+  close 空操作）：record_run_streams 的收尾会 close 它拿到的流，视图挡住这一下，阶段③的
+  判据路与 run_demo 的录制阶段照旧用 ctx 里缓存的真流。sim／replay 与 lines 静态注入源
+  （serial_config.source='lines'，回放性质）不等待——流程与 R181 之前逐字相同。
+- R200 阶梯不再失效即停：任何后端下功率阶梯都走完全部档位——判据触发后继续扫描，
+  每档照常征询判据、各档 judge_window 事件逐档在盘；failure_level 只记首个超阈档（判据
+  回调只在首次触发时登记 state['failure']）；ladder_stop 与 protocol_stop 在末档之后
+  发出。结果增 levels_scanned 与 stopped_early（见⑤）。sim 行为随之改变——是「sim 零
+  回归」的有意变更例外（R200），不是回归。
+
+错误契约：ProtocolError（本文件定义：带宽校验/编排形状错/dut.link_ready_timeout_s
+非法——发射前，不涉及停发射）；
 阶段②③的下游异常（LinkError/BackendError/AttenuationError/EventWriteError/
 ValueError 族）由 record_run_streams / run_power_ladder / drive_* 按「先停发射再
 透传」语义上抛，本函数原样透传不吞不换（ladder 判据回调自身的异常同语义）；
@@ -113,6 +138,7 @@ from src.synthesize_style.synthesize_style import synthesize_style
 from src.switch_style.lookup_style_recipe import StyleError
 from src.tap_tx_window_blocks.tap_tx_window_blocks import tap_tx_window_blocks
 from src.tx_watchdog.tx_watchdog import validate_watchdog_setup
+from src.wait_for_link_ready.wait_for_link_ready import wait_for_link_ready
 
 __all__ = ["ProtocolError", "execute_gb42590_protocol"]
 
@@ -1243,6 +1269,8 @@ def _record_failure_entry(
 
 
 #: 汇总返回键集（精确口径，调用方/报告消费方依赖；comparable_levels 见 R174）。
+#: 演进轮⑭ B101（R200）增 levels_scanned（实际扫描档数）与 stopped_early（新 run 恒
+#: False）——三种状态（completed／failed／baseline_rejected）键集一致。
 _RESULT_KEYS = (
     "status",
     "plan",
@@ -1252,6 +1280,8 @@ _RESULT_KEYS = (
     "stopped_at",
     "note",
     "comparable_levels",
+    "levels_scanned",
+    "stopped_early",
 )
 
 _COMPLETED_NOTES = {
@@ -1261,8 +1291,39 @@ _COMPLETED_NOTES = {
 }
 
 
+class _BorrowedDutStream:
+    """借用给基线采集的 DUT 流视图：取帧透传真流，close() 空操作（演进轮⑭ B101，R181）。
+
+    流的归属：R181 之后真串口链的流由协议这一轮先打开——阶段②之前的连通等待经
+    _open_dut_source 实例化并写回 ctx['dut_serial_stream']，归协议这一轮所有；阶段③的
+    判据路与 run_demo 的录制阶段用的都是 ctx 里缓存的那条真流。基线采集
+    （record_run_streams）只是借用：它的收尾会对拿到的流调 close()（那是它在别的调用
+    场景里的既有约定），故交给它的是本视图而不是真流——采集收尾关的是视图（空操作），
+    真流不受影响，后面的判据路照常取帧。
+    成员只做采集路用到的四样：__iter__ 返回自身、__next__ 透传、per_tick_idle 每拍现读
+    真流（真流转入终态时采集路照常看得到）、close() 空操作。
+    """
+
+    def __init__(self, stream) -> None:
+        self._stream = stream
+
+    def __iter__(self):
+        return self
+
+    def __next__(self) -> dict:
+        return next(self._stream)
+
+    @property
+    def per_tick_idle(self) -> bool:
+        return getattr(self._stream, "per_tick_idle", False)
+
+    def close(self) -> None:
+        """空操作：真流归协议这一轮所有，不随基线采集的收尾关闭。"""
+        return None
+
+
 def execute_gb42590_protocol(ctx: dict, scenario: dict | None = None) -> dict:
-    """GB 42590 §5.11 测法编排：样式合成+带宽校验→基线→功率阶梯→失效电平表。
+    """GB 42590 §5.11 测法编排：样式合成+带宽校验→[真串口链] 等链路连通→基线→功率阶梯（判据触发后继续扫描）→失效电平表。
 
     输入:
         ctx: 运行上下文——'run_dir'（事件/基线落盘目录）、'backend'（发射/衰减后端，
@@ -1275,7 +1336,10 @@ def execute_gb42590_protocol(ctx: dict, scenario: dict | None = None) -> dict:
             'link_power_db'（被测链路发射功率 dBm，阶梯基准）、可选 'jsr_est'/
             'gain_calibration'（失效档 JSR）、'attenuator_cal'（ladder 细档标定）；
             可选 'tx_watchdog_limits'（发射看门狗上限覆盖 {level_s, run_s}——仅
-            emission_span=window 生效，见下方 R178 段）；
+            emission_span=window 生效，见下方 R178 段）；'dut' 节可选
+            'link_ready_timeout_s'（真实串口源等链路连通的上限秒数，缺省 20——只对
+            source 为 'esp32'/'nrf24' 且 serial_config.source 不是 'lines' 的源生效，但非法值
+            对任何数据源都在任何事件落盘之前被拒，见下方 R181 段）；
         scenario: 场景 dict，None=取 ctx['scenario']——'style'（噪声/单音/多音/
             配方样式名）、'fs'、'victim_bw_hz'（链路带宽，带宽校验基准）、
             'bandwidth_hz'（噪声干扰带宽，缺省回落 victim_bw_hz）、
@@ -1295,14 +1359,21 @@ def execute_gb42590_protocol(ctx: dict, scenario: dict | None = None) -> dict:
 
     输出:
         {'status': 'completed'|'baseline_rejected'|'failed', 'plan': 阶梯计划
-        （baseline_rejected 时 None）, 'failure_levels': [record_failure_level 条目],
-        'steps_executed': int, 'baseline': run_baseline_check 报告, 'stopped_at':
-        失效档索引|None, 'note': 人读汇总注（含 ladder reason/带宽校验跳过注记）,
-        'comparable_levels': int（可比档数，R174；baseline_rejected 时 0）}。
+        （baseline_rejected 时 None）, 'failure_levels': [record_failure_level 条目——
+        只含首个超阈档], 'steps_executed': int（走到判据这一步的档数＝计划档数）,
+        'baseline': run_baseline_check 报告（基线拒收且采过基线时是那份不放行的报告；
+        链路未连通的拒收为 None——未采基线）, 'stopped_at': 首个失效档序号|None,
+        'note': 人读汇总注（含 ladder reason/带宽校验跳过注记；链路未连通时含
+        link_not_ready 与实际等待秒数）, 'comparable_levels': int（可比档数，R174；
+        baseline_rejected 时 0）, 'levels_scanned': int（实际扫描档数——R200；基线拒收
+        时 0）, 'stopped_early': bool（计划末档之前是否被终止——R200；新 run 恒 False，
+        判据触发后继续扫描）}。三种状态的键集一致（模块常量 _RESULT_KEYS）。
 
     错误:
         ProtocolError: 干扰带宽<链路带宽（附 jam_bw_hz/victim_bw_hz）/ 场景与
-        编排形状错 / StyleError 合成域错包装——均在发射前（不涉及停发射）；
+        编排形状错 / dut.link_ready_timeout_s 非法（R181：非正、非有限、bool、非数字
+        ——任何数据源都在 protocol_start 之前被拒，此刻没有任何事件落盘）/ StyleError
+        合成域错包装——均在发射前（不涉及停发射）；
         window 模式下 ctx['tx_watchdog_limits'] 不合法（缺 level_s／run_s、非正
         或非有限数、非 dict）→ValueError，同在任何事件落盘之前（R178）；
         其余下游异常（LinkError/BackendError/AttenuationError/EventWriteError/
@@ -1373,9 +1444,58 @@ def execute_gb42590_protocol(ctx: dict, scenario: dict | None = None) -> dict:
         - 跳闸后的走向：判据回调落一条不可比的 judge_window（原因码 tx_watchdog）后上抛
           BackendError（reason=tx_watchdog），整轮中止——经阶梯与协议既有异常路径补
           protocol_stop(status='aborted')，不继续下一档；判据回调在拉帧与预算泵出的每轮
-          开头查看本档看门狗，已触发即不再等帧。同一处另上报「置旗后发射线程未在
-          join 上限内结束」（reason=tx_stop_unconfirmed，同样 aborted 收尾）；窗内发射
-          中断（tx_aborted_in_window）仍优先。协议结果字典不增键。
+        开头查看本档看门狗，已触发即不再等帧。同一处另上报「置旗后发射线程未在
+        join 上限内结束」（reason=tx_stop_unconfirmed，同样 aborted 收尾）；窗内发射
+        中断（tx_aborted_in_window）仍优先。协议结果字典不增键。
+
+    R181（演进轮⑭ B101，2026-11-25）真实串口源等链路连通（source 为 'esp32'/'nrf24' 且
+        serial_config.source 不是 'lines'；sim／replay 与 lines 静态注入源无等待、事件序列
+        里没有 link_ready）：
+        - 位置：protocol_start 事件之后、基线窗之前。先经 _open_dut_source 取判据源——
+          它是首消费方：实例化串口流并写回 ctx['dut_serial_stream']（B91 单例共享的既有
+          机制）；这一步落在原 ctx 上，故阶段③既有的那次调用拿到的必是同一实例；
+        - 流的归属与借用视图：真流归协议这一轮所有。基线采集（record_run_streams，入参是
+          ctx 的浅拷贝）拿到的不是真流，而是只给这一份拷贝的借用视图
+          _BorrowedDutStream（取帧透传、per_tick_idle 现读、close 空操作）——采集的收尾会
+          close 它拿到的流，视图挡住这一下，真流不被关闭，阶段③各档照常取帧。原 ctx 上的
+          缓存不动。lines 注入源与 sim 不经此（没有提前打开的流，采集照旧自建自关）；
+        - 不等连通的注入源：serial_config.source == 'lines' 是回放性质的静态注入源，等连通
+          只会白吃一帧、把注入脚本错位——不调 wait_for_link_ready、不落 link_ready，判据源
+          仍只在阶段③打开一次。serial_config 缺省、None 或不是 dict 一律按真实串口对待
+          （与驱动 _validate_config 的缺省一致；不是 dict 的形状由驱动去拒，本处不抛）；
+        - 等待：wait_for_link_ready(dut_iter, timeout) 只消费帧、不发射、不落盘——取到首帧
+          sent_delta>0 且非 counter_reset／counter_reset_err 的 KPI 帧即连通，立即返回；
+          被它消费掉的帧（含那一帧连通帧）不再交回基线窗。取帧空等（StopIteration 且流的
+          per_tick_idle 为真）只是尚未连通、等到截止；流已终结（耗尽／读线程错误终态／
+          已 close，或缺该属性的生成器流）立即判未连通、不白等到截止。读线程异常原样上抛
+          （此时尚未发射）；
+        - 事件：link_ready{ready, waited_s}——waited_s 自调用 wait_for_link_ready 起算的
+          实际经过秒数（单次取帧自身可能阻塞约 0.5 秒，故可略超超时值）；
+        - 超时：dut.link_ready_timeout_s（缺省 20 秒）经模块内叶 _link_ready_timeout_s 读取
+          与校验，取值在 protocol_start 之前——非法即 ProtocolError、不留半截事件；
+        - 未连通：status='baseline_rejected'、plan 与 baseline 为 None、failure_levels 空、
+          steps_executed／comparable_levels／levels_scanned 均 0、stopped_early False、note
+          含 link_not_ready 与实际等待秒数；事件 baseline{passed False, per_mean None,
+          n_judged 0, stop_reason 'link_not_ready'} 与 protocol_stop{status
+          baseline_rejected, stopped_at None, steps_executed 0}。全程零发射——不调
+          record_run_streams、不触碰发射后端，不落基线 judge_window（无窗）。读事件流的
+          下游（报告）靠 baseline 事件取 stop_reason，故这条路径也落它。
+
+    R200（演进轮⑭ B101，2026-11-25）阶梯不再失效即停——判据触发后继续扫描：
+        - 任何后端下功率阶梯都走完全部档位：判据在某档触发后不再中断，之后各档照常
+          「下发→发射→power_step→判据」，每档各落一条 judge_window 事件；ladder_stop 与
+          protocol_stop 在末档之后发出（ladder_stop 的 stopped_at 与 failure_detail 取首个
+          超阈档）；
+        - failure_level 事件与 failure_levels 只记首个超阈档：判据回调只在首次触发时登记
+          state['failure']（见 _make_failure_cb）；④ 失效登记的发出条件（阶梯 reason 为
+          'failure' 且 state['failure'] 已登记）不动；
+        - 状态词汇沿既有：判据触发过即 status='failed'（含义＝链路在某一档失效，不是
+          运行失败），否则 'completed'；stopped_at＝首个超阈档序号（失效电平表取法不变）；
+        - 结果增 levels_scanned（实际扫描档数，与 steps_executed 同值）与 stopped_early（新
+          run 恒 False；R200 之前的存量早停 run 缺该键，回读口径见
+          run_power_ladder.read_stopped_early）；基线拒收的两条路径（基线不放行、链路未
+          连通）同增 0／False，键集跨状态一致。sim 行为随之改变（「sim 零回归」的有意
+          变更例外）。
     """
     if not isinstance(ctx, dict):
         raise ProtocolError(f"ctx 必须为 dict，收到 {type(ctx).__name__}")
@@ -1464,6 +1584,17 @@ def execute_gb42590_protocol(ctx: dict, scenario: dict | None = None) -> dict:
         isinstance(ctx.get("dut"), dict)
         and ctx["dut"].get("source") in ("esp32", "nrf24")
     )
+    # 演进轮⑭ B101（R181）静态注入源不等链路连通：serial_config.source == "lines" 是回放
+    # 性质的注入源（录好的串口行），不是真实串口——等连通只会白吃一帧、把注入脚本错位。
+    # 只有真实串口源才等。serial_config 缺省、None 或不是 dict（后者是驱动会拒的形状——
+    # 不在本处抛）一律按 "serial" 对待，与驱动 _validate_config 的缺省一致；source 原样
+    # 比对（同驱动的选源比对，不归一大小写与空白）。真串口链的帧数口径判定（上面的
+    # serial_link）不受影响——lines 源仍按帧数口径算门槛。
+    dut_serial_cfg = ctx["dut"].get("serial_config") if serial_link else None
+    static_injection = (
+        isinstance(dut_serial_cfg, dict)
+        and dut_serial_cfg.get("source", "serial") == "lines"
+    )
     baseline_min_judged = 0
     if serial_link:
         cfg = threshold_cfg if isinstance(threshold_cfg, dict) else {}
@@ -1484,6 +1615,13 @@ def execute_gb42590_protocol(ctx: dict, scenario: dict | None = None) -> dict:
                 )
             baseline_min_judged = math.ceil(_JUDGED_FRAME_RATIO * min_frames_eff)
 
+    # 演进轮⑭ B101（R181）链路连通等待的超时取值：在 protocol_start 事件落盘之前经模块内
+    # 叶 _link_ready_timeout_s 读取并校验 dut.link_ready_timeout_s（缺省 20 秒）——非法即
+    # ProtocolError，此刻任何事件都还没落、后端没被触碰（与 B99／B100 的“畸形配置早拒、
+    # 不留半截事件”同口径）。sim／replay 不等待连通，但非法配置同样在此被拒（该键的
+    # 校验不随数据源走）。
+    link_ready_timeout_s = _link_ready_timeout_s(ctx)
+
     # R162 部分带占用注记：partial_band fraction<1 时 protocol_start 事件增
     # partial_band_occupied 键（jam_bw_hz/victim_bw_hz/占比%——报告口径脚注
     # "部分频带占用 N%"由该事件承载）；其余情形不落键（事件形状零变）。
@@ -1500,6 +1638,65 @@ def execute_gb42590_protocol(ctx: dict, scenario: dict | None = None) -> dict:
         protocol_start_event["partial_band_occupied"] = partial_occupied
     append_event(run_dir, protocol_start_event)
 
+    # 演进轮⑭ B101（R181）真串口链等链路连通：协议起点之后、基线窗之前。先经
+    # _open_dut_source 取判据源——它是首消费方：实例化串口流并写回 ctx['dut_serial_stream']
+    # （B91 单例共享的既有机制，防双开同口），阶段③既有的那次调用拿到的是同一实例；下面的
+    # 基线采集拿到的是它的借用视图（_BorrowedDutStream，见阶段②）。wait_for_link_ready 只
+    # 消费帧、不发射、不落盘：等到首帧带新发包的 KPI 帧即连通，被它消费掉的帧不再交回
+    # 基线窗；到截止（或帧流已终结）仍无连通帧 → 未连通。
+    # 未连通：全程零发射——不调 record_run_streams（无基线窗）、不落基线 judge_window；
+    # 落 baseline 事件（stop_reason=link_not_ready——读事件流的下游靠它取原因码，词汇沿
+    # 既有）与 protocol_stop(baseline_rejected) 后返回，结果 baseline 为 None。sim／replay
+    # （serial_link 为假）与 lines 静态注入源（static_injection 为真）不走这段——流程与
+    # R181 之前逐字相同（判据源仍只在阶段③打开一次），事件序列除 R200 的全程扫描外零变。
+    if serial_link and not static_injection:
+        dut_iter, source = _open_dut_source(ctx, scenario)
+        link = wait_for_link_ready(dut_iter, link_ready_timeout_s)
+        append_event(
+            run_dir,
+            {
+                "type": "link_ready",
+                "ready": link["ready"],
+                "waited_s": link["waited_s"],
+            },
+        )
+        if not link["ready"]:
+            append_event(
+                run_dir,
+                {
+                    "type": "baseline",
+                    "passed": False,
+                    "per_mean": None,
+                    "n_judged": 0,
+                    "stop_reason": "link_not_ready",
+                },
+            )
+            append_event(
+                run_dir,
+                {
+                    "type": "protocol_stop",
+                    "status": "baseline_rejected",
+                    "stopped_at": None,
+                    "steps_executed": 0,
+                },
+            )
+            return {
+                "status": "baseline_rejected",
+                "plan": None,
+                "failure_levels": [],
+                "steps_executed": 0,
+                "baseline": None,
+                "stopped_at": None,
+                "note": (
+                    f"baseline_rejected: link_not_ready（等了 {link['waited_s']:.3f} 秒仍未见带"
+                    f"新发包的 KPI 帧——链路连通等待上限 {link_ready_timeout_s:g} 秒；基线未采、"
+                    f"阶梯未起、全程未发射）"
+                ),
+                "comparable_levels": 0,
+                "levels_scanned": 0,
+                "stopped_early": False,
+            }
+
     # ---------- ② 基线窗口：record_run_streams 无干扰采集→run_baseline_check ----------
     baseline_samples = _positive_int(
         scenario.get("baseline_samples", _DEFAULT_BASELINE_SAMPLES),
@@ -1510,6 +1707,13 @@ def execute_gb42590_protocol(ctx: dict, scenario: dict | None = None) -> dict:
     baseline_ctx["record"] = False  # 基线段不录制（录制归 run_demo 采集阶段）
     baseline_ctx["stop"] = None  # 不继承调用方停检凭据
     baseline_ctx["jam_events"] = []  # 无干扰窗口：jam 事件流空（口径见证）
+    # 演进轮⑭ B101（R181）真串口链：基线采集拿到的判据源流是借用视图（_BorrowedDutStream
+    # ——取帧透传、close 空操作），不是 ctx 里缓存的那条真流。record_run_streams 的收尾会
+    # close 它拿到的流；真流归协议这一轮所有，阶段③的判据路与 run_demo 的录制阶段还要用。
+    # 只改这份基线采集用的拷贝——原 ctx 上的缓存不动。lines 注入源与 sim 不经此（没有
+    # 提前打开的流，采集照旧自建自关）。
+    if serial_link and not static_injection:
+        baseline_ctx["dut_serial_stream"] = (_BorrowedDutStream(dut_iter), source)
     if isinstance(ctx.get("dut"), dict) and ctx["dut"].get("source") == "sim":
         dedicated = ctx.get("baseline_sim_events")
         if dedicated is None:
@@ -1599,6 +1803,9 @@ def execute_gb42590_protocol(ctx: dict, scenario: dict | None = None) -> dict:
                 f"（{baseline['advice']}）"
             ),
             "comparable_levels": 0,
+            # 演进轮⑭ B101（R200）：未起阶梯——实际扫描 0 档；键集跨状态一致。
+            "levels_scanned": 0,
+            "stopped_early": False,
         }
 
     # ---------- ③ 阶梯：判据路自管 DUT 采集，每档重发（R137）→run_power_ladder ----------
@@ -1993,6 +2200,10 @@ def execute_gb42590_protocol(ctx: dict, scenario: dict | None = None) -> dict:
         append_event(run_dir, {"type": "failure_level", **entry})
 
     # ---------- ⑤ 汇总 ----------
+    # 演进轮⑭ B101（R200）：阶梯不再失效即停——判据触发后继续扫描到计划末档，ladder_stop
+    # 与 protocol_stop 都在末档之后发出。reason=="failure" 的词汇沿既有（两处调用方按它定
+    # 状态），含义是“判据触发过、已走完全程”，不再表示早停：status=failed 指“链路在某一档
+    # 失效”（不是运行失败）；stopped_at 与失效电平仍取首个超阈档；steps_executed 即计划档数。
     reason = ladder["reason"]
     stopped_at = ladder["stopped_at"]
     steps_executed = len(ladder["executed"])
@@ -2029,4 +2240,9 @@ def execute_gb42590_protocol(ctx: dict, scenario: dict | None = None) -> dict:
         # 演进轮⑭ B99（R174）：可比档计数（judge_window.comparable 为真的档数；整轮
         # 无可比档即 0——不判通过也不判失效）。
         "comparable_levels": state["comparable_levels"],
+        # 演进轮⑭ B101（R200）：levels_scanned＝实际扫描档数（阶梯征询过判据的档数，
+        # 与 steps_executed 同值）；stopped_early＝计划末档之前是否被终止（新 run 恒 False
+        # ——判据触发后继续扫描；存量早停 run 的回读口径见 run_power_ladder.read_stopped_early）。
+        "levels_scanned": ladder["levels_scanned"],
+        "stopped_early": ladder["stopped_early"],
     }

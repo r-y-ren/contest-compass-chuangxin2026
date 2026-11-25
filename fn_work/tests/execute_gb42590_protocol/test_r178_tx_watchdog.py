@@ -598,6 +598,9 @@ def test_r178_c1_level_timeout_stops_emission_and_aborts_run(tmp_path, monkeypat
         backend=backend,
         tx_watchdog_limits={"level_s": 0.3, "run_s": 10.0},
     )
+    # 判据源是打桩的脚本化静态源（不是真实串口）：声明为注入源（lines），R181 的链路连通等待不适用——流程与 R181
+    # 之前一致（演进轮⑭ B101 第二波，2026-11-25 如实处置）。
+    ctx["dut"]["serial_config"] = {"source": "lines"}
     _stub_baseline(monkeypatch, _passing_baseline_rows())
     _stub_judge_source(monkeypatch, _FramesThenSilence([]))  # 不出帧
 
@@ -656,6 +659,9 @@ def test_r178_c2_run_budget_timeout_stops_emission_and_aborts_run(tmp_path, monk
         scenario=_window_scenario(_MIN_SAMPLES),
         tx_watchdog_limits={"level_s": 5.0, "run_s": 0.2},
     )
+    # 判据源是打桩的脚本化静态源（不是真实串口）：声明为注入源（lines），R181 的链路连通等待不适用——流程与 R181
+    # 之前一致（演进轮⑭ B101 第二波，2026-11-25 如实处置）。
+    ctx["dut"]["serial_config"] = {"source": "lines"}
     _stub_baseline(monkeypatch, _passing_baseline_rows())
     _stub_judge_source(
         monkeypatch,
@@ -727,6 +733,9 @@ def test_r178_c4_unconfirmed_stop_is_reported_and_aborts_run(tmp_path, monkeypat
     monkeypatch.setattr(stop_module, "_JOIN_TIMEOUT_S", 0.3)
     backend = _InFlightTxBackend(block_s=_STUCK_BLOCK_S)
     ctx = _link_ctx(tmp_path, backend=backend)
+    # 判据源是打桩的脚本化静态源（不是真实串口）：声明为注入源（lines），R181 的链路连通等待不适用——流程与 R181
+    # 之前一致（演进轮⑭ B101 第二波，2026-11-25 如实处置）。
+    ctx["dut"]["serial_config"] = {"source": "lines"}
     _stub_baseline(monkeypatch, _passing_baseline_rows())
     _stub_judge_source(
         monkeypatch,
@@ -1029,6 +1038,9 @@ def test_r178_c9_fired_watchdog_and_unconfirmed_stop_reports_stop_first(tmp_path
     ctx = _link_ctx(
         tmp_path, backend=backend, tx_watchdog_limits={"level_s": 0.2, "run_s": 10.0}
     )
+    # 判据源是打桩的脚本化静态源（不是真实串口）：声明为注入源（lines），R181 的链路连通等待不适用——流程与 R181
+    # 之前一致（演进轮⑭ B101 第二波，2026-11-25 如实处置）。
+    ctx["dut"]["serial_config"] = {"source": "lines"}
     _stub_baseline(monkeypatch, _passing_baseline_rows())
     _stub_judge_source(monkeypatch, _FramesThenSilence([]))  # 不出帧
 

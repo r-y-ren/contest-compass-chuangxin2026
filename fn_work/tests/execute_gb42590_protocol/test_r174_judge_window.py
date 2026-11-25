@@ -408,6 +408,9 @@ _RESULT_KEYS = {
     "stopped_at",
     "note",
     "comparable_levels",
+    # 演进轮⑭ B101（R200）增键（如实更新）：实际扫描档数、计划末档之前是否被终止（新 run 恒 False）
+    "levels_scanned",
+    "stopped_early",
 }
 #: sim 运行的事件类型序列（burst）：基线一条 judge_window 紧随 baseline、每档一条落在
 #: 该档 power_step 之后（判据回调在 dwell 之后被阶梯征询）。
@@ -567,6 +570,9 @@ def test_r174_baseline_insufficient_judged_frames_is_rejected(tmp_path, monkeypa
     comparable=False、incomparable_reason=insufficient_judged_frames；
     comparable_levels=0。"""
     ctx = _link_ctx(tmp_path)
+    # DUT 源是打桩的静态源（不是真实串口）：声明为注入源（lines），R181 的链路连通等待不适用——流程与 R181
+    # 之前一致（演进轮⑭ B101 第二波，2026-11-25 如实处置）。
+    ctx["dut"]["serial_config"] = {"source": "lines"}
     baseline_calls = _stub_baseline(
         monkeypatch,
         [_kpi_row(seq, 0.0, 10, 0) for seq in range(7)]
@@ -634,10 +640,13 @@ def test_r174_baseline_eight_judged_frames_low_per_passes(tmp_path, monkeypatch)
 def test_r174_incomparable_level_is_skipped_and_ladder_continues(tmp_path, monkeypatch):
     """d3) R174 验收三：第 0 档仅 6 帧可判（且那 6 帧 per 全 1.0——当成可比档即判失效）
     → 该档 judge_window 事件 comparable=False、failed 不被该档触发、阶梯继续到后面
-    的档；第 1 档 10 帧全可判且 PER 超阈 → 照常判失效（既有「失效即停」行为不改：
-    stopped_at=1、失效电平条目在）。comparable_levels=1（只有第 1 档可比）。"""
+    的档；第 1 档 10 帧全可判且 PER 超阈 → 照常判失效。
+    R200（演进轮⑭ B101，2026-11-25 如实改写）：阶梯不再失效即停——第 1 档判据触发后
+    照常走完第 2 档（10 帧全可判、同样超阈），steps_executed＝计划档数 3、每档发射 3 次；
+    stopped_at 与失效电平条目仍取首个触发档（step 1）、failure_level 事件仍只一条；
+    comparable_levels=2（第 1、2 档可比）。"""
     frames = _level_frames(1.0, 6) + _level_frames(1.0, _MIN_SAMPLES)
-    frames += _level_frames(1.0, _MIN_SAMPLES)  # 第 2 档：失效即停，不会被消费
+    frames += _level_frames(1.0, _MIN_SAMPLES)  # 第 2 档：R200 起照常被征询
     ctx = _link_ctx(tmp_path)
     backend = ctx["backend"]
     _stub_baseline(
@@ -649,15 +658,22 @@ def test_r174_incomparable_level_is_skipped_and_ladder_continues(tmp_path, monke
 
     assert result["status"] == "failed"
     assert result["stopped_at"] == 1
-    assert result["steps_executed"] == 2
-    assert result["comparable_levels"] == 1
-    assert [entry["step"] for entry in result["failure_levels"]] == [1]
-    assert backend.start_tx_calls == 2
+    assert result["steps_executed"] == 3  # R200：判据触发后继续扫描到计划末档
+    assert result["levels_scanned"] == 3 and result["stopped_early"] is False
+    assert result["comparable_levels"] == 2
+    assert [entry["step"] for entry in result["failure_levels"]] == [1]  # 只记首个触发档
+    assert backend.start_tx_calls == 3
     events = _read_events(tmp_path)
-    assert [event["step"] for event in events if event["type"] == "power_step"] == [0, 1]
+    assert [event["step"] for event in events if event["type"] == "power_step"] == [0, 1, 2]
     assert [event["step"] for event in events if event["type"] == "failure_level"] == [1]
+    ladder_stop = [event for event in events if event["type"] == "ladder_stop"][0]
+    assert ladder_stop["reason"] == "failure" and ladder_stop["stopped_at"] == 1
+    assert ladder_stop["steps_executed"] == 3  # ladder_stop 在末档之后
+    assert [event["type"] for event in events][-2:] == ["failure_level", "protocol_stop"]
+    assert events[-1]["status"] == "failed" and events[-1]["stopped_at"] == 1
+    assert events[-1]["steps_executed"] == 3
     windows = [event for event in events if event["type"] == "judge_window"]
-    assert [window["level_index"] for window in windows] == [None, 0, 1]
+    assert [window["level_index"] for window in windows] == [None, 0, 1, 2]
     assert windows[1]["n_frames"] == _MIN_SAMPLES and windows[1]["n_judged"] == 6
     assert windows[1]["comparable"] is False
     assert windows[1]["incomparable_reason"] == "insufficient_judged_frames"
@@ -665,6 +681,12 @@ def test_r174_incomparable_level_is_skipped_and_ladder_continues(tmp_path, monke
     assert windows[2]["comparable"] is True
     assert windows[2]["incomparable_reason"] is None
     assert windows[2]["per_mean"] == 1.0
+    # 第 2 档（R200 起被征询）：全可判、同样超阈——如实在盘，不改写已登记的首个触发档。
+    assert windows[3]["n_frames"] == _MIN_SAMPLES
+    assert windows[3]["n_judged"] == _MIN_SAMPLES
+    assert windows[3]["comparable"] is True
+    assert windows[3]["incomparable_reason"] is None
+    assert windows[3]["per_mean"] == 1.0
 
 
 def test_r174_run_without_comparable_levels_completes(tmp_path, monkeypatch):
@@ -927,7 +949,10 @@ def test_r174_level_gate_is_eighty_percent_of_judge_min_samples(tmp_path, monkey
     """d8) B99 批间门处置·对抗 I-4：协议侧各档门槛的接线值 ceil(0.8×judge_min_samples) 钉住
     ——judge_min_samples=20 → 门槛 16：第 0 档 15 帧可判（全 1.0）不可比、阶梯继续；
     第 1 档 16 帧可判（全 1.0）即 Comparable、照常判失效。比例改成 1.0（门槛 20：第 1 档
-    也不可比）或 0.7（门槛 14：第 0 档就判失效）本例必红。"""
+    也不可比）或 0.7（门槛 14：第 0 档就判失效）本例必红。
+    R200（演进轮⑭ B101，2026-11-25 如实改写）：第 1 档判据触发后阶梯继续到第 2 档——帧源
+    只给了两档，第 2 档 n_judged=0、不可比（期望序列如实加长）；stopped_at 与 failure_level
+    仍只取首个触发档（step 1）。"""
     frames = _ratio_frames([1.0] * 15 + [None] * 5) + _ratio_frames([1.0] * 16 + [None] * 4)
     scenario = _scenario(judge_min_samples=20)
     ctx = _link_ctx(tmp_path, scenario=scenario)
@@ -938,13 +963,19 @@ def test_r174_level_gate_is_eighty_percent_of_judge_min_samples(tmp_path, monkey
 
     assert result["status"] == "failed" and result["stopped_at"] == 1
     assert result["comparable_levels"] == 1
+    assert result["steps_executed"] == result["levels_scanned"] == _LEVELS  # R200：走到末档
+    assert result["stopped_early"] is False
+    assert [entry["step"] for entry in result["failure_levels"]] == [1]
     windows = [event for event in _read_events(tmp_path) if event["type"] == "judge_window"]
     assert [(window["level_index"], window["n_judged"]) for window in windows[1:]] == [
         (0, 15),
         (1, 16),
+        (2, 0),  # R200：帧源耗尽的档 n_judged=0、不可比
     ]
     assert windows[1]["comparable"] is False
     assert windows[2]["comparable"] is True
+    assert windows[3]["comparable"] is False
+    assert windows[3]["incomparable_reason"] == "insufficient_judged_frames"
 
 
 @pytest.mark.parametrize("n_judged, passed", [(4, True), (3, False)], ids=["4of5", "3of5"])
@@ -954,6 +985,9 @@ def test_r174_baseline_gate_follows_non_default_min_frames(tmp_path, monkeypatch
     judge_window 事件的可比性与之一致（两处门槛算式同值的跨模块对照）。"""
     scenario = _scenario(baseline={"min_frames": 5})
     ctx = _link_ctx(tmp_path, scenario=scenario)
+    # DUT 源是打桩的静态源（不是真实串口）：声明为注入源（lines），R181 的链路连通等待不适用——流程与 R181
+    # 之前一致（演进轮⑭ B101 第二波，2026-11-25 如实处置）。
+    ctx["dut"]["serial_config"] = {"source": "lines"}
     _stub_baseline(
         monkeypatch,
         [_kpi_row(seq, 0.0, 10, 0) for seq in range(n_judged)]
@@ -1011,6 +1045,9 @@ def test_r174_baseline_insufficient_frames_marks_baseline_event_incomparable(tmp
     insufficient_baseline_frames），基线 judge_window 事件随之不可比（原因码按窗口径映射为
     insufficient_judged_frames；此前事件记 comparable=True，与基线结论并读易误）。"""
     ctx = _link_ctx(tmp_path)
+    # DUT 源是打桩的静态源（不是真实串口）：声明为注入源（lines），R181 的链路连通等待不适用——流程与 R181
+    # 之前一致（演进轮⑭ B101 第二波，2026-11-25 如实处置）。
+    ctx["dut"]["serial_config"] = {"source": "lines"}
     _stub_baseline(monkeypatch, [_kpi_row(seq, 0.0, 10, 0) for seq in range(9)])
 
     result = execute_gb42590_protocol(ctx)
