@@ -1388,6 +1388,60 @@ def test_r176_serial_like_rows_carry_deltas_and_exposed_cell(
     assert rows[3][8:] == ["-30", "", "2", ""]  # 帧 C：无到达时刻→exposed 空
 
 
+def test_r176_nrf_rows_carry_lost_delta_through_advance(
+    monkeypatch, tmp_path, clean_emission_span
+):
+    """R176（B98+ 批间门处置·对抗 H1）：NRF 串口源形态样本经真实 drive_nrf24_link→
+    normalize_kpi→_advance 落盘——lost_delta 格写窗增量原值。上一条端到端用例走
+    ESP32 源、该格恒空，钉不住“_advance 取归一行的 lost_delta”（把该格改成恒空
+    的变异体在补本例前全绿）。"""
+    import csv as _csv
+
+    base = time.monotonic() * 1000.0
+    # 登记发射区间 [base+800, base+1200]：帧 A 到达 base+1000——帧时间区间（止于
+    # 到达时刻）与之重叠→暴露；帧 B 到达 base+5000——不重叠→未暴露。
+    record_emission_span("start", base + 800.0)
+    record_emission_span("stop", base + 1200.0)
+    handle = _SilentReaderHandle()  # 读线程基建换成假句柄：不碰串口
+    handle.queue.put(StampedLine("NRF,1,100,5,3,1\n", base + 1000.0))  # 帧 A
+    handle.queue.put(StampedLine("NRF,2,150,7,3,1\n", base + 5000.0))  # 帧 B
+    handle.queue.put("NRF,3,120,9,3,1\n")  # 帧 C：普通行无到达时刻；计数回退
+    monkeypatch.setattr(
+        "src.drive_nrf24_link.drive_nrf24_link.start_serial_line_reader",
+        lambda serial_config: handle,
+    )
+    stop = {"flag": False}
+
+    def on_read(backend):
+        if backend.read_calls == 3:  # 第 3 块读出后协作停：恰消费 3 帧
+            stop["flag"] = True
+
+    backend = FakeMonitorBackend(
+        [iq_block(60), iq_block(160, seed=1), iq_block(260, seed=2)], on_read=on_read
+    )
+    ctx = make_ctx(
+        tmp_path,
+        backend,
+        dut={
+            "source": "nrf24",
+            "serial_config": {"source": "serial", "port": "/dev/ttyUSB1"},
+        },
+        stop=stop,
+    )
+    result = record_run_streams(ctx)
+
+    assert result["kpi_rows"] == 3
+    with open(os.path.join(str(tmp_path), "kpi.csv"), newline="", encoding="utf-8") as fh:
+        rows = list(_csv.reader(fh))
+    assert rows[0] == list(KPI_HEADER)
+    assert [len(row) for row in rows[1:]] == [12, 12, 12]
+    assert [row[2] for row in rows[1:]] == ["nrf24"] * 3  # 三行均出自串口源样本
+    # 末四格 = sent_delta, lost_delta, err_delta, exposed（nrf24 无 err_delta → 空）
+    assert rows[1][8:] == ["100", "5", "", "1"]  # 帧 A：sent 100→lost 5，暴露
+    assert rows[2][8:] == ["50", "2", "", "0"]  # 帧 B：sent 150→lost 7，未暴露
+    assert rows[3][8:] == ["-30", "2", "", ""]  # 帧 C：计数回退，增量如实为负；无到达时刻
+
+
 def test_r176_append_kpi_rows_writes_twelve_cells(tmp_path):
     """R176：append_kpi_rows 对缺新键的行写出 12 格（末四格空、前 8 格逐字
     不变）；对带新键的行写出对应值——三格增量原值、exposed 格 None→空／

@@ -641,6 +641,12 @@
   - 签名意图：输入: 帧到达时刻、上一帧到达时刻（可空）、发射区间（可空）、模式 / 输出: bool / 错误: 无。〔2026-11-25 B98+ 回写：前置域校验——模式不在 burst／window 内、frame_ts／prev_frame_ts／发射区间起止非有限实数（bool 拒）、prev_frame_ts 大于 frame_ts、发射区间非 dict 或缺 tx_start_ts → ValueError；frame_ts 为 None 时按模式直接返回（window→True、burst→False），不再校验其余入参；回推长度取 _KPI_FRAME_PERIOD_S×1000 毫秒（与装载校验同源常量，不另写数）；发射区间 tx_stop_ts 为 None 时终点取“此刻”（主机单调毫秒）〕
   - tested 策略：自有单测（纯函数）
   - 核验命令：测试: frame_exposed（继承 R173 验收②③"exposed_frames == n_frames"与 R176 键集钉住）
+- **_finite_real**〔frame_exposed 的模块内叶；2026-11-25 B98+ 批间门补列〕
+  - 职责：域校验（纯函数）：int／float 且非 bool 且 math.isfinite——合格则归一成 float 返回，不合格抛 ValueError（消息含参数名）；超大 int 在 isfinite／float() 处抛 OverflowError（不拦，同 record_emission_span 的既有口径）。
+  - 签名意图：输入: 待判值与参数名 / 输出: float / 错误: 非有限实数→ValueError（消息含参数名）；超出 float 范围的 int→OverflowError。
+  - 调用方：frame_exposed
+  - tested 策略：上游覆盖: frame_exposed
+  - 核验命令：上游覆盖: frame_exposed
 - **wilson_interval**（调用方：summarize_judge_window, judge_cells_from_events, collect_link_quality）〔新增·演进轮⑭ 2026-11-24；受益需求 R176, R177〕
   - 职责：Wilson 95% 得分区间（纯函数）：给定命中数 k 与样本数 n，返回 [下限, 上限]；n=0→[None, None]。
   - 签名意图：输入: k、n、置信水平（缺省 0.95） / 输出: [lo, hi] / 错误: k>n 或 n<0→ValueError。
@@ -3358,8 +3364,8 @@
 （R176：kpi.csv 末尾追加 sent_delta、lost_delta、err_delta、exposed 四列；前 8 列名与顺序逐字不变，旧文件缺列按空值读。）
 
 - **normalize_kpi** [L0|改造]
-  - 职责（改造后目标态）：KPI 行组装。在既有八键之后追加四键：sent_delta、lost_delta、err_delta（取样本同名键，缺则空）与 exposed（样本带帧到达时刻时经 frame_exposed 判定，否则空）。既有键名、顺序、取值逐字不变。〔2026-11-25 B98+ 回写：归一行 dict 既有十键（csv 只取其中七键与 meta.per_note 凑成 8 列——rpd、jsr_db、meta 不入 kpi.csv），四键追加在 dict 尾部；“缺则空”指 None，空串由写行处转；exposed 取当前登记区间 current_emission_span()、上一帧到达时刻传 None（按标称帧周期回推帧起点）〕
-  - 签名意图：输入: 样本 dict（沿既有，可带 sent_delta、lost_delta、err_delta、frame_ts）/ 输出: kpi 行 dict（既有八键加新四键）/ 错误: 沿既有〔2026-11-25 B98+ 回写：样本 frame_ts 在位但非有限实数→KpiError（frame_exposed 的域校验包入本函数错误族；KpiError 是 ValueError 子类，既有捕获方零变）〕。
+  - 职责（改造后目标态）：KPI 行组装。在既有十键之后追加四键〔2026-11-25 B98+ 批间门勘正：原写“八键”——归一行 dict 既有十个键，csv 只取其中七键与 meta.per_note 凑成 8 列〕：sent_delta、lost_delta、err_delta（取样本同名键，缺则空）与 exposed（样本带帧到达时刻时经 frame_exposed 判定，否则空）。既有键名、顺序、取值逐字不变。〔2026-11-25 B98+ 回写：归一行 dict 既有十键（csv 只取其中七键与 meta.per_note 凑成 8 列——rpd、jsr_db、meta 不入 kpi.csv），四键追加在 dict 尾部；“缺则空”指 None，空串由写行处转；exposed 取当前登记区间 current_emission_span()、上一帧到达时刻传 None（按标称帧周期回推帧起点）〕
+  - 签名意图：输入: 样本 dict（沿既有，可带 sent_delta、lost_delta、err_delta、frame_ts）/ 输出: kpi 行 dict（既有十键加新四键）/ 错误: 沿既有〔2026-11-25 B98+ 回写：样本 frame_ts 在位但非有限实数→KpiError（frame_exposed 的域校验包入本函数错误族；KpiError 是 ValueError 子类，既有捕获方零变）〕。
   - 调用方：record_run_streams、execute_scenario、execute_gb42590_protocol（均沿既有——3 个文件 4 处；2026-11-25 B98+ 回写）
   - tested 策略：自有单测
   - 核验命令：测试: normalize_kpi（继承 R176：kpi 表头前 8 列逐字不变；sim 运行的 kpi 前 8 列与改前逐字相同）
@@ -3388,13 +3394,19 @@
 - **record_run_streams** [L0|改造]
   - 职责（改造后目标态）：运行流录制（监测、KPI、录音），在既有职责上增两处：表头与行写入含新四列；录制开始时取主机单调毫秒作为录制窗口起点，经 facts.window 传给 build_recording_facts 与 write_sigmf_recording。其余零变。
   - 签名意图：沿既有（facts 增 window 与 judge_window 事件透出）。
-  - 调用方：execute_scenario、execute_gb42590_protocol（基线窗）等沿既有
+  - 调用方：run_demo（采集阶段两处）、execute_gb42590_protocol（基线窗）（均沿既有；2026-11-25 B98+ 批间门勘正：原写 execute_scenario——它不调用本函数）
   - tested 策略：自有单测
   - 核验命令：测试: record_run_streams 族（继承 R176"kpi 回读形态逐位零变、sim 前 8 列逐字相同"与 R188"window_start_ts 非 None"）
   - **_advance** [L1|改造]（既有子函数首次入树）
     - 职责（现状→目标态）：现状：kpi.csv 建表与逐行写入。改造：表头用追加四列后的 KPI_HEADER，行按同序序列化，缺键写空。〔2026-11-25 B98+ 回写：exposed 单元格经 _exposed_cell——None→空、True→"1"、False→"0"，与 append_kpi_rows 共用；三格增量缺键写空、负数如实；record_run_streams 函数体零 hunk（改造落在模块常量 KPI_HEADER 与两个子函数）〕
     - 签名意图：沿既有。
-    - 调用方：record_run_streams
+    - 调用方：record_run_streams（录制路经 _recording_stream 逐 tick 调用；非录制路在本函数内调用）〔2026-11-25 B98+ 批间门勘正：原漏 _recording_stream〕
+    - tested 策略：上游覆盖: record_run_streams
+    - 核验命令：上游覆盖: record_run_streams
+  - **_exposed_cell** [L2|新增]（模块内叶——2026-11-25 B98+ 批间门补列：B98+ 随 _advance／append_kpi_rows 改造新增，当时未单列）
+    - 职责：exposed 单元格映射（纯函数）：None→空串（样本无帧到达时刻，无从判重叠，不得落 "0" 冒充未暴露）、True→"1"、False→"0"；_advance 与 append_kpi_rows 两处写行共用。
+    - 签名意图：输入: 归一行的 exposed 取值（bool 或 None）/ 输出: 单元格字符串 / 错误: 无。
+    - 调用方：_advance、append_kpi_rows
     - tested 策略：上游覆盖: record_run_streams
     - 核验命令：上游覆盖: record_run_streams
   - **append_kpi_rows** [L1|改造]
@@ -3415,7 +3427,7 @@
   - **append_distance_kpi_rows** [L1|改造]
     - 职责（改造后目标态）：距离档 kpi 行追加：列序与新表头一致，新四列为空。〔2026-11-25 B98+ 回写：单元格由模块内叶 _distance_kpi_cells 装配——改动实际落在该叶（尾部追加四个空串），append_distance_kpi_rows 函数体零 hunk；调用点 run_demo 与 _run_distance 两处（沿既有）〕
     - 签名意图：沿既有。
-    - 调用方：execute_scenario._run_distance
+    - 调用方：execute_scenario._run_distance、run_demo（采集后重追加距离档行）（2026-11-25 B98+ 批间门勘正：原只写前者）
     - tested 策略：上游覆盖: execute_scenario
     - 核验命令：上游覆盖: execute_scenario
   - **_distance_kpi_cells** [L2|改造]（模块内叶——2026-11-25 B98+ 快速通道补列：原划分把改动点写在 append_distance_kpi_rows 名下，单元格装配实际在此）

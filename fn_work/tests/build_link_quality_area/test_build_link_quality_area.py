@@ -397,3 +397,37 @@ def test_link_quality_collect_duplicate_step_labels_split_by_window(tmp_path):
         {"step": 1, "target_db": -10.0, "per_mean": 0.2, "n": 2},
         {"step": 1, "target_db": -5.0, "per_mean": 0.5, "n": 1},
     ]
+
+
+def test_link_quality_reads_twelve_column_kpi_by_name(tmp_path):
+    """R176（B98+ 批间门处置·对抗 H7）：kpi 表头 8→12 列后，真串口源样本行经
+    _read_real_serial_samples 按列名取值——与同一批数据的 8 列文件读回逐位相同
+    （尾部四列 sent_delta/lost_delta/err_delta/exposed 不参与；sim 行照旧剔除）。
+    补本例前，该读取口对 12 列文件的兼容只有“两边 0 行”的空转证据。"""
+    import os
+
+    from src.build_link_quality_area.build_link_quality_area import (
+        _read_real_serial_samples,
+    )
+
+    data = [
+        "1000.5,dut_nrf24,nrf24,0.0,0.0,,0,",
+        "2000.5,dut_nrf24,nrf24,1.0,1.0,,2,blocked",
+        "3000.5,dut_esp32,esp32,0.02,0.02,-60.5,1,",
+        "4000.5,sim,sim,0.0,0.0,,0,",  # sim 行：按设计剔除
+    ]
+    eight = _write_run(tmp_path, "eight", data, None)
+    twelve_dir = tmp_path / "runs" / "twelve"
+    twelve_dir.mkdir(parents=True)
+    (twelve_dir / "kpi.csv").write_text(
+        _KPI_HEADER.rstrip("\n")
+        + ",sent_delta,lost_delta,err_delta,exposed\n"
+        + "".join(row + ",50,2,0,1\n" for row in data),
+        encoding="utf-8",
+    )
+
+    rows_eight = _read_real_serial_samples(os.path.join(eight, "kpi.csv"))
+    assert len(rows_eight) == 3
+    assert (
+        _read_real_serial_samples(os.path.join(str(twelve_dir), "kpi.csv")) == rows_eight
+    )

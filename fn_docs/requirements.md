@@ -1226,8 +1226,8 @@
 - 参考映射：演进轮⑭参考①（"1.41%"=1÷71 的来历）。
 
 **R176 判据窗事件与每帧原始计数入账 [P0]**
-- 内容：①kpi.csv 末尾追加四列 `sent_delta,lost_delta,err_delta,exposed`（前 8 列名与顺序逐字不变；旧文件缺列按空值读）。`sent_delta/lost_delta/err_delta`=该帧增量原值（counter_reset 等不可判帧如实记原值，可为负）；`exposed`=该帧时间区间与实际发射区间有重叠。sim/replay 行新列写空值。②每档（含基线）新增一条 `judge_window` 事件：`{level_index, level_db, n_frames, n_judged, n_sent, n_lost, per_mean, wilson95:[lo,hi], ci_basis, comparable, incomparable_reason, tx_start_ts, tx_stop_ts}`；区间以包级 n（Σsent_delta）计，无包级计数时退回帧级并标 `ci_basis=frames`。
-- 验收方式：pytest 键集钉住：kpi 表头前 8 列逐字不变、`judge_window` 键集精确 set；kpi 回读形态（run_baseline_check 的 CSV 回读）逐位零变；sim 运行的 kpi 前 8 列与改前逐字相同〔2026-11-25 B98+ 实现勘正：kpi 第 1 列 timestamp_ms 是主机单调钟毫秒，跨运行必然不同（改前两次运行之间亦 0/40 相同）——本句按“表头与第 2–8 列逐行逐字相同、timestamp_ms 列文本形态不变（浮点毫秒、小数位数取值集合相同）”执行与验收〕。
+- 内容：①kpi.csv 末尾追加四列 `sent_delta,lost_delta,err_delta,exposed`（前 8 列名与顺序逐字不变；旧文件缺列按空值读）。`sent_delta/lost_delta/err_delta`=该帧增量原值（counter_reset 等不可判帧如实记原值，可为负）；`exposed`=该帧时间区间与实际发射区间有重叠。sim/replay 行新列写空值〔2026-11-25 B98+ 批间门勘正：此句指 sim 与回放后端（样本数口径、样本不带逐帧增量）的行；lines 注入源——经真实驱动回放录制串口行——的行带三格增量原值、exposed 为空，如实入列，不在“写空值”之列〕。②每档（含基线）新增一条 `judge_window` 事件：`{level_index, level_db, n_frames, n_judged, n_sent, n_lost, per_mean, wilson95:[lo,hi], ci_basis, comparable, incomparable_reason, tx_start_ts, tx_stop_ts}`；区间以包级 n（Σsent_delta）计，无包级计数时退回帧级并标 `ci_basis=frames`。
+- 验收方式：pytest 键集钉住：kpi 表头前 8 列逐字不变、`judge_window` 键集精确 set；kpi 回读形态（run_baseline_check 的 CSV 回读）逐位零变；sim 运行的 kpi 前 8 列与改前逐字相同〔2026-11-25 B98+ 实现勘正：kpi 第 1 列 timestamp_ms 是主机单调钟毫秒，跨运行必然不同（改前两次运行之间亦 0/40 相同）——本句按“表头与第 2–8 列逐行逐字相同、timestamp_ms 列文本形态不变”执行与验收；形态只钉“浮点毫秒写法”（非空、可解析为有限浮点数）——**不比小数位数**：str(float) 的位数随主机钟取值浮动，同一场景两次运行的小数位数取值集合就可以不同（B98+ 批间门勘正）〕。
 - 参考映射：演进轮⑭参考①（Wilson 行数口径的限界）。
 
 **R177 报告逐格呈现可判帧数与区间 [P0]**
@@ -1577,3 +1577,4 @@
 | 2026-11-25 | **演进轮⑭ B97 批间门勘正（R173 两处）**：①sim 下“发射样本数=窗时长×fs”按整块上取整实现——实际不小于该值、多出不足一块（块数上限=ceil(窗时长×fs/单块样本数)）；真机 B210 不设上限、持续到判据窗凑齐；②window 模式等帧上限随帧数伸缩（帧数×0.6 秒），不沿 burst 分支的 8 秒硬顶——R180 的 24 帧预案需要 | 对抗审查 #1 实测（20 帧只凑 17 帧）与 #5；需求条目数与优先级不变 |
 | 2026-11-25 | **B98 开工两项计划层事件（需求条目不变）**：①B98 切半为 B98（数据源层）与 B98+（kpi 行层）；②start_serial_line_reader 入列——读线程入队行带到达时刻（R176“帧到达时刻”只有入队时才取得到；burst 模式下以取走时刻充当会让 exposed 全判未暴露） | tracker B98 节两条 Ruling；X2 自动续 |
 | 2026-11-25 | **B98+ 实现勘正（R176 验收一句）**：“sim 运行的 kpi 前 8 列与改前逐字相同”中第 1 列 timestamp_ms 为主机单调钟毫秒、跨运行必不同——按“表头与第 2–8 列逐字相同、timestamp_ms 列形态不变”执行；另：kpi 表头 8→12 列已落地（前 8 列名与顺序逐字不变；sim 行新四列为空；exposed 单元格 None→空、True→"1"、False→"0"） | 改前两次运行对拍亦 0/40 相同，非回归；需求条目数与优先级不变 |
+| 2026-11-25 | **B98+ 批间门两处勘正（R176）**：①验收勘正注里“小数位数取值集合相同”不可复现（str(float) 的位数随主机钟取值浮动——同一场景两次运行 default 为 {3,5,6,8}／window 为 {3,6,8}），改为只钉“浮点毫秒写法”；②内容①“sim/replay 行新列写空值”澄清为 sim 与回放后端的样本数口径行——lines 注入源（经真实驱动回放录制串口行）的行带三格增量原值、exposed 空 | 需求条目数与优先级不变；行为未改，只改文字 |

@@ -349,3 +349,13 @@ def test_r176_bad_frame_ts_raises_kpi_error():
         assert "frame_ts" in str(ei.value)
         assert isinstance(ei.value.__cause__, ValueError)  # 原域校验异常留在因果链上
     assert normalize_kpi({"per_raw": 0.0, "sent_delta": 1}, "nrf24")["exposed"] is None
+
+
+def test_r176_frame_ts_zero_is_a_valid_arrival(clean_emission_span):
+    """B98+ 批间门处置（对抗 H6）：frame_ts=0.0 是合法到达时刻、不是“缺键”——照常
+    判重叠（无登记区间 False；登记的发射区间与帧时间区间 [-500, 0] 重叠则 True）。
+    把“frame_ts is None”写成“not frame_ts”的变异体在补本例前全绿。"""
+    assert normalize_kpi({"per_raw": 0.0, "frame_ts": 0.0}, "nrf24")["exposed"] is False
+    record_emission_span("start", -200.0)
+    record_emission_span("stop", 100.0)
+    assert normalize_kpi({"per_raw": 0.0, "frame_ts": 0.0}, "nrf24")["exposed"] is True

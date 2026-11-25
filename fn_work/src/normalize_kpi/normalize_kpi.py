@@ -120,7 +120,9 @@ def normalize_kpi(sample: dict, source: str) -> dict:
             异源口径字段冲突（指明源与字段）、n_error/n_total 非法；
             样本 ``frame_ts`` 在位但非有限实数（frame_exposed 的域校验包入本函数的
             KpiError 族——KpiError 本是 ValueError 子类，按 ValueError 捕获的
-            既有调用方零变；B98+ 主会话处置）。
+            既有调用方零变；B98+ 主会话处置）；限界：frame_ts 为超出 float 范围的
+            超大 int 时抛 OverflowError（frame_exposed 的既有口径，不包入；到达时刻
+            取自 time.monotonic()，实际样本触发不了）。
     """
     if source not in VALID_SOURCES:
         raise KpiError(

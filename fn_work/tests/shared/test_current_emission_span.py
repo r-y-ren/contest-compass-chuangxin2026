@@ -129,3 +129,21 @@ def test_current_emission_span_concurrent_with_writer():
     assert errors == []
     assert malformed == []
     assert reads >= 1
+
+
+def test_current_emission_span_blocks_while_writer_holds_lock():
+    """读取口与写方共用同一把锁（B98+ 批间门处置·对抗 H5）：写方持锁期间读取必须
+    阻塞，锁释放后才返回完整区间——去掉读取处的锁（变异体）则读取不被挡，本例必红
+    （此前的并发用例靠让出执行权各写各读，去锁不红）。"""
+    record_emission_span("start", 1000.0)
+    seen: dict = {}
+    with span_module._LOCK:  # 主线程充任“持锁的写方”
+        reader = threading.Thread(
+            target=lambda: seen.update(current_emission_span() or {})
+        )
+        reader.start()
+        reader.join(0.2)
+        assert reader.is_alive()  # 持锁期间读取被挡在锁外
+    reader.join(_JOIN_S)
+    assert not reader.is_alive()
+    assert seen == {"tx_start_ts": 1000.0, "tx_stop_ts": None}
