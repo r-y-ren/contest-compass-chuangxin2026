@@ -3639,13 +3639,13 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [x] _make_failure_cb · tested〔R174/R176〕 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/execute_gb42590_protocol/test_r174_judge_window.py tests/execute_gb42590_protocol/test_make_failure_cb_window.py -q -p no:cacheprovider 2>&1 | tail -1 → 40 passed in 2.39s (11-25)
 - [x] _make_failure_cb · wired〔R174/R176〕 — 证据: bash -c test $(grep -cF 'failure_cb=_make_failure_cb(state)' fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py) -eq 1 && echo WIRED_OK_调用点协议装配阶梯判据回调一处_既有 → WIRED_OK_调用点协议装配阶梯判据回调一处_既有 (11-25)
 - [x] _make_failure_cb · 清单进位〔R174/R176〕 — 证据: bash -c grep -qF "| _make_failure_cb | B99 | wired 11-25" fn_docs/implementation/functions.md && echo LIST_OK_B99行在盘 → LIST_OK_B99行在盘 (11-25)
-- [ ] _make_failure_cb · commit〔R174/R176〕 — 证据: （待执行）
+- [x] _make_failure_cb · commit〔R174/R176〕 — 证据: bash -c git log --oneline --grep='fn(execute_gb42590_protocol)' -1 | grep -q _make_failure_cb && echo COMMIT_OK_B99_判据回调随协议提交落库 → COMMIT_OK_B99_判据回调随协议提交落库 (11-25)
 ### execute_gb42590_protocol（改造承载：基线门槛接线、result.json comparable_levels）
 - [x] execute_gb42590_protocol · implemented〔R174/R176〕 — 证据: bash -c test $(grep -cF '"comparable_levels"' fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py) -ge 4 && grep -qF '"min_judged": (' fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py && grep -qF '"type": "judge_window"' fn_work/src/execute_gb42590_protocol/execute_gb42590_protocol.py && echo IMPL_OK_基线与各档事件_可判帧门槛_结果comparable_levels在位 → IMPL_OK_基线与各档事件_可判帧门槛_结果comparable_levels在位 (11-25)
 - [x] execute_gb42590_protocol · tested〔R174/R176〕 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/execute_gb42590_protocol -q -p no:cacheprovider 2>&1 | tail -1 → 411 passed in 6.47s (11-25)
 - [x] execute_gb42590_protocol · wired〔R174/R176〕 — 证据: bash -c test $(grep -rlF 'execute_gb42590_protocol(' fn_work/src --include=*.py | grep -v 'src/execute_gb42590_protocol/execute_gb42590_protocol.py' | wc -l) -ge 1 && echo WIRED_OK_调用点run_demo场景分派_既有 → WIRED_OK_调用点run_demo场景分派_既有 (11-25)
 - [x] execute_gb42590_protocol · 清单进位〔R174/R176〕 — 证据: bash -c grep -qF "| execute_gb42590_protocol | B99 | wired 11-25" fn_docs/implementation/functions.md && grep -qF "| _baseline_rows | B99 | wired 11-25" fn_docs/implementation/functions.md && echo LIST_OK_B99两行在盘 → LIST_OK_B99两行在盘 (11-25)
-- [ ] execute_gb42590_protocol · commit〔R174/R176〕 — 证据: （待执行）
+- [x] execute_gb42590_protocol · commit〔R174/R176〕 — 证据: bash -c git log --oneline --grep='fn(execute_gb42590_protocol)' -1 | grep -q wired && echo COMMIT_OK_B99_协议接线落库 → COMMIT_OK_B99_协议接线落库 (11-25)
 ### run_baseline_check（改造承载：min_judged=ceil(0.8×min_frames)＋insufficient_baseline_judged）
 - [x] run_baseline_check · implemented — 证据: bash -c grep -qF "insufficient_baseline_judged" fn_work/src/run_baseline_check/run_baseline_check.py && grep -qF "_JUDGED_FRAME_RATIO" fn_work/src/run_baseline_check/run_baseline_check.py && echo IMPL_OK_可判帧门槛在位_返回不增键 → IMPL_OK_可判帧门槛在位_返回不增键 (11-25)
 - [x] run_baseline_check · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/run_baseline_check -q -p no:cacheprovider 2>&1 | tail -1 → 113 passed in 0.05s (11-25)
@@ -3661,6 +3661,8 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - 登记: **演示冒烟场景的缺省 sim 事件源不够六档**——run_demo._sim_events 缺省产 10 个事件（每事件 3 样本，共 30），阶梯每档判据窗要 10 帧，前两档即耗尽，后四档判据窗 0 帧（既有行为：check_failure 报样本不足、不判失效，所以“整轮零失效”对后四档是空话）；run_demo.py 注释“缺省 10 事件 ≥ GB 缺省阶梯 6 档，常规场景全覆盖”按事件数成立、按样本数不成立。此前不可见，现在 judge_window 事件里直接看得到（冒烟两变体各档 10/10、10/10、0/0…） — 处置=树外既有问题、本批不改；候选修法＝缺省事件数按“档数×judge_min_samples÷每事件样本数”生成或循环复用事件源，报用户裁决 — 落点=本行＋batches.md 变更记录
 - 登记: R174“报告写明‘无可比档’”归报告侧（B102／B103 承载） — 落点=本行＋batches.md B103 行注
 - 登记: 观察（未改）——直调判据回调时若 state[emission_mode] 为白名单外的值，选分支按 burst 走、但落事件会由 summarize_judge_window 抛 ValueError；协议入口已校验白名单，生产走不到 — 落点=本行
+- 注: B99 批内收尾读数——tests/shared 464（wilson 142）、execute_gb42590_protocol 411（179→411：check_failure +66、summarize 150、r174 16）、run_baseline_check 113（20→113）、run_demo 162；全量 5499 passed／0 failed／0 skipped（397.30s；B210 已重新在位、5 个真硬件例恢复实跑并通过；日志 /tmp/fnanalyze-1124/b99/full_suite_preclose.log）；桩计数 42→40（wilson_interval、summarize_judge_window 两桩已消）
+- 勘误: 本节 summarize_judge_window 与 check_failure 的“清单进位”两行首次记账时核验命令写错（把主会话外层 shell 的函数名原样传给了子进程、未执行检查，rc=127），当时两个提交已经落库；随后以正确的 grep 核验补记 — 原因=记账脚本里图省事用了外层函数 — 代价=两行的记账晚于各自提交 — 落点=本行
 ## B99 批间门
 - [ ] B99 · 评审三轴 — 证据: （待执行）
 - [ ] B99 · 对抗审查 — 证据: （待执行）
