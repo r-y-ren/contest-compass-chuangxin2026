@@ -7,7 +7,9 @@ DUT 路以 sim 事件流或 esp32 lines 行流注入，run_dir 用 pytest tmp_pa
 
 口径锚点：
 - kpi.csv 表头精确（timestamp_ms,link,source,per,judge_per,rssi_dbm,retries,
-  per_note），行数 = sim 事件数 × samples_per_event（DUT/监测 1:1 交错不影响
+  per_note；R176 演进轮⑭ 2026-11-25 起尾部追加 sent_delta,lost_delta,err_delta,
+  exposed 四列——前 8 列逐字不变、sim 行四列空串，逐字锚见 KPI_HEADER_LINE），
+  行数 = sim 事件数 × samples_per_event（DUT/监测 1:1 交错不影响
   DUT 总产出——单路耗尽后继续 drain 另一路）；
 - monitor.csv bin 行六列（timestamp_ms,freq_mhz,power_db,confidence,
   subscan_segment,subscan_center_mhz——B93 补审 F2 尾部追加，非子扫轮两列空串），
@@ -31,13 +33,37 @@ import pytest
 
 from src.drive_esp32_link.drive_esp32_link import LinkError
 from src.manage_backend_registry.register_backend import BackendError
+from src.normalize_kpi.normalize_kpi import normalize_kpi
 from src.open_sim_backend.open_sim_backend import open_sim_backend
 from src.record_run_streams.record_run_streams import (
+    KPI_HEADER,
     _recording_ctx,
+    append_kpi_rows,
     record_run_streams,
 )
+from src.shared import record_emission_span as span_module
+from src.shared.record_emission_span import record_emission_span
+from src.shared.start_serial_line_reader import StampedLine
 
-KPI_HEADER_LINE = "timestamp_ms,link,source,per,judge_per,rssi_dbm,retries,per_note"
+#: kpi.csv 表头逐字锚。R176（演进轮⑭ 2026-11-25）：如实增尾部四列（前 8 列
+#: 逐字不变）——用例 ⑫ 钉的是写出的表头全文，加列后如实改写。
+KPI_HEADER_LINE = (
+    "timestamp_ms,link,source,per,judge_per,rssi_dbm,retries,per_note,"
+    "sent_delta,lost_delta,err_delta,exposed"
+)
+#: R176 追加前的表头 8 列（逐字）。
+_KPI_HEADER_BEFORE_R176 = (
+    "timestamp_ms",
+    "link",
+    "source",
+    "per",
+    "judge_per",
+    "rssi_dbm",
+    "retries",
+    "per_note",
+)
+#: R176 追加的尾部四列。
+_KPI_HEADER_R176_TAIL = ("sent_delta", "lost_delta", "err_delta", "exposed")
 MONITOR_HEADER_LINE = (
     "timestamp_ms,freq_mhz,power_db,confidence,subscan_segment,subscan_center_mhz"
 )
@@ -1259,3 +1285,145 @@ def test_r165_center_injection_prefers_scenario_freq_over_retuned_lo():
         {"target_band": (2448.0, 2452.0)}, _RetunedBackend(), scenario_freq_hz="bad"
     )
     assert out["center_mhz"] == 2448.5
+
+
+# ---------------------------------------------------------------------------
+# R176（演进轮⑭ 2026-11-25）：kpi.csv 尾部四列——表头前 8 列逐字不变；三处写行
+# 各写满 12 格（sim 行／缺新键的行四格空；带增量与帧到达时刻的行写增量数字与
+# exposed 格 "1"/"0"）
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def clean_emission_span():
+    """用例前后在锁内把发射区间状态置回 None（模块级单一状态，避免用例间串
+    状态——写法参照 tests/shared/test_record_emission_span.py；只给登记区间的
+    用例用）。"""
+    with span_module._LOCK:
+        span_module._STATE["span"] = None
+    yield
+    with span_module._LOCK:
+        span_module._STATE["span"] = None
+
+
+def test_r176_kpi_header_twelve_columns_first_eight_unchanged(tmp_path):
+    """R176：KPI_HEADER 前 8 列与改前逐字相同、后 4 列恰为 sent_delta, lost_delta,
+    err_delta, exposed；一次 sim 录制写出的 kpi.csv 表头与之一致、数据行恰 12 格
+    且末 4 格为空（sim 行新列空值）。"""
+    import csv as _csv
+
+    header = list(KPI_HEADER)
+    assert header[: len(_KPI_HEADER_BEFORE_R176)] == list(_KPI_HEADER_BEFORE_R176)
+    assert header[len(_KPI_HEADER_BEFORE_R176) :] == list(_KPI_HEADER_R176_TAIL)
+    assert len(header) == 12
+
+    backend = FakeMonitorBackend([iq_block(60), iq_block(160, seed=1)])
+    ctx = make_ctx(
+        tmp_path,
+        backend,
+        sim_events_src=sim_events(2),
+        dut={"source": "sim", "samples_per_event": 2},
+    )
+    result = record_run_streams(ctx)
+
+    with open(os.path.join(str(tmp_path), "kpi.csv"), newline="", encoding="utf-8") as fh:
+        rows = list(_csv.reader(fh))
+    assert rows[0] == header
+    assert len(rows) == 1 + result["kpi_rows"] == 1 + 4
+    assert [len(row) for row in rows[1:]] == [12] * 4
+    assert all(row[len(_KPI_HEADER_BEFORE_R176) :] == ["", "", "", ""] for row in rows[1:])
+
+
+def test_r176_serial_like_rows_carry_deltas_and_exposed_cell(
+    monkeypatch, tmp_path, clean_emission_span
+):
+    """R176：串口源形态样本（带窗增量与帧到达时刻）经真实 drive→normalize_kpi→
+    _advance 落盘：kpi.csv 对应行末四格为增量数字与 exposed 格 "1"/"0"；行不带
+    帧到达时刻时 exposed 为 None、末格为空。"""
+    import csv as _csv
+
+    base = time.monotonic() * 1000.0
+    # 登记发射区间 [base+800, base+1200]：帧 A 到达 base+1000——帧时间区间（止于
+    # 到达时刻）与之重叠→暴露；帧 B 到达 base+5000——不重叠→未暴露。
+    record_emission_span("start", base + 800.0)
+    record_emission_span("stop", base + 1200.0)
+    handle = _SilentReaderHandle()  # 读线程基建换成假句柄：不碰串口
+    handle.queue.put(StampedLine("ESP,1,100,3,0,-55\n", base + 1000.0))  # 帧 A
+    handle.queue.put(StampedLine("ESP,2,150,7,0,-55\n", base + 5000.0))  # 帧 B
+    handle.queue.put("ESP,3,120,9,0,-55\n")  # 帧 C：普通行无到达时刻；sent 回退
+    monkeypatch.setattr(
+        "src.drive_esp32_link.drive_esp32_link.start_serial_line_reader",
+        lambda serial_config, max_queue=1000: handle,
+    )
+    stop = {"flag": False}
+
+    def on_read(backend):
+        if backend.read_calls == 3:  # 第 3 块读出后协作停：恰消费 3 帧
+            stop["flag"] = True
+
+    backend = FakeMonitorBackend(
+        [iq_block(60), iq_block(160, seed=1), iq_block(260, seed=2)], on_read=on_read
+    )
+    ctx = make_ctx(
+        tmp_path,
+        backend,
+        dut={
+            "source": "esp32",
+            "serial_config": {"source": "serial", "port": "/dev/ttyUSB0"},
+        },
+        stop=stop,
+    )
+    result = record_run_streams(ctx)
+
+    assert result["kpi_rows"] == 3
+    with open(os.path.join(str(tmp_path), "kpi.csv"), newline="", encoding="utf-8") as fh:
+        rows = list(_csv.reader(fh))
+    assert rows[0] == list(KPI_HEADER)
+    assert len(rows) == 1 + 3
+    assert [len(row) for row in rows[1:]] == [12, 12, 12]
+    assert [row[2] for row in rows[1:]] == ["esp32"] * 3  # 三行均出自串口源样本
+    # 末四格 = sent_delta, lost_delta, err_delta, exposed（esp32 无 lost_delta → 空）
+    assert rows[1][8:] == ["100", "", "3", "1"]  # 帧 A：暴露
+    assert rows[2][8:] == ["50", "", "4", "0"]  # 帧 B：未暴露
+    assert rows[3][8:] == ["-30", "", "2", ""]  # 帧 C：无到达时刻→exposed 空
+
+
+def test_r176_append_kpi_rows_writes_twelve_cells(tmp_path):
+    """R176：append_kpi_rows 对缺新键的行写出 12 格（末四格空、前 8 格逐字
+    不变）；对带新键的行写出对应值——三格增量原值、exposed 格 None→空／
+    True→"1"／False→"0"。"""
+    import csv as _csv
+
+    legacy_row = {  # R176 追加前的归一行形态（无四个新键）
+        "timestamp_ms": 1.0,
+        "link": "dut_esp32",
+        "source": "esp32",
+        "per": 0.1,
+        "judge_per": 0.1,
+        "rssi_dbm": -60.0,
+        "retries": 0,
+        "meta": {"per_note": "no_delta"},
+    }
+
+    def _row(**new_keys):
+        return {**legacy_row, "meta": {}, **new_keys}
+
+    rows = [
+        legacy_row,
+        _row(sent_delta=100, lost_delta=2, err_delta=3, exposed=True),
+        _row(sent_delta=50, lost_delta=-1, err_delta=0, exposed=False),
+        _row(sent_delta=7, lost_delta=0, err_delta=0, exposed=None),
+    ]
+    assert append_kpi_rows(str(tmp_path), rows) == 4
+
+    with open(os.path.join(str(tmp_path), "kpi.csv"), newline="", encoding="utf-8") as fh:
+        lines = list(_csv.reader(fh))
+    assert lines[0] == list(KPI_HEADER)
+    assert [len(line) for line in lines[1:]] == [12] * 4
+    assert lines[1][:8] == ["1.0", "dut_esp32", "esp32", "0.1", "0.1", "-60.0", "0", "no_delta"]
+    assert [line[8:] for line in lines[1:]] == [
+        ["", "", "", ""],
+        ["100", "2", "3", "1"],
+        ["50", "-1", "0", "0"],
+        ["7", "0", "0", ""],
+    ]

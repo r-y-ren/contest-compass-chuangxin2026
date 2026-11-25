@@ -7,7 +7,9 @@
   （缺省回落 ctx['dut']['events']）；真链路 → drive_esp32_link /
   drive_nrf24_link 消费 dut['serial_config']，ctx 整体透传以共享
   backend/run_token 停发射凭据）→ 逐样本 normalize_kpi 归一 → kpi.csv 逐行
-  （表头 timestamp_ms,link,source,per,judge_per,rssi_dbm,retries,per_note）；
+  （表头 timestamp_ms,link,source,per,judge_per,rssi_dbm,retries,per_note＋R176
+  演进轮⑭ 2026-11-25 追加的 sent_delta,lost_delta,err_delta,exposed——前 8 列
+  名与顺序逐字不变）；
   sim 源样本的 timestamp_ms 以**主机单调钟毫秒盖戳**（走查环 F2 修复：
   simulate_link_degradation 自带合成仿真钟（0/+100ms…）与 append_event 事件
   钟/监测块钟不同域，直接透传则三元曲线开窗与三路对齐无样本相交——盖戳后
@@ -85,7 +87,10 @@ KPI_FILENAME = "kpi.csv"
 MONITOR_FILENAME = "monitor.csv"
 MONITOR_STATS_FILENAME = "monitor_stats.jsonl"
 
-#: kpi.csv 表头（精确口径，判据/图谱消费方依赖）。
+#: kpi.csv 表头（精确口径，判据/图谱消费方依赖）。R176（演进轮⑭ 2026-11-25）：
+#: 末尾追加四列 sent_delta/lost_delta/err_delta/exposed——前 8 列名与顺序逐字
+#: 不变；sim／replay 行四列恒空（样本不带逐帧增量与帧到达时刻），旧文件缺列由
+#: 读取方按空值读。
 KPI_HEADER = (
     "timestamp_ms",
     "link",
@@ -95,6 +100,10 @@ KPI_HEADER = (
     "rssi_dbm",
     "retries",
     "per_note",
+    "sent_delta",
+    "lost_delta",
+    "err_delta",
+    "exposed",
 )
 
 #: monitor.csv bin 行表头（六列——B93 补审 F2：subscan 段标注两列尾部追加，
@@ -138,6 +147,17 @@ def _finite_number(value: object) -> bool:
 def _cell(value: object) -> str:
     """CSV 单元格：None → 空串，其余 str() 化。"""
     return "" if value is None else str(value)
+
+
+def _exposed_cell(value: object) -> str:
+    """exposed 单元格（R176，演进轮⑭ 2026-11-25）：None → 空串，True → "1"，False → "0"。
+
+    暴露判定三态如实落盘：None（样本无帧到达时刻，无从判重叠）落空串，不得落
+    "0" 冒充未暴露。_advance 与 append_kpi_rows 两处写行共用本映射。
+    """
+    if value is None:
+        return ""
+    return "1" if value else "0"
 
 
 def _jsonable(value):
@@ -306,6 +326,10 @@ def _advance(state: dict) -> None:
     停检在每路拉取之间（协作停惰性：不再多读一个块）；任一路异常直接上抛
     （由 record_run_streams 统一先停发射再透传）；单路耗尽记注继续另一路；
     caps 到顶置 done 停采不抛。
+
+    R176（演进轮⑭ 2026-11-25）：kpi 行按 KPI_HEADER 写满 12 格——既有 8 格
+    逐字不变，尾部四格取归一行的 sent_delta/lost_delta/err_delta（经 _cell，
+    缺键→空）与 exposed（经 _exposed_cell：None→空、True→"1"、False→"0"）。
     """
     if state["done"]:
         return
@@ -355,6 +379,12 @@ def _advance(state: dict) -> None:
                     _cell(row["rssi_dbm"]),
                     _cell(row["retries"]),
                     _cell(row["meta"].get("per_note")),
+                    # R176（演进轮⑭ 2026-11-25）：尾部四列——三格窗增量原值（缺键
+                    # →空）与帧暴露格（None→空、True→"1"、False→"0"）。
+                    _cell(row.get("sent_delta")),
+                    _cell(row.get("lost_delta")),
+                    _cell(row.get("err_delta")),
+                    _exposed_cell(row.get("exposed")),
                 ]
             )
             state["kpi_rows"] += 1
@@ -526,6 +556,10 @@ def append_kpi_rows(run_dir: object, rows: list) -> int:
     口径）；rows 元素为 normalize_kpi 归一行（timestamp_ms/link/source/per/
     judge_per/rssi_dbm/retries/meta.per_note——None → 空串）。文件不存在/为空
     先补 KPI_HEADER；run_dir 为 None 或 rows 非 list/为空 → 0（不抛）。
+
+    R176（演进轮⑭ 2026-11-25）：每行按 KPI_HEADER 写满 12 格——既有 8 格逐字
+    不变，尾部四格取行的 sent_delta/lost_delta/err_delta（经 _cell，缺键→空）
+    与 exposed（经 _exposed_cell：None→空、True→"1"、False→"0"）。
     """
     if run_dir is None or not isinstance(rows, list) or not rows:
         return 0
@@ -551,6 +585,12 @@ def append_kpi_rows(run_dir: object, rows: list) -> int:
                     _cell(row.get("rssi_dbm")),
                     _cell(row.get("retries")),
                     _cell(meta.get("per_note")),
+                    # R176（演进轮⑭ 2026-11-25）：尾部四列——三格窗增量原值（缺键
+                    # →空）与帧暴露格（None→空、True→"1"、False→"0"）。
+                    _cell(row.get("sent_delta")),
+                    _cell(row.get("lost_delta")),
+                    _cell(row.get("err_delta")),
+                    _exposed_cell(row.get("exposed")),
                 ]
             )
             written += 1

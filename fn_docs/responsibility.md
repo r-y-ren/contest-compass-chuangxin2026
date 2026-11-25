@@ -3392,7 +3392,7 @@
   - tested 策略：自有单测
   - 核验命令：测试: record_run_streams 族（继承 R176"kpi 回读形态逐位零变、sim 前 8 列逐字相同"与 R188"window_start_ts 非 None"）
   - **_advance** [L1|改造]（既有子函数首次入树）
-    - 职责（现状→目标态）：现状：kpi.csv 建表与逐行写入。改造：表头用追加四列后的 KPI_HEADER，行按同序序列化，缺键写空。
+    - 职责（现状→目标态）：现状：kpi.csv 建表与逐行写入。改造：表头用追加四列后的 KPI_HEADER，行按同序序列化，缺键写空。〔2026-11-25 B98+ 回写：exposed 单元格经 _exposed_cell——None→空、True→"1"、False→"0"，与 append_kpi_rows 共用；三格增量缺键写空、负数如实；record_run_streams 函数体零 hunk（改造落在模块常量 KPI_HEADER 与两个子函数）〕
     - 签名意图：沿既有。
     - 调用方：record_run_streams
     - tested 策略：上游覆盖: record_run_streams
