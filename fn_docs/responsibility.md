@@ -657,6 +657,7 @@
 - **judge_cells_from_events**（调用方：build_report._failure_md, verify_report_traceability._failure_entries_from_events, build_link_quality_area.collect_link_quality, write_sigmf_recording.attach_kpi_to_annotations）〔新增·演进轮⑭ 2026-11-24；受益需求 R177, R189——四个消费点同源，失效节"整节重生成逐字比对"的格数据单一出处〕
   - 职责：由 events.jsonl 的事件列表生成逐档格单元（纯函数）：按档序号取 judge_window 事件，输出每档 {level_index, level_db, per_mean, n_frames, n_judged, n_sent, n_lost, wilson95, ci_basis, comparable, incomparable_reason}；没有 judge_window 事件的档（存量 run）不出数字并标注 cells_absent，不回算。
   - 签名意图：输入: 事件列表 / 输出: 逐档格单元列表（按档序号升序）与 skipped 计数 / 错误: 事件缺档序号→跳过该事件并计入 skipped（不抛）。
+    〔2026-11-25 B102 先行叶开工回写：返回形状定为 {"cells": […], "skipped": int, "cells_absent": bool, "levels_expected": int | None}——cells 每条是带档序号的 judge_window 事件的 10 键照抄，按 level_index 升序；levels_expected 取 ladder_stop 的 steps_executed（没有则 protocol_stop 的）；缺的档不补不回算；详见 tracker B102 节 Ruling〕
   - tested 策略：自有单测（纯函数）
   - 核验命令：测试: judge_cells_from_events（继承 R177"篡改任一区间数字→fail 并点名行号"与 R189 对账命令）
 
@@ -3674,6 +3675,7 @@
   - **bootstrap_interval** [L1|新增]
     - 职责：录音级自助区间：对逐条对错序列重采样 B 次，得准确率与宏 F1 的 95% 区间（固定种子，确定性）。
     - 签名意图：输入: 逐条对错与真值、B、种子 / 输出: {accuracy_ci95, macro_f1_ci95} / 错误: 序列为空→ValueError。
+      〔2026-11-25 B106 开工回写：签名微调——(truth, predicted, resamples=2000, seed=0, *, groups=None)：原桩只有逐条对错与真值、算不出宏 F1；groups 给了就按组（配置级）整组重采样，不给按录音级；区间取 2.5／97.5 百分位、保留 4 位小数、固定种子确定性；宏 F1 只读复用 grouped_cv_evaluate 模块的 _confusion_matrix／_macro_f1〕
     - 调用方：cv_realdevice
     - tested 策略：自有单测
     - 核验命令：测试: bootstrap_interval（继承 R186）
