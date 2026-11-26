@@ -167,7 +167,7 @@ Replacing envelope thresholding with a shared block-power hysteresis gate (256-s
 
 \begin{table}[t]
 \centering
-\caption{Offline Cross-Validation Baseline Before Gating/Feature Remediation (Snapshot \texttt{2026-11-26})}
+\caption{Offline Cross-Validation Baseline Before Gating/Feature Remediation (B106 Snapshot \texttt{2026-11-26})}
 \label{tab:cv_baseline}
 \begin{tabular}{@{}llcccc@{}}
 \toprule
@@ -182,6 +182,8 @@ Replacing envelope thresholding with a shared block-power hysteresis gate (256-s
 \bottomrule
 \end{tabular}
 \end{table}
+
+After the shared block-power gate (B107) and fine-scale feature extension (B108), the same \texttt{real41} pool (40 usable recordings) re-run under \texttt{cv\_realdevice} raises the production template matcher from the B106 baseline 0.6250 to 0.8000 (macro-F1 0.8011; snapshot \texttt{2026-11-26-B107门控校准基线快照.json}) and then to 0.8250 (macro-F1 0.8363; snapshot \texttt{2026-11-26-B108新特征交叉验证快照.json}). The B106 LogReg arm reading 0.8250 on 131-dimensional features remains the pre-remediation contrast arm, not a substitute for the remediated template path.
 
 Table~\ref{tab:cv_baseline} reports the reproducible pre-remediation offline CV baseline (\texttt{cv\_realdevice}, 2000 bootstrap resamples) comparing the production template matcher against an L2-regularized multinomial logistic regression arm on identical 131-dimensional features. Three methodological lessons emerge:
 \begin{enumerate}
@@ -214,7 +216,10 @@ To prevent silent drift between prose and data, every empirical number in this m
 \texttt{nrf\_180842\_step4\_report\_per} & 0.0141 & \texttt{2026-11-24} eff.: \texttt{registered\_style\_recalc[4].per\_mean} \\
 \texttt{ci\_zero\_n10\_hi} & 0.2775 & \texttt{2026-11-24} eff.: \texttt{ci.upper\_bound\_zero\_per\_with\_n10.hi} \\
 \texttt{dataset\_index\_entries} & 201 & \texttt{2026-11-24} oss: \texttt{by\_index.entries\_total} \\
-\texttt{cv\_real41\_rec\_tpl\_acc} & 0.6250 & \texttt{2026-11-26} cv: \texttt{real41.cv.recording.template} \\
+\texttt{cv\_real41\_rec\_tpl\_acc} & 0.6250 & B106 baseline: \texttt{real41.cv.recording.template} \\
+\texttt{b107\_real41\_rec\_tpl\_acc} & 0.8000 & B107 gate snapshot: \texttt{cv.recording.template} \\
+\texttt{b108\_real41\_rec\_tpl\_acc} & 0.8250 & B108 feature snapshot: \texttt{cv.recording.template} \\
+\texttt{b108\_real41\_rec\_tpl\_f1} & 0.8363 & B108 feature snapshot: \texttt{cv.recording.template.macro\_f1} \\
 \texttt{sim\_cal\_ece\_after} & 0.1013 & \texttt{2026-11-26} cal: \texttt{in\_repo\_model\_calibration} \\
 \bottomrule
 \end{tabular}

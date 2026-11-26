@@ -88,6 +88,10 @@ cv_real41_fallback_pb	python3 -c "import json; print(json.load(open('fn_docs/res
 cv_real41_fallback_bln	python3 -c "import json; print(json.load(open('fn_docs/results/2026-11-26-离线交叉验证快照.json'))['real41']['fallback_full_by_class']['bandlimited_noise'])"	4
 cv_real41_fallback_pulse	python3 -c "import json; print(json.load(open('fn_docs/results/2026-11-26-离线交叉验证快照.json'))['real41']['fallback_full_by_class']['pulse'])"	4
 cv_real41_rec_tpl_acc	python3 -c "import json; print(f\"{json.load(open('fn_docs/results/2026-11-26-离线交叉验证快照.json'))['real41']['cv']['recording']['template']['accuracy']:.4f}\")"	0.6250
+b107_real41_rec_tpl_acc	python3 -c "import json; print(f\"{json.load(open('fn_docs/results/2026-11-26-B107门控校准基线快照.json'))['cv']['recording']['template']['accuracy']:.4f}\")"	0.8000
+b107_real41_rec_tpl_f1	python3 -c "import json; print(f\"{json.load(open('fn_docs/results/2026-11-26-B107门控校准基线快照.json'))['cv']['recording']['template']['macro_f1']:.4f}\")"	0.8011
+b108_real41_rec_tpl_acc	python3 -c "import json; print(f\"{json.load(open('fn_docs/results/2026-11-26-B108新特征交叉验证快照.json'))['cv']['recording']['template']['accuracy']:.4f}\")"	0.8250
+b108_real41_rec_tpl_f1	python3 -c "import json; print(f\"{json.load(open('fn_docs/results/2026-11-26-B108新特征交叉验证快照.json'))['cv']['recording']['template']['macro_f1']:.4f}\")"	0.8363
 cv_real41_rec_tpl_ci_lo	python3 -c "import json; print(f\"{json.load(open('fn_docs/results/2026-11-26-离线交叉验证快照.json'))['real41']['cv']['recording']['template']['accuracy_ci95'][0]:.4f}\")"	0.4750
 cv_real41_rec_tpl_ci_hi	python3 -c "import json; print(f\"{json.load(open('fn_docs/results/2026-11-26-离线交叉验证快照.json'))['real41']['cv']['recording']['template']['accuracy_ci95'][1]:.4f}\")"	0.7750
 cv_real41_rec_tpl_f1	python3 -c "import json; print(f\"{json.load(open('fn_docs/results/2026-11-26-离线交叉验证快照.json'))['real41']['cv']['recording']['template']['macro_f1']:.4f}\")"	0.6397
