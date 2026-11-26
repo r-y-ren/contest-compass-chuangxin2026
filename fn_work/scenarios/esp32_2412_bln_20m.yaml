@@ -36,5 +36,5 @@ dut:
   source: esp32
   link_ready_timeout_s: 20
   serial_config:
-    port: /dev/ttyUSB0
+    port: /dev/ttyUSB1
     baud: 115200

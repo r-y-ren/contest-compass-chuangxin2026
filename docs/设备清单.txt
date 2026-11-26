@@ -161,3 +161,11 @@
 | ESP32-WiFi 链路板 | 不在任何串口 | 全 USB 树仅双 CP210x（10c4:ea60 ×2）+ B210（Ettus 2500:0020）；WiFi 形态待固件烧录（B2）后经烧录口自检 |
 
 > 判属环境：双 CP210x 同 VID:PID，USB 枚举信息不可区分，以 115200 波特听窗内容判属。打开采用 rts/dtr=False 配方（pyserial 层不主动断言复位线）——实测效果=不再卡 bootloader/74880 乱码挂死；但内核 tty 层 open/close 仍脉冲控制线使板卡每周期复位（软件层不可免，B69 门审 I-1 实证：USB1 窗内新鲜 boot 横幅 3/3、USB0 seq 31201→13176→25 重启链），跨 probe 观察计数器会清零。
+> **硬件拓扑勘正（2026-11-26）**：两口物理均为 ESP32 开发板，NRF24L01 经 SPI 挂在板上；上表「NRF24 链路板」指当时烧录的 **nrf24_link** 固件角色，不是独立 NRF 单片机板。
+
+## 串口归属表（B104 改烧 esp32_wifi 后，2026-11-26）
+
+| 串口 | 判属 | 依据 |
+|---|---|---|
+| /dev/ttyUSB1 | esp32_wifi · rx（KPI） | 烧录 `pio run -e rx -t upload --upload-port /dev/ttyUSB1`；听窗 `ESP,<seq>,…` 每≈0.5s、sentΔ≡5、PER=0（`fn_docs/results/b104_esp32_wifi_listen60.json`） |
+| /dev/ttyUSB0 | esp32_wifi · tx | 烧录 `pio run -e tx -t upload --upload-port /dev/ttyUSB0`；状态行 `[tx] seq=… fail=… reconnects=… rssi=…` |

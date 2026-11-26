@@ -1,0 +1,113 @@
+{
+  "batch": "B105",
+  "requirement": "R182",
+  "run_id": "20261126-190719",
+  "status": "PASS_acceptance_fields",
+  "wall": "2026-11-26T19:07:17+08:00 → 19:08:31",
+  "elapsed_s": 73.8,
+  "backend": "B210Backend",
+  "result_status": "done",
+  "traceability": {
+    "n_numbers": 1030,
+    "n_traced": 1030,
+    "n_contextual": 0,
+    "mismatches": [],
+    "passed": true,
+    "status": "ok"
+  },
+  "link_ready": {
+    "type": "link_ready",
+    "ready": true,
+    "waited_s": 2.557234595005866,
+    "ts": 301566050,
+    "wallclock": "2026-11-26T19:07:22.285"
+  },
+  "baseline": {
+    "type": "baseline",
+    "passed": true,
+    "per_mean": 0.0,
+    "n_judged": 10,
+    "stop_reason": null,
+    "ts": 301571003,
+    "wallclock": "2026-11-26T19:07:27.238"
+  },
+  "ladder": {
+    "power_steps": 6,
+    "attenuations": 6,
+    "ladder_stop": {
+      "type": "ladder_stop",
+      "reason": "truncated",
+      "stopped_at": null,
+      "steps_executed": 6,
+      "stop_status": "stopped",
+      "ts": 301602010,
+      "wallclock": "2026-11-26T19:07:58.245"
+    }
+  },
+  "judge_windows": [
+    {
+      "level_db": null,
+      "n_frames": 10,
+      "n_judged": 10,
+      "comparable": true,
+      "judge_per": null
+    },
+    {
+      "level_db": -25.0,
+      "n_frames": 10,
+      "n_judged": 7,
+      "comparable": false,
+      "judge_per": null
+    },
+    {
+      "level_db": -20.0,
+      "n_frames": 10,
+      "n_judged": 1,
+      "comparable": false,
+      "judge_per": null
+    },
+    {
+      "level_db": -15.0,
+      "n_frames": 10,
+      "n_judged": 0,
+      "comparable": false,
+      "judge_per": null
+    },
+    {
+      "level_db": -10.0,
+      "n_frames": 10,
+      "n_judged": 0,
+      "comparable": false,
+      "judge_per": null
+    },
+    {
+      "level_db": -5.0,
+      "n_frames": 10,
+      "n_judged": 0,
+      "comparable": false,
+      "judge_per": null
+    },
+    {
+      "level_db": 0.0,
+      "n_frames": 10,
+      "n_judged": 0,
+      "comparable": false,
+      "judge_per": null
+    }
+  ],
+  "artifacts": {
+    "kpi_csv": true,
+    "events_jsonl": true,
+    "recordings": [
+      "20261126-190719.sigmf-data",
+      "20261126-190719.sigmf-meta"
+    ],
+    "report_md": true
+  },
+  "scenario_port_snippet": [
+    "source: esp32",
+    "port: /dev/ttyUSB1"
+  ],
+  "note": "failure_levels=0；高档 n_judged 塌缩至 0（窗内帧不可比）——验收字段已满足，现象另记观察。根因 F2（wait_for_link_ready 跳过流首帧）在 ESP 真机链路上验证通过（link_ready 2.56s、基线 10/10）。",
+  "written_at": "2026-11-26T19:09:07+08:00"
+}

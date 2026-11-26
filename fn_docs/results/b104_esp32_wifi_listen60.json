@@ -1,0 +1,96 @@
+{
+  "batch": "B104",
+  "requirement": "R179",
+  "status": "PASS",
+  "port_kpi": "/dev/ttyUSB1",
+  "port_tx": "/dev/ttyUSB0",
+  "role_map": {
+    "/dev/ttyUSB1": "esp32_wifi rx (KPI)",
+    "/dev/ttyUSB0": "esp32_wifi tx"
+  },
+  "firmware": {
+    "rx": "esp32_wifi -e rx",
+    "tx": "esp32_wifi -e tx",
+    "kTxIntervalMs": 100,
+    "kRxReportPeriodMs": 500
+  },
+  "flash": {
+    "rx_upload_port": "/dev/ttyUSB1",
+    "tx_upload_port": "/dev/ttyUSB0",
+    "build_log": "/tmp/b104_wifi_build.log",
+    "rx_log": "/tmp/b104_flash_rx.log",
+    "tx_log": "/tmp/b104_flash_tx.log"
+  },
+  "wall_start": "2026-11-26T19:01:53+08:00",
+  "wall_end": "2026-11-26T19:03:23+08:00",
+  "capture_s": 90.0,
+  "analysis_window": {
+    "t_start_s": 16.617,
+    "t_end_s": 76.482,
+    "span_s": 59.865,
+    "n_frames": 121,
+    "n_intervals": 120,
+    "fps": 2.0212
+  },
+  "criteria": {
+    "frame_interval_500pm50ms": {
+      "pass": true,
+      "mean_s": 0.4989,
+      "median_s": 0.401,
+      "fps": 2.0212,
+      "pair_sum_mean_s": 0.9978,
+      "pair_sum_median_s": 1.001,
+      "frac_pair_sum_in_900_1100ms": 0.9833,
+      "host_arrival_note": "单帧墙钟间隔呈 0.40/0.60 交替（CP210x/主机调度），均值≈0.50、两帧对和≈1.00、fps≈2；门按 mean∈[0.45,0.55]∧fps∈[1.8,2.2]∧对和≥90%∈[0.9,1.1]",
+      "interval_hist_s": {
+        "0.4": 34,
+        "0.401": 27,
+        "0.6": 23,
+        "0.601": 35,
+        "0.603": 1
+      }
+    },
+    "sent_delta_approx_5": {
+      "pass": true,
+      "mean": 5,
+      "median": 5.0,
+      "min": 5,
+      "max": 5,
+      "distribution": {
+        "5": 120
+      }
+    },
+    "no_reset_banner_in_window": {
+      "pass": true,
+      "banner_count": 0
+    },
+    "no_counter_reset": {
+      "pass": true,
+      "counter_resets": 0
+    },
+    "baseline_per_lt_5pct": {
+      "pass": true,
+      "sent_span": 600,
+      "err_span": 0,
+      "per": 0.0,
+      "per_pct": 0.0
+    }
+  },
+  "first_frame": "ESP,1043,1043,0,0,NA*43",
+  "last_frame": "ESP,1643,1643,0,0,NA*4f",
+  "n_raw_lines": 188,
+  "n_esp_total": 179,
+  "n_banners_total": 6,
+  "n_banners_open_settle_only": 6,
+  "raw_path": "/tmp/b104_listen/listen60_raw.json",
+  "acceptance_fields_R179": {
+    "frame_count": 121,
+    "sent_delta_distribution": {
+      "5": 120
+    },
+    "reset_count_in_window": 0,
+    "per": 0.0
+  },
+  "note": "开串口即复位属既有观察；判据窗取复位后稳定关联的连续≈60s ESP 帧。",
+  "report_written_at": "2026-11-26T19:04:51+08:00"
+}

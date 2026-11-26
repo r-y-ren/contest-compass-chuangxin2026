@@ -7,9 +7,9 @@
 #   · bandwidth_hz：400 kHz → 500 kHz；
 #   · dut.source：nrf24 → esp32，并新增 dut.link_ready_timeout_s: 20（R181 连通等待）；
 #     serial_config 的波特率 115200 与既有 ESP32 场景同值（固件 Serial.begin 与
-#     platformio.ini monitor_speed），口名沿仓内既有 ESP32 场景 fn_work/runs/
-#     20261117-184605、20261117-185017 的 scenario.yaml（/dev/ttyUSB0）。口名归属随现场
-#     接线变：真机前先用 probe_serial_ports 核对 rx 板（KPI 帧源）所在口再跑。
+#     platformio.ini monitor_speed）。口名现场真值（2026-11-26 B104 听窗后）：
+#     /dev/ttyUSB1＝esp32_wifi rx（KPI）、/dev/ttyUSB0＝esp32_wifi tx；KPI 源口＝USB1。
+#     换线／复烧 NRF 后须重核。
 # R173 window 口径沿模板：emission_span=window——每档发射贯穿整个判据窗（判据回调
 # 结束后才停本档发射，档间停留改为窗内 tick）；dwell_s 5.0 秒＝judge_min_samples 缺省
 # 10 帧 × 0.5 秒（串口链 KPI 帧 2 帧/秒，等号通过）；record: true 留联合采集轮的监测/录制。
@@ -41,5 +41,5 @@ dut:
   source: esp32
   link_ready_timeout_s: 20
   serial_config:
-    port: /dev/ttyUSB0
+    port: /dev/ttyUSB1
     baud: 115200
