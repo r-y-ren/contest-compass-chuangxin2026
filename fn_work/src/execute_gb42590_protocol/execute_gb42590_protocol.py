@@ -136,6 +136,7 @@ from src.simulate_link_degradation.simulate_link_degradation import (
 from src.shared.append_event import append_event
 from src.shared.current_emission_span import current_emission_span
 from src.shared.stop_transmit_safely import stop_transmit_safely
+from src.shared.wilson_interval import wilson_interval
 from src.synthesize_style.synthesize_style import synthesize_style
 from src.switch_style.lookup_style_recipe import StyleError
 from src.tap_tx_window_blocks.tap_tx_window_blocks import tap_tx_window_blocks
@@ -1171,27 +1172,83 @@ def _make_failure_cb(state: dict):
             )
             # D1① 阻断失效（2026-11-26）：整档零接收——窗已满帧但可判帧为 0，
             # check_failure 仍报 insufficient_judged_frames；覆写为 link_blocked 失效
-            # （PER 不适用）。可判帧部分缺失仍走不足口径。judged 契约保持两键。
+            # （PER 不适用）。
+            # 2026-11-27 半阻断收敛：仅当重度黑障丢帧（no_delta 帧数 ≥ min_judged，
+            # 与 R174 80% 门正交，不改写 6/10、15/20 等一般不足口径）且剩余可判样本 PER
+            # 的 95% Wilson 下界严格高于阈值时，记为 partial_link_blocked 失效并保留实测 PER。
             if (
                 not verdict["failed"]
                 and verdict["basis"] == "insufficient_judged_frames"
-                and n_judged == 0
                 and len(rows) >= state["min_samples"]
             ):
-                verdict = {
-                    "failed": True,
-                    "basis": "link_blocked",
-                    "per": None,
-                    "threshold": float(state["threshold"]),
-                    "n_total": len(rows),
-                    "detail": (
-                        f"link_blocked: n_frames={len(rows)} >= min_samples="
-                        f"{state['min_samples']} 且 n_judged=0——"
-                        f"整档零接收（包增量全空），按阻断失效（PER 不适用）"
-                    ),
-                    "comparable": False,
-                    "incomparable_reason": "link_blocked",
-                }
+                if n_judged == 0:
+                    verdict = {
+                        "failed": True,
+                        "basis": "link_blocked",
+                        "per": None,
+                        "threshold": float(state["threshold"]),
+                        "n_total": len(rows),
+                        "detail": (
+                            f"link_blocked: n_frames={len(rows)} >= min_samples="
+                            f"{state['min_samples']} 且 n_judged=0——"
+                            f"整档零接收（包增量全空），按阻断失效（PER 不适用）"
+                        ),
+                        "comparable": False,
+                        "incomparable_reason": "link_blocked",
+                    }
+                elif per_result["per"] is not None and per_result["per"] >= state["threshold"]:
+                    no_delta_count = sum(
+                        1
+                        for row in rows
+                        if isinstance(row.get("meta"), dict)
+                        and row["meta"].get("per_note") == "no_delta"
+                    )
+                    if no_delta_count >= min_judged:
+                        sent_sum = 0
+                        lost_sum = 0
+                        for row in rows:
+                            if row.get("judge_per") is None:
+                                continue
+                            meta = row.get("meta")
+                            if isinstance(meta, dict) and meta.get("per_note"):
+                                continue
+                            s_val = row.get("sent_delta")
+                            l_val = row.get("lost_delta")
+                            if l_val is None:
+                                l_val = row.get("err_delta")
+                            if (
+                                isinstance(s_val, int)
+                                and not isinstance(s_val, bool)
+                                and s_val >= 0
+                                and isinstance(l_val, int)
+                                and not isinstance(l_val, bool)
+                                and 0 <= l_val <= s_val
+                            ):
+                                sent_sum += s_val
+                                lost_sum += l_val
+                        if sent_sum > 0:
+                            wilson_lo = wilson_interval(lost_sum, sent_sum)[0]
+                        else:
+                            wilson_lo = wilson_interval(
+                                float(per_result["per"]) * n_judged, n_judged
+                            )[0]
+                        if wilson_lo is not None and wilson_lo > float(state["threshold"]):
+                            verdict = {
+                                "failed": True,
+                                "basis": "partial_link_blocked",
+                                "per": per_result["per"],
+                                "threshold": float(state["threshold"]),
+                                "n_total": len(rows),
+                                "detail": (
+                                    f"partial_link_blocked: n_judged={n_judged}/{len(rows)}"
+                                    f" < min_judged={min_judged} 且含 no_delta 阻断丢帧，"
+                                    f"per={float(per_result['per']):.4f}（95% Wilson 下界 "
+                                    f"{wilson_lo:.4f} > {float(state['threshold']):.4f}）——"
+                                    "按半阻断失效"
+                                ),
+                                "comparable": False,
+                                "incomparable_reason": "partial_link_blocked",
+                            }
             comparable = verdict["comparable"]
             incomparable_reason = verdict["incomparable_reason"]
         # 演进轮⑭ B101（R200）失效仅首次触发登记：阶梯不再失效即停，之后各档仍会征询
@@ -1304,7 +1361,7 @@ def _record_failure_entry(
         }
     )
     # D1① link_blocked：PER 不适用——record_failure_level 把 per=None 收成
-    # 'unknown'＋missing；覆写为 null，并在快照注明 basis。
+    # 'unknown'＋missing；覆写为 null，并在快照注明 basis；partial_link_blocked 留实测 PER 并标注 basis。
     if verdict.get("basis") == "link_blocked":
         entry["per_at_failure"] = None
         entry["missing_fields"] = [
@@ -1314,6 +1371,12 @@ def _record_failure_entry(
         if isinstance(snapshot, dict):
             snapshot = dict(snapshot)
             snapshot["failure_basis"] = "link_blocked"
+            entry["kpi_snapshot"] = snapshot
+    elif verdict.get("basis") == "partial_link_blocked":
+        snapshot = entry.get("kpi_snapshot")
+        if isinstance(snapshot, dict):
+            snapshot = dict(snapshot)
+            snapshot["failure_basis"] = "partial_link_blocked"
             entry["kpi_snapshot"] = snapshot
     return entry
 

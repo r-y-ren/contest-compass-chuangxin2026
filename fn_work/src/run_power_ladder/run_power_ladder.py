@@ -2,10 +2,11 @@
 
 编排职责（计划归 plan_ladder_steps、档位下发归 set_channel_attenuation、落盘归
 append_event、停发射归 stop_transmit_safely，本函数只做编排）：
-- 衰减口径：阶梯档位 target_db（干扰注入电平 dBm，≤0）按「衰减量=|target_db|」直接
-  作为衰减请求交 set_channel_attenuation（−5dB 档→衰减 5dB、0dB 档→衰减 0dB），即
-  干扰功率=后端满增益功率−衰减；组合择档/可达域/attenuation 事件语义全由
-  set_channel_attenuation 承载（本函数不另发衰减指令、不另算组合）。
+- 衰减／增益映射口径：阶梯档位 target_db ≤ 0（常规/红线以内）按「衰减量=−target_db」交
+  set_channel_attenuation 下发（−5dB→衰减 5dB、0dB→衰减 0dB）；若审计豁免（R52
+  power_waiver）抬高 redline_db 使 target_db > 0（如 +5/+10 dBm），走正向增益增幅
+  （target_gain_db = resolve_base_tx_gain() + target_db − fixed_atten_db，不超过
+  _MAX_BASE_TX_GAIN_DB=80dB），不再对正目标取 abs() 误转成反向衰减。
 - 逐档次序：下发→rung_tx_cb（可选每档发射钩子，缺省 None=既有调用方零变，
   R137 域三十一）→power_step 事件（step/target_db/dwell_s+组合字段）→dwell
   （time.sleep(dwell_s)，0 合法可测）→failure_cb(该档记录的副本)。每档都征询：
@@ -47,10 +48,13 @@ from uuid import uuid4
 
 from .plan_ladder_steps import _DEFAULT_MAX_STEPS, PlanError, plan_ladder_steps
 from src.set_channel_attenuation.set_channel_attenuation import (
+    _COARSE_SEMANTICS_GAIN_BUDGET,
     AttenuationError,
+    _baseline_db,
     set_channel_attenuation,
 )
 from src.shared.append_event import EventWriteError, append_event
+from src.shared.resolve_base_tx_gain import _MAX_BASE_TX_GAIN_DB, resolve_base_tx_gain
 from src.shared.stop_transmit_safely import stop_transmit_safely
 
 #: 自生成 run_token 内部前缀：识别自家上轮旧 token——ctx 跨轮复用时换新防误继承
@@ -77,6 +81,120 @@ def _dwell_seconds(dwell_s: float) -> float:
     if dwell < 0.0:
         raise ValueError(f"dwell_s 不能为负（档间停留时长），实际: {dwell}")
     return dwell
+
+
+def _apply_positive_target_rung(ctx: dict, target_power_db: float) -> dict:
+    """R52 审计豁免正向功率档（target_db > 0 dBm）下发：提升 TX 增益而非反向取 abs 衰减。
+
+    保持与 set_channel_attenuation 同形事件与返回结构，避免对 +5/+10 dBm 误下发
+    5/10 dB 衰减（导致增益比 0 dBm 更低）。
+    """
+    if not isinstance(ctx, dict):
+        raise ValueError(f"ctx 必须为 dict，实际: {type(ctx).__name__}")
+    baseline = _baseline_db(ctx)
+    request_db = -float(target_power_db) + (baseline if baseline is not None else 0.0)
+    combo: dict = {
+        "coarse": "bypass",
+        "coarse_db": 0.0,
+        "fine_step_db": 0.0,
+        "fine_actual_db": 0.0,
+        "achieved_db": request_db,
+        "residual_db": 0.0,
+        "fine_from": "direct_gain",
+    }
+    if baseline is not None:
+        combo["fixed_atten_db"] = baseline
+
+    backend = ctx.get("backend")
+    applied: bool | str = False
+    applied_via: str | None = None
+    applied_detail: str | None = None
+    reason: str | None = None
+    dispatched = combo
+
+    if backend is not None:
+        set_attenuation = getattr(backend, "set_attenuation", None)
+        if callable(set_attenuation):
+            if request_db < 0.0:
+                raise AttenuationError(
+                    f"正目标档 +{target_power_db:g} dBm 需增益提升（等效衰减 {request_db:g} dB），"
+                    "程控衰减器无法提供负衰减",
+                    reachable_max_db=0.0,
+                    coarse_top_db=0.0,
+                    fine_top_db=0.0,
+                    reachable_min_db=0.0,
+                )
+            att_ctx = {k: v for k, v in ctx.items() if k != "fixed_atten_db"}
+            res = set_channel_attenuation(att_ctx, request_db)
+            if baseline is not None:
+                res["fixed_atten_db"] = baseline
+            return res
+
+        set_tx_gain = getattr(backend, "set_tx_gain", None)
+        if callable(set_tx_gain):
+            get_tx_gain = getattr(backend, "get_tx_gain", None)
+            if not callable(get_tx_gain):
+                set_tx_gain(-request_db)
+                applied = "unknown_gain"
+                applied_via = "set_tx_gain"
+            else:
+                base_db = resolve_base_tx_gain()
+                target_gain_db = base_db - request_db
+                if target_gain_db > _MAX_BASE_TX_GAIN_DB:
+                    raise AttenuationError(
+                        f"正目标档 +{target_power_db:g} dBm 所需增益 {target_gain_db:g} dB "
+                        f"超出硬上限 {_MAX_BASE_TX_GAIN_DB:g} dB",
+                        reachable_max_db=base_db,
+                        coarse_top_db=0.0,
+                        fine_top_db=base_db,
+                    )
+                dispatched = dict(combo)
+                if target_gain_db < 0.0:
+                    set_tx_gain(0.0)
+                    dispatched["achieved_db"] = base_db
+                    dispatched["residual_db"] = request_db - base_db
+                    dispatched["tx_gain_db"] = 0.0
+                    dispatched["coarse_semantics"] = _COARSE_SEMANTICS_GAIN_BUDGET
+                    applied = "partial"
+                    applied_via = "tx_gain"
+                    applied_detail = "gain_floor"
+                else:
+                    set_tx_gain(target_gain_db)
+                    dispatched["tx_gain_db"] = target_gain_db
+                    dispatched["coarse_semantics"] = _COARSE_SEMANTICS_GAIN_BUDGET
+                    applied = True
+                    applied_via = "tx_gain"
+        else:
+            reason = "no_backend"
+    else:
+        reason = "no_backend"
+
+    run_dir = ctx.get("run_dir")
+    if run_dir is not None:
+        event: dict = {
+            "type": "attenuation",
+            "target_db": float(request_db),
+            **dispatched,
+            "applied": applied,
+        }
+        if applied_detail is not None:
+            event["applied_detail"] = applied_detail
+        if applied_via is not None and applied != "unknown_gain":
+            event["applied_via"] = applied_via
+        if reason is not None:
+            event["reason"] = reason
+        append_event(run_dir, event)
+
+    result = dict(dispatched)
+    result["target_db"] = float(request_db)
+    result["applied"] = applied
+    if applied_via is not None:
+        result["applied_via"] = applied_via
+    if applied_detail is not None:
+        result["applied_detail"] = applied_detail
+    if reason is not None:
+        result["reason"] = reason
+    return result
 
 
 def _consult_failure_cb(failure_cb: Callable | None, record: dict) -> dict:
@@ -180,7 +298,12 @@ def run_power_ladder(
     # （R200：判据触发不中断，计划内每一档都走到判据这一步）
     try:
         for rung in plan["steps"]:
-            combo = set_channel_attenuation(ctx, abs(rung["target_db"]))
+            target_db = float(rung["target_db"])
+            if target_db <= 0.0:
+                atten_db = 0.0 if target_db == 0.0 else -target_db
+                combo = set_channel_attenuation(ctx, atten_db)
+            else:
+                combo = _apply_positive_target_rung(ctx, target_db)
             # R137（域三十一）每档重发：发射钩子在档增益下发之后、power_step 事件
             # 之前每档恰一次（先增益后发射；事件盖戳即「该档发射中」）。返回值
             # 不并入记录/事件（阶梯返回结构不变）；异常沿本 try 既有

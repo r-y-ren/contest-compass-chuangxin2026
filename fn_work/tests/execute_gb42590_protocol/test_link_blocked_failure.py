@@ -132,9 +132,9 @@ def test_enough_judged_frames_still_uses_per_threshold():
     assert state["failure"]["record"]["step"] == 1
 
 
-def test_partial_judged_below_min_still_insufficient_not_blocked():
-    """可判帧不足但非零（1 < min_judged）→ 仍 insufficient，不升格阻断。"""
-    frames = [_judged_frame(0.9, 0)] + [
+def test_partial_judged_below_min_low_wilson_still_insufficient_not_blocked():
+    """重度缺帧（1 < min_judged）但残留样本 PER 的 95% Wilson 下界未过阈 → 仍 insufficient。"""
+    frames = [_judged_frame(0.2, 0)] + [
         _no_delta_frame(i) for i in range(1, _MIN_SAMPLES)
     ]
     state = _state(frames)
@@ -146,6 +146,27 @@ def test_partial_judged_below_min_still_insufficient_not_blocked():
     assert verdict["comparable"] is False
     assert verdict["incomparable_reason"] == "insufficient_judged_frames"
     assert state["failure"] is None
+
+
+def test_severe_no_delta_blackout_with_high_wilson_lo_is_partial_link_blocked():
+    """重度 no_delta 黑障（no_delta≥min_judged）且残留可判帧 95% Wilson 下界 > 阈值 → partial_link_blocked。"""
+    frames = [_judged_frame(0.8, 0), _judged_frame(0.8, 1)] + [
+        _no_delta_frame(i) for i in range(2, _MIN_SAMPLES)
+    ]
+    state = _state(frames)
+    cb = _make_failure_cb(state)
+
+    verdict = cb(_record(2))
+
+    assert set(verdict) == _CB_KEYS
+    assert verdict["failed"] is True
+    assert verdict["comparable"] is False
+    assert verdict["incomparable_reason"] == "partial_link_blocked"
+    assert "partial_link_blocked" in verdict["detail"]
+    assert state["failure"] is not None
+    assert state["failure"]["record"]["step"] == 2
+    assert state["failure"]["verdict"]["basis"] == "partial_link_blocked"
+    assert state["failure"]["verdict"]["per"] == pytest.approx(0.8)
 
 
 def test_link_blocked_registers_only_first_blocked_level():

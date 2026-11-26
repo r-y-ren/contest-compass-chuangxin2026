@@ -1059,3 +1059,56 @@ def test_power_ladder_rung_tx_cb_non_callable_rejected_before_any_side_effect(tm
             )
         backend.set_attenuation.assert_not_called()
         backend.stop_tx.assert_not_called()
+
+
+def test_power_ladder_positive_waiver_rungs_increase_b210_tx_gain_monotonically(tmp_path):
+    """D2 正目标档（redline_db=10.0）下 B210 tx_gain_db 按 -5→0→+5→+10 dBm 单调递增 55→60→65→70 dB。"""
+    backend = Mock(spec=["set_tx_gain", "get_tx_gain", "stop_tx"])
+    backend.get_tx_gain.return_value = 60.0
+    result = run_power_ladder(
+        _ctx(tmp_path, backend, fixed_atten_db=0.0),
+        {"start_db": -5.0, "step_db": 5.0, "stop_db": 10.0, "redline_db": 10.0},
+        dwell_s=0.0,
+        link_power_db=-20.0,
+    )
+    assert result["reason"] == "complete"
+    assert [rec["target_db"] for rec in result["executed"]] == [-5.0, 0.0, 5.0, 10.0]
+    assert [rec["tx_gain_db"] for rec in result["executed"]] == [55.0, 60.0, 65.0, 70.0]
+    # set_tx_gain 包含 4 档阶梯（55, 60, 65, 70）及收尾 stop_transmit_safely 置 0
+    assert backend.set_tx_gain.call_args_list == [
+        call(55.0),
+        call(60.0),
+        call(65.0),
+        call(70.0),
+        call(0),
+    ]
+    steps = _power_steps(_read_events(tmp_path))
+    assert [s["tx_gain_db"] for s in steps] == [55.0, 60.0, 65.0, 70.0]
+    assert steps[2]["achieved_db"] == -5.0 and steps[2]["applied_via"] == "tx_gain"
+
+
+def test_power_ladder_positive_waiver_exceeding_tx_gain_cap_stops_then_raises(tmp_path):
+    """正目标档所需增益超 80 dB 硬上限（+25 dBm → 85 dB）→ 停发射后抛 AttenuationError。"""
+    backend = Mock(spec=["set_tx_gain", "get_tx_gain", "stop_tx"])
+    backend.get_tx_gain.return_value = 60.0
+    with pytest.raises(AttenuationError, match="硬上限"):
+        run_power_ladder(
+            _ctx(tmp_path, backend),
+            {"start_db": 25.0, "stop_db": 25.0, "redline_db": 25.0},
+            dwell_s=0.0,
+        )
+    backend.set_tx_gain.assert_any_call(0)
+    backend.stop_tx.assert_called_once()
+
+
+def test_power_ladder_positive_waiver_rejects_attenuator_without_gain(tmp_path):
+    """无基线衰减补偿时，仅支持 set_attenuation 的后端无法放大正目标档 → AttenuationError。"""
+    backend = Mock(spec=["set_attenuation", "stop_tx"])
+    with pytest.raises(AttenuationError, match="负衰减"):
+        run_power_ladder(
+            _ctx(tmp_path, backend),
+            {"start_db": 5.0, "stop_db": 5.0, "redline_db": 5.0},
+            dwell_s=0.0,
+        )
+    backend.set_attenuation.assert_not_called()
+    backend.stop_tx.assert_called_once()
