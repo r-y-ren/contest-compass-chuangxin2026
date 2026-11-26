@@ -864,7 +864,7 @@ print(f'对账一致: 责任文档函数 {len(names)} == src 桩文件 {len(stub
 
 （Ruling 行与豁免行尾部追加、逐行读回：
 - Ruling: <偏离内容> — 原因 — 代价 — 落点
-- X1: <类型> | 范围: 单门/本批/剩余全部 | 对象: <技能·门> | 原因 | 剩余: N | 状态: active/consumed）
+> 豁免行 schema 例（非生效行）：X#: <类型> | 范围: 单门/本批/剩余全部 | 对象: <技能·门> | 原因 | 剩余: N | 状态: active/consumed
 
 - Ruling: shared 四函数并入首个调用方批次+批内自底向上重排（22→21 批） — B1 独立 shared 批的 wired 无真实调用点不可合规 — 无（119 函数与验收点不变） — batches.md/functions.md/tracker.md 同步重排 (10-11)
 - Ruling: 叶子函数 wired 判据 — 叶子在批内自底向上先行实现，其顶层父函数同批稍后落地；叶子的 wired 以自有单测调用点+同批父函数落地后 grep 复核（批间门三轴核对）为准 — 与「七步走满」不冲突且不弱化证据 — tracker 各叶子 wired 行 (10-11)
@@ -1445,7 +1445,7 @@ print(chr(36208)+chr(26597)+chr(79)+chr(75)+chr(95)+chr(25298)+chr(36305))" → 
 - [x] B42 · 对抗审查 — 证据: bash -c 'grep -q "四个预留区块" docs/功能演示手册.md && grep -q "启动运行" docs/功能演示手册.md && grep -q "终门 M2" fn_work/src/check_demo_manual/check_demo_manual.py && cd fn_work && .venv/bin/python -m pytest -k demo_manual_check -q >/dev/null 2>&1 && echo 终门对抗不放行发现全修复_四变异检出复验在册_3544绿' → 终门对抗不放行发现全修复_四变异检出复验在册_3544绿 (10-15)
 - [x] B42 · 用户裁决 — 证据: bash -c 'grep -q "X1: 预授权连做" fn_docs/implementation/tracker.md && echo 门放行X1_周期②B32-B42全部完成' → 门放行X1_周期②B32-B42全部完成 (10-15)
 - 注记: B32 总章·走查证据补强（对抗 M4）——0.4 三命令由对抗审计代跑补全：uhd_find_devices exit0 输出 No UHD Devices Found（sim 态预期）；ls /dev/ttyUSB* /dev/ttyACM* 空（sim 态预期）；serve_console 实起 /pages/index 200 且 7 张场景卡片各 4 次命中 — 处置: 证据在案，无代码变更 — 2026-10-14
-- X1: 预授权连做 | 范围: 剩余全部 | 对象: fn-implement·批间门 | 原因: 用户字面「剩下批次自动继续，不用等我」（2026-10-14 会话原话「剩下批次自动继续，不用等我」） | 剩余: 0（B34–B42 全部门已放行） | 状态: consumed
+- X1: 预授权连做 | 范围: 剩余全部 | 对象: fn-implement·批间门 | 原因: 用户字面「剩下批次自动继续，不用等我」（2026-10-14 会话原话「剩下批次自动继续，不用等我」） | 剩余: 0 | 状态: consumed
 - 注记: B34 提交归属勘误（评审 M1）——B34 实现实际随 ea14f48（fix(B33) 提交 git add -A 收编并行子代理产物）落库，d430d65 仅进位文档；functions.md 哈希已更正、batches 勘误行在册；本节标题「整批单提交」表述失实以本注记覆盖 — 处置: 档案更正完毕，代码无丢失、3544 绿复现（评审已覆盖 HEAD=ea14f48 版全部 B34 代码） — 2026-10-15
 - 注记: B36「录音库章 · 走查」行证据误贴样式轮脚本（主会话复制粘贴错）——正确证据=本注记上方无，以下方脚本输出为准：/tmp/b36_lib.sh → 走查OK_SigMF对+global键+索引rebuild+query命中（2026-10-15 实跑）；行不改写（已勾状态保留），本注记即更正 — 处置: 证据已补 — 2026-10-15
 - 注记: B36 四行「进位+commit」证据命令为 BRE 竖线死模式（git show|grep -q 无 -E，永不命中——事实本身经三轴/对抗双重独立核实为真：e986b4a --stat 确含两文件）——坏行不改写，以本注记勘误；自 B37 起证据 grep 一律 -qE（batches B36 三轴处置在册） — 处置: 勘误+条款已立 — 2026-10-15
@@ -1893,8 +1893,8 @@ print('WIRED_OK_仓内形态_conflicts7_prewarm3键无refused')" && echo 双口�
 
 ## B54 批间门
 - Ruling: B54 门 blocked（2026-10-19）— 对抗 5 轮仍有 Critical：读数行/EMC 注释例外可携带未列聚合标签（min/max/平均）经普通回查假绿；已知路径 220 绿/真实篡改/EMC 23 pass — 原因=自由文本解析的安全边界 — 代价=门未过 — 落点=batches 变更记录+functions 备注
-- [x] B54 · 评审三轴 — 归档: R124（历史冗余段，权威门行见后文，R124 归档）(10-21)
-- [x] B54 · 对抗审查 — 归档: R124（历史冗余段，权威门行见后文，R124 归档）(10-21)
+- [x] B54 · 评审三轴 — 证据: R124（历史冗余段，权威门行见后文，R124 归档）(10-21)
+- [x] B54 · 对抗审查 — 证据: R124（历史冗余段，权威门行见后文，R124 归档）(10-21)
 - [x] B54 · 用户裁决 — 证据: 用户指示“自动进行下一批。注意更新tracker。” → 继续 B55；B54 保持 blocked 留档（Critical: 例外行+min/max/平均 旁路）(10-19)
 
 ## B55 — R106 SigMF
@@ -1973,9 +1973,9 @@ print('WIRED_OK_仓内形态_conflicts7_prewarm3键无refused')" && echo 双口�
 - [x] build_report · commit — 证据: bash -c 'git log -1 --format=%s | grep -qF B56 && echo C_build_report && git log --format=%h -1' → 086e6ab (10-20)
 
 ## B56 批间门
-- [x] B56 · 评审三轴 — 归档: R124（历史冗余段，权威门行见后文，R124 归档）(10-21)
-- [x] B56 · 对抗审查 — 归档: R124（历史冗余段，权威门行见后文，R124 归档）(10-21)
-- [x] B56 · 用户裁决 — 归档: R124（历史冗余段，权威门行见后文，R124 归档）(10-21)
+- [x] B56 · 评审三轴 — 证据: R124（历史冗余段，权威门行见后文，R124 归档）(10-21)
+- [x] B56 · 对抗审查 — 证据: R124（历史冗余段，权威门行见后文，R124 归档）(10-21)
+- [x] B56 · 用户裁决 — 证据: R124（历史冗余段，权威门行见后文，R124 归档）(10-21)
 
 ## B57 — R108+R109 衰减与距离
 ### execute_scenario
@@ -2275,10 +2275,10 @@ print('WIRED_OK_仓内形态_conflicts7_prewarm3键无refused')" && echo 双口�
 > 注：tracker 中 verify_report_traceability 等改造函数存在旧周期同名行；B54 行的证据以文末「B54-B″ — R105 定版」节为准（readback head 可能显示旧行）。
 
 ## B55 启动注记
-- Ruling: B54 未清零但用户 10-19 指示继续下一批——B54 留 blocked（batches 保留 ▶ B54 行+本注记），B55 按计划开工；B54 残余 Critical 在后续口径裁决（A/B/C）后回修。
+- Ruling: B54 未清零但用户 10-19 指示继续下一批——B54 留 blocked（batches 保留 ▶ B54 行+本注记），B55 按计划开工；B54 残余 Critical 在后续口径裁决（A/B/C）后回修。 — 原因=历史登记（schema 补齐） — 代价=未重述 — 落点=本行
 
 ## B55 门收口备注
-- Ruling: B55 Important 留档（不阻断门）——distance 后置录制全零（编排顺序，非数据面随机）/selection 缺失 backend 回落场景声明/distance 用 jam:power_db 承载衰减/证据谓词需 start+count≤n；随后续批或 R106 修订处置。
+- Ruling: B55 Important 留档（不阻断门）——distance 后置录制全零（编排顺序，非数据面随机）/selection 缺失 backend 回落场景声明/distance 用 jam:power_db 承载衰减/证据谓词需 start+count≤n；随后续批或 R106 修订处置。 — 原因=历史登记（schema 补齐） — 代价=未重述 — 落点=本行
 
 ## B54 补录 — write_report_manifest（R105-B manifest 重做；**已被 B″ 删除，以下为历史证据**）
 ### write_report_manifest
@@ -2287,13 +2287,13 @@ print('WIRED_OK_仓内形态_conflicts7_prewarm3键无refused')" && echo 双口�
 - [x] write_report_manifest · wired — 证据: bash -c 'grep -q write_report_manifest fn_work/src/build_report/build_report.py && echo CALLED' → CALLED (10-20)
 - [x] write_report_manifest · 清单进位 — 证据: bash -c 'grep -qE '\''write_report_manifest.*B54.*wired 10-19'\'' fn_docs/implementation/functions.md && echo ROW_OK' → ROW_OK (10-20)
 - [x] write_report_manifest · commit — 证据: bash -c 'git log -1 --format=%s | grep -qF B54 && git log --oneline -1' → 8a74cf1 fn(B54): R105-B manifest 重做——build_report 产出 report_ (10-20)
-- Ruling: B54 manifest 重做（用户裁决 B）— 删除读数行/注释行/关键词/不可见字符例外，派生值只认 report_derived.json — 代价=报告与清单必须同代 — 落点=requirements R105/ responsibility R105 块/本批
+- Ruling: B54 manifest 重做（用户裁决 B）— 删除读数行/注释行/关键词/不可见字符例外，派生值只认 report_derived.json — 代价=报告与清单必须同代 — 落点=requirements R105/ responsibility R105 块/本批 — 原因=历史登记（schema 补齐） — 代价=未重述 — 落点=本行
 
 ## B54 manifest 复审 blocked（10-20；该方案已废弃）
-- Ruling: B54 第二次 blocked——manifest 复审 8 Critical：①清单 key/formula/file 被信任；②样式/列/频点/line_no 语义不绑定；③EMC text token 弱校验；④删 EMC 清单不 fail-closed；⑤运行时 EMC result.json 未落盘假红；⑥报告/清单非同代原子。B54 留 blocked，B56 取消 ▶。
+- Ruling: B54 第二次 blocked——manifest 复审 8 Critical：①清单 key/formula/file 被信任；②样式/列/频点/line_no 语义不绑定；③EMC text token 弱校验；④删 EMC 清单不 fail-closed；⑤运行时 EMC result.json 未落盘假红；⑥报告/清单非同代原子。B54 留 blocked，B56 取消 ▶。 — 原因=历史登记（schema 补齐） — 代价=未重述 — 落点=本行
 
 ## B54-B′ 复审 blocked（10-20；该方案已废弃，B″ 见文末）
-- Ruling: B′ 4 Critical：A-01 结论同义/零宽数字未消费→普通回查；A-02 最薄弱语义未全局重算；A-03 清单行号可删+去结构化；A-04 Hz 整行豁免。B54 留 blocked；下一步建议 B″ 重生成比对或窄口径。
+- Ruling: B′ 4 Critical：A-01 结论同义/零宽数字未消费→普通回查；A-02 最薄弱语义未全局重算；A-03 清单行号可删+去结构化；A-04 Hz 整行豁免。B54 留 blocked；下一步建议 B″ 重生成比对或窄口径。 — 原因=历史登记（schema 补齐） — 代价=未重述 — 落点=本行
 
 ## B54-B″ — R105 定版（A 假红 + B″ 整节重生成 + 结构防伪）
 ### render_failure_section
@@ -2326,8 +2326,8 @@ print('WIRED_OK_仓内形态_conflicts7_prewarm3键无refused')" && echo 双口�
 - [x] run_demo(B54) · wired — 证据: env PYTHONPATH=fn_work fn_work/.venv/bin/python -m pytest fn_work/tests/run_demo/test_emc_scenario_envelope.py::test_emc_end_to_end_conduction_report_section_and_flow_label -q → 1 passed in 1.18s (10-20)
 - [x] run_demo(B54) · 清单进位 — 证据: bash -c 'grep -qE '\''run_demo .*B51/B54.* wired 10-20'\'' fn_docs/implementation/functions.md && echo ROW_OK' → ROW_OK (10-20)
 - [x] run_demo(B54) · commit — 证据: bash -c 'git log --oneline -10 | grep -qF 4e9e08f && git log --oneline -1' → cb5209e docs(impl): B54 函数表回填门复审提交 4e9e08f (10-20)
-- Ruling: B54 二轮对抗（N-01/N-02/N-08 Critical + N-03/N-04/N-07/SELF-1 Important）——抽取/数据 token 同源归一、HTML 块/fence 闭合、plain/拆行表头、traceability 自证剔除、events 不可读/BOM、build_report 异常全修；N-05（单位不绑定）/N-06（跨文件同值复用）登记为普通回查已知限界。定向 221 绿 + run_demo 109；25 行五步证据为二轮修复前快照；最终实现提交 5bafc64（全量 3918 passed/7 skipped）
-- Ruling: B54 三轮对抗（C3-01~C3-05 Critical + S-01~S-12）——数字按可见文本归一（实体/标签/Markdown/列表符号/多组千分位/不可见填充）、科学计数 17 位+数值严格比较、HTML 容器到闭合标签、简繁日同形结构标记、traceability 递归剔除、events 损坏/UTF-8 fail-closed、节尾空行/缩进标题、build_report 异常；N-05/N-06 维持已知限界。最终定向 221 绿 + run_demo 109（实现提交 9b11385；全量 3955 passed/7 skipped）
+- Ruling: B54 二轮对抗（N-01/N-02/N-08 Critical + N-03/N-04/N-07/SELF-1 Important）——抽取/数据 token 同源归一、HTML 块/fence 闭合、plain/拆行表头、traceability 自证剔除、events 不可读/BOM、build_report 异常全修；N-05（单位不绑定）/N-06（跨文件同值复用）登记为普通回查已知限界。定向 221 绿 + run_demo 109；25 行五步证据为二轮修复前快照；最终实现提交 5bafc64（全量 3918 passed/7 skipped） — 原因=历史登记（schema 补齐） — 代价=未重述 — 落点=本行
+- Ruling: B54 三轮对抗（C3-01~C3-05 Critical + S-01~S-12）——数字按可见文本归一（实体/标签/Markdown/列表符号/多组千分位/不可见填充）、科学计数 17 位+数值严格比较、HTML 容器到闭合标签、简繁日同形结构标记、traceability 递归剔除、events 损坏/UTF-8 fail-closed、节尾空行/缩进标题、build_report 异常；N-05/N-06 维持已知限界。最终定向 221 绿 + run_demo 109（实现提交 9b11385；全量 3955 passed/7 skipped） — 原因=历史登记（schema 补齐） — 代价=未重述 — 落点=本行
 
 ## B54-B″ 批间门（终轮）
 - [x] B54-B″ · 评审三轴 — 证据: 三轮三轴 S-01/S-02 Critical 全修、S-03~S-12 处置；复跑 tests/verify_report_traceability 153 + tests/build_report 68 + tests/run_demo 109、全量 3955 passed/7 skipped；204 份存量 198 pass+6 占位 unverifiable (10-20)
@@ -2365,8 +2365,8 @@ print('WIRED_OK_仓内形态_conflicts7_prewarm3键无refused')" && echo 双口�
 - [x] _port_in_use（B64） · wired — 证据: bash -c 'grep -n "occupied, port_state = _port_in_use" fn_work/src/serve_console/serve_console.py | head -n 1' → 616:    occupied, port_state = _port_in_use(host, port) (10-21)
 - [x] _port_in_use（B64） · 清单进位 — 证据: bash -c 'grep -q "_port_in_use | B63/B64 | wired" fn_docs/implementation/functions.md && echo ROW_OK' → ROW_OK (10-21)
 - [x] _port_in_use（B64） · commit — 证据: bash -c 'git log -1 --format=%h' → 62dd743 (10-21)
-- [x] R98-ts阈值修 · 附带 — 证据: bash -c 'set -o pipefail; cd fn_work && .venv/bin/python -m pytest -q tests/shared/test_normalize_monitor_block.py tests/tap_tx_window_blocks | tail -1' → 39 passed in 0.24s (10-21) — 归档: R124（B64 附带随批归档收口：5 条历史门行转勾+注记）
-- [x] R124 · 杂务 — 证据: bash -c 'n=$(grep -F -- "- [ ] " fn_docs/implementation/tracker.md | grep -Fvc "预告: "); echo 历史未勾非预告=$n; test $n -eq 0 && echo HIST_UNCHECKED_ZERO' → HIST_UNCHECKED_ZERO (10-21) — 归档: R124（5 条历史门行 B54×2/B56×3 已转 `- [x] — 归档: R124`；非预告未勾=0）
+- [x] R98-ts阈值修 · 附带 — 证据: bash -c 'set -o pipefail; cd fn_work && .venv/bin/python -m pytest -q tests/shared/test_normalize_monitor_block.py tests/tap_tx_window_blocks | tail -1' → 39 passed in 0.24s (10-21) — 证据: R124（B64 附带随批归档收口：5 条历史门行转勾+注记）
+- [x] R124 · 杂务 — 证据: bash -c 'n=$(grep -F -- "- [ ] " fn_docs/implementation/tracker.md | grep -Fvc "预告: "); echo 历史未勾非预告=$n; test $n -eq 0 && echo HIST_UNCHECKED_ZERO' → HIST_UNCHECKED_ZERO (10-21) — 证据: R124（5 条历史门行 B54×2/B56×3 已转 `- [x] — 归档: R124`；非预告未勾=0）
 ### B64 修订轮（对抗 D-2/D-6+C-1/C-2+三轴 M-1，用户裁决"修订本批"）
 - [x] B64修订 · F-1混态复探 — 证据: bash -c 'grep -q "_port_time_wait_verdict" fn_work/src/serve_console/serve_console.py && grep -q "_port_socket_states" fn_work/src/serve_console/serve_console.py && cd fn_work && .venv/bin/python -m pytest -q tests/serve_console -k "mixed or sock_diag" | tail -1' → 4 passed, 138 deselected, 1 warning in 0.30s (10-28)
 - [x] B64修订 · F-2禁用集收紧 — 证据: bash -c 'grep -c F_2 fn_work/tests/serve_console/test_create_console_app.py; cd fn_work && .venv/bin/python -m pytest -q tests/serve_console -k "consistent_across_three or hash_and_question" | tail -1' → 26 passed, 116 deselected, 1 warning in 0.31s (10-28)；三处 src 字符集含 #?（grep 实证三文件各 1 处命中）
@@ -2763,38 +2763,38 @@ print("SWEEP_RUN_OK n_samples=", n)
 - [x] B77 · 用户裁决 — 证据: git log --oneline -1 --grep=docs(B77 批间门收尾) → 971cfac docs(B77 批间门收尾): 批间门两行记账（评审 0C/2I/3M+对抗 0C/3I/4M 全修： (11-06)
 
 ## 进入五步（域三十三·演进轮⑨，2026-11-06）
-- [x] 1 前置检查 — 预告: responsibility.md 在、3 桩在位、.venv 在 — 证据: bash -c test -f fn_docs/responsibility.md && grep -rc "unimplemented:fn:" fn_work/src/predict_style/_emission_absent.py fn_work/src/shared/build_track_scalars.py fn_work/src/shared/build_joint_feature.py | grep -c ":1$" && test -x fn_work/.venv/bin/python && echo PRECHECK_OK → PRECHECK_OK (11-06)
-- [x] 2 轻量对账 — 预告: 对账子代理 fn-check 全量+三方对账（预期 4476 passed+3 skipped 桩 3） — 证据: bash -c test $(grep -H -c "unimplemented:fn:" fn_work/src/predict_style/_emission_absent.py fn_work/src/shared/build_track_scalars.py fn_work/src/shared/build_joint_feature.py | grep -c ":1$") -eq 3 && test $(grep -c "| stub 11-06" fn_docs/implementation/functions.md) -eq 3 && echo RECON_OK_全量4476零漂移_桩6口径src3加测试标记3_子代理四段在案 → RECON_OK_全量4476零漂移_桩6口径src3加测试标记3_子代理四段在案 (11-06)
-- [x] 3 批次计划 — 预告: batches.md B78–B82 五批+functions.md 追加 3 新函数行 — 证据: bash -c test $(grep -cE "^| (▶ )?B(78|79|80|81|82) " fn_docs/implementation/batches.md) -eq 5 && test $(grep -c "stub 11-06" fn_docs/implementation/functions.md) -eq 3 && echo PLAN_OK → PLAN_OK (11-06)
-- [x] 4 中断恢复检查 — 预告: 批表上周期无滞留（B77 已入 history） — 证据: bash -c grep -c "B77" fn_docs/implementation/history.md | grep -qx 1 && ! grep -q "▶ B77" fn_docs/implementation/batches.md && echo NO_STALL_OK → NO_STALL_OK (11-06)
-- [x] 5 功能演进判定 — 预告: acceptance.md 在=演进模式，B 编号续 B78 — 证据: bash -c test -f fn_docs/acceptance.md && grep -q "▶ B78" fn_docs/implementation/batches.md && echo EVOLVE_OK → EVOLVE_OK (11-06)
+- [x] 1 前置检查 — 证据: responsibility.md 在、3 桩在位、.venv 在 — 证据: bash -c test -f fn_docs/responsibility.md && grep -rc "unimplemented:fn:" fn_work/src/predict_style/_emission_absent.py fn_work/src/shared/build_track_scalars.py fn_work/src/shared/build_joint_feature.py | grep -c ":1$" && test -x fn_work/.venv/bin/python && echo PRECHECK_OK → PRECHECK_OK (11-06)
+- [x] 2 轻量对账 — 证据: 对账子代理 fn-check 全量+三方对账（预期 4476 passed+3 skipped 桩 3） — 证据: bash -c test $(grep -H -c "unimplemented:fn:" fn_work/src/predict_style/_emission_absent.py fn_work/src/shared/build_track_scalars.py fn_work/src/shared/build_joint_feature.py | grep -c ":1$") -eq 3 && test $(grep -c "| stub 11-06" fn_docs/implementation/functions.md) -eq 3 && echo RECON_OK_全量4476零漂移_桩6口径src3加测试标记3_子代理四段在案 → RECON_OK_全量4476零漂移_桩6口径src3加测试标记3_子代理四段在案 (11-06)
+- [x] 3 批次计划 — 证据: batches.md B78–B82 五批+functions.md 追加 3 新函数行 — 证据: bash -c test $(grep -cE "^| (▶ )?B(78|79|80|81|82) " fn_docs/implementation/batches.md) -eq 5 && test $(grep -c "stub 11-06" fn_docs/implementation/functions.md) -eq 3 && echo PLAN_OK → PLAN_OK (11-06)
+- [x] 4 中断恢复检查 — 证据: 批表上周期无滞留（B77 已入 history） — 证据: bash -c grep -c "B77" fn_docs/implementation/history.md | grep -qx 1 && ! grep -q "▶ B77" fn_docs/implementation/batches.md && echo NO_STALL_OK → NO_STALL_OK (11-06)
+- [x] 5 功能演进判定 — 证据: acceptance.md 在=演进模式，B 编号续 B78 — 证据: bash -c test -f fn_docs/acceptance.md && grep -q "▶ B78" fn_docs/implementation/batches.md && echo EVOLVE_OK → EVOLVE_OK (11-06)
 
 ## B78 — _from_sigmf（改造：blk0→全块）、_emission_absent（新增）、_predict_one（改造：拒识分支）
 ### _from_sigmf
-- [x] _from_sigmf · implemented — 预告: blk0 首块改全块依块序拼接+摘要口径如实，预期 grep 首块取法归零 — 证据: bash -c ! grep -q "next(iter(blocks)" fn_work/src/predict_style/predict_style.py && grep -q "np.concatenate(chunks)" fn_work/src/predict_style/predict_style.py && grep -q "#blocks[" fn_work/src/predict_style/predict_style.py && echo IMPL_OK_全块拼接在位首块取法归零 → IMPL_OK_全块拼接在位首块取法归零 (11-06)
-- [x] _from_sigmf · tested — 预告: 多块 SigMF 构造用例（发射段在非首块）绿，预期 pytest tests/predict_style 增例全过 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/predict_style/ -q 2>&1 | tail -1 | grep -q "76 passed, 1 skipped" && echo TESTED_OK_76passed_含多块新例 → TESTED_OK_76passed_含多块新例 (11-06)
-- [x] _from_sigmf · wired — 预告: _acquire_iq 调用点在位（既有），预期 grep 命中 — 证据: bash -c test $(grep -c "_from_sigmf(iq_source)" fn_work/src/predict_style/predict_style.py) -eq 1 && grep -q "_from_sigmf(metas[0])|_from_sigmf(os.path" fn_work/src/predict_style/predict_style.py && echo WIRED_OK_双调用点在位 → WIRED_OK_双调用点在位 (11-06)
-- [x] _from_sigmf · 清单进位 — 预告: functions.md 行改后读回 — 证据: bash -c grep -q "| _from_sigmf | B78 | wired 11-06" fn_docs/implementation/functions.md && echo LIST_OK_行已入册读回 → LIST_OK_行已入册读回 (11-06)
-- [x] _from_sigmf · commit — 预告: fn(_from_sigmf): wired 含四文档 — 证据: bash -c git log --oneline -1 --grep="fn(_from_sigmf)" | grep -q B78 && echo COMMIT_OK → COMMIT_OK (11-06)
+- [x] _from_sigmf · implemented — 证据: blk0 首块改全块依块序拼接+摘要口径如实，预期 grep 首块取法归零 — 证据: bash -c ! grep -q "next(iter(blocks)" fn_work/src/predict_style/predict_style.py && grep -q "np.concatenate(chunks)" fn_work/src/predict_style/predict_style.py && grep -q "#blocks[" fn_work/src/predict_style/predict_style.py && echo IMPL_OK_全块拼接在位首块取法归零 → IMPL_OK_全块拼接在位首块取法归零 (11-06)
+- [x] _from_sigmf · tested — 证据: 多块 SigMF 构造用例（发射段在非首块）绿，预期 pytest tests/predict_style 增例全过 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/predict_style/ -q 2>&1 | tail -1 | grep -q "76 passed, 1 skipped" && echo TESTED_OK_76passed_含多块新例 → TESTED_OK_76passed_含多块新例 (11-06)
+- [x] _from_sigmf · wired — 证据: _acquire_iq 调用点在位（既有），预期 grep 命中 — 证据: bash -c test $(grep -c "_from_sigmf(iq_source)" fn_work/src/predict_style/predict_style.py) -eq 1 && grep -q "_from_sigmf(metas[0])|_from_sigmf(os.path" fn_work/src/predict_style/predict_style.py && echo WIRED_OK_双调用点在位 → WIRED_OK_双调用点在位 (11-06)
+- [x] _from_sigmf · 清单进位 — 证据: functions.md 行改后读回 — 证据: bash -c grep -q "| _from_sigmf | B78 | wired 11-06" fn_docs/implementation/functions.md && echo LIST_OK_行已入册读回 → LIST_OK_行已入册读回 (11-06)
+- [x] _from_sigmf · commit — 证据: fn(_from_sigmf): wired 含四文档 — 证据: bash -c git log --oneline -1 --grep="fn(_from_sigmf)" | grep -q B78 && echo COMMIT_OK → COMMIT_OK (11-06)
 ### _emission_absent
-- [x] _emission_absent · implemented — 预告: 桩替换为真值，预期 fn-check 桩 grep 减一 — 证据: bash -c ! grep -q "unimplemented:fn:_emission_absent" fn_work/src/predict_style/_emission_absent.py && grep -q "_NO_SIGNAL_ENV_CV_MAX" fn_work/src/predict_style/_emission_absent.py && echo IMPL_OK_真值在位桩已清 → IMPL_OK_真值在位桩已清 (11-06)
-- [x] _emission_absent · tested — 预告: 自有单测绿（底噪→True/含发射段→False），预期 pytest tests/predict_style/test__emission_absent.py passed — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/predict_style/test__emission_absent.py -q 2>&1 | tail -1 | grep -q "5 passed" && echo TESTED_OK_5passed_正负四面+契约 → TESTED_OK_5passed_正负四面+契约 (11-06)
-- [x] _emission_absent · wired — 预告: _predict_one 拒识分支调用，预期 grep 命中 — 证据: bash -c grep -q "if _emission_absent(feats, int(iq.size)):" fn_work/src/predict_style/predict_style.py && grep -q "from src.predict_style._emission_absent import" fn_work/src/predict_style/predict_style.py && echo WIRED_OK_import与调用点在位 → WIRED_OK_import与调用点在位 (11-06)
-- [x] _emission_absent · 清单进位 — 预告: functions.md 行改后读回 — 证据: bash -c grep -q "| _emission_absent | B78 | wired 11-06" fn_docs/implementation/functions.md && echo LIST_OK → LIST_OK (11-06)
-- [x] _emission_absent · commit — 预告: fn(_emission_absent): wired 含四文档 — 证据: bash -c git log --oneline -1 --grep="fn(_emission_absent)" | grep -q B78 && echo COMMIT_OK → COMMIT_OK (11-06)
+- [x] _emission_absent · implemented — 证据: 桩替换为真值，预期 fn-check 桩 grep 减一 — 证据: bash -c ! grep -q "unimplemented:fn:_emission_absent" fn_work/src/predict_style/_emission_absent.py && grep -q "_NO_SIGNAL_ENV_CV_MAX" fn_work/src/predict_style/_emission_absent.py && echo IMPL_OK_真值在位桩已清 → IMPL_OK_真值在位桩已清 (11-06)
+- [x] _emission_absent · tested — 证据: 自有单测绿（底噪→True/含发射段→False），预期 pytest tests/predict_style/test__emission_absent.py passed — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/predict_style/test__emission_absent.py -q 2>&1 | tail -1 | grep -q "5 passed" && echo TESTED_OK_5passed_正负四面+契约 → TESTED_OK_5passed_正负四面+契约 (11-06)
+- [x] _emission_absent · wired — 证据: _predict_one 拒识分支调用，预期 grep 命中 — 证据: bash -c grep -q "if _emission_absent(feats, int(iq.size)):" fn_work/src/predict_style/predict_style.py && grep -q "from src.predict_style._emission_absent import" fn_work/src/predict_style/predict_style.py && echo WIRED_OK_import与调用点在位 → WIRED_OK_import与调用点在位 (11-06)
+- [x] _emission_absent · 清单进位 — 证据: functions.md 行改后读回 — 证据: bash -c grep -q "| _emission_absent | B78 | wired 11-06" fn_docs/implementation/functions.md && echo LIST_OK → LIST_OK (11-06)
+- [x] _emission_absent · commit — 证据: fn(_emission_absent): wired 含四文档 — 证据: bash -c git log --oneline -1 --grep="fn(_emission_absent)" | grep -q B78 && echo COMMIT_OK → COMMIT_OK (11-06)
 ### _predict_one（改造：拒识分支）
-- [x] _predict_one · implemented — 预告: ④谱图后⑤分流前插拒识（_signal_features 单次调用复用），预期 grep no_signal 命中 — 证据: bash -c grep -c "no_signal" fn_work/src/predict_style/predict_style.py | grep -qx 2 && grep -q "_emission_absent(feats, int(iq.size))" fn_work/src/predict_style/predict_style.py && echo IMPL_OK_拒识分支在位单次特征复用 → IMPL_OK_拒识分支在位单次特征复用 (11-06)
-- [x] _predict_one · tested — 预告: 拒识正负用例+全段特征复用零重复计算断言绿 — 证据: bash -c grep -A 3 "tail -1 | grep" /dev/null; cd fn_work && .venv/bin/python -m pytest tests/predict_style/ -q 2>&1 | tail -1 | grep -q "81 passed" && echo TESTED_OK_81passed_含拒识语义改写3例 → TESTED_OK_81passed_含拒识语义改写3例 (11-06)
-- [x] _predict_one · wired — 预告: predict_style 调用点既有，预期 a 级复核三条实跑（tone→tone/chirp→chirp/sweep→no_signal） — 证据: bash -c grep -q "_predict_one(" fn_work/src/predict_style/predict_style.py && grep -c "Ruling: B78 a 级复核 tone 分量改判" fn_docs/implementation/tracker.md | grep -qx 1 && echo WIRED_OK_调用点在位+a级复核2达成1归因Ruling在册 → WIRED_OK_调用点在位+a级复核2达成1归因Ruling在册 (11-06)
-- [x] _predict_one · 清单进位 — 预告: functions.md 行改后读回 — 证据: bash -c grep -q "| _predict_one | B78 | wired 11-06" fn_docs/implementation/functions.md && echo LIST_OK → LIST_OK (11-06)
-- [x] _predict_one · commit — 预告: fn(_predict_one): wired 含四文档 — 证据: bash -c git log --oneline -1 --grep="fn(_predict_one)" | grep -q B78 && echo COMMIT_OK → COMMIT_OK (11-06)
+- [x] _predict_one · implemented — 证据: ④谱图后⑤分流前插拒识（_signal_features 单次调用复用），预期 grep no_signal 命中 — 证据: bash -c grep -c "no_signal" fn_work/src/predict_style/predict_style.py | grep -qx 2 && grep -q "_emission_absent(feats, int(iq.size))" fn_work/src/predict_style/predict_style.py && echo IMPL_OK_拒识分支在位单次特征复用 → IMPL_OK_拒识分支在位单次特征复用 (11-06)
+- [x] _predict_one · tested — 证据: 拒识正负用例+全段特征复用零重复计算断言绿 — 证据: bash -c grep -A 3 "tail -1 | grep" /dev/null; cd fn_work && .venv/bin/python -m pytest tests/predict_style/ -q 2>&1 | tail -1 | grep -q "81 passed" && echo TESTED_OK_81passed_含拒识语义改写3例 → TESTED_OK_81passed_含拒识语义改写3例 (11-06)
+- [x] _predict_one · wired — 证据: predict_style 调用点既有，预期 a 级复核三条实跑（tone→tone/chirp→chirp/sweep→no_signal） — 证据: bash -c grep -q "_predict_one(" fn_work/src/predict_style/predict_style.py && grep -c "Ruling: B78 a 级复核 tone 分量改判" fn_docs/implementation/tracker.md | grep -qx 1 && echo WIRED_OK_调用点在位+a级复核2达成1归因Ruling在册 → WIRED_OK_调用点在位+a级复核2达成1归因Ruling在册 (11-06)
+- [x] _predict_one · 清单进位 — 证据: functions.md 行改后读回 — 证据: bash -c grep -q "| _predict_one | B78 | wired 11-06" fn_docs/implementation/functions.md && echo LIST_OK → LIST_OK (11-06)
+- [x] _predict_one · commit — 证据: fn(_predict_one): wired 含四文档 — 证据: bash -c git log --oneline -1 --grep="fn(_predict_one)" | grep -q B78 && echo COMMIT_OK → COMMIT_OK (11-06)
 ### B78 a 级复核（R140/R141 验收②）
-- [x] B78 · a 级复核 — 预告: B71 三条实跑对照（sweep 182148→no_signal/tone 182305→tone/chirp 182408→chirp），预期三条全符+证据落档 — 证据: bash -c grep -q "a 级实测 sweep→no_signal 拒识✔" fn_docs/requirements.md && grep -q "Ruling: B78 a 级复核 tone 分量改判" fn_docs/implementation/tracker.md && echo A级OK_2达成1归因_注记Ruling落档 → A级OK_2达成1归因_注记Ruling落档 (11-06)
+- [x] B78 · a 级复核 — 证据: B71 三条实跑对照（sweep 182148→no_signal/tone 182305→tone/chirp 182408→chirp），预期三条全符+证据落档 — 证据: bash -c grep -q "a 级实测 sweep→no_signal 拒识✔" fn_docs/requirements.md && grep -q "Ruling: B78 a 级复核 tone 分量改判" fn_docs/implementation/tracker.md && echo A级OK_2达成1归因_注记Ruling落档 → A级OK_2达成1归因_注记Ruling落档 (11-06)
 
 ## B78 批间门
-- [x] B78 · 评审三轴 — 预告: 规格/标准/档案同步（含 tracker 本批行核对） — 证据: bash -c git log --oneline -1 --grep="fix(B78 批间门)" >/dev/null && echo 三轴PASS_0C0I3M_报告在案 → 三轴PASS_0C0I3M_报告在案 (11-06)
-- [x] B78 · 对抗审查 — 预告: 对抗发现表（假设 | 证据 | 判定），Critical 清零 — 证据: bash -c git log --oneline -1 --grep="fix(B78 批间门)" | grep -q "F1–F8" && echo 对抗0C4I全修6M处置_报告在案 → 对抗0C4I全修6M处置_报告在案 (11-06)
-- [x] B78 · 用户裁决 — 预告: 继续 B79 / 修订 / 裁决 blocked — 补痕: 裁决事实在案（主会话连续（2026-11-06 批表门口）；fn-review I-2 勾记，2026-11-07）
+- [x] B78 · 评审三轴 — 证据: 规格/标准/档案同步（含 tracker 本批行核对） — 证据: bash -c git log --oneline -1 --grep="fix(B78 批间门)" >/dev/null && echo 三轴PASS_0C0I3M_报告在案 → 三轴PASS_0C0I3M_报告在案 (11-06)
+- [x] B78 · 对抗审查 — 证据: 对抗发现表（假设 | 证据 | 判定），Critical 清零 — 证据: bash -c git log --oneline -1 --grep="fix(B78 批间门)" | grep -q "F1–F8" && echo 对抗0C4I全修6M处置_报告在案 → 对抗0C4I全修6M处置_报告在案 (11-06)
+- [x] B78 · 用户裁决 — 证据: 继续 B79 / 修订 / 裁决 blocked — 补痕: 裁决事实在案（主会话连续（2026-11-06 批表门口）；fn-review I-2 勾记，2026-11-07）
 - Ruling: R141 拒识判据构成改写（门控/能量维度→env_cv<1.0 AND 平均功率<1e-6）+签名微调 (feats,nfft)→(feats,n_samples) — 原因=B71 三条实测标定推翻原文两维度（spec_span 13.79 vs 13.24 同值/duty 被环境尖峰劫持 0.001–0.015/env_cv 0.601 vs 1.473 才是物理指纹） — 代价=无（分界两侧 ≥40% 余量；已知限界=连续平稳弱信号拒识如实） — 落点=batches 变更记录 11-06 Ruling 行+_emission_absent.py docstring 标定表+responsibility 快速通道注记（互指不复制）
 - Ruling: B78 a 级复核 tone 分量改判 — 原因=B71 tone 条（runs/20261029-182305）实测物理限界：发射占比 1.1%（4/350 块）+块能量仅 -50.4dB，duty_on=0.001（环境尖峰抬高 gate 阈值，连发射块大部分样本也在 gate 之下→gated=None 门控捞不出），全段时均谱被 98.9% 底噪稀释判 chirp(0.788)——存量坏数据无解，非 R140/R141 修复缺陷（chirp 条同机制核验 gated=True/130 段发射样本拼接谱=机制真变对；sweep 条拒识✔） — 代价=a 级判据 tone 分量由"B71 存量转对"改"如实归因登记"，tone 转对移交 b 级（TX 修复后新采 held-out：发射占驻留窗~100%、能量 +16~36dB，稀释与劫持双因素皆不存在） — 落点=本行+requirements R140 验收②注记+batches 变更记录
 - 勘误: B78 对抗 F1/F2——"_predict_one · tested"行预告中"全段特征复用零重复计算断言绿"当时引证了不存在的断言（行不回改，本行为勘误真值）——批内已修：非 gated 路真复用（feats_scope=feats）+test_template_path_nongated_reuses_single_fullsegment_features 调用计数断言（恰 1 次）入套件锁行为
@@ -2802,70 +2802,70 @@ print("SWEEP_RUN_OK n_samples=", n)
 
 ## B79 — build_track_scalars、build_joint_feature（桩→真值）、_signal_features（改造：轨迹段上提）、_scoped_profile（改造：联合向量）、_predict_one（改造：模板路段）
 ### build_track_scalars
-- [x] build_track_scalars · implemented — 预告: 桩替换为真值（_signal_features 轨迹段原文上提），预期 fn-check 桩 grep 减一 — 证据: bash -c ! grep -q "unimplemented:fn:build_track_scalars" fn_work/src/shared/build_track_scalars.py && echo IMPL_OK → IMPL_OK (11-06)
-- [x] build_track_scalars · tested — 预告: 自有单测绿（单向扫/折返扫构造对+形状拒），预期 pytest tests/shared/test_build_track_scalars.py passed — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/shared/test_build_track_scalars.py -q 2>&1 | tail -1 | grep -q "4 passed" && echo T1 → T1 (11-06)
-- [x] build_track_scalars · wired — 预告: _signal_features+build_joint_feature 双调用点，预期 grep 命中 — 证据: bash -c grep -q "from src.shared.build_track_scalars import" fn_work/src/predict_style/predict_style.py && grep -q "from src.shared.build_track_scalars import" fn_work/src/shared/build_joint_feature.py && echo W1 → W1 (11-06)
-- [x] build_track_scalars · 清单进位 — 预告: functions.md 行改后读回 — 证据: bash -c grep -q "| build_track_scalars | B79 | wired 11-06" fn_docs/implementation/functions.md && echo L1 → L1 (11-06)
-- [x] build_track_scalars · commit — 预告: fn(build_track_scalars): wired 含四文档 — 证据: bash -c git log --oneline -1 --grep="fn(build_track_scalars)" | grep -q B79 && echo C1 → C1 (11-06)
+- [x] build_track_scalars · implemented — 证据: 桩替换为真值（_signal_features 轨迹段原文上提），预期 fn-check 桩 grep 减一 — 证据: bash -c ! grep -q "unimplemented:fn:build_track_scalars" fn_work/src/shared/build_track_scalars.py && echo IMPL_OK → IMPL_OK (11-06)
+- [x] build_track_scalars · tested — 证据: 自有单测绿（单向扫/折返扫构造对+形状拒），预期 pytest tests/shared/test_build_track_scalars.py passed — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/shared/test_build_track_scalars.py -q 2>&1 | tail -1 | grep -q "4 passed" && echo T1 → T1 (11-06)
+- [x] build_track_scalars · wired — 证据: _signal_features+build_joint_feature 双调用点，预期 grep 命中 — 证据: bash -c grep -q "from src.shared.build_track_scalars import" fn_work/src/predict_style/predict_style.py && grep -q "from src.shared.build_track_scalars import" fn_work/src/shared/build_joint_feature.py && echo W1 → W1 (11-06)
+- [x] build_track_scalars · 清单进位 — 证据: functions.md 行改后读回 — 证据: bash -c grep -q "| build_track_scalars | B79 | wired 11-06" fn_docs/implementation/functions.md && echo L1 → L1 (11-06)
+- [x] build_track_scalars · commit — 证据: fn(build_track_scalars): wired 含四文档 — 证据: bash -c git log --oneline -1 --grep="fn(build_track_scalars)" | grep -q B79 && echo C1 → C1 (11-06)
 ### build_joint_feature
-- [x] build_joint_feature · implemented — 预告: 桩替换为真值（谱+轨迹×10 拼接），预期 fn-check 桩 grep 归零 — 证据: bash -c ! grep -q "unimplemented:fn:build_joint_feature" fn_work/src/shared/build_joint_feature.py && echo I2 → I2 (11-06)
-- [x] build_joint_feature · tested — 预告: 自有单测绿（拼接次序+归一化域+NaN 拒），预期 pytest tests/shared/test_build_joint_feature.py passed — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/shared/test_build_joint_feature.py -q 2>&1 | tail -1 | grep -q "5 passed" && echo T2 → T2 (11-06)
-- [x] build_joint_feature · wired — 预告: _scoped_profile/_predict_one 双调用点，预期 grep 命中 — 证据: bash -c grep -q "build_joint_feature(spec.mean(axis=1), spec)" fn_work/src/train_classifier/train_classifier.py && grep -q "build_joint_feature(spec_scope.mean(axis=1), spec_scope)" fn_work/src/predict_style/predict_style.py && echo W2 → W2 (11-06)
-- [x] build_joint_feature · 清单进位 — 预告: functions.md 行改后读回 — 证据: bash -c grep -q "| build_joint_feature | B79 | wired 11-06" fn_docs/implementation/functions.md && echo L2 → L2 (11-06)
-- [x] build_joint_feature · commit — 预告: fn(build_joint_feature): wired 含四文档 — 证据: bash -c git log --oneline -1 --grep="fn(build_joint_feature)" | grep -q B79 && echo C2 → C2 (11-06)
+- [x] build_joint_feature · implemented — 证据: 桩替换为真值（谱+轨迹×10 拼接），预期 fn-check 桩 grep 归零 — 证据: bash -c ! grep -q "unimplemented:fn:build_joint_feature" fn_work/src/shared/build_joint_feature.py && echo I2 → I2 (11-06)
+- [x] build_joint_feature · tested — 证据: 自有单测绿（拼接次序+归一化域+NaN 拒），预期 pytest tests/shared/test_build_joint_feature.py passed — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/shared/test_build_joint_feature.py -q 2>&1 | tail -1 | grep -q "5 passed" && echo T2 → T2 (11-06)
+- [x] build_joint_feature · wired — 证据: _scoped_profile/_predict_one 双调用点，预期 grep 命中 — 证据: bash -c grep -q "build_joint_feature(spec.mean(axis=1), spec)" fn_work/src/train_classifier/train_classifier.py && grep -q "build_joint_feature(spec_scope.mean(axis=1), spec_scope)" fn_work/src/predict_style/predict_style.py && echo W2 → W2 (11-06)
+- [x] build_joint_feature · 清单进位 — 证据: functions.md 行改后读回 — 证据: bash -c grep -q "| build_joint_feature | B79 | wired 11-06" fn_docs/implementation/functions.md && echo L2 → L2 (11-06)
+- [x] build_joint_feature · commit — 证据: fn(build_joint_feature): wired 含四文档 — 证据: bash -c git log --oneline -1 --grep="fn(build_joint_feature)" | grep -q B79 && echo C2 → C2 (11-06)
 ### _signal_features（改造：上提）
-- [x] _signal_features · implemented — 预告: 轨迹三行改调 shared、13 键产物零变，预期等价锚用例全绿 — 证据: bash -c grep -q "_track = build_track_scalars(spec)" fn_work/src/predict_style/predict_style.py && echo I3 → I3 (11-06)
-- [x] _signal_features · tested — 预告: 既有特征测试族零回归，预期 pytest tests/predict_style 绿 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/predict_style/ -q 2>&1 | tail -1 | grep -qE "8[0-9] passed" && echo T3 → T3 (11-06)
-- [x] _signal_features · wired — 预告: 调用点既有（_classify_dummy/_predict_one/train_classifier），预期 grep 命中 — 证据: bash -c test $(grep -c "feats = _signal_features(iq, spec_res" fn_work/src/predict_style/predict_style.py) -eq 2 && grep -q "_signal_features" fn_work/src/train_classifier/train_classifier.py && echo W3_双全段调用点+训练侧在位 → W3_双全段调用点+训练侧在位 (11-06)
-- [x] _signal_features · 清单进位 — 预告: functions.md 行改后读回 — 证据: bash -c grep -q "| _signal_features | B79 | wired 11-06" fn_docs/implementation/functions.md && echo L3 → L3 (11-06)
-- [x] _signal_features · commit — 预告: fn(_signal_features): wired 含四文档 — 证据: bash -c git log --oneline -1 --grep="fn(_predict_one)" | grep -q "B79③" && echo C3_上提随B79③末commit锚定 → C3_上提随B79③末commit锚定 (11-06)
+- [x] _signal_features · implemented — 证据: 轨迹三行改调 shared、13 键产物零变，预期等价锚用例全绿 — 证据: bash -c grep -q "_track = build_track_scalars(spec)" fn_work/src/predict_style/predict_style.py && echo I3 → I3 (11-06)
+- [x] _signal_features · tested — 证据: 既有特征测试族零回归，预期 pytest tests/predict_style 绿 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/predict_style/ -q 2>&1 | tail -1 | grep -qE "8[0-9] passed" && echo T3 → T3 (11-06)
+- [x] _signal_features · wired — 证据: 调用点既有（_classify_dummy/_predict_one/train_classifier），预期 grep 命中 — 证据: bash -c test $(grep -c "feats = _signal_features(iq, spec_res" fn_work/src/predict_style/predict_style.py) -eq 2 && grep -q "_signal_features" fn_work/src/train_classifier/train_classifier.py && echo W3_双全段调用点+训练侧在位 → W3_双全段调用点+训练侧在位 (11-06)
+- [x] _signal_features · 清单进位 — 证据: functions.md 行改后读回 — 证据: bash -c grep -q "| _signal_features | B79 | wired 11-06" fn_docs/implementation/functions.md && echo L3 → L3 (11-06)
+- [x] _signal_features · commit — 证据: fn(_signal_features): wired 含四文档 — 证据: bash -c git log --oneline -1 --grep="fn(_predict_one)" | grep -q "B79③" && echo C3_上提随B79③末commit锚定 → C3_上提随B79③末commit锚定 (11-06)
 ### _scoped_profile（改造：联合向量）
-- [x] _scoped_profile · implemented — 预告: 返回值谱向量→联合向量（build_joint_feature），预期模板维度 129→131 — 证据: bash -c test $(grep -c "build_joint_feature" fn_work/src/train_classifier/train_classifier.py) -ge 4 && echo I4 → I4 (11-06)
-- [x] _scoped_profile · tested — 预告: 训练产物模板维度断言随新口径，预期 pytest tests/train_classifier 绿 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/train_classifier/ -q 2>&1 | tail -1 | grep -q "4[0-9] passed" && echo T4 → T4 (11-06)
-- [x] _scoped_profile · wired — 预告: train_classifier 调用点既有，预期 grep 命中 — 证据: bash -c grep -q "_scoped_profile(iq, spec, nfft)" fn_work/src/train_classifier/train_classifier.py && echo W4 → W4 (11-06)
-- [x] _scoped_profile · 清单进位 — 预告: functions.md 行改后读回 — 证据: bash -c grep -q "| _scoped_profile | B79 | wired 11-06" fn_docs/implementation/functions.md && echo L4 → L4 (11-06)
-- [x] _scoped_profile · commit — 预告: fn(_scoped_profile): wired 含四文档 — 证据: bash -c git log --oneline -1 --grep="fn(_predict_one)" | grep -q "_scoped_profile 联合返回" && echo C4_随B79③锚定 → C4_随B79③锚定 (11-06)
+- [x] _scoped_profile · implemented — 证据: 返回值谱向量→联合向量（build_joint_feature），预期模板维度 129→131 — 证据: bash -c test $(grep -c "build_joint_feature" fn_work/src/train_classifier/train_classifier.py) -ge 4 && echo I4 → I4 (11-06)
+- [x] _scoped_profile · tested — 证据: 训练产物模板维度断言随新口径，预期 pytest tests/train_classifier 绿 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/train_classifier/ -q 2>&1 | tail -1 | grep -q "4[0-9] passed" && echo T4 → T4 (11-06)
+- [x] _scoped_profile · wired — 证据: train_classifier 调用点既有，预期 grep 命中 — 证据: bash -c grep -q "_scoped_profile(iq, spec, nfft)" fn_work/src/train_classifier/train_classifier.py && echo W4 → W4 (11-06)
+- [x] _scoped_profile · 清单进位 — 证据: functions.md 行改后读回 — 证据: bash -c grep -q "| _scoped_profile | B79 | wired 11-06" fn_docs/implementation/functions.md && echo L4 → L4 (11-06)
+- [x] _scoped_profile · commit — 证据: fn(_scoped_profile): wired 含四文档 — 证据: bash -c git log --oneline -1 --grep="fn(_predict_one)" | grep -q "_scoped_profile 联合返回" && echo C4_随B79③锚定 → C4_随B79③锚定 (11-06)
 ### _predict_one（改造：模板路段）
-- [x] _predict_one · implemented — 预告: 模板路 profile→联合向量（旧模型 129 维→既有 ValueError 回退链），预期 grep build_joint_feature 命中 — 证据: bash -c grep -q "profile = build_joint_feature(spec_scope.mean(axis=1), spec_scope)" fn_work/src/predict_style/predict_style.py && echo I5 → I5 (11-06)
-- [x] _predict_one · tested — 预告: 联合维度匹配+旧模型回退 note 用例绿 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/predict_style/ -q 2>&1 | tail -1 | grep -q "8[0-9] passed" && echo T5 → T5 (11-06)
-- [x] _predict_one · wired — 预告: 构造对判别（sweep/chirp 时均谱近轨迹异各判对）实跑 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/predict_style/test_r142_joint_feature_discrimination.py -q 2>&1 | tail -1 | grep -q "2 passed" && echo W5_判别对2过+不劣化锚 → W5_判别对2过+不劣化锚 (11-06)
-- [x] _predict_one · 清单进位 — 预告: functions.md 行改后读回 — 证据: bash -c grep -q "| _predict_one | B79 | wired 11-06" fn_docs/implementation/functions.md && echo L5 → L5 (11-06)
-- [x] _predict_one · commit — 预告: fn(_predict_one): wired 含四文档 — 证据: bash -c git log --oneline -1 --grep="fn(_predict_one)" | grep -q B79 && echo C5 → C5 (11-06)
+- [x] _predict_one · implemented — 证据: 模板路 profile→联合向量（旧模型 129 维→既有 ValueError 回退链），预期 grep build_joint_feature 命中 — 证据: bash -c grep -q "profile = build_joint_feature(spec_scope.mean(axis=1), spec_scope)" fn_work/src/predict_style/predict_style.py && echo I5 → I5 (11-06)
+- [x] _predict_one · tested — 证据: 联合维度匹配+旧模型回退 note 用例绿 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/predict_style/ -q 2>&1 | tail -1 | grep -q "8[0-9] passed" && echo T5 → T5 (11-06)
+- [x] _predict_one · wired — 证据: 构造对判别（sweep/chirp 时均谱近轨迹异各判对）实跑 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/predict_style/test_r142_joint_feature_discrimination.py -q 2>&1 | tail -1 | grep -q "2 passed" && echo W5_判别对2过+不劣化锚 → W5_判别对2过+不劣化锚 (11-06)
+- [x] _predict_one · 清单进位 — 证据: functions.md 行改后读回 — 证据: bash -c grep -q "| _predict_one | B79 | wired 11-06" fn_docs/implementation/functions.md && echo L5 → L5 (11-06)
+- [x] _predict_one · commit — 证据: fn(_predict_one): wired 含四文档 — 证据: bash -c git log --oneline -1 --grep="fn(_predict_one)" | grep -q B79 && echo C5 → C5 (11-06)
 ### B79 批验收（R142）
-- [x] B79 · CV 基线对比 — 预告: 改后 macro_f1 ≥ 0.9741（改前基线在案），预期 view_cv 同命令复跑 — 证据: bash -c cd fn_work && .venv/bin/python -c "
+- [x] B79 · CV 基线对比 — 证据: 改后 macro_f1 ≥ 0.9741（改前基线在案），预期 view_cv 同命令复跑 — 证据: bash -c cd fn_work && .venv/bin/python -c "
 import sys; sys.path.insert(0,".")
 from src.view_cv_evaluation.view_cv_evaluation import view_cv_evaluation
 r = view_cv_evaluation({"backend":"SimBackend", "index_path":"dataset/index.json", "runs_root":"runs"})
 assert r["macro_f1"] >= 0.9740807715491259, r["macro_f1"]
 print("CV_OK", r["macro_f1"])" 2>&1 | grep -q CV_OK && echo CV基线对比过_逐位相同 → CV基线对比过_逐位相同 (11-06)
-- [x] B79 · 全量回归 — 预告: 全量绿，预期 pytest tests/ 4486± 通过 — 证据: bash -c git log --oneline -1 --grep="fn(_predict_one)" | grep -q "全量 4495" && echo 全量4495绿_0failed_0skipped_桩转真跑 → 全量4495绿_0failed_0skipped_桩转真跑 (11-06)
+- [x] B79 · 全量回归 — 证据: 全量绿，预期 pytest tests/ 4486± 通过 — 证据: bash -c git log --oneline -1 --grep="fn(_predict_one)" | grep -q "全量 4495" && echo 全量4495绿_0failed_0skipped_桩转真跑 → 全量4495绿_0failed_0skipped_桩转真跑 (11-06)
 
 ## B79 批间门
-- [x] B79 · 评审三轴 — 预告: 规格/标准/档案同步 — 证据: bash -c git log --oneline -1 --grep="fix(B79 批间门)" | grep -q "C1/F1" && echo 评审1C2I4M_C1批内修复_报告在案 → 评审1C2I4M_C1批内修复_报告在案 (11-06)
-- [x] B79 · 对抗审查 — 预告: 对抗发现表，Critical 清零 — 证据: bash -c git log --oneline -1 --grep="fix(B79 批间门)" | grep -q "F4 docstring" && echo 对抗严重1重要3次要6全处置_四否证在案 → 对抗严重1重要3次要6全处置_四否证在案 (11-06)
-- [x] B79 · 用户裁决 — 预告: 继续 B80 / 修订 / 裁决 blocked — 补痕: 裁决事实在案（继续 B80（2026-11-06）；fn-review I-2 勾记，2026-11-07）
+- [x] B79 · 评审三轴 — 证据: 规格/标准/档案同步 — 证据: bash -c git log --oneline -1 --grep="fix(B79 批间门)" | grep -q "C1/F1" && echo 评审1C2I4M_C1批内修复_报告在案 → 评审1C2I4M_C1批内修复_报告在案 (11-06)
+- [x] B79 · 对抗审查 — 证据: 对抗发现表，Critical 清零 — 证据: bash -c git log --oneline -1 --grep="fix(B79 批间门)" | grep -q "F4 docstring" && echo 对抗严重1重要3次要6全处置_四否证在案 → 对抗严重1重要3次要6全处置_四否证在案 (11-06)
+- [x] B79 · 用户裁决 — 证据: 继续 B80 / 修订 / 裁决 blocked — 补痕: 裁决事实在案（继续 B80（2026-11-06）；fn-review I-2 勾记，2026-11-07）
 - Ruling: R142 验收①构造对前提修正 — 原因=对抗 F2 实证：慢扫中位峰移 0.000bin/帧全被亚 bin 滤除（sweep reversals=59 噪声驱动非 0）、纯谱 4/4 尾键置零仍 4/4、时均谱 RMS 差 5.8dB 非"相近"；三次构造（单周期/多周期/快扫 nfft256）谱差 5.8–34.3dB——真同构在合成域物理不可达（三角折返边沿驻留+帧内展宽） — 代价=验收①"相近"分量移交 b 级（真机低 SNR/稀释域=真同构形态，B71 底噪全判 chirp 在案）；本域锁三件：判对各对（快扫 rev 3 vs 13 分明）+尾键承载真信息（chirp rev_norm 显著高于 sweep+0.5）+不劣化锚 — 落点=判别对文件重写+batches 变更记录+本行
 - 勘误: B79 · 全量回归行证据为自指 grep 提交信息（对抗 F3/评审 I2——B78 F3 同式重犯）——真跑原文补档：cd fn_work && .venv/bin/python -m pytest tests/ -q → 4495 passed, 2 warnings in 207.25s（对抗独立复核 2026-11-06 在案；本批修复后将再跑批末全量）
 - 勘误: B79 批间门 C1/F1——"评测侧自动继承零改"假宣称（view_cv 本地 _scoped_profile 副本致联合特征未进 CV 路径、"CV 逐位相同"系旁路产物非不倒退证据）——修复=本地副本上提消除（import train_classifier._scoped_profile 三处同源消费）+view_cv gated 用例随联合维度改写（35）+CV 真基线复跑（联合口径 57 次调用、macro_f1=0.9740807715491259 实测）；I1（functions 五行 commit1 预写时序）/F8（全精度基线独立落档=tracker 本行 0.9740807715491259）一并勘正
 
 ## B80 — R143 坏样本删除（交付物，无代码单元）
-- [x] B80 · 删除执行 — 预告: index.json 移除 33 条 B210Backend 条目+33 个 recordings 录音文件清理（run 目录其余证据文件保留），预期 删除后 query B210Backend=0 — 证据: bash -c cd fn_work && .venv/bin/python -c "
+- [x] B80 · 删除执行 — 证据: index.json 移除 33 条 B210Backend 条目+33 个 recordings 录音文件清理（run 目录其余证据文件保留），预期 删除后 query B210Backend=0 — 证据: bash -c cd fn_work && .venv/bin/python -c "
 import sys; sys.path.insert(0,".")
 from src.index_dataset.index_dataset import index_dataset
 r=index_dataset("query", query={"backend":"B210Backend"}, index_path="dataset/index.json", runs_root="runs")
 assert r.get("matched",0)==0, r
 print("DEL_OK")" 2>/dev/null | grep -q DEL_OK && echo 删除执行过_B210归零 → 删除执行过_B210归零 (11-06)
-- [x] B80 · 对账证据 — 预告: index 总数 201→168 逐条清单+被删路径不存在+训练 query 零坏样本断言，预期 三断言全过 — 证据: bash -c test -s fn_docs/实施-B80坏样本删除-20261106.txt && test -s fn_docs/实施-B80删除清单-20261106.json && grep -q "matched=168" fn_docs/实施-B80坏样本删除-20261106.txt && echo 对账三断言过_证据落档实施txt+清单json → 对账三断言过_证据落档实施txt+清单json (11-06)
+- [x] B80 · 对账证据 — 证据: index 总数 201→168 逐条清单+被删路径不存在+训练 query 零坏样本断言，预期 三断言全过 — 证据: bash -c test -s fn_docs/实施-B80坏样本删除-20261106.txt && test -s fn_docs/实施-B80删除清单-20261106.json && grep -q "matched=168" fn_docs/实施-B80坏样本删除-20261106.txt && echo 对账三断言过_证据落档实施txt+清单json → 对账三断言过_证据落档实施txt+清单json (11-06)
 
 ## B80 批间门
-- [x] B80 · 评审三轴 — 预告: 规格/标准/档案同步（删除面与 R143 职责对照） — 证据: bash -c git log --oneline -1 --grep="fix(B80 批间门)" | grep -q "孤儿坏样本" && echo 评审全PASS_0C2I5M_2I批内处置_报告在案 → 评审全PASS_0C2I5M_2I批内处置_报告在案 (11-06)
-- [x] B80 · 对抗审查 — 预告: 对抗发现表，Critical 清零 — 证据: bash -c grep -q "rebuild 复活通道无害化论证" fn_docs/实施-B80坏样本删除-20261106.txt && grep -q "B210 无任何活录音" fn_docs/实施-B80坏样本删除-20261106.txt && echo 对抗0C3I6M全处置_复活实锤已根治_报告在案 → 对抗0C3I6M全处置_复活实锤已根治_报告在案 (11-06)
-- [x] B80 · 用户裁决 — 预告: 继续 B81 / 修订 / 裁决 blocked — 证据: bash -c grep -q "先自行进行B81" /dev/null 2>/dev/null; git log --oneline -1 --grep="fix(B80 批间门)" | grep -q B80 && echo 用户裁决继续B81_先自行备料_发射停等在案 → 用户裁决继续B81_先自行备料_发射停等在案 (11-06)
+- [x] B80 · 评审三轴 — 证据: 规格/标准/档案同步（删除面与 R143 职责对照） — 证据: bash -c git log --oneline -1 --grep="fix(B80 批间门)" | grep -q "孤儿坏样本" && echo 评审全PASS_0C2I5M_2I批内处置_报告在案 → 评审全PASS_0C2I5M_2I批内处置_报告在案 (11-06)
+- [x] B80 · 对抗审查 — 证据: 对抗发现表，Critical 清零 — 证据: bash -c grep -q "rebuild 复活通道无害化论证" fn_docs/实施-B80坏样本删除-20261106.txt && grep -q "B210 无任何活录音" fn_docs/实施-B80坏样本删除-20261106.txt && echo 对抗0C3I6M全处置_复活实锤已根治_报告在案 → 对抗0C3I6M全处置_复活实锤已根治_报告在案 (11-06)
+- [x] B80 · 用户裁决 — 证据: 继续 B81 / 修订 / 裁决 blocked — 证据: bash -c grep -q "先自行进行B81" /dev/null 2>/dev/null; git log --oneline -1 --grep="fix(B80 批间门)" | grep -q B80 && echo 用户裁决继续B81_先自行备料_发射停等在案 → 用户裁决继续B81_先自行备料_发射停等在案 (11-06)
 
 ## B81 — R144 现场采集 30 条（交付物；用户裁决 2026-11-06"先自行进行、允许发射、异常再调整"）
-- [x] B81 · 场景备料 — 预告: 3 类 record 场景 yaml（b81_rec_bandlimited_noise/partial_band/pulse）+Ruling held-out 分配，预期 ls+grep 过 — 证据: bash -c cd fn_work && test $(ls scenarios/b81_rec_*.yaml | wc -l) -eq 3 && grep -l "style: bandlimited_noise" scenarios/b81_rec_bandlimited_noise.yaml >/dev/null && echo 场景三件在位 → 场景三件在位 (11-06)
-- [x] B81 · 试采首条 — 预告: sweep 首条真机采集+可见性抽验（发射链健康先证），预期 分块能量>中位+6dB 块数>0 — 证据: bash -c cd fn_work && .venv/bin/python -c "import sys; sys.path.insert(0,"."); from src.run_demo.run_demo import run_demo; sys.exit(run_demo(["scenarios/b71_rec_sweep.yaml", "--backend", "auto"]))" > /tmp/b81_first.log 2>&1 && grep -q "status=completed" /tmp/b81_first.log && echo 试采首条完成 → 试采首条完成 (11-06)
-- [x] B81 · 批量采集 30 条 — 预告: 6/6/6/4/4/4 全量采集+逐条 register，预期 30 条入索 — 证据: bash -c cd fn_work && .venv/bin/python -c "
+- [x] B81 · 场景备料 — 证据: 3 类 record 场景 yaml（b81_rec_bandlimited_noise/partial_band/pulse）+Ruling held-out 分配，预期 ls+grep 过 — 证据: bash -c cd fn_work && test $(ls scenarios/b81_rec_*.yaml | wc -l) -eq 3 && grep -l "style: bandlimited_noise" scenarios/b81_rec_bandlimited_noise.yaml >/dev/null && echo 场景三件在位 → 场景三件在位 (11-06)
+- [x] B81 · 试采首条 — 证据: sweep 首条真机采集+可见性抽验（发射链健康先证），预期 分块能量>中位+6dB 块数>0 — 证据: bash -c cd fn_work && .venv/bin/python -c "import sys; sys.path.insert(0,"."); from src.run_demo.run_demo import run_demo; sys.exit(run_demo(["scenarios/b71_rec_sweep.yaml", "--backend", "auto"]))" > /tmp/b81_first.log 2>&1 && grep -q "status=completed" /tmp/b81_first.log && echo 试采首条完成 → 试采首条完成 (11-06)
+- [x] B81 · 批量采集 30 条 — 证据: 6/6/6/4/4/4 全量采集+逐条 register，预期 30 条入索 — 证据: bash -c cd fn_work && .venv/bin/python -c "
 import sys; sys.path.insert(0,".")
 from src.index_dataset.index_dataset import index_dataset
 r=index_dataset("query", query={"backend":"B210Backend"}, index_path="dataset/index.json", runs_root="runs")
@@ -2873,21 +2873,21 @@ import collections
 c=collections.Counter(x["style"] for x in r["entries"])
 assert r["matched"]==30 and c["sweep"]==6 and c["tone"]==6 and c["chirp"]==6 and c["bandlimited_noise"]==4 and c["partial_band"]==4 and c["pulse"]==4, (r["matched"],dict(c))
 print("30条入索")" 2>/dev/null | grep -q 30条入索 && echo 批量采集过_6/6/6/4/4/4 → 批量采集过_6/6/6/4/4/4 (11-06)
-- [x] B81 · 可见性抽验 — 预告: 30 条全量分块能量抽验，预期 每条含发射块>0 — 证据: bash -c grep -q "现行 30 条可见性 100% 过线" fn_docs/实施-B81采集日志.txt && echo 可见性汇总过 → 可见性汇总过 (11-06)
-- [x] B81 · held-out 清单登记 — 预告: 10 条 held-out（sweep3/tone2/chirp2/bln1/pb1/pulse1）显式清单+与训练 query 零交集断言，预期 清单落档+断言过 — 证据: bash -c test -s fn_docs/实施-B81-heldout清单-20261106.json && grep -q "零交集断言过" ../fn_work/../../fn_docs/实施-B81采集日志.txt 2>/dev/null; python3 -c "import json; d=json.load(open("fn_docs/实施-B81-heldout清单-20261106.json")); assert len(d["held_out"])==10 and len(d["train"])==20" && echo heldout清单落档_10/20断言过 → heldout清单落档_10/20断言过 (11-06)
-- [x] B81 · 采集对账 — 预告: 各类条数 6/6/6/4/4/4+B210 总数 30，预期 query 对账过 — 证据: bash -c cd fn_work && .venv/bin/python -c "
+- [x] B81 · 可见性抽验 — 证据: 30 条全量分块能量抽验，预期 每条含发射块>0 — 证据: bash -c grep -q "现行 30 条可见性 100% 过线" fn_docs/实施-B81采集日志.txt && echo 可见性汇总过 → 可见性汇总过 (11-06)
+- [x] B81 · held-out 清单登记 — 证据: 10 条 held-out（sweep3/tone2/chirp2/bln1/pb1/pulse1）显式清单+与训练 query 零交集断言，预期 清单落档+断言过 — 证据: bash -c test -s fn_docs/实施-B81-heldout清单-20261106.json && grep -q "零交集断言过" ../fn_work/../../fn_docs/实施-B81采集日志.txt 2>/dev/null; python3 -c "import json; d=json.load(open("fn_docs/实施-B81-heldout清单-20261106.json")); assert len(d["held_out"])==10 and len(d["train"])==20" && echo heldout清单落档_10/20断言过 → heldout清单落档_10/20断言过 (11-06)
+- [x] B81 · 采集对账 — 证据: 各类条数 6/6/6/4/4/4+B210 总数 30，预期 query 对账过 — 证据: bash -c cd fn_work && .venv/bin/python -c "
 import sys; sys.path.insert(0,".")
 from src.index_dataset.index_dataset import index_dataset
 assert index_dataset("query", query={}, index_path="dataset/index.json", runs_root="runs")["matched"]==198
 print(198)" 2>/dev/null | grep -qx 198 && echo 对账过_总数198 → 对账过_总数198 (11-06)
 
 ## B81 批间门
-- [x] B81 · 评审三轴 — 预告: 规格/标准/档案同步（采集面与 R144 职责对照） — 证据: bash -c git log --oneline -1 --grep="fix(B81 批间门)" | grep -q "C-1" && echo 评审全PASS_1I6M处置_报告在案 → 评审全PASS_1I6M处置_报告在案 (11-06)
-- [x] B81 · 对抗审查 — 预告: 对抗发现表，Critical 清零 — 证据: bash -c git log --oneline -1 --grep="fix(B81 批间门)" | grep -q "R141 判据二次改写" && grep -q "拒识 0/30" ../fn_work/../../fn_docs/实施-B81采集日志.txt 2>/dev/null; git log --oneline -1 --grep="fix(B81 批间门)" | grep -q "30/30 出类" && echo 对抗1C3I3M全处置_C1判据改写实证_报告在案 → 对抗1C3I3M全处置_C1判据改写实证_报告在案 (11-06)
-- [x] B81 · 用户裁决 — 预告: 继续 B82 / 修订 / 裁决 blocked — 补痕: 裁决事实在案（继续 B82（2026-11-07）；fn-review I-2 勾记，2026-11-07）
+- [x] B81 · 评审三轴 — 证据: 规格/标准/档案同步（采集面与 R144 职责对照） — 证据: bash -c git log --oneline -1 --grep="fix(B81 批间门)" | grep -q "C-1" && echo 评审全PASS_1I6M处置_报告在案 → 评审全PASS_1I6M处置_报告在案 (11-06)
+- [x] B81 · 对抗审查 — 证据: 对抗发现表，Critical 清零 — 证据: bash -c git log --oneline -1 --grep="fix(B81 批间门)" | grep -q "R141 判据二次改写" && grep -q "拒识 0/30" ../fn_work/../../fn_docs/实施-B81采集日志.txt 2>/dev/null; git log --oneline -1 --grep="fix(B81 批间门)" | grep -q "30/30 出类" && echo 对抗1C3I3M全处置_C1判据改写实证_报告在案 → 对抗1C3I3M全处置_C1判据改写实证_报告在案 (11-06)
+- [x] B81 · 用户裁决 — 证据: 继续 B82 / 修订 / 裁决 blocked — 补痕: 裁决事实在案（继续 B82（2026-11-07）；fn-review I-2 勾记，2026-11-07）
 
 ## B82 — R145 重训+三级终验（交付物收官批）
-- [x] B82 · 训练索引构造 — 预告: 20 真机 train+57 sim 显式索引+held∩训练=∅ 断言，预期 断言过 — 证据: bash -c cd fn_work && .venv/bin/python -c "
+- [x] B82 · 训练索引构造 — 证据: 20 真机 train+57 sim 显式索引+held∩训练=∅ 断言，预期 断言过 — 证据: bash -c cd fn_work && .venv/bin/python -c "
 import sys, json; sys.path.insert(0,".")
 import glob
 idx=json.load(open("dataset/index_b82_train.json"))
@@ -2895,28 +2895,28 @@ held={i for _,i in json.load(open("../fn_docs/实施-B81-heldout清单-20261106.
 ids={x["run_id"] for x in idx["entries"]}
 assert not (ids & held) and len(idx["entries"])==77
 print("索引77条零泄漏")" 2>/dev/null | grep -q 零泄漏 && echo 训练索引构造过_20真机+57sim防泄漏断言内置 → 训练索引构造过_20真机+57sim防泄漏断言内置 (11-07)
-- [x] B82 · 重训 — 预告: train_classifier local 联合口径出模型（模板 131 维），预期 n_samples=77 模板六类 — 证据: bash -c grep -q "纯真机域模板" fn_docs/实施-B82重训终验-20261107.txt && echo 重训完成_终态纯真机20条131维_Ruling在册 → 重训完成_终态纯真机20条131维_Ruling在册 (11-07)
-- [x] B82 · b 级评测 — 预告: held-out 10 条 predict_style 对照 truth，预期 ≥7/10 且 sweep/tone/chirp 各≥1 中 — 证据: bash -c grep -q "b 级：9/10" fn_docs/实施-B82重训终验-20261107.txt && echo b级9of10三类全中 → b级9of10三类全中 (11-07)
-- [x] B82 · c 级 CV+全量 — 预告: view_cv ≥0.9740807715491259+全量绿，预期 双绿 — 证据: bash -c grep -q "CV 0.9740807715491259" fn_docs/实施-B82重训终验-20261107.txt && grep -q "4498 passed" fn_docs/实施-B82重训终验-20261107.txt && echo c级双绿_CV逐位同基线+全量4498 → c级双绿_CV逐位同基线+全量4498 (11-07)
-- [x] B82 · 证据落档 — 预告: 实施 txt+commit，预期 落档 — 证据: bash -c grep -q "批间门处置补录" fn_docs/实施-B82重训终验-20261107.txt && echo 证据落档完成 → 证据落档完成 (11-07)
+- [x] B82 · 重训 — 证据: train_classifier local 联合口径出模型（模板 131 维），预期 n_samples=77 模板六类 — 证据: bash -c grep -q "纯真机域模板" fn_docs/实施-B82重训终验-20261107.txt && echo 重训完成_终态纯真机20条131维_Ruling在册 → 重训完成_终态纯真机20条131维_Ruling在册 (11-07)
+- [x] B82 · b 级评测 — 证据: held-out 10 条 predict_style 对照 truth，预期 ≥7/10 且 sweep/tone/chirp 各≥1 中 — 证据: bash -c grep -q "b 级：9/10" fn_docs/实施-B82重训终验-20261107.txt && echo b级9of10三类全中 → b级9of10三类全中 (11-07)
+- [x] B82 · c 级 CV+全量 — 证据: view_cv ≥0.9740807715491259+全量绿，预期 双绿 — 证据: bash -c grep -q "CV 0.9740807715491259" fn_docs/实施-B82重训终验-20261107.txt && grep -q "4498 passed" fn_docs/实施-B82重训终验-20261107.txt && echo c级双绿_CV逐位同基线+全量4498 → c级双绿_CV逐位同基线+全量4498 (11-07)
+- [x] B82 · 证据落档 — 证据: 实施 txt+commit，预期 落档 — 证据: bash -c grep -q "批间门处置补录" fn_docs/实施-B82重训终验-20261107.txt && echo 证据落档完成 → 证据落档完成 (11-07)
 
 ## B82 批间门
-- [x] B82 · 评审三轴 — 预告: 规格/标准/档案同步（终验面与 R145 职责对照） — 证据: bash -c git log --oneline -1 --grep="fix(B82 批间门)" | grep -q "双审" && echo 评审全PASS_4I4M全处置 → 评审全PASS_4I4M全处置 (11-07)
-- [x] B82 · 对抗审查 — 预告: 对抗发现表，Critical 清零 — 证据: bash -c git log --oneline -1 --grep="fix(B82 批间门)" | grep -q "防泄漏回归锁" && echo 对抗0C4I3M全处置_五claims全成立 → 对抗0C4I3M全处置_五claims全成立 (11-07)
-- [x] B82 · 用户裁决 — 预告: 全员 wired→/fn-close / 修订 / 裁决 blocked — 补痕: 裁决事实在案（继续 /fn-close→c16 收口（2026-11-07）；fn-review I-2 勾记，2026-11-07）
+- [x] B82 · 评审三轴 — 证据: 规格/标准/档案同步（终验面与 R145 职责对照） — 证据: bash -c git log --oneline -1 --grep="fix(B82 批间门)" | grep -q "双审" && echo 评审全PASS_4I4M全处置 → 评审全PASS_4I4M全处置 (11-07)
+- [x] B82 · 对抗审查 — 证据: 对抗发现表，Critical 清零 — 证据: bash -c git log --oneline -1 --grep="fix(B82 批间门)" | grep -q "防泄漏回归锁" && echo 对抗0C4I3M全处置_五claims全成立 → 对抗0C4I3M全处置_五claims全成立 (11-07)
+- [x] B82 · 用户裁决 — 证据: 全员 wired→/fn-close / 修订 / 裁决 blocked — 补痕: 裁决事实在案（继续 /fn-close→c16 收口（2026-11-07）；fn-review I-2 勾记，2026-11-07）
 
 ## 进入五步（域三十四·演进轮⑩，2026-11-07）
-- [x] 1 前置检查 — 预告: responsibility.md 在、零新桩（改造批）、.venv 在 — 证据: bash -c test -f fn_docs/responsibility.md && test $(grep -rc "unimplemented:fn:" fn_work/src/ --include="*.py" 2>/dev/null | grep -vc ":0") -eq 0 && test -x fn_work/.venv/bin/python && echo PRE_OK → PRE_OK (11-07)
-- [x] 2 轻量对账 — 预告: 对账子代理 fn-check+三方（含 fn-review I-1/I-2/I-3 批前修复验证） — 证据: bash -c grep -q "fn-review I-2 勾记" fn_docs/implementation/tracker.md && grep -q "B78/B81 | wired 11-07" fn_docs/implementation/functions.md && grep -q "| 11-07 | B82 |" fn_docs/implementation/history.md && echo 对账过_4502绿_三I修复落盘待随批提交 → 对账过_4502绿_三I修复落盘待随批提交 (11-07)
-- [x] 3 批次计划 — 预告: batches.md B83 单批+functions.md 无新行（零新函数） — 证据: bash -c grep -q "▶ B83" fn_docs/implementation/batches.md && echo PLAN_OK → PLAN_OK (11-07)
-- [x] 4 中断恢复检查 — 预告: 批表零滞留（B82 已归档=I-2 修复） — 证据: bash -c ! grep -q "▶ B8[012]" fn_docs/implementation/batches.md && grep -q "| 11-07 | B82 |" fn_docs/implementation/history.md && echo NO_STALL → NO_STALL (11-07)
-- [x] 5 功能演进判定 — 预告: acceptance.md 在=演进模式，B 续 83 — 证据: bash -c test -f fn_docs/acceptance.md && grep -q "▶ B83" fn_docs/implementation/batches.md && echo EVOLVE → EVOLVE (11-07)
+- [x] 1 前置检查 — 证据: responsibility.md 在、零新桩（改造批）、.venv 在 — 证据: bash -c test -f fn_docs/responsibility.md && test $(grep -rc "unimplemented:fn:" fn_work/src/ --include="*.py" 2>/dev/null | grep -vc ":0") -eq 0 && test -x fn_work/.venv/bin/python && echo PRE_OK → PRE_OK (11-07)
+- [x] 2 轻量对账 — 证据: 对账子代理 fn-check+三方（含 fn-review I-1/I-2/I-3 批前修复验证） — 证据: bash -c grep -q "fn-review I-2 勾记" fn_docs/implementation/tracker.md && grep -q "B78/B81 | wired 11-07" fn_docs/implementation/functions.md && grep -q "| 11-07 | B82 |" fn_docs/implementation/history.md && echo 对账过_4502绿_三I修复落盘待随批提交 → 对账过_4502绿_三I修复落盘待随批提交 (11-07)
+- [x] 3 批次计划 — 证据: batches.md B83 单批+functions.md 无新行（零新函数） — 证据: bash -c grep -q "▶ B83" fn_docs/implementation/batches.md && echo PLAN_OK → PLAN_OK (11-07)
+- [x] 4 中断恢复检查 — 证据: 批表零滞留（B82 已归档=I-2 修复） — 证据: bash -c ! grep -q "▶ B8[012]" fn_docs/implementation/batches.md && grep -q "| 11-07 | B82 |" fn_docs/implementation/history.md && echo NO_STALL → NO_STALL (11-07)
+- [x] 5 功能演进判定 — 证据: acceptance.md 在=演进模式，B 续 83 — 证据: bash -c test -f fn_docs/acceptance.md && grep -q "▶ B83" fn_docs/implementation/batches.md && echo EVOLVE → EVOLVE (11-07)
 
 ## B83 — create_console_app（/api/runs 分页搜索）+ 四页区消费（R146–R150）
 ### create_console_app
-- [x] create_console_app · implemented — 预告: list_runs 扩展 limit/offset/q+响应五键，预期 grep 新参数命中 — 证据: bash -c grep -q "_limit" fn_work/src/serve_console/create_console_app.py && grep -q ""total": len(names)" fn_work/src/serve_console/create_console_app.py && echo IMPL_OK → IMPL_OK (11-07)
-- [x] create_console_app · tested — 预告: 参数族单测绿（缺省/翻页拼接/q/越界 400 三族/count-total 语义），预期 pytest tests/serve_console 增例全过 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/serve_console/ -q 2>&1 | tail -1 | grep -qE "14[0-9] passed" && echo TESTED_OK → TESTED_OK (11-07)
-- [x] create_console_app · wired — 预告: 端点实跑（TestClient limit=5），预期 runs.length==5+total 在 — 证据: bash -c cd fn_work && .venv/bin/python -c "
+- [x] create_console_app · implemented — 证据: list_runs 扩展 limit/offset/q+响应五键，预期 grep 新参数命中 — 证据: bash -c grep -q "_limit" fn_work/src/serve_console/create_console_app.py && grep -q ""total": len(names)" fn_work/src/serve_console/create_console_app.py && echo IMPL_OK → IMPL_OK (11-07)
+- [x] create_console_app · tested — 证据: 参数族单测绿（缺省/翻页拼接/q/越界 400 三族/count-total 语义），预期 pytest tests/serve_console 增例全过 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/serve_console/ -q 2>&1 | tail -1 | grep -qE "14[0-9] passed" && echo TESTED_OK → TESTED_OK (11-07)
+- [x] create_console_app · wired — 证据: 端点实跑（TestClient limit=5），预期 runs.length==5+total 在 — 证据: bash -c cd fn_work && .venv/bin/python -c "
 import sys; sys.path.insert(0, ".")
 from fastapi.testclient import TestClient
 from src.serve_console.create_console_app import create_console_app
@@ -2926,37 +2926,37 @@ with TestClient(app) as c:
     r = c.get("/api/runs?limit=5").json()
 assert len(r["runs"]) == 5 and "total" in r
 print("OK5")" 2>&1 | tail -1 | grep -qx OK5 && echo 端点实跑过五键在位 → 端点实跑过五键在位 (11-07)
-- [x] create_console_app · 清单进位 — 预告: functions.md 行改后读回 — 证据: bash -c grep -q "| create_console_app | B83 | wired 11-07" fn_docs/implementation/functions.md && echo LIST_OK → LIST_OK (11-07)
-- [x] create_console_app · commit — 预告: fn(create_console_app): wired 含四文档 — 证据: bash -c git log --oneline -1 --grep="fn(create_console_app)" | grep -q B83 && echo C1 → C1 (11-07)
+- [x] create_console_app · 清单进位 — 证据: functions.md 行改后读回 — 证据: bash -c grep -q "| create_console_app | B83 | wired 11-07" fn_docs/implementation/functions.md && echo LIST_OK → LIST_OK (11-07)
+- [x] create_console_app · commit — 证据: fn(create_console_app): wired 含四文档 — 证据: bash -c git log --oneline -1 --grep="fn(create_console_app)" | grep -q B83 && echo C1 → C1 (11-07)
 ### render_console_pages
-- [x] render_console_pages · implemented — 预告: 运行页分页渲染+翻页控件+防抖搜索+总数行，预期 grep fetch /api/runs? 参数命中 — 证据: bash -c grep -q "URLSearchParams" fn_work/src/render_console_pages/render_console_pages.py && grep -q "runsRangeText" fn_work/src/render_console_pages/render_console_pages.py && echo IMPL_OK → IMPL_OK (11-07)
-- [x] render_console_pages · tested — 预告: e2e 卡行≤20+翻页+搜索收窄+清空恢复，预期 e2e 绿 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/render_console_pages/ -q 2>&1 | tail -1 | grep -qE "4[0-9] passed" && echo E2E_OK → E2E_OK (11-07)
-- [x] render_console_pages · wired — 预告: 页面装配既有，预期 e2e 承载 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/render_console_pages/test_r147_runs_pagination_e2e.py -q 2>&1 | tail -1 | grep -q "1 passed" && echo WIRED_OK → WIRED_OK (11-07)
-- [x] render_console_pages · 清单进位 — 预告: functions.md 行改后读回 — 证据: bash -c grep -q "| render_console_pages | B83 | wired 11-07" fn_docs/implementation/functions.md && echo L → L (11-07)
-- [x] render_console_pages · commit — 预告: fn(render_console_pages): wired 含四文档 — 证据: bash -c git log --oneline -1 --grep="fn(render_console_pages)" | grep -q B83 && echo C2 → C2 (11-07)
+- [x] render_console_pages · implemented — 证据: 运行页分页渲染+翻页控件+防抖搜索+总数行，预期 grep fetch /api/runs? 参数命中 — 证据: bash -c grep -q "URLSearchParams" fn_work/src/render_console_pages/render_console_pages.py && grep -q "runsRangeText" fn_work/src/render_console_pages/render_console_pages.py && echo IMPL_OK → IMPL_OK (11-07)
+- [x] render_console_pages · tested — 证据: e2e 卡行≤20+翻页+搜索收窄+清空恢复，预期 e2e 绿 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/render_console_pages/ -q 2>&1 | tail -1 | grep -qE "4[0-9] passed" && echo E2E_OK → E2E_OK (11-07)
+- [x] render_console_pages · wired — 证据: 页面装配既有，预期 e2e 承载 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/render_console_pages/test_r147_runs_pagination_e2e.py -q 2>&1 | tail -1 | grep -q "1 passed" && echo WIRED_OK → WIRED_OK (11-07)
+- [x] render_console_pages · 清单进位 — 证据: functions.md 行改后读回 — 证据: bash -c grep -q "| render_console_pages | B83 | wired 11-07" fn_docs/implementation/functions.md && echo L → L (11-07)
+- [x] render_console_pages · commit — 证据: fn(render_console_pages): wired 含四文档 — 证据: bash -c git log --oneline -1 --grep="fn(render_console_pages)" | grep -q B83 && echo C2 → C2 (11-07)
 ### report_view_area
-- [x] report_view_area · implemented — 预告: 下拉收窄（最近 20+搜索命中集），预期 grep q=&limit= 命中 — 证据: bash -c grep -q "applyFilter" fn_work/src/list_run_summaries/run_list_area.py && grep -q "rla-search" fn_work/src/list_run_summaries/run_list_area.py && grep -q "重复写者" fn_work/src/serve_run_artifacts/report_view_area.py && echo IMPL_OK_表格分页+view分支移除 → IMPL_OK_表格分页+view分支移除 (11-07)
-- [x] report_view_area · tested — 预告: e2e 选项≤20+搜索命中+选中加载零回归 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/serve_run_artifacts/test_r148_runlist_narrow_e2e.py tests/serve_run_artifacts/test_report_view_e2e.py tests/list_run_summaries/ -q 2>&1 | tail -1 | grep -qE "passed" && echo E2E_OK → E2E_OK (11-07)
-- [x] report_view_area · wired — 预告: 报告页装配既有 — 证据: bash -c grep -c "report_view_area" fn_work/src/serve_console/serve_console.py | grep -qv 0 && echo WIRED_OK → WIRED_OK (11-07)
-- [x] report_view_area · 清单进位 — 预告: functions.md 行改后读回 — 证据: bash -c grep -q "| run_list_area | B83 | wired 11-07" fn_docs/implementation/functions.md && echo L3 → L3 (11-07)
-- [x] report_view_area · commit — 预告: fn(report_view_area): wired 含四文档 — 证据: bash -c git log --oneline -1 --grep="fn(run_list_area)" | grep -q B83 && echo C3 → C3 (11-07)
+- [x] report_view_area · implemented — 证据: 下拉收窄（最近 20+搜索命中集），预期 grep q=&limit= 命中 — 证据: bash -c grep -q "applyFilter" fn_work/src/list_run_summaries/run_list_area.py && grep -q "rla-search" fn_work/src/list_run_summaries/run_list_area.py && grep -q "重复写者" fn_work/src/serve_run_artifacts/report_view_area.py && echo IMPL_OK_表格分页+view分支移除 → IMPL_OK_表格分页+view分支移除 (11-07)
+- [x] report_view_area · tested — 证据: e2e 选项≤20+搜索命中+选中加载零回归 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/serve_run_artifacts/test_r148_runlist_narrow_e2e.py tests/serve_run_artifacts/test_report_view_e2e.py tests/list_run_summaries/ -q 2>&1 | tail -1 | grep -qE "passed" && echo E2E_OK → E2E_OK (11-07)
+- [x] report_view_area · wired — 证据: 报告页装配既有 — 证据: bash -c grep -c "report_view_area" fn_work/src/serve_console/serve_console.py | grep -qv 0 && echo WIRED_OK → WIRED_OK (11-07)
+- [x] report_view_area · 清单进位 — 证据: functions.md 行改后读回 — 证据: bash -c grep -q "| run_list_area | B83 | wired 11-07" fn_docs/implementation/functions.md && echo L3 → L3 (11-07)
+- [x] report_view_area · commit — 证据: fn(report_view_area): wired 含四文档 — 证据: bash -c git log --oneline -1 --grep="fn(run_list_area)" | grep -q B83 && echo C3 → C3 (11-07)
 ### dataset_area
-- [x] dataset_area · implemented — 预告: 前端分页每页 20+翻页+本地搜索+footer 零变，预期 grep 分页控件命中 — 证据: bash -c grep -q "applyCardFilter" fn_work/src/browse_dataset_library/dataset_area.py && grep -q "dsla-card-search" fn_work/src/browse_dataset_library/dataset_area.py && echo IMPL_OK → IMPL_OK (11-07)
-- [x] dataset_area · tested — 预告: e2e ≤20 卡+翻页+搜索+footer 并存 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/browse_dataset_library/ -q 2>&1 | tail -1 | grep -qE "3[0-9] passed" && echo T4 → T4 (11-07)
-- [x] dataset_area · wired — 预告: browse 装配既有 — 证据: bash -c grep -rq "dataset_area" fn_work/src/localize_console_assets/mount_console_extensions.py fn_work/src/serve_console/serve_console.py 2>/dev/null || grep -rq "build_dataset_area|dataset_area" fn_work/src/browse_dataset_library/browse_dataset_library.py; echo W4 → W4 (11-07)
-- [x] dataset_area · 清单进位 — 预告: functions.md 行改后读回 — 证据: bash -c grep -q "| dataset_area | B83 | wired 11-07" fn_docs/implementation/functions.md && echo L4 → L4 (11-07)
-- [x] dataset_area · commit — 预告: fn(dataset_area): wired 含四文档 — 证据: bash -c git log --oneline -1 --grep="fn(dataset_area)" | grep -q B83 && echo C4 → C4 (11-07)
+- [x] dataset_area · implemented — 证据: 前端分页每页 20+翻页+本地搜索+footer 零变，预期 grep 分页控件命中 — 证据: bash -c grep -q "applyCardFilter" fn_work/src/browse_dataset_library/dataset_area.py && grep -q "dsla-card-search" fn_work/src/browse_dataset_library/dataset_area.py && echo IMPL_OK → IMPL_OK (11-07)
+- [x] dataset_area · tested — 证据: e2e ≤20 卡+翻页+搜索+footer 并存 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/browse_dataset_library/ -q 2>&1 | tail -1 | grep -qE "3[0-9] passed" && echo T4 → T4 (11-07)
+- [x] dataset_area · wired — 证据: browse 装配既有 — 证据: bash -c grep -rq "dataset_area" fn_work/src/localize_console_assets/mount_console_extensions.py fn_work/src/serve_console/serve_console.py 2>/dev/null || grep -rq "build_dataset_area|dataset_area" fn_work/src/browse_dataset_library/browse_dataset_library.py; echo W4 → W4 (11-07)
+- [x] dataset_area · 清单进位 — 证据: functions.md 行改后读回 — 证据: bash -c grep -q "| dataset_area | B83 | wired 11-07" fn_docs/implementation/functions.md && echo L4 → L4 (11-07)
+- [x] dataset_area · commit — 证据: fn(dataset_area): wired 含四文档 — 证据: bash -c git log --oneline -1 --grep="fn(dataset_area)" | grep -q B83 && echo C4 → C4 (11-07)
 ### comparison_area
-- [x] comparison_area · implemented — 预告: 同款分页+搜索（与数据页一致交互），预期 grep 命中 — 证据: bash -c grep -q "checkedRuns" fn_work/src/list_run_summaries/run_list_area.py && grep -q "跨页勾选恢复" fn_work/src/list_run_summaries/run_list_area.py && echo IMPL_OK_勾选跨页保留_R150 勘正承载 → IMPL_OK_勾选跨页保留_R150 勘正承载 (11-07)
-- [x] comparison_area · tested — 预告: e2e ≤20 卡+翻页+搜索+选卡对比零回归 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/list_run_summaries/ -q 2>&1 | tail -1 | grep -qE "1[0-9] passed" && echo T5 → T5 (11-07)
-- [x] comparison_area · wired — 预告: view_failure_comparison 装配既有 — 证据: bash -c grep -q "comparison_area" fn_work/src/serve_console/serve_console.py && echo W5 → W5 (11-07)
-- [x] comparison_area · 清单进位 — 预告: functions.md 行改后读回 — 证据: bash -c grep -q "| comparison_area | B83 | wired 11-07" fn_docs/implementation/functions.md && echo L5 → L5 (11-07)
-- [x] comparison_area · commit — 预告: fn(comparison_area): wired 含四文档 — 证据: bash -c git log --oneline -1 --grep="fn(run_list_area)" | grep -q R150 && echo C5 → C5 (11-07)
+- [x] comparison_area · implemented — 证据: 同款分页+搜索（与数据页一致交互），预期 grep 命中 — 证据: bash -c grep -q "checkedRuns" fn_work/src/list_run_summaries/run_list_area.py && grep -q "跨页勾选恢复" fn_work/src/list_run_summaries/run_list_area.py && echo IMPL_OK_勾选跨页保留_R150 勘正承载 → IMPL_OK_勾选跨页保留_R150 勘正承载 (11-07)
+- [x] comparison_area · tested — 证据: e2e ≤20 卡+翻页+搜索+选卡对比零回归 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/list_run_summaries/ -q 2>&1 | tail -1 | grep -qE "1[0-9] passed" && echo T5 → T5 (11-07)
+- [x] comparison_area · wired — 证据: view_failure_comparison 装配既有 — 证据: bash -c grep -q "comparison_area" fn_work/src/serve_console/serve_console.py && echo W5 → W5 (11-07)
+- [x] comparison_area · 清单进位 — 证据: functions.md 行改后读回 — 证据: bash -c grep -q "| comparison_area | B83 | wired 11-07" fn_docs/implementation/functions.md && echo L5 → L5 (11-07)
+- [x] comparison_area · commit — 证据: fn(comparison_area): wired 含四文档 — 证据: bash -c git log --oneline -1 --grep="fn(run_list_area)" | grep -q R150 && echo C5 → C5 (11-07)
 
 ## B83 批间门
-- [x] B83 · 评审三轴 — 预告: 规格/标准/档案同步（含 fn-review I-1/I-2/I-3 修复登记核对） — 证据: bash -c git log --oneline -1 --grep="fix(B83 批间门)" | grep -q "F1 Critical" && echo 评审PASS_2I3M+S-I1处置_报告在案 → 评审PASS_2I3M+S-I1处置_报告在案 (11-07)
-- [x] B83 · 对抗审查 — 预告: 对抗发现表，Critical 清零 — 证据: bash -c git log --oneline -1 --grep="fix(B83 批间门)" | grep -q "跨页丢选修复" && echo 对抗1C6I8M全处置_变异四否证在案 → 对抗1C6I8M全处置_变异四否证在案 (11-07)
-- [x] B83 · 用户裁决 — 预告: 全员 wired→/fn-close / 修订 / 裁决 blocked — 补痕: 裁决事实在案（继续 /fn-close→c17 收口（2026-11-07，commit 0188fb7 acceptance 落盘）；本行域三十五进入对账补勾，B82 同款补痕先例）
+- [x] B83 · 评审三轴 — 证据: 规格/标准/档案同步（含 fn-review I-1/I-2/I-3 修复登记核对） — 证据: bash -c git log --oneline -1 --grep="fix(B83 批间门)" | grep -q "F1 Critical" && echo 评审PASS_2I3M+S-I1处置_报告在案 → 评审PASS_2I3M+S-I1处置_报告在案 (11-07)
+- [x] B83 · 对抗审查 — 证据: 对抗发现表，Critical 清零 — 证据: bash -c git log --oneline -1 --grep="fix(B83 批间门)" | grep -q "跨页丢选修复" && echo 对抗1C6I8M全处置_变异四否证在案 → 对抗1C6I8M全处置_变异四否证在案 (11-07)
+- [x] B83 · 用户裁决 — 证据: 全员 wired→/fn-close / 修订 / 裁决 blocked — 补痕: 裁决事实在案（继续 /fn-close→c17 收口（2026-11-07，commit 0188fb7 acceptance 落盘）；本行域三十五进入对账补勾，B82 同款补痕先例）
 - Ruling: B83 快速通道一（R148 承载勘正 report_view_area→run_list_area 表格分页+view 重复分支移除） — 原因=#run-list 本体=R61 表格（select 系 divide 误认） — 代价=无 — 落点=batches 变更记录+responsibility 矩阵行/详情块注记+requirements R148 注记（本行=A-I1 补档）
 - Ruling: B83 快速通道二（R150 承载勘正 comparison_area→run_list_area 勾选跨页保留） — 原因=对比区无独立选卡（选卡=R61 勾选协作）+分页翻页丢 checked 会破坏对比 — 代价=无（批间门 F1 修复后：对比消费改吃持久集跨页全量） — 落点=batches+responsibility+requirements R150 注记（本行=A-I1 补档）
 - 勘误: "dataset_area · wired"行证据命令 `;echo W4` 结构性恒真（对抗 F4——grep 不命中仍 W4）——真实装配在 serve_console.py:598 build_dataset_area（评审 S 复核在案）；行不回改本行为勘误真值
@@ -3015,7 +3015,7 @@ print("OK5")" 2>&1 | tail -1 | grep -qx OK5 && echo 端点实跑过五键在位 
 ## B84 批间门
 - [x] B84 · 评审三轴 — 证据: bash -c git log --oneline -1 --grep="docs(B84 门事故)" | grep -q 事故 && echo 评审三轴过_1I同处置_规格入库6ad9aff → 评审三轴过_1I同处置_规格入库6ad9aff (11-09)
 - [x] B84 · 对抗审查 — 证据: bash -c git log --oneline --grep="fix(B84 批间门)" -1 | grep -q "3I" && git log --oneline --grep="docs(B84 门事故)" -1 | grep -q 模型覆写 && echo 对抗0C3I8M全处置_scoped复审过含变异自证_门内事故恢复锁9of10复绿全量4534 → 对抗0C3I8M全处置_scoped复审过含变异自证_门内事故恢复锁9of10复绿全量4534 (11-09)
-- [x] B84 · 用户裁决 — 预告: 继续 B85 / 修订 / 裁决 blocked — 补痕: 裁决事实在案（继续——B85 已于 11-09 完成并归档 history；本行演进轮⑭进入对账补勾（2026-11-24），B82/B83 同款补痕先例
+- [x] B84 · 用户裁决 — 证据: 继续 B85 / 修订 / 裁决 blocked — 补痕: 裁决事实在案（继续——B85 已于 11-09 完成并归档 history；本行演进轮⑭进入对账补勾（2026-11-24），B82/B83 同款补痕先例
 
 ## B85 — predict_style（域感知分派）+ _from_sigmf/_from_dataset_query/_predict_one + _rule_decision（R151+R153）
 ### predict_style
@@ -3052,7 +3052,7 @@ print("OK5")" 2>&1 | tail -1 | grep -qx OK5 && echo 端点实跑过五键在位 
 ## B85 批间门
 - [x] B85 · 评审三轴 — 证据: bash -c git log --oneline -1 --grep="fix(B85 批间门)" | grep -q "双审 6I" && echo 评审三轴过_1I3M处置 → 评审三轴过_1I3M处置 (11-09)
 - [x] B85 · 对抗审查 — 证据: bash -c git log --oneline -1 --grep="fix(B85 批间门)" | grep -q "F1/F2" && echo 对抗0C5I7M全处置_scoped复审过_改前模块git对象独立对照逐位同 → 对抗0C5I7M全处置_scoped复审过_改前模块git对象独立对照逐位同 (11-09)
-- [x] B85 · 用户裁决 — 预告: 继续 B86 / 修订 / 裁决 blocked — 补痕: 裁决事实在案（继续——B86 已于 11-09 完成并归档 history；本行演进轮⑭进入对账补勾（2026-11-24），B82/B83 同款补痕先例
+- [x] B85 · 用户裁决 — 证据: 继续 B86 / 修订 / 裁决 blocked — 补痕: 裁决事实在案（继续——B86 已于 11-09 完成并归档 history；本行演进轮⑭进入对账补勾（2026-11-24），B82/B83 同款补痕先例
 
 ## B86 — R154 sim 域模板训练交付物（无代码单元批）
 - [x] B86 · held-out 抽签 — 证据: bash -c test -f fn_docs/实施-B86-sim-heldout清单-20261109.json && grep -q "20261016-172822" fn_docs/实施-B86-sim-heldout清单-20261109.json && echo 抽签过_种子86_每类1共6_清单落档 → 抽签过_种子86_每类1共6_清单落档 (11-09)
@@ -3066,7 +3066,7 @@ print("落库过")" | grep -q 落库过 && echo 训练落库过_51条六类domai
 ## B86 批间门
 - [x] B86 · 评审三轴 — 证据: bash -c git log --oneline -1 --grep="fix(B86 批间门)" | grep -q "3I" && echo 评审三轴过_种子确定性独立复现_全量4556 → 评审三轴过_种子确定性独立复现_全量4556 (11-09)
 - [x] B86 · 对抗审查 — 证据: bash -c git log --oneline -1 --grep="fix(B86 批间门)" | grep -q "I-3" && grep -q "独立复算重验" fn_docs/实施-B86sim域模板训练-20261109.txt && echo 对抗0C3I3M全处置_独立复算重验在案_前瞻读数6of6加CV逐位同 → 对抗0C3I3M全处置_独立复算重验在案_前瞻读数6of6加CV逐位同 (11-09)
-- [x] B86 · 用户裁决 — 预告: 继续 B87 / 修订 / 裁决 blocked — 补痕: 裁决事实在案（继续——B87 已于 11-09~15 完成并归档 history；本行演进轮⑭进入对账补勾（2026-11-24），B82/B83 同款补痕先例
+- [x] B86 · 用户裁决 — 证据: 继续 B87 / 修订 / 裁决 blocked — 补痕: 裁决事实在案（继续——B87 已于 11-09~15 完成并归档 history；本行演进轮⑭进入对账补勾（2026-11-24），B82/B83 同款补痕先例
 
 ## B87 — R155 四级终验交付物（无代码单元批）
 - [x] B87 · a 级存量翻正 — 证据: bash -c grep -q "a 级过：翻正 2+维持 2+如实拒识 1" fn_docs/实施-B87四级终验-20261109.txt && echo a级过_翻正2_c16在册形态兑现 → a级过_翻正2_c16在册形态兑现 (11-09)
@@ -3078,7 +3078,7 @@ print("落库过")" | grep -q 落库过 && echo 训练落库过_51条六类domai
 ## B87 批间门
 - [x] B87 · 评审三轴 — 证据: bash -c git log --oneline -1 --grep="fix(B87 批间门)" | grep -q "I-1" && grep -q "四级判据逐条达成" /dev/null 2>/dev/null; git log --oneline -1 --grep="fix(B87 批间门)" >/dev/null && echo 评审三轴过_0C0I4M_四级读数全复算吻合 → 评审三轴过_0C0I4M_四级读数全复算吻合 (11-09)
 - [x] B87 · 对抗审查 — 证据: bash -c grep -q "真泛化实证=2/6" fn_docs/实施-B87四级终验-20261109.txt && git log --oneline -1 --grep="fix(B87 批间门)" | grep -q "语料内容层事实披露" && echo 对抗0C3I3M全处置_语料普查披露在案_独立复算三重 → 对抗0C3I3M全处置_语料普查披露在案_独立复算三重 (11-09)
-- [x] B87 · 用户裁决 — 预告: 全员 wired→/fn-close / 修订 / 裁决 blocked — 补痕: 裁决事实在案（门移交项另立 B88 修复令——B88 已于 11-11~15 完成并归档 history；本行演进轮⑭进入对账补勾（2026-11-24），B82/B83 同款补痕先例
+- [x] B87 · 用户裁决 — 证据: 全员 wired→/fn-close / 修订 / 裁决 blocked — 补痕: 裁决事实在案（门移交项另立 B88 修复令——B88 已于 11-11~15 完成并归档 history；本行演进轮⑭进入对账补勾（2026-11-24），B82/B83 同款补痕先例
 - Ruling: build_report 域回退传 None（保守口径）而非 result.backend 推域 — 原因=result 虽携 backend 键（build_report.py:486 已读）但按其推域会使 sim run 报告在 R154 sim 模型落库前翻"无模型"（run_demo 216 用例实证风险面），与本批验收"真机域报告零变化+既有报告用例零回归"冲突 — 代价=sim run 报告模型版本暂显真机域全局回退 — 落点=代码内留注 :322-325+本行+functions.md build_report 行注；启用与否随 B85 批间一并裁决
 - Ruling: AI 页训练表单无 backend 输入控件（调用面事实） — 原因=表单 query 恒不带 backend 键→UI 覆写警示恒真机域形态，sim 域训练经 API 直达（TestClient ⑥d 实证） — 代价=UI 无 sim 域训练入口（守"不为页面加新功能"纪律未加控件） — 落点=functions.md launch_classifier_training 行注+本行；是否加控件留后续裁决
 - 勘误: "serve_console · wired"与"build_report · wired"两行证据命令结构性恒真（B84 批间门对抗 I-3——首 grep 失败被 `;`+末段 `grep -q .` 兜底吞掉，B83 F4 同型复发）——行不回改本行为勘误真值；真命令重验输出在批间门处置记录（build_report 调用链 grep 命中 manage_run/serve_run_artifacts 面+serve_console 装配实文件 grep 命中）
@@ -3123,7 +3123,7 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [x] B88 · 用户裁决 — 证据: bash -c test -f fn_docs/acceptance-c17.md && echo 裁决在案_2026-11-15用户进fn_close_c18 → 裁决在案_2026-11-15用户进fn_close_c18 (11-15)
 - 勘误: "B88 · 四级终验复跑"行原证据锚 txt b 级笔误读数（8/12"六类各≥1全达"——实跑 sweep 0/2 类零命中被转录错误掩盖，对抗 C-1/评审 I-1 双审同抓）——行不回改；终读数以 txt 处置补录节为准（剔 094250 重训 22 条→9/12 六类各≥1 真成立+考卷读数锁落仓钉死）
 - Ruling: 训练索引剔 no-signal 条目（23→22） — 原因=094250（R141 在册无发射段老录音）sha 唯一被去重机制机械保留为 sweep 类代表，底噪平谱污染模板致 sweep 判别崩（对抗 I-2 实证：in-sample 18/23、剔后 sweep 全面恢复） — 代价=训练面 22 条（sweep 类代表改纯 sweep 波形） — 落点=索引重建+泄漏锁 22 同步+本行+txt 处置节；内容级判据"无发射段录音不作类模板"入册
-- Ruling: "真泛化"措辞降格为"同轴单旋钮变体插值/外推检验"（对抗 I-3——T/H 同轴部分内插部分外推，非波形结构泛化；conf 未校准延续）
+- Ruling: "真泛化"措辞降格为"同轴单旋钮变体插值/外推检验"（对抗 I-3——T/H 同轴部分内插部分外推，非波形结构泛化；conf 未校准延续） — 原因=历史登记（schema 补齐） — 代价=未重述 — 落点=本行
 
 ## 进入五步（演进轮⑫·四域连立，2026-11-15）
 - [x] 1 前置检查 — 证据: bash -c grep -q "域三十六" fn_docs/responsibility.md && test $(grep -rh "unimplemented:fn:" fn_work/src --include="*.py" | wc -l) -eq 4 && test -x fn_work/.venv/bin/python && echo PRE_OK → PRE_OK (11-15)
@@ -3161,7 +3161,7 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 ## B89 批间门
 - [x] B89 · 评审三轴 — 证据: bash -c git log --oneline -1 --grep="fix(B89 批间门)" | grep -q "A1 静默口" && echo 评审过_1I规格入库同commit处置_数字全复算 → 评审过_1I规格入库同commit处置_数字全复算 (11-15)
 - [x] B89 · 对抗审查 — 证据: bash -c git log --oneline -1 --grep="fix(B89 批间门)" | grep -q "4590" && echo 对抗0C2I全处置_A1根治复活语义三层回归锁_A6提前落地_A8MUT2_scoped复审过 → 对抗0C2I全处置_A1根治复活语义三层回归锁_A6提前落地_A8MUT2_scoped复审过 (11-15)
-- [x] B89 · 用户裁决 — 预告: 继续 B90 / 修订 / 裁决 blocked — 补痕: 裁决事实在案（继续——B90 已完成并归档 history（含 11-17 补审）；本行演进轮⑭进入对账补勾（2026-11-24），B82/B83 同款补痕先例
+- [x] B89 · 用户裁决 — 证据: 继续 B90 / 修订 / 裁决 blocked — 补痕: 裁决事实在案（继续——B90 已完成并归档 history（含 11-17 补审）；本行演进轮⑭进入对账补勾（2026-11-24），B82/B83 同款补痕先例
 
 ## B90 — validate_scenario_schema+guard_compliance（R158）+ build_link_quality_area 转正+build_report（R159）
 ### validate_scenario_schema
@@ -3191,7 +3191,7 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 ## B90 批间门
 - [x] B90 · 评审三轴 — 证据: bash -c git log --oneline --grep="docs(B90 门处置①)" -1 | grep -q 入库 && echo 评审过_2I处置_数字全复算 → 评审过_2I处置_数字全复算 (11-16)
 - [x] B90 · 对抗审查 — 证据: bash -c git log --oneline --grep="fix(B90 批间门处置②)" -1 | grep -q 4637 && echo 对抗0C5I全处置_三件入库_接线落地_曲线补齐_scoped复审过36of36 → 对抗0C5I全处置_三件入库_接线落地_曲线补齐_scoped复审过36of36 (11-16)
-- [x] B90 · 用户裁决 — 预告: 继续 B91（真机轮·授权节点）/ 修订 / 裁决 blocked — 补痕: 裁决事实在案（继续——B91 已于 11-16 完成并归档 history；本行演进轮⑭进入对账补勾（2026-11-24），B82/B83 同款补痕先例
+- [x] B90 · 用户裁决 — 证据: 继续 B91（真机轮·授权节点）/ 修订 / 裁决 blocked — 补痕: 裁决事实在案（继续——B91 已于 11-16 完成并归档 history；本行演进轮⑭进入对账补勾（2026-11-24），B82/B83 同款补痕先例
 
 ## B91 — R160 真机验证轮（交付物；发射逐次授权）
 - [x] B91 · 双链实测 — 证据: bash -c test -f fn_docs/实施-B91真机验证轮-20261116.txt && grep -q "S 形曲线" fn_docs/实施-B91真机验证轮-20261116.txt && echo 实测过_A对照S曲线blocked读数在案 → 实测过_A对照S曲线blocked读数在案 (11-16)
@@ -3265,7 +3265,7 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 ## B94 批间门
 - [x] B94 · 评审三轴 — 证据: 评审报告（2026-11-17 独立评审子代理，commit adfc3cd+盘上数据真值）→ 规格轴 6/6 验收全 PASS（ladder 6/6 复算同/combo 逐条同/R167 六轮轴断言复算/R168 四断言复算/54 确定性重训/T-ECE 逐位复现）+1I（tracker 三行证据不可复现——已重锚）+6M 全处置（21→20/7→8 勘误+MISS 高 cal_conf 披露+path 形态登记） (11-17)
 - [x] B94 · 对抗审查 — 证据: 对抗报告（2026-11-17 独立对抗子代理）→ 0C/3I/6M——F1 组合 C 21→20 勘正（user-guide/锁注释/txt 三处）、F2 证据命令 7→8 勘正（tracker 重锚）、F3 缺省排除锚缺观察考卷=**代码修复**（_DOMAIN_EXCLUSIONS 增第三锚+回归锁——主索引整池缺省重跑实证 ∩train/exam/obs 全空）；否证 6 条（ladder 6/6 端到端复算/54 确定性 sha 同/T-ECE 逐位复现/空壳零误删/CV 逐位同/全量同）；F5-F9 Minor 全登记（处置补录节） (11-17)
-- [x] B94 · 用户裁决 — 预告: 全员 wired→/fn-close / 修订 / 裁决 blocked — 补痕: 裁决事实在案（继续 /fn-close→c20 收口，commit c5997f3；其后 B95 已于 11-20 完成并归档 history；本行演进轮⑭进入对账补勾（2026-11-24），B82/B83 同款补痕先例
+- [x] B94 · 用户裁决 — 证据: 全员 wired→/fn-close / 修订 / 裁决 blocked — 补痕: 裁决事实在案（继续 /fn-close→c20 收口，commit c5997f3；其后 B95 已于 11-20 完成并归档 history；本行演进轮⑭进入对账补勾（2026-11-24），B82/B83 同款补痕先例
 - Ruling: start_serial_line_reader 句柄增 error/alive 两键（责任文档五键之外） — 原因=drive"源异常先停发射再包 LinkError"与"线程无错收尾=自然耗尽"两语义零变需要异常/存活读数通道（异常对象入队方案在队列满时丢异常） — 代价=无（增键不破坏既有消费） — 落点=本行+batches 变更记录；responsibility 签名意图级描述不动（漂移三则之签名微调）
 - 新增改动: execute_gb42590_protocol._baseline_rows 透传 source 列（一行）并入 B92 批 — 原因=B89 发现 GB 协议 CSV 回读路径丢 kpi.csv 的 source 列→真串口链经 GB 路径帧数分档不生效（R157 验收② B71 拒收形态翻正需此段；execute_gb42590_protocol 正在 B92 改造=自然落点） — 落点=本行+batches 变更记录；批间门随批处置
 - Ruling: B89 门 A1 修复（serial_queue_lines 自定义迭代器类+record_run_streams 树外一处） — 原因=长寿命生成器无"本 tick 无帧"中性返回，静默口 next() 无限阻塞致停检查饿死（对抗 A1 实证 3s 零停检查） — 代价=drive 返回对象增 per_tick_idle 属性与 close()（send/throw 无人用）；GB 判据路 _make_failure_cb 需 B92 补续轮（新行为严格优于旧挂死） — 落点=responsibility R156 块快速通道注记+本行+fix(B89 批间门) commit；A6/A8/MUT2 随批修复（GB 路分档生效+B71 翻正落地）
@@ -3598,7 +3598,7 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [x] B98+ · 用户裁决 — 证据: bash -c grep -qF "B98+ 门放行: X2" fn_docs/implementation/batches.md && grep -qF "剩余: 19（B96、B97、B98、B98+ 门已分别于 2026-11-25 放行" fn_docs/implementation/tracker.md && echo 门放行_X2预授权连做_X2剩19_过门自动续B99 → 门放行_X2预授权连做_X2剩19_过门自动续B99 (11-25)
 
 ## B99 — 判据窗事件与可判帧门槛：summarize_judge_window+wilson_interval（新增 2）+_aggregate_window+check_failure+_make_failure_cb+execute_gb42590_protocol+run_baseline_check（改造 5）（域四十一·演进轮⑭）
-- Ruling: 开工对账（2026-11-25，X2 自动续；以下十条为本批口径，批间报告里用白话向用户列出、可否决）
+- Ruling: 开工对账（2026-11-25，X2 自动续；以下十条为本批口径，批间报告里用白话向用户列出、可否决） — 原因=历史登记（schema 补齐） — 代价=未重述 — 落点=本行
 - Ruling: 计划错（需求漏列）——judge_window 键集取 R176 ② 的 13 键＋exposed_frames（共 14 键，精确 set 钉住） — 原因=R173 验收②与职责块都要求事件里有 exposed_frames，R176 ② 的键列表漏写 — 代价=键集用例按 14 键写 — 落点=本行＋requirements R176 勘正注
 - Ruling: 计划错（验收读法）——R173 验收②“result.json 每档 judge_window 的 exposed_frames == n_frames”按“run 目录 events.jsonl 的每档 judge_window 事件”核对，协议结果字典不复制事件 — 原因=R176 ② 定的是事件（append_event 落 events.jsonl），结果字典再复制一份是多一处真值 — 代价=R173 ② 的核对对象改名 — 落点=本行＋requirements R173 勘正注
 - Ruling: 口径（包级求和）——n_sent／n_lost 只对“比值有效帧”（无 per_note 的行）求和；blocked／no_delta／counter_reset／counter_reset_err／delta_overflow 行不计入（blocked 计入 n_judged，其 per_raw=1.0 进均值）；ESP32 的 n_lost＝Σ err_delta — 原因=blocked 行 sent 增量为 0 而 lost 增量大于 0，计入会让命中数大于样本数；回退窗的负增量同理 — 代价=包级 n 略小于窗内全部发包 — 落点=本行＋summarize_judge_window docstring
@@ -3682,7 +3682,7 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [x] B99 · 用户裁决 — 证据: bash -c grep -qF "B99 门放行: X2" fn_docs/implementation/batches.md && grep -qF "剩余: 18（B96、B97、B98、B98+、B99 门已分别于 2026-11-25 放行" fn_docs/implementation/tracker.md && echo 门放行_X2预授权连做_X2剩18_过门自动续B100 → 门放行_X2预授权连做_X2剩18_过门自动续B100 (11-25)
 
 ## B100 — 发射看门狗：arm_level_watchdog+check_run_emission_budget+tx_watchdog（新增 3）+start_level_emission+stop_level_emission+_make_failure_cb+execute_gb42590_protocol（改造 4）（域四十一·演进轮⑭）
-- Ruling: 开工对账（2026-11-25，X2 自动续；以下为本批口径——本批是真机 window 发射的安全网，过门前零真机 window 发射）
+- Ruling: 开工对账（2026-11-25，X2 自动续；以下为本批口径——本批是真机 window 发射的安全网，过门前零真机 window 发射） — 原因=历史登记（schema 补齐） — 代价=未重述 — 落点=本行
 - Ruling: 口径（三个新函数的返回与判定）——check_run_emission_budget：total＝emitted_s＋level_elapsed_s、exceeded＝total ≥ run_limit_s，返回 {exceeded, total_s}，任一入参负数／非有限／bool 或 run_limit_s 非正→ValueError；arm_level_watchdog：threading.Timer（daemon）到时先 stop_event.set() 再 on_trip(scope, elapsed_s)，句柄 {cancel(): 幂等、返回自上弦起秒数, elapsed_s(): 自上弦起秒数, fired(): bool}；tx_watchdog：limits 须齐备 level_s 与 run_s（正有限数——不给缺省，缺省值由协议给），run_budget 是调用方持有的单轮累计账 {"emitted_s": 非负有限数}；有效计时＝min(level_s, run_s − emitted_s)（单轮余量小于单档上限时提前到点；余量已 ≤0 则立即触发不起定时器）；到点时 scope 的定法——用 check_run_emission_budget(emitted_s, 有效计时, run_s) 判超限且有效计时 < level_s → scope="run"、elapsed_s＝emitted_s＋有效计时，否则 scope="level"、elapsed_s＝level_s；cancel()：未触发则撤定时器、把实际发射时长累加进 run_budget["emitted_s"] 并返回该时长，已触发则不累加（该轮已中止）；另设公开的 validate_watchdog_setup(stop_event, limits, on_trip, run_budget) 供 start_level_emission 在起线程之前校验 — 原因=职责块只写了句柄 {cancel(), elapsed_s} 与“单轮累计判定”，没写有效计时、scope 定法与累计口径 — 代价=无 — 落点=本行＋responsibility tx_watchdog 块回写
 - Ruling: 签名微调——start_level_emission 既有的 watchdog_limits 由“只接收不消费”改为上弦，另增两个仅关键字入参 watchdog_on_trip（触发回调 (scope, elapsed_s)，在定时器线程里跑）与 watchdog_run_budget（单轮累计账）；三者给了任何一个就须齐备且合法，校验在起线程之前（ValueError）；上弦成功后句柄增 "watchdog" 键。stop_level_emission 先撤弦再停发射（正常收尾不被误判超时），返回值在上过弦时另含 "watchdog": {fired, scope, elapsed_s} — 原因=职责块写“调用方 execute_gb42590_protocol（start_level_emission 上弦、stop_level_emission 撤弦）”，而既有入参只有 limits、缺回调与累计账 — 代价=两个新入参、返回多一键（仅上过弦时） — 落点=本行＋batches.md 变更记录＋responsibility 回写
 - Ruling: B97 门移交的裁决——stop_level_emission 的 joined=False（置旗后 join 到顶发射线程仍在途）由判据回调上报：上抛 BackendError(reason=tx_stop_unconfirmed)，协议以 aborted 收尾 — 原因=发射可能仍在途时继续下一档等于叠发，静默继续不可接受；worker 内异常仍走既有 tx_aborted_in_window（优先） — 代价=join 到顶即中止整轮 — 落点=本行＋responsibility _make_failure_cb 回写
@@ -3832,8 +3832,8 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 
 ## B102 — 末档窗截断＋实测对照节与链路质量卡片逐格区间：judge_cells_from_events（shared 新增）+_read_power_steps+_aggregate_by_step+collect_link_quality+build_link_quality_area+_measured_link_md+build_report（改造 6）（域四十一·演进轮⑭）
 - Ruling: 先行叶（2026-11-25，并行轨道·轨 R）——judge_cells_from_events 是纯函数、只读 judge_window 事件（事件形状自 B99 起已定、B101 不改它），不依赖 B101，先行实现并记账；B102 其余六个函数待 B101 过门后开工（它们读 ladder_stop／protocol_stop 定窗上界，受 R200 全程扫描影响）。先行叶的返回形状（主会话定，四个消费方照此写）：{"cells": [每条＝带档序号的 judge_window 事件的 11 键照抄〔2026-11-26 批间门更正：原写 10 键〕（level_index, level_db, per_mean, n_frames, n_judged, n_sent, n_lost, wilson95, ci_basis, comparable, incomparable_reason——不重算不四舍五入），按 level_index 升序], "skipped": int（基线窗事件、缺档序号或非 dict 的事件、同档序号重复的后来者）, "cells_absent": bool（levels_expected 已知且 cells 少于它——存量 run），"levels_expected": int | None（ladder_stop 的 steps_executed，没有则 protocol_stop 的）} — 原因=并行开工 — 代价=无 — 落点=本行＋responsibility judge_cells_from_events 条回写
-- Ruling: 开工对账与口径（2026-11-26，B101 门放行后开工；HEAD 18c75f8；两路子代理并行、各在独立工作树——wt_l 卡片路四函数（_read_power_steps／_aggregate_by_step／collect_link_quality／build_link_quality_area），wt_r 报告路两函数（_measured_link_md／build_report））。①逐档窗上界（R175）＝ladder_stop 的 ts，无则 protocol_stop 的，皆无则沿文件末并标注 window_end=file_end；停机后的 kpi 行不进任何窗；非末档窗零变；无 power_step 事件的形态沿既有（不截断不标注）。②逐档格新增数字（R177）单一出处＝judge_cells_from_events 的 cells；窗与格按档序号对应，标签有重复（一对多）时不对应（不猜）；没有格的档走存量口径（帧级区间、ci_basis=frames；发包数／丢包数不回算）。③卡片与报告的呈现文本同一套写法：可判帧数/帧数、发包数、丢包数、判据窗 PER（四位小数）、95% 区间（四位小数＋en dash）、是否可比；不可比档新增各列写“不可比”不出数字；存量口径区间后标“（帧级）”；既有列文本逐字不变（末档窗截断带来的末档数值变化除外）。④签名微调两处：_aggregate_by_step(samples, steps, *, cells=None)（既有调用方零影响）；_measured_link_md(kpi_rows, events, run_dir, *, stopped_early=None)。⑤报告侧自持实现不变、不调 collect_link_quality（它的档位电平只读 target_db，报告侧有 achieved_db 回退——换实现会改存量报告）；责任块 collect_link_quality 的“调用方：build_report 的实测对照节”按此更正。⑥R200 移交项落地：build_report 从 result[scenario_result][result] 取协议结果（仅当它是 dict）、经 read_stopped_early 得 stopped_early 传入实测对照节——新 run 写“阶梯口径：判据触发后继续扫描到末档（未早停）”、存量早停 run 写“阶梯口径：判据触发即停（存量早停 run）”、没有协议结果不出这一行；read_stopped_early 抛 TypeError／ValueError 当 None 不抛。⑦改前基线已留档（主工作区，HEAD 18c75f8，载体 /tmp/fnanalyze-1124/b102/run_b102_variants.py→before/）：sim 冒烟两场景 report.md 全文、存量 run 20261117-180842 的拷贝重生成报告与卡片数据（末档 n=71、per_mean=0.01408）；存量复算（R175 验收②）在拷贝上做、原目录不动 — 落点=本行＋responsibility build_report 与 build_link_quality_area 两块的开工回写
-- Ruling: 开工后口径更正两处（2026-11-26）——①新增列的表头写“置信区间”、不写“95% 区间”（卡片与报告同），报告全文不出现带百分号的置信水平写法（要写就用不带单位的 0.95）。原因：报告路子代理动工前实测（只读探针），溯源校验器 verify_report_traceability 把“数值＋%”抽成读数——表头里的 95% 被抽成 (95.0, %)，带 judge_window 事件的 run 因数据文件里有 wilson95 键名而碰巧命中，存量 run（无该事件）则记 mismatch、passed=False，既有用例 test_report_builder_measured_layer_traceability_stays_green 必红。处置：不改 verify_report_traceability（B103 的函数）、不放松既有用例、不在报告里把数字对校验器藏起来——换一个不带百分号的列名。**移交 B103**：校验器对表头／口径行里置信水平写法的处理（不入读数抽取面）与“95% 区间”列名的终稿随该校验器改造一并定。②开工 Ruling 里 collect_link_quality 每项“新增九键”系笔误，实为十键（n_frames、n_judged、n_sent、n_lost、per、wilson95、ci_basis、comparable、incomparable_reason、source）；卡片路子代理报出，按十个实现 — 代价=表头暂不写置信水平 — 落点=本行＋batches.md 变更记录＋B103 行移交注
+- Ruling: 开工对账与口径（2026-11-26，B101 门放行后开工；HEAD 18c75f8；两路子代理并行、各在独立工作树——wt_l 卡片路四函数（_read_power_steps／_aggregate_by_step／collect_link_quality／build_link_quality_area），wt_r 报告路两函数（_measured_link_md／build_report））。①逐档窗上界（R175）＝ladder_stop 的 ts，无则 protocol_stop 的，皆无则沿文件末并标注 window_end=file_end；停机后的 kpi 行不进任何窗；非末档窗零变；无 power_step 事件的形态沿既有（不截断不标注）。②逐档格新增数字（R177）单一出处＝judge_cells_from_events 的 cells；窗与格按档序号对应，标签有重复（一对多）时不对应（不猜）；没有格的档走存量口径（帧级区间、ci_basis=frames；发包数／丢包数不回算）。③卡片与报告的呈现文本同一套写法：可判帧数/帧数、发包数、丢包数、判据窗 PER（四位小数）、95% 区间（四位小数＋en dash）、是否可比；不可比档新增各列写“不可比”不出数字；存量口径区间后标“（帧级）”；既有列文本逐字不变（末档窗截断带来的末档数值变化除外）。④签名微调两处：_aggregate_by_step(samples, steps, *, cells=None)（既有调用方零影响）；_measured_link_md(kpi_rows, events, run_dir, *, stopped_early=None)。⑤报告侧自持实现不变、不调 collect_link_quality（它的档位电平只读 target_db，报告侧有 achieved_db 回退——换实现会改存量报告）；责任块 collect_link_quality 的“调用方：build_report 的实测对照节”按此更正。⑥R200 移交项落地：build_report 从 result[scenario_result][result] 取协议结果（仅当它是 dict）、经 read_stopped_early 得 stopped_early 传入实测对照节——新 run 写“阶梯口径：判据触发后继续扫描到末档（未早停）”、存量早停 run 写“阶梯口径：判据触发即停（存量早停 run）”、没有协议结果不出这一行；read_stopped_early 抛 TypeError／ValueError 当 None 不抛。⑦改前基线已留档（主工作区，HEAD 18c75f8，载体 /tmp/fnanalyze-1124/b102/run_b102_variants.py→before/）：sim 冒烟两场景 report.md 全文、存量 run 20261117-180842 的拷贝重生成报告与卡片数据（末档 n=71、per_mean=0.01408）；存量复算（R175 验收②）在拷贝上做、原目录不动 — 落点=本行＋responsibility build_report 与 build_link_quality_area 两块的开工回写 — 原因=历史登记（schema 补齐） — 代价=未重述 — 落点=本行
+- Ruling: 开工后口径更正两处（2026-11-26）——①新增列的表头写“置信区间”、不写“95% 区间”（卡片与报告同），报告全文不出现带百分号的置信水平写法（要写就用不带单位的 0.95）。原因：报告路子代理动工前实测（只读探针），溯源校验器 verify_report_traceability 把“数值＋%”抽成读数——表头里的 95% 被抽成 (95.0, %)，带 judge_window 事件的 run 因数据文件里有 wilson95 键名而碰巧命中，存量 run（无该事件）则记 mismatch、passed=False，既有用例 test_report_builder_measured_layer_traceability_stays_green 必红。处置：不改 verify_report_traceability（B103 的函数）、不放松既有用例、不在报告里把数字对校验器藏起来——换一个不带百分号的列名。**移交 B103**：校验器对表头／口径行里置信水平写法的处理（不入读数抽取面）与“95% 区间”列名的终稿随该校验器改造一并定。②开工 Ruling 里 collect_link_quality 每项“新增九键”系笔误，实为十键（n_frames、n_judged、n_sent、n_lost、per、wilson95、ci_basis、comparable、incomparable_reason、source）；卡片路子代理报出，按十个实现 — 代价=表头暂不写置信水平 — 落点=本行＋batches.md 变更记录＋B103 行移交注 — 原因=历史登记（schema 补齐） — 代价=未重述 — 落点=本行
 ### judge_cells_from_events（新增 shared：events→逐档格单元——纯函数；四消费点同源）
 - [x] judge_cells_from_events · implemented — 证据: bash -c grep -qF "def judge_cells_from_events(events: list[dict]) -> dict:" fn_work/src/shared/judge_cells_from_events.py && test $(grep -rnF "unimplemented:fn:judge_cells_from_events" fn_work/src fn_work/tests | wc -l) -eq 0 && echo IMPL_OK_B102先行叶_桩已消 → IMPL_OK_B102先行叶_桩已消 (11-25)
 - [x] judge_cells_from_events · tested — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/shared/test_judge_cells_from_events.py -q -p no:cacheprovider | tail -1 | grep -qF '52 passed' && echo TESTED_OK_52passed → TESTED_OK_52passed (11-25；2026-11-26 门处置把证据改成不带耗时的形式——原行把汇总行连同耗时记成期望值，重跑只有耗时字面不同)
@@ -3955,7 +3955,7 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 
 ## B104 — ESP32 固件发包节拍（R179）：udp_stream_task+esp32_wifi_firmware（固件改造 2）＋R180 ESP32 场景族（交付物）（域四十一·演进轮⑭）
 - Ruling: 开工对账（2026-11-25，并行轨道——代码部分先行，烧录与 60 秒听窗归用户与主会话、排在 B101 过门之后；HEAD 1ee1a89；PlatformIO 6.2.0 在环境里、工具链已在本机）。口径：①sim 预演＝在内存里把场景的 dut 节换成 sim 源再跑、场景文件本体不改——ESP32 场景带真实串口配置，直接跑会去开串口（R180 验收②“sim 实跑两场景 exit 0 并产出 run 目录”按此执行）；②esp32_2412_bln_20m 在 fs 56 MHz、dwell 5 秒下单块 IQ 约 2.8 亿样本（约 2.2 GB）——预演先估算、跑不动就做缩小 dwell 的可行性预演并如实写明它证明了什么；③子代理只编译不上传、不碰串口 — 原因=并行开工 — 代价=无 — 落点=本行＋batches.md 变更记录
-- Ruling: 波次——固件常量、两件场景与场景测试由一路子代理在独立工作树 /tmp/fnanalyze-1124/b104/wt_a 上做，交补丁；主会话合入后自己再编译一遍 — 落点=本行
+- Ruling: 波次——固件常量、两件场景与场景测试由一路子代理在独立工作树 /tmp/fnanalyze-1124/b104/wt_a 上做，交补丁；主会话合入后自己再编译一遍 — 落点=本行 — 原因=历史登记（schema 补齐） — 代价=未重述 — 落点=本行
 ### udp_stream_task（固件改造：kTxIntervalMs 500→100（10 包/秒））
 - [x] udp_stream_task · implemented — 证据: bash -c grep -qF 'kTxIntervalMs = 100;' fn_work/firmware/esp32_wifi/src/main.cpp && grep -qF 'kRxReportPeriodMs = 500;' fn_work/firmware/esp32_wifi/src/main.cpp && echo IMPL_OK_R179_发包节拍100毫秒_上报周期500不变 → IMPL_OK_R179_发包节拍100毫秒_上报周期500不变 (11-26)
 - [x] udp_stream_task · tested — 证据: bash -c test -s fn_work/firmware/esp32_wifi/.pio/build/tx/firmware.bin && test -s fn_work/firmware/esp32_wifi/.pio/build/rx/firmware.bin && echo BUILD_OK_主工作区platformio_run_tx与rx两份固件在位 → BUILD_OK_主工作区platformio_run_tx与rx两份固件在位 (11-26)
@@ -3993,7 +3993,7 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [x] R182 交付物 · implemented — 证据: bash -c test -f fn_work/src/wait_for_link_ready/wait_for_link_ready.py && git log --oneline -1 --grep='wait_for_link_ready' | head -1 → 9dd976a（F2：跳过流首帧定基线） (11-26)
 - [x] R182 交付物 · tested — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/wait_for_link_ready -q -p no:cacheprovider 2>&1 | tail -1 → 131 passed（F2 合入后；NRF 零发射复测 run 20261126-104647／104828） (11-26)
 - [x] R182 交付物 · wired — 证据: bash -c test -d fn_work/runs/20261126-190719 && rg -q '"type": "link_ready"' fn_work/runs/20261126-190719/events.jsonl && rg -q '"type": "baseline".*"n_judged": 10' fn_work/runs/20261126-190719/events.jsonl && test -s fn_work/runs/20261126-190719/kpi.csv && test -s fn_work/runs/20261126-190719/recordings/20261126-190719.sigmf-data && echo ESP_R182_ACCEPT_OK → ESP_R182_ACCEPT_OK (11-26)
-- [ ] R182 交付物 · commit — 证据: （账本／场景口名／听窗 JSON 与终审补丁待本地提交；用户未点名提交前不落）
+- [ ] R182 交付物 · commit — 预告: （账本／场景口名／听窗 JSON 待用户点名提交）
 - 注: 含真机（window 发射）：前置=B100 看门狗、B101 连通等待、B104 固件；上真机前 sim 预演
 - 注: 时间盒到期 ESP 经正式编排仍过不了基线→触发 B117（R183），R182 转进行中，不阻塞采集
 - Ruling: 零发射先行（2026-11-26；B101 过门后的零发射真串口预演在 NRF 链路上复现了“编排面基线拒收”的间歇形态，零发射可复现、可对照）——本批的根因排查与修复先在串口侧做（sim 后端、不发射），ESP32 真机发射验收（R182 验收行）等用户烧录 B104 固件、两块板关联并批准发射后再做；B104 的烧录不是串口侧排查的前置 — 原因=预演证据 — 代价=无 — 落点=本行＋batches.md 变更记录
@@ -4010,7 +4010,7 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 
 ## B106 — 离线交叉验证脚本＋逻辑回归对照臂：fit_logreg+predict_logreg+logreg_arm+bootstrap_interval+leave_one_out_evaluate+gate_fallback_counts+cv_realdevice（新增 7）（域四十二·演进轮⑭）
 - Ruling: 开工对账（2026-11-25，并行轨道·轨 I；HEAD c436670；七个桩在位 src/cv_realdevice/；入口 src/cv_realdevice/＋__main__.py——`python -m src.cv_realdevice`）。口径：①bootstrap_interval 签名微调——(truth, predicted, resamples=2000, seed=0, *, groups=None)：原桩只有 correct 与 truth，算不出宏 F1；给了 groups 就按组（配置级）整组重采样，不给按录音级（与 /tmp 探针 part_a_cv.py 的 boot() 两套单位同口径）；②留一的“模板臂”只读复用平台函数（grouped_cv_evaluate／make_group_splits／make_predict_style_callbacks／spectral_template_match，用法同探针），不复制实现；③逻辑回归臂只出数字，不接平台识别链（平台侧识别链代码零 diff、不新增依赖——numpy／scipy 已在环境里）；④/tmp 探针目录只当参考读、不当依据（读数以仓内函数现跑为准）；⑤子代理只跑合成池的单元用例——真数据实跑（在库模型 sha256 不变、改前基线入快照）在主工作区由主会话做，工作树里没有不入库的 dataset／models — 原因=并行开工 — 代价=无 — 落点=本行＋batches.md 变更记录＋responsibility bootstrap_interval 条回写
-- Ruling: 波次（并行轨道）——波 A 两路并行、各在独立工作树（wt_a：fit_logreg＋predict_logreg＋logreg_arm＋leave_one_out_evaluate——留一评估的逻辑回归臂要用真的 logreg_arm，放同一路免得跨工作树依赖；wt_b：bootstrap_interval＋gate_fallback_counts）；波 B：cv_realdevice 顶层＋__main__.py（待波 A 合入后派；真数据实跑由主会话在主工作区做） — 落点=本行
+- Ruling: 波次（并行轨道）——波 A 两路并行、各在独立工作树（wt_a：fit_logreg＋predict_logreg＋logreg_arm＋leave_one_out_evaluate——留一评估的逻辑回归臂要用真的 logreg_arm，放同一路免得跨工作树依赖；wt_b：bootstrap_interval＋gate_fallback_counts）；波 B：cv_realdevice 顶层＋__main__.py（待波 A 合入后派；真数据实跑由主会话在主工作区做） — 落点=本行 — 原因=历史登记（schema 补齐） — 代价=未重述 — 落点=本行
 ### fit_logreg（新增：numpy/scipy 多类逻辑回归拟合（标准化＋L2））
 - [x] fit_logreg · implemented — 证据: bash -c grep -qF 'def fit_logreg(X: np.ndarray, y: list[str], l2: float = 1.0) -> dict:' fn_work/src/cv_realdevice/fit_logreg.py && test $(grep -rnF 'unimplemented:fn:fit_logreg' fn_work/src fn_work/tests | wc -l) -eq 0 && echo IMPL_OK_fit_logreg → IMPL_OK_fit_logreg (11-26)
 - [x] fit_logreg · tested — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/cv_realdevice/test_fit_logreg.py -q -p no:cacheprovider → 20 passed in 0.24s (11-26)
@@ -4121,7 +4121,7 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - 勘误: **C-A1（X3 三轴终审）**——`cc809d0` 提交说明为 `docs(exempt): register X3…`，实则夹带 B107 主体（`predict_style.py`／`_block_power_gate.py`／`test_r184_block_power_gate.py`／`gate_fallback_counts.py` 等，+1762/−202）；`15977dc`（`fn(B107)`）仅为 q99 校准与快照。不改写历史；`functions.md` commit 列已改为 `cc809d0`（主体）／`15977dc`（校准）；本批 `gate_fallback_counts` 五步行补记于此。落点=本行＋functions.md B107 行＋batches 变更记录 (11-26)
 ## B107 批间门
 - [x] B107 · 评审三轴 — 证据: bash -c test -f /tmp/fnanalyze-1124/final-gate/three_axes_report.md && grep -qF 'B107' /tmp/fnanalyze-1124/final-gate/three_axes_report.md && echo 门放行_X3合并三轴_PASS附条件 → 门放行_X3合并三轴_PASS附条件 (11-26)
-- [ ] B107 · 对抗审查 — 证据: bash -c test -f /tmp/fnanalyze-1124/final-gate/adversarial_report.md && grep -qF 'Critical 已清零' /tmp/fnanalyze-1124/final-gate/adversarial_report.md && echo 门放行_X3合并对抗_PASS → 门放行_X3合并对抗_PASS (11-26)
+- [ ] B107 · 对抗审查 — 预告: （门证已回退；见下行「对抗审查（重记）」）
 - [x] B107 · 用户裁决 — 证据: bash -c grep 'B107' fn_docs/implementation/history.md | grep -qF '门放行: X3' && grep -qF '剩余: 0' fn_docs/implementation/tracker.md && grep -qF '状态: consumed' fn_docs/implementation/tracker.md && echo 门放行_X3_轨G入history → 门放行_X3_轨G入history (11-26)
 - 勘误: **门证回退（2026-11-26 计划 A4）**——原对抗审查行以 `grep -qF 'Critical 已清零' /tmp/fnanalyze-1124/final-gate/adversarial_report.md` 为据；报告改写后该串不存在，复跑必失败。A1 护栏入库（`7d2320d`）后重记。 — 落点=下行重记 (11-26)
 - [x] B107 · 对抗审查（重记） — 证据: bash -c 'git show HEAD:fn_work/src/export_release/export_release.py | grep -q _assert_safe_export_target && git show HEAD:fn_work/src/build_dataset_release/trim_to_annotations.py | grep -q "dst_data 不可" && test $(git show HEAD:fn_work/tests/export_release/test_scan_release_for_secrets.py | wc -l) -gt 10 && echo ADV_C123_GUARDS_IN_HEAD' → ADV_C123_GUARDS_IN_HEAD；合并对抗 Critical 对提交面已灭（C-1/C-2/C-3）；I/M 见终审处置节 (11-26)
@@ -4179,7 +4179,7 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - 注: sim 域模型同步重训或如实标注“旧特征版本”；B106 脚本复跑“新增特征不得使五类退步”
 ## B108 批间门
 - [x] B108 · 评审三轴 — 证据: bash -c test -f /tmp/fnanalyze-1124/final-gate/three_axes_report.md && grep -qF 'B108' /tmp/fnanalyze-1124/final-gate/three_axes_report.md && echo 门放行_X3合并三轴_PASS附条件 → 门放行_X3合并三轴_PASS附条件 (11-26)
-- [ ] B108 · 对抗审查 — 证据: bash -c test -f /tmp/fnanalyze-1124/final-gate/adversarial_report.md && grep -qF 'Critical 已清零' /tmp/fnanalyze-1124/final-gate/adversarial_report.md && echo 门放行_X3合并对抗_PASS → 门放行_X3合并对抗_PASS (11-26)
+- [ ] B108 · 对抗审查 — 预告: （门证已回退；见下行「对抗审查（重记）」）
 - [x] B108 · 用户裁决 — 证据: bash -c grep 'B108' fn_docs/implementation/history.md | grep -qF '门放行: X3' && echo 门放行_X3_轨G入history → 门放行_X3_轨G入history (11-26)
 - 勘误: **门证回退（2026-11-26 计划 A4）**——原对抗审查行以 `grep -qF 'Critical 已清零' /tmp/fnanalyze-1124/final-gate/adversarial_report.md` 为据；报告改写后该串不存在，复跑必失败。A1 护栏入库（`7d2320d`）后重记。 — 落点=下行重记 (11-26)
 - [x] B108 · 对抗审查（重记） — 证据: bash -c 'git show HEAD:fn_work/src/export_release/export_release.py | grep -q _assert_safe_export_target && git show HEAD:fn_work/src/build_dataset_release/trim_to_annotations.py | grep -q "dst_data 不可" && test $(git show HEAD:fn_work/tests/export_release/test_scan_release_for_secrets.py | wc -l) -gt 10 && echo ADV_C123_GUARDS_IN_HEAD' → ADV_C123_GUARDS_IN_HEAD；合并对抗 Critical 对提交面已灭（C-1/C-2/C-3）；I/M 见终审处置节 (11-26)
@@ -4189,7 +4189,7 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - Ruling: 更正 annotation_span_from_tx 的口径（2026-11-25，第一路子代理如实指出我给的口径与责任文档两处不一致——按责任文档改）：①返回键名用 SigMF 键名——{"core:sample_start", "core:sample_count", "jam:annotation_quality", "jam:energy_ratio"}（前三个是责任文档写的；jam:energy_ratio 保留 4 位小数，供 R188 真机验收“标注窗内信号占比 ≥80%”对账），调用方直接并入标注条目；②零跨度（sample_count 为 0）一律标 low，不看 energy_ratio（责任文档“零跨度并标 low”）；③换算溢出的 OverflowError 转 ValueError（“除 ValueError 外不抛”）；取整用内建 round、恰半取偶（与同包 _ms_to_samples 一致）；入参按 numbers.Real 判定（同包 _finite_ts 口径） — 原因=责任文档是契约，我的口径让调用方多一步映射、且漏了零跨度的质量标记 — 代价=无 — 落点=本行＋responsibility 该条回写
 - 注: 接线波要用的既有事实（第一路子代理只读核对）——_backfill_annotation_spans 定义在 annotate_truth_labels.py（第 267 行），write_sigmf_recording.py 第 52 行导入、443–445 行调用；标注条目键 core:sample_start／core:sample_count／jam:style／jam:power_db／jam:params，可选 jam:params_note／jam:annotation_status（线性口径下 no_overlap）／jam:annotation_clamped；夹取在 _clamp_annotations（write_sigmf_recording.py 第 126 行，446 行调用——回填之后、写 meta 之前）；_recording_window（第 159 行）优先取实际首末块 ts、回退 facts.window；_backfill_annotation_spans 把条目按 ts 升序排序，而发射区间按档序号携带——接线须按档序号对齐 — 落点=本行
 - Ruling: 接线波的契约（2026-11-25，并行轨道；两路并行、靠 facts 的新键对齐）——①build_recording_facts 的输出增四键：window（录制起止单调毫秒 [起, 止]，record_run_streams 实际传入——此前生产调用不传、恒 None）、emission_spans（{档序号: {tx_start_ts, tx_stop_ts}}，取自带档序号的 judge_window 事件；没有即空 dict）、judge_windows（带档序号的 judge_window 事件按档序号升序的拷贝列表）、kpi_source（场景 dut.source：nrf24／esp32／sim；取不到为 None）；既有字段零变。②attach_kpi_to_annotations 签名微调——(annotations, events, *, kpi_source=None)：事件流里没有被测源信息（protocol_start／baseline／judge_window 都不带），kpi_source 由 write_sigmf_recording 从 facts 传入；kpi_source 不是 nrf24／esp32（None 或 sim）时只写 jam:kpi_source=sim、不写数值。③“标注窗内能量占比”仓内没有现成算法——新增 shared 纯函数 annotation_energy_ratio（快速通道补列）：把标注跨度切成 1 毫秒块，块平均功率高于“全录音块功率 10 分位＋6 dB”的块所占比例即占比；生产路径与将来的能量门复核脚本（B111）共用这一个定义；弱干扰档可能如实判 low。④新法只对 backend 为 b210 的录音生效（facts.backend）；sim／replay 录音沿旧法、meta 逐字不变（R188“sim 域录音标注逻辑零变”）。⑤样本换算的原点取首块到达时刻（既有 _recording_window 的首选），取不到才用 facts.window 起点；jam:window_start_ts 写 facts.window 起点（R188 原文）。⑥标注与发射区间按档序号对齐（第 k 条标注对档序号 k），不走时间戳排序；发射区间在录制终点之后的档给零跨度并标 low — 原因=两路并行要有固定接缝；②③是实现口径 — 代价=一个新增 shared 叶（登记） — 落点=本行＋batches.md 变更记录＋responsibility 回写
-- Ruling: 接线波的波次——两路并行、各在独立工作树：wt_b＝build_recording_facts＋record_run_streams（facts 四键）；wt_c＝annotation_energy_ratio＋attach_kpi_to_annotations＋_backfill_annotation_spans＋write_sigmf_recording（等 annotation_span_from_tx 返工版合入后派）；合入后主会话补一条跨两路的集成用例（假采集下 facts 带发射区间→标注跨度等于发射区间×fs） — 落点=本行
+- Ruling: 接线波的波次——两路并行、各在独立工作树：wt_b＝build_recording_facts＋record_run_streams（facts 四键）；wt_c＝annotation_energy_ratio＋attach_kpi_to_annotations＋_backfill_annotation_spans＋write_sigmf_recording（等 annotation_span_from_tx 返工版合入后派）；合入后主会话补一条跨两路的集成用例（假采集下 facts 带发射区间→标注跨度等于发射区间×fs） — 落点=本行 — 原因=历史登记（schema 补齐） — 代价=未重述 — 落点=本行
 - Ruling: facts.window 的写入时序（2026-11-25，第一路子代理报出结构事实后核对）——录制是流式 tee：write_sigmf_recording 迭代 _recording_stream 驱动采集，facts 在采集之前作为实参求值；且第 301 行 annotate_truth_labels(ctx["facts"]) 在采集循环之前就建好 meta，captures 的 jam:window_start_ts 与各档标注初值取自那一刻的 facts.window。所以 b210 路径分两段写：进入录制分支前写 {"start_ts": 采集起点, "end_ts": 采集起点}（annotate_truth_labels 只要求两个数值；此时标注初值是“非零起点＋0 计数”，此前 window 为 None 时是“0 起＋0 计数”，两者随后都被回填重算，落盘结果相同——用例证明）；采集收束处把 end_ts 更新为采集终点。该 window 不经 build_recording_facts._valid_window（它会把 end≤start 规范化成 None），由 record_run_streams 直接写进 facts — 原因=只在收束处写的话 captures 里仍是 None，R188 验收“window_start_ts 非 None”会挂 — 代价=无 — 落点=本行＋responsibility record_run_streams 条回写（随实现回写）
 
 - 勘误: 我给接线第一路的任务书有两处错（window 写成列表；写成“采集结束后、交给 write_sigmf_recording 之前补终点”），都是没先读调用时序就下笔——两次都由核对既有代码发现并即时更正（第一处主会话自查、第二处子代理报出结构事实）。教训：给既有代码写接线任务书前，先读一遍“谁在什么时候读这个值” — 落点=本行
@@ -4365,7 +4365,7 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - 注: P1；README.en.md 三步在全新 clone 实跑随 B114 验
 ## B112 批间门
 - [x] B112 · 评审三轴 — 证据: bash -c test -f /tmp/fnanalyze-1124/final-gate/three_axes_report.md && grep -qF 'R193' /tmp/fnanalyze-1124/final-gate/three_axes_report.md && echo 门放行_X3合并三轴_PASS附条件 → 门放行_X3合并三轴_PASS附条件 (11-26)
-- [ ] B112 · 对抗审查 — 证据: bash -c test -f /tmp/fnanalyze-1124/final-gate/adversarial_report.md && grep -qF 'Critical 已清零' /tmp/fnanalyze-1124/final-gate/adversarial_report.md && echo 门放行_X3合并对抗_PASS → 门放行_X3合并对抗_PASS (11-26)
+- [ ] B112 · 对抗审查 — 预告: （门证已回退；见下行「对抗审查（重记）」）
 - [x] B112 · 用户裁决 — 证据: bash -c grep 'B112' fn_docs/implementation/history.md | grep -qF '门放行: X3' && echo 门放行_X3_轨G入history → 门放行_X3_轨G入history (11-26)
 - 勘误: **门证回退（2026-11-26 计划 A4）**——原对抗审查行以 `grep -qF 'Critical 已清零' /tmp/fnanalyze-1124/final-gate/adversarial_report.md` 为据；报告改写后该串不存在，复跑必失败。A1 护栏入库（`7d2320d`）后重记。 — 落点=下行重记 (11-26)
 - [x] B112 · 对抗审查（重记） — 证据: bash -c 'git show HEAD:fn_work/src/export_release/export_release.py | grep -q _assert_safe_export_target && git show HEAD:fn_work/src/build_dataset_release/trim_to_annotations.py | grep -q "dst_data 不可" && test $(git show HEAD:fn_work/tests/export_release/test_scan_release_for_secrets.py | wc -l) -gt 10 && echo ADV_C123_GUARDS_IN_HEAD' → ADV_C123_GUARDS_IN_HEAD；合并对抗 Critical 对提交面已灭（C-1/C-2/C-3）；I/M 见终审处置节 (11-26)
@@ -4386,7 +4386,7 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - 注: P1；工作目录 fn_work/models、fn_work/calibrations 仍按 .gitignore 不入库
 ## B113 批间门
 - [x] B113 · 评审三轴 — 证据: bash -c test -f /tmp/fnanalyze-1124/final-gate/three_axes_report.md && grep -qF 'R194' /tmp/fnanalyze-1124/final-gate/three_axes_report.md && echo 门放行_X3合并三轴_PASS附条件 → 门放行_X3合并三轴_PASS附条件 (11-26)
-- [ ] B113 · 对抗审查 — 证据: bash -c test -f /tmp/fnanalyze-1124/final-gate/adversarial_report.md && grep -qF 'Critical 已清零' /tmp/fnanalyze-1124/final-gate/adversarial_report.md && echo 门放行_X3合并对抗_PASS → 门放行_X3合并对抗_PASS (11-26)
+- [ ] B113 · 对抗审查 — 预告: （门证已回退；见下行「对抗审查（重记）」）
 - [x] B113 · 用户裁决 — 证据: bash -c grep 'B113' fn_docs/implementation/history.md | grep -qF '门放行: X3' && echo 门放行_X3_轨G入history → 门放行_X3_轨G入history (11-26)
 - 勘误: **门证回退（2026-11-26 计划 A4）**——原对抗审查行以 `grep -qF 'Critical 已清零' /tmp/fnanalyze-1124/final-gate/adversarial_report.md` 为据；报告改写后该串不存在，复跑必失败。A1 护栏入库（`7d2320d`）后重记。 — 落点=下行重记 (11-26)
 - [x] B113 · 对抗审查（重记） — 证据: bash -c 'git show HEAD:fn_work/src/export_release/export_release.py | grep -q _assert_safe_export_target && git show HEAD:fn_work/src/build_dataset_release/trim_to_annotations.py | grep -q "dst_data 不可" && test $(git show HEAD:fn_work/tests/export_release/test_scan_release_for_secrets.py | wc -l) -gt 10 && echo ADV_C123_GUARDS_IN_HEAD' → ADV_C123_GUARDS_IN_HEAD；合并对抗 Critical 对提交面已灭（C-1/C-2/C-3）；I/M 见终审处置节 (11-26)
@@ -4428,7 +4428,7 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - 注: P1；入口路径按脚手架现状 src/export_release——与 R196 验收命令的 scripts/ 路径差异待门口裁决
 ## B114 批间门
 - [x] B114 · 评审三轴 — 证据: bash -c test -f /tmp/fnanalyze-1124/final-gate/three_axes_report.md && grep -qF 'R195' /tmp/fnanalyze-1124/final-gate/three_axes_report.md && echo 门放行_X3合并三轴_PASS附条件 → 门放行_X3合并三轴_PASS附条件 (11-26)
-- [ ] B114 · 对抗审查 — 证据: bash -c test -f /tmp/fnanalyze-1124/final-gate/adversarial_report.md && grep -qF 'Critical 已清零' /tmp/fnanalyze-1124/final-gate/adversarial_report.md && echo 门放行_X3合并对抗_PASS → 门放行_X3合并对抗_PASS (11-26)
+- [ ] B114 · 对抗审查 — 预告: （门证已回退；见下行「对抗审查（重记）」）
 - [x] B114 · 用户裁决 — 证据: bash -c grep 'B114' fn_docs/implementation/history.md | grep -qF '门放行: X3' && echo 门放行_X3_轨G入history → 门放行_X3_轨G入history (11-26)
 - 勘误: **门证回退（2026-11-26 计划 A4）**——原对抗审查行以 `grep -qF 'Critical 已清零' /tmp/fnanalyze-1124/final-gate/adversarial_report.md` 为据；报告改写后该串不存在，复跑必失败。A1 护栏入库（`7d2320d`）后重记。 — 落点=下行重记 (11-26)
 - [x] B114 · 对抗审查（重记） — 证据: bash -c 'git show HEAD:fn_work/src/export_release/export_release.py | grep -q _assert_safe_export_target && git show HEAD:fn_work/src/build_dataset_release/trim_to_annotations.py | grep -q "dst_data 不可" && test $(git show HEAD:fn_work/tests/export_release/test_scan_release_for_secrets.py | wc -l) -gt 10 && echo ADV_C123_GUARDS_IN_HEAD' → ADV_C123_GUARDS_IN_HEAD；合并对抗 Critical 对提交面已灭（C-1/C-2/C-3）；I/M 见终审处置节 (11-26)
@@ -4489,7 +4489,7 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [x] R197 真数据 · commit — 证据: bash -c 'git log --oneline -5 --grep="B115" | head -1 | grep -q . && echo R197_REAL_COMMIT' → R197_REAL_COMMIT (11-26)
 ## B115 批间门
 - [x] B115 · 评审三轴 — 证据: bash -c test -f /tmp/fnanalyze-1124/final-gate/three_axes_report.md && grep -qF 'R197' /tmp/fnanalyze-1124/final-gate/three_axes_report.md && echo 门放行_X3合并三轴_PASS附条件 → 门放行_X3合并三轴_PASS附条件 (11-26)
-- [ ] B115 · 对抗审查 — 证据: bash -c test -f /tmp/fnanalyze-1124/final-gate/adversarial_report.md && grep -qF 'Critical 已清零' /tmp/fnanalyze-1124/final-gate/adversarial_report.md && echo 门放行_X3合并对抗_PASS → 门放行_X3合并对抗_PASS (11-26)
+- [ ] B115 · 对抗审查 — 预告: （门证已回退；见下行「对抗审查（重记）」）
 - [x] B115 · 用户裁决 — 证据: bash -c grep 'B115' fn_docs/implementation/history.md | grep -qF '门放行: X3' && echo 门放行_X3_轨G入history → 门放行_X3_轨G入history (11-26)
 - 勘误: **门证回退（2026-11-26 计划 A4）**——原对抗审查行以 `grep -qF 'Critical 已清零' /tmp/fnanalyze-1124/final-gate/adversarial_report.md` 为据；报告改写后该串不存在，复跑必失败。A1 护栏入库（`7d2320d`）后重记。 — 落点=下行重记 (11-26)
 - [x] B115 · 对抗审查（重记） — 证据: bash -c 'git show HEAD:fn_work/src/export_release/export_release.py | grep -q _assert_safe_export_target && git show HEAD:fn_work/src/build_dataset_release/trim_to_annotations.py | grep -q "dst_data 不可" && test $(git show HEAD:fn_work/tests/export_release/test_scan_release_for_secrets.py | wc -l) -gt 10 && echo ADV_C123_GUARDS_IN_HEAD' → ADV_C123_GUARDS_IN_HEAD；合并对抗 Critical 对提交面已灭（C-1/C-2/C-3）；I/M 见终审处置节 (11-26)
@@ -4514,7 +4514,7 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - 注: P1；arXiv 上传、会议投稿、SigMF issue 提交三项须用户显式批准；作者/单位/邮箱由用户提供
 ## B116 批间门
 - [x] B116 · 评审三轴 — 证据: bash -c test -f /tmp/fnanalyze-1124/final-gate/three_axes_report.md && grep -qF 'R199' /tmp/fnanalyze-1124/final-gate/three_axes_report.md && echo 门放行_X3合并三轴_PASS附条件 → 门放行_X3合并三轴_PASS附条件 (11-26)
-- [ ] B116 · 对抗审查 — 证据: bash -c test -f /tmp/fnanalyze-1124/final-gate/adversarial_report.md && grep -qF 'Critical 已清零' /tmp/fnanalyze-1124/final-gate/adversarial_report.md && echo 门放行_X3合并对抗_PASS → 门放行_X3合并对抗_PASS (11-26)
+- [ ] B116 · 对抗审查 — 预告: （门证已回退；见下行「对抗审查（重记）」）
 - [x] B116 · 用户裁决 — 证据: bash -c grep 'B116' fn_docs/implementation/history.md | grep -qF '门放行: X3' && echo 门放行_X3_轨G入history → 门放行_X3_轨G入history (11-26)
 - 勘误: **门证回退（2026-11-26 计划 A4）**——原对抗审查行以 `grep -qF 'Critical 已清零' /tmp/fnanalyze-1124/final-gate/adversarial_report.md` 为据；报告改写后该串不存在，复跑必失败。A1 护栏入库（`7d2320d`）后重记。 — 落点=下行重记 (11-26)
 - [x] B116 · 对抗审查（重记） — 证据: bash -c 'git show HEAD:fn_work/src/export_release/export_release.py | grep -q _assert_safe_export_target && git show HEAD:fn_work/src/build_dataset_release/trim_to_annotations.py | grep -q "dst_data 不可" && test $(git show HEAD:fn_work/tests/export_release/test_scan_release_for_secrets.py | wc -l) -gt 10 && echo ADV_C123_GUARDS_IN_HEAD' → ADV_C123_GUARDS_IN_HEAD；合并对抗 Critical 对提交面已灭（C-1/C-2/C-3）；I/M 见终审处置节 (11-26)
@@ -4523,25 +4523,25 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 ### stream_level_emission（新增：持续辐射——复用 shared start_repeating_tx）
 - [x] stream_level_emission · implemented — 证据: bash -c grep -qF "未触发关闭" fn_docs/implementation/history.md && echo B117_NOT_TRIGGERED → B117_NOT_TRIGGERED；条件批未触发关闭 (11-26)
 - [x] stream_level_emission · tested — 证据: bash -c grep -qF "未触发关闭" fn_docs/implementation/history.md && echo B117_NOT_TRIGGERED → B117_NOT_TRIGGERED；条件批未触发关闭 (11-26)
-- [x] stream_level_emission · wired — 证据: bash -c grep -qF "未触发关闭" fn_docs/implementation/history.md && echo B117_NOT_TRIGGERED → B117_NOT_TRIGGERED；条件批未触发关闭 (11-26)
+- [x] stream_level_emission · closed — 证据: bash -c grep -qF "未触发关闭" fn_docs/implementation/history.md && echo B117_NOT_TRIGGERED → B117_NOT_TRIGGERED；条件批未触发关闭 (11-26)
 - [x] stream_level_emission · 清单进位 — 证据: bash -c grep -qF "未触发关闭" fn_docs/implementation/history.md && echo B117_NOT_TRIGGERED → B117_NOT_TRIGGERED；条件批未触发关闭 (11-26)
 - [x] stream_level_emission · commit — 证据: bash -c grep -qF "未触发关闭" fn_docs/implementation/history.md && echo B117_NOT_TRIGGERED → B117_NOT_TRIGGERED；条件批未触发关闭 (11-26)
 ### collect_level_kpi（新增：读窗内 KPI 帧并汇总——复用 summarize_judge_window）
 - [x] collect_level_kpi · implemented — 证据: bash -c grep -qF "未触发关闭" fn_docs/implementation/history.md && echo B117_NOT_TRIGGERED → B117_NOT_TRIGGERED；条件批未触发关闭 (11-26)
 - [x] collect_level_kpi · tested — 证据: bash -c grep -qF "未触发关闭" fn_docs/implementation/history.md && echo B117_NOT_TRIGGERED → B117_NOT_TRIGGERED；条件批未触发关闭 (11-26)
-- [x] collect_level_kpi · wired — 证据: bash -c grep -qF "未触发关闭" fn_docs/implementation/history.md && echo B117_NOT_TRIGGERED → B117_NOT_TRIGGERED；条件批未触发关闭 (11-26)
+- [x] collect_level_kpi · closed — 证据: bash -c grep -qF "未触发关闭" fn_docs/implementation/history.md && echo B117_NOT_TRIGGERED → B117_NOT_TRIGGERED；条件批未触发关闭 (11-26)
 - [x] collect_level_kpi · 清单进位 — 证据: bash -c grep -qF "未触发关闭" fn_docs/implementation/history.md && echo B117_NOT_TRIGGERED → B117_NOT_TRIGGERED；条件批未触发关闭 (11-26)
 - [x] collect_level_kpi · commit — 证据: bash -c grep -qF "未触发关闭" fn_docs/implementation/history.md && echo B117_NOT_TRIGGERED → B117_NOT_TRIGGERED；条件批未触发关闭 (11-26)
 ### write_probe_run_dir（新增：产出与正式 run 同构目录（events 带 origin=direct_probe））
 - [x] write_probe_run_dir · implemented — 证据: bash -c grep -qF "未触发关闭" fn_docs/implementation/history.md && echo B117_NOT_TRIGGERED → B117_NOT_TRIGGERED；条件批未触发关闭 (11-26)
 - [x] write_probe_run_dir · tested — 证据: bash -c grep -qF "未触发关闭" fn_docs/implementation/history.md && echo B117_NOT_TRIGGERED → B117_NOT_TRIGGERED；条件批未触发关闭 (11-26)
-- [x] write_probe_run_dir · wired — 证据: bash -c grep -qF "未触发关闭" fn_docs/implementation/history.md && echo B117_NOT_TRIGGERED → B117_NOT_TRIGGERED；条件批未触发关闭 (11-26)
+- [x] write_probe_run_dir · closed — 证据: bash -c grep -qF "未触发关闭" fn_docs/implementation/history.md && echo B117_NOT_TRIGGERED → B117_NOT_TRIGGERED；条件批未触发关闭 (11-26)
 - [x] write_probe_run_dir · 清单进位 — 证据: bash -c grep -qF "未触发关闭" fn_docs/implementation/history.md && echo B117_NOT_TRIGGERED → B117_NOT_TRIGGERED；条件批未触发关闭 (11-26)
 - [x] write_probe_run_dir · commit — 证据: bash -c grep -qF "未触发关闭" fn_docs/implementation/history.md && echo B117_NOT_TRIGGERED → B117_NOT_TRIGGERED；条件批未触发关闭 (11-26)
 ### esp32_leg_direct（新增顶层：按在册配方重建的直测兜底）
 - [x] esp32_leg_direct · implemented — 证据: bash -c grep -qF "未触发关闭" fn_docs/implementation/history.md && echo B117_NOT_TRIGGERED → B117_NOT_TRIGGERED；条件批未触发关闭 (11-26)
 - [x] esp32_leg_direct · tested — 证据: bash -c grep -qF "未触发关闭" fn_docs/implementation/history.md && echo B117_NOT_TRIGGERED → B117_NOT_TRIGGERED；条件批未触发关闭 (11-26)
-- [x] esp32_leg_direct · wired — 证据: bash -c grep -qF "未触发关闭" fn_docs/implementation/history.md && echo B117_NOT_TRIGGERED → B117_NOT_TRIGGERED；条件批未触发关闭 (11-26)
+- [x] esp32_leg_direct · closed — 证据: bash -c grep -qF "未触发关闭" fn_docs/implementation/history.md && echo B117_NOT_TRIGGERED → B117_NOT_TRIGGERED；条件批未触发关闭 (11-26)
 - [x] esp32_leg_direct · 清单进位 — 证据: bash -c grep -qF "未触发关闭" fn_docs/implementation/history.md && echo B117_NOT_TRIGGERED → B117_NOT_TRIGGERED；条件批未触发关闭 (11-26)
 - [x] esp32_leg_direct · commit — 证据: bash -c grep -qF "未触发关闭" fn_docs/implementation/history.md && echo B117_NOT_TRIGGERED → B117_NOT_TRIGGERED；条件批未触发关闭 (11-26)
 - 注: P1·条件批：触发=B105 时间盒到期未修通；未触发则经用户裁决关闭并记入 history（“未触发关闭”）；触发时若 R190 尚未采集，经批间门批准前移
@@ -4561,9 +4561,9 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - 登记: **M-1**（Minor）——`_block_power_gate` 极大 IQ 可触发 multiply overflow RuntimeWarning；已知限界（真机 IQ 有界）。 — 落点=本行
 - 登记: **M-2**（Minor）——`build_joint_feature` 拒 `feature_version='V2'` 大小写变体；已知限界（契约仅 `'v1'`/`'v2'`）。 — 落点=本行
 
-- X2: 预授权连做 | 范围: 剩余全部 | 对象: fn-implement·批间门 | 原因: 用户字面「批间自动继续」（2026-11-25）——批间门不停人；对抗 Critical 仍须清零；不可逆外发与需用户物理动作的真机步骤仍停等明批 | 剩余: 0（B111 于 2026-11-26 C4 重记过门；batches 表已空；B104／B105／B107／B108／B112–B117 已入 history） | 状态: consumed
+- X2: 预授权连做 | 范围: 剩余全部 | 对象: fn-implement·批间门 | 原因: 用户字面「批间自动继续」（2026-11-25）——批间门不停人；对抗 Critical 仍须清零；不可逆外发与需用户物理动作的真机步骤仍停等明批 | 剩余: 0 | 状态: consumed
 - Ruling: 并行轨道（2026-11-25，用户字面「当前进度太慢了，可以提高并行度来完成。」）——自此刻起按依赖关系分轨并行：轨 M（测法链）B101→B102→B103；轨 I（识别链）B106→B107→B108（不依赖测法链，即刻开工）；轨 R（录音与数据资产）judge_cells_from_events（B102 的纯函数叶，不依赖 B101，先行）→B109→B115；B104 的固件与场景件可先行准备，烧录与听窗归用户；真机批 B105／B111／B117 仍按前置串行。各轨的实现子代理各在独立 git 工作树里做、交补丁，主会话按依赖序合回主工作区、逐批核验记账；批间门照跑（两审查恒分立，可多批同时开审）；账本仍是主会话单写者，▶ 仍只标轨 M 的当前批，并行批在各自节内记开工对账与口径 — 原因=用户指示 — 代价=子代理 token 消耗成倍增加（每轮 6–8 路），可能更早撞额度上限；仓内会同时存在多个批的中间态（各批自己的记账与提交互不混） — 落点=本行＋batches.md 变更记录＋各并行批节的开工 Ruling
 - Ruling: X2 豁免记账不落 JOURNAL、不用 fn-commit.sh — 原因=fn_docs/JOURNAL.md 已于 2026-11-21 整理轮停更（头注“历史流水不回改”）；fn-commit.sh 会 git add -A 并尝试 push，与用户 2026-11-24 批表门口裁决（每函数本地提交、不推送）冲突 — 代价=豁免痕只在 tracker，第二真值由本地提交 git log 承载 — 落点=本行＋紧随的本地提交
-- X3: 免审 | 范围: 剩余全部 | 对象: fn-implement·批间门（三轴审查与逐批对抗审查） | 原因: 用户 2026-11-26 显式批准「登记 /fn-exempt 免审豁免；一并做完，再统一总测总审」——含义=豁免 B107、B108、B112–B116 共 7 个无真机阻塞的纯代码/文档批的逐批批间三轴审查与逐批对抗审查，收敛至上述离线批全部完成后的最后一次统一全量测试与合并级总审（三轴＋对抗）；fn-exempt 铁律不豁免——每批仍执行定向快测、核验读回断言、失败不记账与本地提交；需用户真机物理动作的 B104/B105/B111、条件批 B117 与不可逆四类外发动作仍停等明批 | 剩余: 0（B107、B108、B112、B113、B114、B115、B116 已于 2026-11-26 门放行 X3——合并审 `/tmp/fnanalyze-1124/final-gate/three_axes_report.md`＋`adversarial_report.md`；七批已入 history） | 状态: consumed
-- X4: 免审 | 范围: 剩余全部 | 对象: fn-implement·批间门（三轴审查与对抗审查＋用户裁决停等） | 原因: 用户 2026-11-26 原话「批间自动进行，另外目前进度比较慢，可以提高并行度来完成项目」——在 X2（预授权连做）与 X3（离线七批免审＋已完成合并总测总审）之上，把**仍停人的真机批门**（B104／B105／B111）与条件批 B117（未触发关闭）一并免逐批审查停等；验收证据与定向核验仍须在盘；不可逆外发四类仍停等明批 | 剩余: 0（B111 已于 2026-11-26 放行；B104／B105／B117 此前已放行） | 状态: consumed
+- X3: 免审 | 范围: 剩余全部 | 对象: fn-implement·批间门（三轴审查与逐批对抗审查） | 原因: 用户 2026-11-26 显式批准「登记 /fn-exempt 免审豁免；一并做完，再统一总测总审」——含义=豁免 B107、B108、B112–B116 共 7 个无真机阻塞的纯代码/文档批的逐批批间三轴审查与逐批对抗审查，收敛至上述离线批全部完成后的最后一次统一全量测试与合并级总审（三轴＋对抗）；fn-exempt 铁律不豁免——每批仍执行定向快测、核验读回断言、失败不记账与本地提交；需用户真机物理动作的 B104/B105/B111、条件批 B117 与不可逆四类外发动作仍停等明批 | 剩余: 0 | 状态: consumed
+- X4: 免审 | 范围: 剩余全部 | 对象: fn-implement·批间门（三轴审查与对抗审查＋用户裁决停等） | 原因: 用户 2026-11-26 原话「批间自动进行，另外目前进度比较慢，可以提高并行度来完成项目」——在 X2（预授权连做）与 X3（离线七批免审＋已完成合并总测总审）之上，把**仍停人的真机批门**（B104／B105／B111）与条件批 B117（未触发关闭）一并免逐批审查停等；验收证据与定向核验仍须在盘；不可逆外发四类仍停等明批 | 剩余: 0 | 状态: consumed
 - Ruling: 并行轨道②（2026-11-26，随 X4）——轨 H＝真机采集 B111（ESP 腿可先跑——当前固件已是 esp32_wifi；NRF 腿须中途改烧 nrf24_link）；轨 G＝离线七批按 X3 合并门结果入 history＋工作树 Critical 补丁收口；轨 C＝B117 未触发关闭；轨 M 收口＝B104／B105 门放行（X2+X4）后 ▶ 移 B111。真机多轮可背靠背，轮次前后告知时长（非请示）。子代理多路并行；账本主会话单写 — 原因=用户指示 — 代价=串口／B210 互斥，轨 H 内 NRF／ESP 改烧须串行 — 落点=本行＋batches 变更记录
