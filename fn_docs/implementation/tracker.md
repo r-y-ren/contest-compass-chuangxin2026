@@ -3890,6 +3890,7 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [ ] B102 · 用户裁决 — 证据: （待执行）
 
 ## B103 — 失效电平表逐格增列与溯源：failure_section_body（shared 改造）+_failure_md+build_report+_failure_entries_from_events+verify_report_traceability（改造 4）（域四十一·演进轮⑭）
+- Ruling: 开工对账与口径（2026-11-26；HEAD 9ecf57d；▶ 自 B102 批收口起指向本批；B102 的批间门并行待跑——X2 门不停人；一名子代理在独立工作树 /tmp/fnanalyze-1124/b103/wt 上分两段实现：第一段共享渲染器＋报告侧，第二段验证器）。①failure_section_body 签名微调 (entries, cells=None)：cells 缺省 None 时输出与现在逐字相同（sim-only 报告零变）；cells 为列表（可为空）时对比表右起增六列——列名与写法照 B102（可判帧数/帧数、发包数、丢包数、判据窗 PER、置信区间、是否可比）；该行样式在本报告的条目恰一条且其档序号有同号格时按格填，否则六格全写“—”；条目↔格只认档序号，对应逻辑做成模块内私有助手（两个调用方共用）。②报告侧：run 的 kpi.csv 有真串口行（与实测对照节同一判别）才取 judge_cells_from_events 的 cells，否则 None；_failure_md 签名微调增 cells。③验证器：_failure_entries_from_events 签名微调增仅关键字入参 cells——给每条目附 judge_cell；失效节仍整节重生成逐字比对，重生成用与报告侧同一个判别取 cells。④R174 移交项：cells 非空且没有一格 comparable 为 True → 节体末尾追加“> 无可比档：整轮没有任何可比的判据窗（不判通过也不判失效）”。⑤B102 移交项①的落地：实测对照节也纳入整节重生成比对——报告侧把该节的输入怎么来收成模块内私有助手，build_report 与验证器同调；R177 验收句“篡改任一区间数字→fail 并点名行号”对两张表都成立。⑥表头沿 B102 写“置信区间”（不写 95%——溯源校验器把“数值＋%”抽成读数）；B102 移交的②③④项（表头置信水平写法的处理、原因码含数字的下划线规则、实测对照节两个样本数口径并排）不在本批扩，登记保留 — 原因=B102 移交五项与责任块 — 代价=sim-only 报告零变、真串口 run 的失效表多六列 — 落点=本行＋batches.md 变更记录＋responsibility 两块开工回写
 ### failure_section_body（改造 shared：失效节节体逐格增列（模块 render_failure_section）——节体仍单一来源）
 - [ ] failure_section_body · implemented — 证据: （待执行）
 - [ ] failure_section_body · tested — 证据: （待执行）
