@@ -173,3 +173,5 @@
 > **固件现状（2026-11-26 计划 C2）**：两口已改烧 `esp32_wifi`（rx→USB1、tx→USB0）。听窗未过（rx recv=0 / tx UDP errno 118），C2 停报；待关联恢复后重做听窗与三轮 `esp32_2412_bln_20m`。
 >
 > **固件现状（2026-11-26 计划 D2）**：为取可展示 NRF 失效电平，已回烧 `nrf24_link`——reporter→USB1、peer→USB0。同信道 0 dBm 轮 `20261126-231845` 失效电平 0 dBm、PER≈74.3%。`+5 dBm` 豁免阶梯已接线，但正目标档衰减映射把增益算低（与 −5 dBm 同增益），抬顶轮暂不可用，待修映射。
+>
+> **固件与真机复测更新（2026-11-27）**：① 修复 `run_power_ladder` 正目标增益映射后，在 `nrf24_link` 现网板卡重跑 `r190_nrf_cochannel_bln_waiver5_window.yaml`（`20261127-011408`），`+5 dBm` 档位正确抬升至 `tx_gain_db=65.0 dB`、`9/10` 可比、`PER=1.0000 [0.7009, 1.0000]`，成功打出失效电平 `5.0 dB`；② 随后重烧 `esp32_wifi`（`rx→/dev/ttyUSB1`、`tx→/dev/ttyUSB0`），关联正常（`rssi=-21 dBm`），63 秒稳态听窗 PASS（`125` 帧、`fps=1.9682`、`sent_span=630`、`err=0`、`PER=0.0`），并实跑 `esp32_2412_bln_20m.yaml`（`20261127-011825`：`link_ready 1.00s`、基线 `10/10 (PER=0.0)`、`-20.0 dBm` 起触发 `link_blocked`、`traceability=passed`）；③ 目前板卡停留在 `esp32_wifi`（`rx→USB1`、`tx→USB0`），且当前无功率计，仍保持未标定名义电平口径，暂不对外发布（详见 `fn_docs/results/2026-11-27-C2与D2真机复测快照.json`）。

@@ -1,0 +1,59 @@
+{
+  "generated_at": "2026-11-27T01:21:00+08:00",
+  "note": "No RF power meter available; dBm rungs remain nominal relative values. External dataset/paper publication deferred per user decision.",
+  "d2_waiver5_retest": {
+    "scenario": "fn_work/scenarios/r190_nrf_cochannel_bln_waiver5_window.yaml",
+    "run_id": "20261127-011408",
+    "backend": "B210Backend",
+    "status": "done",
+    "traceability_passed": true,
+    "step5_0dbm": {
+      "tx_gain_db": 60.0,
+      "n_judged": 5,
+      "n_frames": 10,
+      "per_mean": 0.73,
+      "comparable": false,
+      "basis": "insufficient_judged_frames"
+    },
+    "step6_plus5dbm": {
+      "tx_gain_db": 65.0,
+      "n_judged": 9,
+      "n_frames": 10,
+      "judge_per": 1.0,
+      "wilson_ci": [0.7009, 1.0],
+      "comparable": true
+    },
+    "failure_levels_db": [5.0]
+  },
+  "c2_esp32_listen60_recheck": {
+    "firmware": "fn_work/firmware/esp32_wifi (rx -> /dev/ttyUSB1, tx -> /dev/ttyUSB0)",
+    "status": "PASS",
+    "window_frames": 125,
+    "span_s": 63.001,
+    "mean_interval_s": 0.5081,
+    "fps": 1.9682,
+    "sent_delta_dist": {"5": 123, "15": 1},
+    "counter_resets": 0,
+    "sent_span": 630,
+    "err_span": 0,
+    "per": 0.0
+  },
+  "c2_esp32_20m_retest": {
+    "scenario": "fn_work/scenarios/esp32_2412_bln_20m.yaml",
+    "run_id": "20261127-011825",
+    "backend": "B210Backend",
+    "duration_ms": 69277,
+    "link_ready_waited_s": 1.0,
+    "baseline_n_judged": 10,
+    "baseline_per_mean": 0.0,
+    "step0_minus25dbm": {"tx_gain_db": 30.0, "n_judged": 4, "n_frames": 10, "per_mean": 0.0},
+    "step1_minus20dbm": {"tx_gain_db": 40.0, "n_judged": 0, "n_frames": 10, "basis": "link_blocked"},
+    "failure_levels_db": [-20.0],
+    "traceability_passed": true,
+    "recording": {
+      "sample_rate_hz": 56000000.0,
+      "num_samples": 3936143,
+      "note": "Broadband 56 Msps capture bounded by record_max_blocks guard"
+    }
+  }
+}
