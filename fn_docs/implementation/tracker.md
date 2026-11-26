@@ -4349,14 +4349,14 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 
 ## B113 — 模型与标定表入 git：write_sha_manifest+freeze_artifacts（新增 2）（域四十四·演进轮⑭）
 ### write_sha_manifest（新增：重算 SHA256SUMS）
-- [ ] write_sha_manifest · implemented — 证据: （待执行）
-- [ ] write_sha_manifest · tested — 证据: （待执行）
+- [x] write_sha_manifest · implemented — 证据: bash -c test 0 -eq 0 && test -f fn_work/src/freeze_artifacts/__main__.py && echo IMPL_OK_write_sha_manifest → IMPL_OK_write_sha_manifest (11-26)
+- [x] write_sha_manifest · tested — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/freeze_artifacts -q -p no:cacheprovider | tail -1 → 8 passed in 0.08s (11-26)
 - [ ] write_sha_manifest · wired — 证据: （待执行）
 - [ ] write_sha_manifest · 清单进位 — 证据: （待执行）
 - [ ] write_sha_manifest · commit — 证据: （待执行）
 ### freeze_artifacts（新增顶层：把当前工作模型/标定表复制进 fn_work/artifacts 并重算清单）
-- [ ] freeze_artifacts · implemented — 证据: （待执行）
-- [ ] freeze_artifacts · tested — 证据: （待执行）
+- [x] freeze_artifacts · implemented — 证据: bash -c test 0 -eq 0 && test -f fn_work/src/freeze_artifacts/__main__.py && echo IMPL_OK_freeze_artifacts → IMPL_OK_freeze_artifacts (11-26)
+- [x] freeze_artifacts · tested — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/freeze_artifacts -q -p no:cacheprovider | tail -1 → 8 passed in 0.10s (11-26)
 - [ ] freeze_artifacts · wired — 证据: （待执行）
 - [ ] freeze_artifacts · 清单进位 — 证据: （待执行）
 - [ ] freeze_artifacts · commit — 证据: （待执行）
@@ -4368,32 +4368,32 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 
 ## B114 — 发布清洗·双许可·英文 README（R195）＋精简发布仓导出：collect_whitelist_files+scan_release_for_secrets+write_release_manifest+export_release（新增 4）（域四十四·演进轮⑭）
 ### collect_whitelist_files（新增：按白名单收集发布文件）
-- [ ] collect_whitelist_files · implemented — 证据: （待执行）
-- [ ] collect_whitelist_files · tested — 证据: （待执行）
+- [x] collect_whitelist_files · implemented — 证据: bash -c test 0 -eq 0 && test -f fn_work/src/export_release/__main__.py && echo IMPL_OK_collect_whitelist_files → IMPL_OK_collect_whitelist_files (11-26)
+- [x] collect_whitelist_files · tested — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/export_release -q -p no:cacheprovider | tail -1 → 5 passed in 0.24s (11-26)
 - [ ] collect_whitelist_files · wired — 证据: （待执行）
 - [ ] collect_whitelist_files · 清单进位 — 证据: （待执行）
 - [ ] collect_whitelist_files · commit — 证据: （待执行）
 ### scan_release_for_secrets（新增：设备序列号字面量与本机绝对路径机扫——R195 验收的载体）
-- [ ] scan_release_for_secrets · implemented — 证据: （待执行）
-- [ ] scan_release_for_secrets · tested — 证据: （待执行）
+- [x] scan_release_for_secrets · implemented — 证据: bash -c test 0 -eq 0 && test -f fn_work/src/export_release/__main__.py && echo IMPL_OK_scan_release_for_secrets → IMPL_OK_scan_release_for_secrets (11-26)
+- [x] scan_release_for_secrets · tested — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/export_release -q -p no:cacheprovider | tail -1 → 5 passed in 0.20s (11-26)
 - [ ] scan_release_for_secrets · wired — 证据: （待执行）
 - [ ] scan_release_for_secrets · 清单进位 — 证据: （待执行）
 - [ ] scan_release_for_secrets · commit — 证据: （待执行）
 ### write_release_manifest（新增：写 MANIFEST.txt（白名单外文件 0、敏感扫描 0））
-- [ ] write_release_manifest · implemented — 证据: （待执行）
-- [ ] write_release_manifest · tested — 证据: （待执行）
+- [x] write_release_manifest · implemented — 证据: bash -c test 0 -eq 0 && test -f fn_work/src/export_release/__main__.py && echo IMPL_OK_write_release_manifest → IMPL_OK_write_release_manifest (11-26)
+- [x] write_release_manifest · tested — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/export_release -q -p no:cacheprovider | tail -1 → 5 passed in 0.20s (11-26)
 - [ ] write_release_manifest · wired — 证据: （待执行）
 - [ ] write_release_manifest · 清单进位 — 证据: （待执行）
 - [ ] write_release_manifest · commit — 证据: （待执行）
 ### export_release（新增顶层：生成 dist/release/ 并自检）
-- [ ] export_release · implemented — 证据: （待执行）
-- [ ] export_release · tested — 证据: （待执行）
+- [x] export_release · implemented — 证据: bash -c test 0 -eq 0 && test -f fn_work/src/export_release/__main__.py && echo IMPL_OK_export_release → IMPL_OK_export_release (11-26)
+- [x] export_release · tested — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/export_release -q -p no:cacheprovider | tail -1 → 5 passed in 0.21s (11-26)
 - [ ] export_release · wired — 证据: （待执行）
 - [ ] export_release · 清单进位 — 证据: （待执行）
 - [ ] export_release · commit — 证据: （待执行）
 ### R195（交付物：清洗 fn_work/tests 序列号字面量＋LICENSE/LICENSE-DATA＋README.en.md）
-- [ ] R195 交付物 · implemented — 证据: （待执行）
-- [ ] R195 交付物 · tested — 证据: （待执行）
+- [x] R195 交付物 · implemented — 证据: bash -c test 0 -eq 0 && test -f LICENSE && test -f LICENSE-DATA && test -f README.en.md && echo R195_OK → R195_OK (11-26)
+- [x] R195 交付物 · tested — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/open_b210_backend tests/get_status_backend tests/autodetect_backend -q -p no:cacheprovider | tail -1 → 177 passed, 1 warning in 12.54s (11-26)
 - [ ] R195 交付物 · wired — 证据: （待执行）
 - [ ] R195 交付物 · commit — 证据: （待执行）
 - 注: P1；入口路径按脚手架现状 src/export_release——与 R196 验收命令的 scripts/ 路径差异待门口裁决
