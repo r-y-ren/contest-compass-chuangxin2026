@@ -3670,12 +3670,13 @@
   - 职责：真机域离线交叉验证脚本编排：读录音池索引与真值清单→逐条取特征（复用平台函数）→按录音级与配置级两套分组做留一交叉验证→对模板法与逻辑回归对照臂汇总成同口径表（准确率、宏 F1、各类召回、混淆对、自助 95% 区间、六类 fallback_full 计数、in-sample 命中数）→写 JSON 快照到调用方指定路径。配置取 scenario 的波形旋钮签名（pulse 取 pulse_width_s 与 repeat_hz）。
   - 签名意图：输入: 索引路径、真值清单路径、输出路径（缺省 /tmp）、重采样次数（缺省 2000）/ 输出: JSON 快照文件与终端摘要 / 错误: 索引或清单不可读→非零退出；在库模型目录被写→视为缺陷（用例断言 sha256 不变）。
     〔2026-11-26 B106 开工回写：签名微调——cv_realdevice(index_path, truth_path=None, out_path="/tmp/cv_realdevice.json", resamples=2000)：truth_path 由必填改为可选（R186 验收命令不带真值清单，索引条目自带 style；给了就读 JSON {run_id: style} 覆盖）；只统计真机域条目；配置级分组键＝scenario 波形旋钮签名（pulse 只保留 pulse_width_s 与 repeat_hz）；条目级失败跳过并进 skipped、不抛〕
+    〔2026-11-26 B106 批间门处置回写：resamples 须 ≥ _MIN_RESAMPLES＝2000（R186“重采样 ≥2000 次”），不足 ValueError（CLI 缺省取自该常量）；meta 在 model_sha256 之后增 model_sha256_after 与 model_unchanged（收尾再算一次在库模型 sha256 自证；收尾读不到模型记 None 加 False、不抛）；模型目录缺位→FileNotFoundError 且不建目录（路径只算不建，_models_dir_path 从 gate_fallback_counts 导入）；in-sample 命中判定有保护用例〕
   - 调用方：用户命令行
   - tested 策略：自有单测（小合成池）+对现存量的一次实跑读数
   - 核验命令：测试: cv_realdevice（继承 R186：命令 exit 0；运行前后在库模型 sha256 不变；in-sample 21/26、留出 9/10、全池 25/40 入快照）+R187"输出含 template 与 logreg 两臂的同口径表并落 fn_docs/results/"
   - **leave_one_out_evaluate** [L1|新增]
     - 职责：留一交叉验证：按给定分组键（录音或配置）逐折留出，逐折训练并预测，汇总成混淆矩阵与各类召回；模板法与对照臂共用同一折划分。
-    - 签名意图：输入: 特征矩阵、真值、分组键、模型臂列表 / 输出: 各臂的混淆矩阵、准确率、宏 F1、各类召回 / 错误: 留出折的类别在训练折中不存在→该折计数并跳过（如实报，不抛）。
+    - 签名意图：输入: 特征矩阵、真值、分组键、模型臂列表 / 输出: 各臂的混淆矩阵、准确率、宏 F1、各类召回（某臂一个样本都没被评估时，准确率与宏 F1 同记 None）〔2026-11-26 批间门处置回写〕/ 错误: 留出折的类别在训练折中不存在→该折计数并跳过（如实报，不抛）。
     - 调用方：cv_realdevice
     - tested 策略：自有单测
     - 核验命令：测试: leave_one_out_evaluate（继承 R186）
@@ -3688,9 +3689,9 @@
     - 核验命令：测试: bootstrap_interval（继承 R186）
   - **gate_fallback_counts** [L1|新增]
     - 职责：门控回退统计：逐条取特征时收集结果行的 gate 状态，按六类计 fallback_full 条数；并统计在库模型对训练集的 in-sample 命中数。
-    - 签名意图：输入: 录音池索引路径与在库模型路径（模型路径缺省解析同平台）/ 输出: {fallback_full_by_class, in_sample_hits, n_recordings, n_skipped, skipped}〔2026-11-26 B106 批间门回写：波 B 起返回五键——n_recordings＝真机域条目数（含被跳过的），n_skipped 与 skipped（{path, reason} 列表）＝条目级失败的跳过与原因；此前责任文档未回写〕/ 错误: 索引缺失或非法 JSON、模型缺模板→上抛；条目级失败（录音不可读、缺 style、帧规模超限等）→跳过并进 skipped，不抛。
+    - 签名意图：输入: 录音池索引路径与在库模型路径（模型路径缺省解析同平台）/ 输出: {fallback_full_by_class, in_sample_hits, n_recordings, n_skipped, skipped}〔2026-11-26 B106 批间门回写：波 B 起返回五键——n_recordings＝真机域条目数（含被跳过的），n_skipped 与 skipped（{path, reason} 列表）＝条目级失败的跳过与原因；此前责任文档未回写〕/ 错误: 索引缺失或非法 JSON、模型缺模板→上抛；条目级失败（录音不可读、缺 style、帧规模超限等）→跳过并进 skipped，不抛。缺省模型路径只算不建目录（目录不在位→FileNotFoundError，任何情况下不创建 fn_work/models）〔2026-11-26 批间门处置回写〕。
     - 调用方：独立入口（测试直接调用；cv_realdevice 不调本函数——两者共用模块内的逐条取特征助手 _collect_entry_features、各自汇总，用例对账两者逐值相同）〔2026-11-26 批间门回写：原文“调用方：cv_realdevice”与实现不符〕
-    - tested 策略：自有单测（tests/cv_realdevice/test_gate_fallback_counts.py 10 条，既有用例一条未改）
+    - tested 策略：自有单测（tests/cv_realdevice/test_gate_fallback_counts.py 11 条；既有 10 条里两条的隔离点随实现改名）
     - 核验命令：上游覆盖: cv_realdevice（继承 R184 验收②"fallback_full 计数=0"）
   - **logreg_arm** [L1|新增] ← R187
     - 职责：逻辑回归对照臂：特征标准化加 L2 的多类逻辑回归，用 numpy 与 scipy.optimize 求解；在 leave_one_out_evaluate 的同一折划分上训练与预测，与模板法并列输出。只出数字，不接平台识别链。
@@ -3700,13 +3701,13 @@
     - 核验命令：测试: logreg_arm（继承 R187"两臂同口径表"）
     - **fit_logreg** [L2|新增]
       - 职责：拟合：特征标准化与 L2 正则的多类逻辑回归参数（确定性求解，固定初值）。
-      - 签名意图：输入: 特征矩阵、真值、L2 系数 / 输出: {W, b, mean, std, classes}（classes＝类序，predict_logreg 靠它把行号映回标签）〔2026-11-26 批间门回写〕/ 错误: 特征维度与样本数不匹配→ValueError。
+      - 签名意图：输入: 特征矩阵、真值、L2 系数 / 输出: {W, b, mean, std, classes, converged}（classes＝类序，predict_logreg 靠它把行号映回标签；converged＝scipy 结果的 success）〔2026-11-26 批间门回写；门处置回写加 converged〕/ 错误: 特征维度与样本数不匹配→ValueError；求解后参数含非有限数→ValueError；未收敛不抛（由 converged 标出）〔2026-11-26 批间门处置回写〕。
       - 调用方：logreg_arm
       - tested 策略：自有单测〔2026-11-26 批间门回写：原文“上游覆盖”〕
       - 核验命令：自有单测
     - **predict_logreg** [L2|新增]
       - 职责：预测：用拟合参数对留出特征出标签（取最大得分，平手取类序最小者，确定性）。
-      - 签名意图：输入: 拟合参数、特征矩阵 / 输出: 标签数组 / 错误: 维度不匹配→ValueError。
+      - 签名意图：输入: 拟合参数、特征矩阵 / 输出: 标签数组 / 错误: 维度不匹配→ValueError；模型里的 W／b／mean／std 任一含非有限数→ValueError（点名键）〔2026-11-26 批间门处置回写〕。
       - 调用方：logreg_arm
       - tested 策略：自有单测〔2026-11-26 批间门回写：原文“上游覆盖”〕
       - 核验命令：自有单测
