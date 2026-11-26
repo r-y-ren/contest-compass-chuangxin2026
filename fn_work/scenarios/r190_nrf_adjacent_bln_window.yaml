@@ -1,0 +1,29 @@
+# B111 随批交付物①（2026-11-26）——NRF24 邻信道 window：以 r190_nrf_cochannel_bln_window.yaml
+# 为模板，只改 freq_hz 2476→2450 MHz（与 dut 2476 频差 26 MHz＞1 MHz＝邻信道），
+# style 仍为 bandlimited_noise；emission_span=window、dwell_s 5.0、record true 原样。
+style: bandlimited_noise
+fs: 1000000.0
+freq_hz: 2450000000.0
+dut_freq_hz: 2476000000.0
+power_dbm: 0.0
+bandwidth_hz: 400000.0
+duration_s: 0.01
+duty_cycle: 0.5
+repeats: 1
+backend: auto
+judge_per_threshold: 0.1
+record: true
+emission_span: window
+dwell_s: 5.0
+baseline_samples: 10
+rx_channel: 1
+bands:
+- - 2400
+  - 2483.5
+shielded_box: true
+dut_scope: self_built
+dut:
+  source: nrf24
+  serial_config:
+    port: /dev/ttyUSB1
+    baud: 115200

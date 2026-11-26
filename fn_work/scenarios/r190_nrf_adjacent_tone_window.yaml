@@ -1,0 +1,28 @@
+# B111 随批交付物②（2026-11-26）——NRF24 邻信道 tone window：以 r190_nrf_cochannel_bln_window.yaml
+# 为模板，只改 style→tone（去掉 bandwidth_hz），freq/dut 仍 2476 同信道；
+# emission_span=window、dwell_s 5.0、record true 原样。
+style: tone
+fs: 1000000.0
+freq_hz: 2450000000.0
+dut_freq_hz: 2476000000.0
+power_dbm: 0.0
+duration_s: 0.01
+duty_cycle: 0.5
+repeats: 1
+backend: auto
+judge_per_threshold: 0.1
+record: true
+emission_span: window
+dwell_s: 5.0
+baseline_samples: 10
+rx_channel: 1
+bands:
+- - 2400
+  - 2483.5
+shielded_box: true
+dut_scope: self_built
+dut:
+  source: nrf24
+  serial_config:
+    port: /dev/ttyUSB1
+    baud: 115200
