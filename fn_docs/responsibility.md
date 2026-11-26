@@ -3719,7 +3719,7 @@
 （存量事实：标注跨度由 power_step 时间戳外推（_backfill_annotation_spans），而 power_step 记在突发之后；生产调用不传 window，jam:window_start_ts 恒为空（2026-11-24 核对 198/198）。逐档 KPI 目前完全不进标注，"既有真机录音又有真实丢包记录"的 run 为 0。）
 
 - **write_sigmf_recording** [L0|改造]
-  - 职责（改造后目标态）：录音落盘，增两处：①真机录音的 annotations 跨度优先取自 facts 携带的各档发射区间（annotation_span_from_tx）；facts 无发射区间（sim 路径）则沿旧法；captures 写入 `jam:window_start_ts`（来自 facts.window）；②annotations 逐条并入逐档 KPI（attach_kpi_to_annotations）——有真串口 KPI 的档写数值，sim 档只写 kpi_source=sim。落盘、夹取、磁盘护栏零变。
+  - 职责（改造后目标态）：录音落盘，增两处：①真机录音的 annotations 跨度优先取自 facts 携带的各档发射区间（annotation_span_from_tx）；facts 无发射区间（sim 路径）则沿旧法；captures 写入 `jam:window_start_ts`（来自 facts.window）；②annotations 逐条并入逐档 KPI（attach_kpi_to_annotations）——有真串口 KPI 的档写数值，sim 档只写 kpi_source=sim。落盘、夹取、磁盘护栏零变。〔2026-11-26 批间门处置回写：回填处与 KPI 并入处都在清理保护之内——落盘后抛错（ValueError／TypeError）→清理半截录制对→原样上抛；回填处的保护同样覆盖旧法路径（旧法在改前抛错时不清理）；调用处对 emission_spans 的门按“不是 None”放行〕
   - 签名意图：沿既有（facts 增 window、发射区间、逐档 KPI 事件）。
   - 调用方：record_run_streams（沿既有）
   - tested 策略：自有单测
@@ -3732,7 +3732,7 @@
     - 核验命令：测试: annotation_span_from_tx（继承 R188"标注 sample 跨度=发射区间×fs，误差 ≤1 块"）
   - **_backfill_annotation_spans** [L1|改造]
     - 职责（改造后目标态）：标注跨度回填：facts 带发射区间则逐档用 annotation_span_from_tx；不带则沿旧法（power_step 时间戳外推）。
-    - 签名意图：签名微调 (power_steps, num_samples, window=None, tx_blocks=None, *, emission_spans=None, sample_rate=None, energy_ratio_fn=None)〔2026-11-26 B109 批间门回写：三个仅关键字入参——不给 emission_spans 时旧法结果逐字不变；给了就按档序号覆盖（下标即档序号），每档先以 energy_ratio=1.0 调 annotation_span_from_tx 得跨度、再量占比、再定最终结果；发射区间形状坏→ValueError；发射起点已到窗口终点→零跨度＋no_overlap；tx_stop_ts 为 None→终点取窗口终点、质量强制 low、标 tx_stop_unconfirmed；量不到占比（函数返回 None／抛错／没给函数）→jam:energy_ratio 为 null、质量 low〕。
+    - 签名意图：签名微调 (power_steps, num_samples, window=None, tx_blocks=None, *, emission_spans=None, sample_rate=None, energy_ratio_fn=None)〔2026-11-26 B109 批间门回写：三个仅关键字入参——不给 emission_spans 时旧法结果逐字不变；给了就按档序号覆盖（下标即档序号），每档先以 energy_ratio=1.0 调 annotation_span_from_tx 得跨度、再量占比、再定最终结果；发射区间形状坏→ValueError；发射起点已到窗口终点→零跨度＋no_overlap；tx_stop_ts 为 None→终点取窗口终点、质量强制 low、标 tx_stop_unconfirmed；量不到占比（函数返回 None／抛错／没给函数）→jam:energy_ratio 为 null、质量 low；emission_spans 为 None 或空 dict 走旧法，其余非 dict（含假值）一律 ValueError——write_sigmf_recording 调用处的门按“不是 None”放行、不留静默分支（2026-11-26 批间门处置）〕。
     - 调用方：write_sigmf_recording
     - tested 策略：自有单测
     - 核验命令：测试: backfill_annotation_spans（继承 R188"sim 录音 meta 与改前逐字相同"）
@@ -3744,8 +3744,8 @@
     - 核验命令：测试: annotation_energy_ratio
   - **attach_kpi_to_annotations** [L1|新增]
     - 职责：逐档 KPI 并入标注（纯函数）：按档序号把 judge_window 事件（经 judge_cells_from_events）挂到第 k 条标注，写 jam:kpi_source、jam:per、jam:n_judged、jam:n_frames、jam:n_sent、jam:n_lost、jam:comparable；sim 档只写 jam:kpi_source=sim。
-    - 签名意图：输入: annotations 列表、事件列表 / 输出: (并入 KPI 的 annotations 列表, 写入条数)〔2026-11-24 门口勘正：脚手架签名已定为 tuple[list[dict], int]，原句漏写计数〕 / 错误: 事件数与标注数不等→按序号对到较短者，其余标注原样返回并计数（不抛）。
-      〔2026-11-25 B109 开工回写：签名微调——(annotations, events, *, kpi_source=None)：事件流里没有被测源信息（protocol_start／baseline／judge_window 都不带），kpi_source 由 write_sigmf_recording 从 facts.kpi_source（build_recording_facts 取自场景 dut.source）传入；nrf24／esp32 写数值与来源，sim 只写 jam:kpi_source=sim 不写数值，None 或不认识的取值不写任何键〔开工后更正：原写“不是 nrf24／esp32 就写 sim”，会把来源不明的录音错标成 sim〕；格数据取 judge_cells_from_events(events)["cells"]，第 k 条标注对 cells[k]（按档序号）〕
+    - 签名意图：输入: annotations 列表、事件列表 / 输出: (并入 KPI 的 annotations 列表, 写入条数)〔2026-11-24 门口勘正：脚手架签名已定为 tuple[list[dict], int]，原句漏写计数〕 / 错误: 事件数与标注数不等→只接同号格，其余标注原样返回、不计数（不抛）〔2026-11-26 批间门处置更正：原写“按序号对到较短者…并计数”〕。
+      〔2026-11-25 B109 开工回写：签名微调——(annotations, events, *, kpi_source=None)：事件流里没有被测源信息（protocol_start／baseline／judge_window 都不带），kpi_source 由 write_sigmf_recording 从 facts.kpi_source（build_recording_facts 取自场景 dut.source）传入；nrf24／esp32 写数值与来源，sim 只写 jam:kpi_source=sim 不写数值，None 或不认识的取值不写任何键〔开工后更正：原写“不是 nrf24／esp32 就写 sim”，会把来源不明的录音错标成 sim〕；格数据取 judge_cells_from_events(events)["cells"]，第 k 条标注只接 level_index==k 的格〔2026-11-26 B109 批间门处置更正：原写“第 k 条标注对 cells[k]”——cells 是压实列表（只收有 judge_window 事件的档），按位置配对在中间档缺事件时会把后面各档的 KPI 逐条前移、静默挂到上一档的标注上；现在没有同号格的标注不写 KPI 键，档序号超出标注条数的格不接，返回条数仍＝写入了 kpi_source 的标注条数〕〕
     - 调用方：write_sigmf_recording
     - tested 策略：自有单测（纯函数）
     - 核验命令：测试: attach_kpi_to_annotations（继承 R189 对账命令）
