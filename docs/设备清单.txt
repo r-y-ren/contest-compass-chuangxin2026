@@ -169,3 +169,5 @@
 |---|---|---|
 | /dev/ttyUSB1 | esp32_wifi · rx（KPI） | 烧录 `pio run -e rx -t upload --upload-port /dev/ttyUSB1`；听窗 `ESP,<seq>,…` 每≈0.5s、sentΔ≡5、PER=0（`fn_docs/results/b104_esp32_wifi_listen60.json`） |
 | /dev/ttyUSB0 | esp32_wifi · tx | 烧录 `pio run -e tx -t upload --upload-port /dev/ttyUSB0`；状态行 `[tx] seq=… fail=… reconnects=… rssi=…` |
+
+> **固件现状（2026-11-26 计划 C2）**：两口已改烧 `esp32_wifi`（rx→USB1、tx→USB0）。听窗未过（rx recv=0 / tx UDP errno 118），C2 停报；待关联恢复后重做听窗与三轮 `esp32_2412_bln_20m`。

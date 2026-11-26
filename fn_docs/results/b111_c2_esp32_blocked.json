@@ -1,0 +1,17 @@
+{
+  "batch": "B111",
+  "stage": "C2",
+  "status": "BLOCKED_LISTEN60_FAIL",
+  "written_at": "2026-11-26T22:15:17+08:00",
+  "flash": {
+    "rx": "esp32_wifi -e rx → /dev/ttyUSB1 SUCCESS",
+    "tx": "esp32_wifi -e tx → /dev/ttyUSB0 SUCCESS",
+    "ordered": "rx then tx"
+  },
+  "observe": {
+    "usb1": "ESP,seq,sent,0,0,NA — recv 恒 0；sent 有时递增但非 Δ≡5",
+    "usb0": "[tx] seq=1 fail=1；WiFiUdp endPacket errno 118；rssi 偶发负值"
+  },
+  "plan_rule": "听窗不过就停，报告",
+  "next": "需用户确认 WiFi SoftAP/STA 物理关联（天线/距离/信道）后重做 C2；C1 NRF 矩阵已完成可先做 C3 对 NRF 子集"
+}
