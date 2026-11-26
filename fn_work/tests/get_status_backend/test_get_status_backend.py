@@ -49,7 +49,7 @@ def _probe(devices=None, available=False, error=None) -> dict:
 
 
 def _device() -> dict:
-    return {"index": 0, "serial": "31B92DD", "product": "B210", "type": "b200"}
+    return {"index": 0, "serial": "MOCKB210", "product": "B210", "type": "b200"}
 
 
 def _make_client(tmp_path):
@@ -98,7 +98,7 @@ def test_status_backend_probe_hit_reports_b210_without_opening_device(monkeypatc
     assert result["source"] == PROBE_SOURCE
     assert "uhd_find_devices" in result["source"] and "不打开" in result["source"]
     assert result["devices"] == [_device()]
-    assert "31B92DD" in result["note"] and "未打开/占用设备" in result["note"]
+    assert "MOCKB210" in result["note"] and "未打开/占用设备" in result["note"]
     assert opened == []  # 只读探测：未调用任何后端打开函数
 
 
@@ -178,7 +178,7 @@ def test_status_backend_endpoint_shape_hit(monkeypatch, tmp_path):
     body = resp.json()
     assert set(body) == RESULT_KEYS
     assert body["backend"] == "b210" and body["available"] is True
-    assert body["devices"][0]["serial"] == "31B92DD"
+    assert body["devices"][0]["serial"] == "MOCKB210"
 
 
 @needs_fastapi

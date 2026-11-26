@@ -14,7 +14,7 @@ TWO_DEVICE_OUTPUT = """--------------------------------------------------
 -- UHD Device 0
 --------------------------------------------------
 Device Address:
-    serial: 31B92DD
+    serial: MOCKB210
     name: Custom_SDR_B210
     product: B210
     type: b200
@@ -51,7 +51,7 @@ def test_two_devices_parsed_with_all_fields(monkeypatch):
     assert result["error"] is None
     assert result["available"] is True
     assert result["devices"] == [
-        {"index": 0, "serial": "31B92DD", "product": "B210", "type": "b200"},
+        {"index": 0, "serial": "MOCKB210", "product": "B210", "type": "b200"},
         {"index": 1, "serial": "F4A1B2C", "product": "B205 mini", "type": "b200"},
     ]
     assert "-- UHD Device 1" in result["raw"]

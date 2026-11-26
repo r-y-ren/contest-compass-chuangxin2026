@@ -1,0 +1,18 @@
+# Bundled offline replay sample scenario (R195/R196 standalone quick-start)
+style: tone
+fs: 1000000
+freq_hz: 2450000000
+power_dbm: -15
+duration_s: 0.005
+scenario_type: custom
+judge_min_samples: 2
+judge_per_threshold: 0.999
+dwell_s: 0.0
+record: false
+backend: replay
+sigmf_path: tests/fixtures/sample_replay/sample_tone.sigmf-meta
+speed: 1.0
+bands:
+  - [2400, 2483.5]
+shielded_box: true
+dut_scope: self_built

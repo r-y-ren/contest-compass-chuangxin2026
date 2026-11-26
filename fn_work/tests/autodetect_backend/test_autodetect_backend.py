@@ -11,10 +11,10 @@ from src.open_sim_backend.open_sim_backend import SimBackend
 
 # 探测结果样例（形状同 probe_uhd_devices 返回）：命中 1 台 B210 / 无设备 / 工具缺失。
 _PROBE_HIT = {
-    "devices": [{"index": 0, "serial": "31B92DD", "product": "B210", "type": "b200"}],
+    "devices": [{"index": 0, "serial": "MOCKB210", "product": "B210", "type": "b200"}],
     "raw": (
         "-- UHD Device 0\nDevice Address:\n"
-        "    serial: 31B92DD\n    product: B210\n    type: b200"
+        "    serial: MOCKB210\n    product: B210\n    type: b200"
     ),
     "available": True,
     "error": None,
@@ -105,7 +105,7 @@ def test_backend_autodetect_auto_probe_hit_open_busy_fails_loud(monkeypatch):
         autodetect_backend(None)
     msg = str(ei.value)
     assert "Device or resource busy" in msg  # 原始错误透传
-    assert "31B92DD" in msg  # 探测摘要（serial）附上
+    assert "MOCKB210" in msg  # 探测摘要（serial）附上
     assert "可改用 --backend sim 降级" in msg
     assert isinstance(ei.value.__cause__, BackendError)
 

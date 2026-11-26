@@ -18,7 +18,7 @@ from src.resolve_clock_reference.resolve_clock_reference import resolve_clock_re
 
 # uhd_find_devices 有真机时的输出样例（在位标记 '-- UHD Device'）。
 _DEVICE_PRESENT_OUTPUT = (
-    "-- UHD Device 0\nDevice Address:\n    serial: 31B92DD\n    product: B210\n    type: b200"
+    "-- UHD Device 0\nDevice Address:\n    serial: MOCKB210\n    product: B210\n    type: b200"
 )
 
 
@@ -188,7 +188,7 @@ def test_backend_b210_uhd_cli_transport_readonly_probe_only(monkeypatch):
     message = str(ei.value)
     assert "uhd_cli" in message
     assert "只读探测" in message
-    assert "serial: 31B92DD" in message  # 探测摘要并入（设备在位时）
+    assert "serial: MOCKB210" in message  # 探测摘要并入（设备在位时）
 
 
 def test_backend_b210_start_tx_routes_through_write_stream_stats():
@@ -566,7 +566,7 @@ def test_defect_b6_5_b210_real_hardware_clock_source_readonly():
 class _FakeUhdStreamer:
     """鸭子 tx_streamer：记录每次 send 的形状/标志；空包按真 uhd 4.9 口径抛错。
 
-    真机见证（UHD 4.9 / B210 serial 31B92DD）：send() 收到形状 (0,) 的空包报
+    真机见证（UHD 4.9 / B210 serial MOCKB210）：send() 收到形状 (0,) 的空包报
     「Number of TX channels (1) does not match the dimensions of the data
     array (1)」——本假件同口径，保证「空包不进 send」的断言有真语义。
     """
