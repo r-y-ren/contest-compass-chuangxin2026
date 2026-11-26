@@ -49,5 +49,15 @@
     "ece_before": 0.1866047392767649,
     "model_path": "/tmp/sim_cal_main.json"
   },
-  "matches_in_repo_T": true
+  "matches_in_repo_T": true,
+  "dataset_index_count": {
+    "path": "fn_work/dataset/index.json",
+    "entries": 201,
+    "SimBackend": 157,
+    "B210Backend": 44,
+    "done": 198,
+    "failed": 3,
+    "user_guide_L110_consistent": true
+  },
+  "main_pool_T_note": "2026-11-21 index.json 由 183 增至 201（新增 4 条 r163_pb＋rebuild 修剪归位），整池可用校准集随之变化，故整池 T 由旧期 0.218755（acceptance.md L95 / 2026-11-22-d3e943.md L38）变为 0.285929；专池 12 条（dataset/index_b94_cal.json）不变，仍与在库 sim 模型 T=0.038446486911211615 逐位一致。"
 }

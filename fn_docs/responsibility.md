@@ -189,7 +189,7 @@
 （域二十二=R88/R89 登记缺陷闭合：涉及既有 wired 函数的改造点（run_power_ladder/execute_gb42590_protocol/run_demo._execute_stage/record_run_streams/run_demo._report_payload/build_report）均走快速通道，变更说明见各功能块引言；shared 新上提 normalize_monitor_block 见共享函数节）
 （域二十三=R91/R92/R93 识别准确率协同改造：改造集中在既有顶层 predict_style（R91 规则路门控感知+R92 模板路分流——新叶 _signal_features/_extract_gate_segments/_rule_decision/_template_classify）与 grouped_cv_evaluate（R93 对齐回调 make_predict_style_callbacks+口径标注）、view_cv_evaluation（R93 默认注入）；改造点均走快速通道，变更说明见各既有块引言+域二十三功能块；shared 新上提 spectral_template_match 见共享函数节）
 （域二十四=R95/R96/R97 真机发射功率→增益映射修复：open_b210_backend 增叶 get_tx_gain（R96 地基）；set_channel_attenuation 下发路径改造承载（R95 正增益映射+R97 记账如实化——详见文末域二十四功能块）；快速通道改造点 validate_scenario_schema（顶层键 tx_gain_db）/run_demo._backend_params（白名单+B210 基准注入）/build_report（未标定换算脚注）；shared 新增 resolve_base_tx_gain 见共享函数节）
-（〔2026-11-24 勘正·同日复审账本漂移对账，原文不回改〕域二十五 R98–R115 在上文概览树遗漏 6 个新增顶层函数（正文对应功能块均在册、functions.md 已 wired）：`run_leakage_calibration ← R100`（子函数 `_capture_leakage_phase` / `_compute_coupling_db` / `_write_leakage_table`）、`read_scenario ← R103`、`guard_scenario_update ← R103`、`build_overview_area ← R104`（子函数 `_render_backend_block` / `_render_clock_block` / `_render_ledger_block` / `_render_recent_runs_block`）、`get_status_backend ← R104`、`get_status_clock ← R104`；另 `R172` 无代码单元交付物见正文 L3209。）
+（〔2026-11-24 勘正·同日复审账本漂移对账，原文不回改〕域二十五 R98–R115 在上文概览树遗漏 6 个新增顶层函数（正文对应功能块均在册、functions.md 已 wired）：`run_leakage_calibration ← R100`（子函数 `_capture_leakage_phase` / `_compute_coupling_db` / `_write_leakage_table`）、`read_scenario ← R103`、`guard_scenario_update ← R103`、`build_overview_area ← R104`（子函数 `_render_backend_block` / `_render_clock_block` / `_render_ledger_block` / `_render_recent_runs_block`）、`get_status_backend ← R104`、`get_status_clock ← R104`；另 `R172` 无代码单元交付物见正文 L3210。）
 
 - create_console_app ← R116, R120（改进轮改造：openapi 500 修复/场景文件口径统一）
 - build_dataset_area ← R117（改造：错误原因上屏）
@@ -914,7 +914,7 @@
 
 ## 功能块 run_power_ladder ← R11
 
-（R11：功率步进执行器——GB 口径 −5dB 起 5dB 档递增、失效即停、事件流 events.jsonl。）〔2026-11-24 勘正（R200/B101 移交，原文不回改）：原文“失效即停”已于演进轮⑭ R200（2026-11-24 裁决，B101 落地）舍弃——判据触发后不再中断阶梯，继续扫描至计划末档再统一停发射并记 `ladder_stop`（`stopped_early=false`），改造后规约见正文 L3215 `run_power_ladder` 域四十一新块。〕
+（R11：功率步进执行器——GB 口径 −5dB 起 5dB 档递增、失效即停、事件流 events.jsonl。）〔2026-11-24 勘正（R200/B101 移交，原文不回改）：原文“失效即停”已于演进轮⑭ R200（2026-11-24 裁决，B101 落地）舍弃——判据触发后不再中断阶梯，继续扫描至计划末档再统一停发射并记 `ladder_stop`（`stopped_early=false`），改造后规约见正文 L3216 `run_power_ladder` 域四十一新块。〕
 
 - **run_power_ladder** [L0|新增]
   - 职责：执行功率阶梯：plan_ladder_steps 生成档位计划→逐档下发（后端增益+衰减组合）→每档经 append_event 记录（时间戳/档号/电平/JSR 估计）→监听失效判据回调，触发即 stop_transmit_safely 并终止；档位不可达先停发射再报错。
@@ -1118,7 +1118,7 @@
 
 ## 功能块 execute_gb42590_protocol ← R23
 
-（R23：GB 42590 §5.11 步进协议执行器——噪声/单音/多音、带宽≥链路带宽、−5dB 起 5dB 递增、失效即停记 P_crit、达上限标"未失效"。）〔2026-11-24 勘正（R200/B101 移交，原文不回改）：原文“失效即停”已于演进轮⑭ R200（2026-11-24 裁决，B101 落地）舍弃——首次超阈照常记录 `failure_level` 记 P_crit 并置 `protocol_status='failed'`，但不再中断阶梯，而是继续扫描至末档，改造后规约见正文 L3233 `execute_gb42590_protocol` 域四十一新块。〕
+（R23：GB 42590 §5.11 步进协议执行器——噪声/单音/多音、带宽≥链路带宽、−5dB 起 5dB 递增、失效即停记 P_crit、达上限标"未失效"。）〔2026-11-24 勘正（R200/B101 移交，原文不回改）：原文“失效即停”已于演进轮⑭ R200（2026-11-24 裁决，B101 落地）舍弃——首次超阈照常记录 `failure_level` 记 P_crit 并置 `protocol_status='failed'`，但不再中断阶梯，而是继续扫描至末档，改造后规约见正文 L3234 `execute_gb42590_protocol` 域四十一新块。〕
 
 - **execute_gb42590_protocol** [L0|新增]
   - 职责：国标测法编排：按样式（噪声/单音/多音）合成干扰（带宽≥链路带宽校验）→run_baseline_check 放行→run_power_ladder 执行步进（判据=check_failure）→失效时 record_failure_level 记 P_crit→汇总失效电平表；判据永不触发时达上限即停并标注"未失效"。
