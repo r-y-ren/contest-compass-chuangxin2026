@@ -64,14 +64,14 @@ def test_styles_switch_unregistered_name_keeps_old_style():
 
 
 def test_styles_switch_synthesis_failure_power_over_redline_keeps_ctx():
-    """合成失败（power_dbm=+3 越 0 dBm 红线）→ StyleError 且 ctx 不变。"""
+    """合成失败（power_dbm=+11 越合成器硬顶 10 dBm）→ StyleError 且 ctx 不变。"""
     old_ready = {"style": "pulse", "iq": np.ones(8, dtype=np.complex64), "meta": {}}
     ctx: dict = {"current_style": old_ready}
     with pytest.raises(StyleError):
         switch_style(
             ctx,
             "tone",
-            {"freq_offset_hz": 1e3, "n_samples": 256, "fs": 1e6, "power_dbm": 3.0},
+            {"freq_offset_hz": 1e3, "n_samples": 256, "fs": 1e6, "power_dbm": 11.0},
         )
     assert ctx["current_style"] is old_ready
 

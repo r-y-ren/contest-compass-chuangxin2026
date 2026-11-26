@@ -167,11 +167,11 @@ def test_styles_synth_missing_required_lists_names():
 
 
 def test_styles_synth_check_failure_power_over_cap():
-    """check 失败：power_dbm=+3 越红线 → StyleError 附 errors 清单（含参数名）。"""
+    """check 失败：power_dbm=+11 越合成器硬顶 10 dBm → StyleError 附 errors 清单（含参数名）。"""
     with pytest.raises(StyleError) as ei:
         synthesize_style(
             {"style": "tone", "fs": 1e3, "freq_offset_hz": 10.0,
-             "n_samples": 64, "power_dbm": 3.0}
+             "n_samples": 64, "power_dbm": 11.0}
         )
     msg = str(ei.value)
     assert "power_dbm" in msg and "校验失败" in msg
