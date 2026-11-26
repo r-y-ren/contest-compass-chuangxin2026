@@ -1,10 +1,10 @@
 {
   "meta": {
-    "index": "<tmp_artifact>
+    "index": "<redacted_path>",
     "truth": null,
-    "out": "<tmp_artifact>
+    "out": "<redacted_path>",
     "resamples": 2000,
-    "model_path": "fn_work/models/style_classifier.json",
+    "model_path": "<redacted_path>",
     "model_sha256": "bf4bfb668c954d84c0051b03d79428b16a5f8e5afa67350e0f8f4a28a24a019f",
     "model_sha256_after": "bf4bfb668c954d84c0051b03d79428b16a5f8e5afa67350e0f8f4a28a24a019f",
     "model_unchanged": true,
@@ -17,7 +17,7 @@
         "reason": "谱图帧规模超上限: frames=511516 × nfft=256 = 130948096 > 67108864（2**26）——请减小样本数或加大 hop（或分块处理）"
       }
     ],
-    "generated_at": "2026-11-26T18:01:42+08:00"
+    "generated_at": "2026-11-26T20:29:02+08:00"
   },
   "in_sample": {
     "hits": 31,
