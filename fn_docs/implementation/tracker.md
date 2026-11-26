@@ -3824,6 +3824,7 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - 门处置代码验证（提交 b805b18）——受影响目录 tests/execute_gb42590_protocol tests/run_power_ladder tests/wait_for_link_ready tests/run_demo tests/guard_compliance tests/audit_responsibility_alignment → 1123 passed；新增七个测试函数九例（拒收两条路径关流并清缓存／正常收尾不关／lines 静态源不被关／存量末档边界回读 False／取不到计划仍推定／新 run 键优先）；变异体五个全必红（G1 未连通拒收不关流／G2 基线不放行拒收不关流／G3 关流后不清缓存／G4 存量末档边界不判／G5 有键时仍走推定）；门后全量 6395 passed／0 failed／0 skipped（476.59s）
 - 勘误: 本节五处原文随门处置更正（括号内为原写）——①_open_dut_source · wired 行证据 -eq 4（原 -eq 3“调用点三处不变”）：R181 接线后协议内多一处（等连通前取源），原样重跑通过；同句“调用方三处”见 Ruling① 与职责块的勘正；②wait_for_link_ready 注“25 个函数 77 例”（原 22）；③第二波注“其余 7 条（r174 三条、r178 四条）”（原 8 条、带“等”字）；④批内收尾读数的全量算式（原“B101 新增 530＋其余 209”连加不等于 6195）；⑤小节标题“result 两键 levels_scanned／stopped_early”（原“三键”）。history.md 的 B101 行按只追加规则不回改，勘正见其后的“B101 门处置”行
 - 登记: 候选新增改动（待用户批准，未批准则不做）——流终结原因入账：读线程出错而终结的流并入 link_not_ready，终结原因（端口不存在／波特率错／读异常）不上屏，真机上配置错会表现成“链路未连通”；修法拟为 wait_for_link_ready 另回一个 reason 键并由协议写进 note（两处都是本批已入树函数的签名变更，对外结果键集不变）；拟随 B105 真机轮评估
+- 注: 零发射真串口预演（2026-11-26 09:13–09:41；B101 门放行后；主会话在主工作区实跑；sim 后端——不碰 B210、零射频发射，只读串口；载体 /tmp/fnanalyze-1124/rehearsal/，易失）。七轮正式编排（scenarios/b91_nrf_adjacent.yaml＋`--backend sim`；run 20261126-091313／091429／091641／091713／092653／093007／093141）每轮都有 link_ready 事件在盘——R181 的真机验收项满足。正常路径上串口只开一次（协议开、录制阶段复用）——R181 之前“同一串口一轮开两次”的现象已消失；拒收轮里协议关流（门处置 b805b18）之后录制阶段自己再开一次。预演同时发现间歇性基线拒收，根因线索与修复候选见 B105 节的根因登记（已移交，不在本批处置） — 落点=本行
 ## B101 批间门
 - [x] B101 · 评审三轴 — 证据: bash -c grep -qF "PASS（附条件）" /tmp/fnanalyze-1124/b101/gate/three_axes_report.md && grep -qF "门处置（三轴 PASS 附条件，0C／1I／8M）" fn_docs/implementation/tracker.md && echo 三轴PASS附条件_0C_1I_8M_九条全处置 → 三轴PASS附条件_0C_1I_8M_九条全处置 (11-26)
 - [x] B101 · 对抗审查 — 证据: bash -c grep -qF "Critical 0 ／ Important 3 ／ Minor 6" /tmp/fnanalyze-1124/b101/gate/adversarial_report.md && grep -qF "门处置（对抗 0C／3I／6M）" fn_docs/implementation/tracker.md && echo 对抗0C_3I_6M_全处置_R200余项移交B110 → 对抗0C_3I_6M_全处置_R200余项移交B110 (11-26)
@@ -3838,46 +3839,51 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [x] judge_cells_from_events · tested — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/shared/test_judge_cells_from_events.py -q -p no:cacheprovider → 52 passed in 0.04s (11-25)
 - 注: 先行叶由一路子代理在独立工作树 /tmp/fnanalyze-1124/b102/wt_j 上实现（303 万 token／32 分钟）——单次遍历收格并取档数；档序号只认非负 int（bool、str、float、负数、list 与缺键、None 同样跳过计 skipped——负数在 Python 里会负向索引到错的标注）；steps_executed 只认非 bool 的 int，None 或异类按“没有”处理；wilson95 另给一份、格与事件不共用可变对象。子代理如实指出我的口径把键数写成“10 键”，实为 11 键（14 键去掉 tx_start_ts／tx_stop_ts／exposed_frames，responsibility 该条同样列 11 个）——更正。给四个消费方的提醒：54 个存量 run 的 levels_expected 为 None（49 个没有任何停止事件、5 个只有 steps_executed=null 的 protocol_stop），此时 cells_absent 恒 False——**消费方的回退判据是 cells 为空，不是 cells_absent**。wired／清单进位／commit 三行待 B102／B109 的消费方接线后记 — 落点=本行
 - 证据补记: 主会话合入后复核——tests/shared/test_judge_cells_from_events.py 52 passed、tests/shared 517 passed；桩标记 36→35；变异检查五个必红（cells 不排序→18 failed；cells_absent 恒 False→5 failed；per_mean 四舍五入→1 failed；基线窗不记 skipped→11 failed；levels_expected 不取 protocol_stop 回退→7 failed）；主仓库 460 个 run 的 events.jsonl 只读冒烟——13 个带判据窗事件的 run（cells=6、skipped=1、cells_absent=False）逐键对账零不等 (11-25)
-- [ ] judge_cells_from_events · wired — 证据: （待执行）
-- [ ] judge_cells_from_events · 清单进位 — 证据: （待执行）
-- [ ] judge_cells_from_events · commit — 证据: （待执行）
+- [x] judge_cells_from_events · wired — 证据: bash -c test $(grep -rnF 'judge_cells_from_events(' fn_work/src --include=*.py | grep -vF 'def judge_cells_from_events(' | wc -l) -eq 3 && echo WIRED_OK_四个消费点已接三处_第四处随B103 → WIRED_OK_四个消费点已接三处_第四处随B103 (11-26)
+- [x] judge_cells_from_events · 清单进位 — 证据: bash -c grep -qF '| judge_cells_from_events | B102 | wired 11-26' fn_docs/implementation/functions.md && echo LIST_OK_先行叶行已推进wired → LIST_OK_先行叶行已推进wired (11-26)
+- [x] judge_cells_from_events · commit — 证据: bash -c git log --oneline --grep='fn(judge_cells_from_events)' -1 | grep -q wired && echo COMMIT_OK_B102先行叶_1ef93c5 → COMMIT_OK_B102先行叶_1ef93c5 (11-26)
 ### _read_power_steps（改造：窗上界取 ladder_stop 或 protocol_stop——既有子函数首次入树）
-- [ ] _read_power_steps · implemented — 证据: （待执行）
-- [ ] _read_power_steps · tested — 证据: （待执行）
-- [ ] _read_power_steps · wired — 证据: （待执行）
-- [ ] _read_power_steps · 清单进位 — 证据: （待执行）
-- [ ] _read_power_steps · commit — 证据: （待执行）
+- [x] _read_power_steps · implemented — 证据: bash -c grep -qF 'def _read_power_steps(events_path: str) -> "list[dict]":' fn_work/src/build_link_quality_area/build_link_quality_area.py && grep -qF 'def _window_end_from_events(' fn_work/src/build_link_quality_area/build_link_quality_area.py && echo IMPL_OK_档位字典带window_end → IMPL_OK_档位字典带window_end (11-26)
+- [x] _read_power_steps · tested — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/build_link_quality_area/test_link_quality_window_end_and_cells.py -q -p no:cacheprovider | tail -1 | grep -qF '28 passed' && echo TESTED_OK_新测试文件28例 → TESTED_OK_新测试文件28例 (11-26)
+- [x] _read_power_steps · wired — 证据: bash -c test $(grep -cF '_read_power_steps(' fn_work/src/build_link_quality_area/build_link_quality_area.py) -eq 2 && echo WIRED_OK_collect_link_quality经它取档位 → WIRED_OK_collect_link_quality经它取档位 (11-26)
+- [x] _read_power_steps · 清单进位 — 证据: bash -c grep -qF '| _read_power_steps | B102 | wired 11-26' fn_docs/implementation/functions.md && echo LIST_OK_B102行在盘 → LIST_OK_B102行在盘 (11-26)
+- [x] _read_power_steps · commit — 证据: bash -c git log --oneline --grep='fn(卡片路四函数)' -1 | grep -q wired && echo COMMIT_OK_B102_read_power_steps_d0015ab → COMMIT_OK_B102_read_power_steps_d0015ab (11-26)
 ### _aggregate_by_step（改造：逐格增计数与区间——既有子函数首次入树）
-- [ ] _aggregate_by_step · implemented — 证据: （待执行）
-- [ ] _aggregate_by_step · tested — 证据: （待执行）
-- [ ] _aggregate_by_step · wired — 证据: （待执行）
-- [ ] _aggregate_by_step · 清单进位 — 证据: （待执行）
-- [ ] _aggregate_by_step · commit — 证据: （待执行）
+- [x] _aggregate_by_step · implemented — 证据: bash -c grep -qF 'def _aggregate_by_step(' fn_work/src/build_link_quality_area/build_link_quality_area.py && grep -qF 'kpi_aggregate' fn_work/src/build_link_quality_area/build_link_quality_area.py && grep -qF 'judge_window' fn_work/src/build_link_quality_area/build_link_quality_area.py && grep -qF 'def _cells_by_level(' fn_work/src/build_link_quality_area/build_link_quality_area.py && echo IMPL_OK_十键与两种来源 → IMPL_OK_十键与两种来源 (11-26)
+- [x] _aggregate_by_step · tested — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/build_link_quality_area/test_link_quality_window_end_and_cells.py -q -p no:cacheprovider | tail -1 | grep -qF '28 passed' && echo TESTED_OK_新测试文件28例 → TESTED_OK_新测试文件28例 (11-26)
+- [x] _aggregate_by_step · wired — 证据: bash -c grep -qF 'cells=judge_cells_from_events(events)["cells"]' fn_work/src/build_link_quality_area/build_link_quality_area.py && echo WIRED_OK_cells取自judge_cells_from_events → WIRED_OK_cells取自judge_cells_from_events (11-26)
+- [x] _aggregate_by_step · 清单进位 — 证据: bash -c grep -qF '| _aggregate_by_step | B102 | wired 11-26' fn_docs/implementation/functions.md && echo LIST_OK_B102行在盘 → LIST_OK_B102行在盘 (11-26)
+- [x] _aggregate_by_step · commit — 证据: bash -c git log --oneline --grep='fn(卡片路四函数)' -1 | grep -q wired && echo COMMIT_OK_B102_aggregate_by_step_d0015ab → COMMIT_OK_B102_aggregate_by_step_d0015ab (11-26)
 ### collect_link_quality（改造：新 run 取 judge_window 事件、存量回退帧级区间）
-- [ ] collect_link_quality · implemented — 证据: （待执行）
-- [ ] collect_link_quality · tested — 证据: （待执行）
-- [ ] collect_link_quality · wired — 证据: （待执行）
-- [ ] collect_link_quality · 清单进位 — 证据: （待执行）
-- [ ] collect_link_quality · commit — 证据: （待执行）
+- [x] collect_link_quality · implemented — 证据: bash -c grep -qF 'def collect_link_quality(run_dir: str) -> dict:' fn_work/src/build_link_quality_area/build_link_quality_area.py && grep -qF 'result["window_end"] = window_end' fn_work/src/build_link_quality_area/build_link_quality_area.py && echo IMPL_OK_增window_end_空态不带新键 → IMPL_OK_增window_end_空态不带新键 (11-26)
+- [x] collect_link_quality · tested — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/build_link_quality_area tests/localize_console_assets -q -p no:cacheprovider | tail -1 | grep -qF '165 passed' && echo TESTED_OK_卡片44加端点121 → TESTED_OK_卡片44加端点121 (11-26)
+- [x] collect_link_quality · wired — 证据: bash -c grep -qF 'collect_link_quality' fn_work/src/localize_console_assets/mount_console_extensions.py && echo WIRED_OK_api端点沿用 → WIRED_OK_api端点沿用 (11-26)
+- [x] collect_link_quality · 清单进位 — 证据: bash -c grep -qF '| collect_link_quality | B102 | wired 11-26' fn_docs/implementation/functions.md && echo LIST_OK_B102行在盘 → LIST_OK_B102行在盘 (11-26)
+- [x] collect_link_quality · commit — 证据: bash -c git log --oneline --grep='fn(卡片路四函数)' -1 | grep -q wired && echo COMMIT_OK_B102_collect_link_quality_d0015ab → COMMIT_OK_B102_collect_link_quality_d0015ab (11-26)
 ### build_link_quality_area（改造承载：卡片与逐格区间）
-- [ ] build_link_quality_area · implemented — 证据: （待执行）
-- [ ] build_link_quality_area · tested — 证据: （待执行）
-- [ ] build_link_quality_area · wired — 证据: （待执行）
-- [ ] build_link_quality_area · 清单进位 — 证据: （待执行）
-- [ ] build_link_quality_area · commit — 证据: （待执行）
+- [x] build_link_quality_area · implemented — 证据: bash -c grep -qF '置信区间' fn_work/src/build_link_quality_area/build_link_quality_area.py && grep -qF 'window_end=file_end' fn_work/src/build_link_quality_area/build_link_quality_area.py && grep -qF 'id="lqa-window-end"' fn_work/src/build_link_quality_area/build_link_quality_area.py && echo IMPL_OK_模板六列与上界说明行 → IMPL_OK_模板六列与上界说明行 (11-26)
+- [x] build_link_quality_area · tested — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/build_link_quality_area/test_link_quality_window_end_and_cells.py -q -p no:cacheprovider | tail -1 | grep -qF '28 passed' && echo TESTED_OK_新测试文件28例 → TESTED_OK_新测试文件28例 (11-26)
+- [x] build_link_quality_area · wired — 证据: bash -c grep -qF 'build_link_quality_area' fn_work/src/localize_console_assets/mount_console_extensions.py && echo WIRED_OK_仪表页挂载沿用 → WIRED_OK_仪表页挂载沿用 (11-26)
+- [x] build_link_quality_area · 清单进位 — 证据: bash -c grep -qF '| build_link_quality_area | B102 | wired 11-26' fn_docs/implementation/functions.md && echo LIST_OK_B102行在盘 → LIST_OK_B102行在盘 (11-26)
+- [x] build_link_quality_area · commit — 证据: bash -c git log --oneline --grep='fn(卡片路四函数)' -1 | grep -q wired && echo COMMIT_OK_B102_build_link_quality_area_d0015ab → COMMIT_OK_B102_build_link_quality_area_d0015ab (11-26)
 ### _measured_link_md（改造：窗上界截断＋逐格增列——既有子函数首次入树）
-- [ ] _measured_link_md · implemented — 证据: （待执行）
-- [ ] _measured_link_md · tested — 证据: （待执行）
-- [ ] _measured_link_md · wired — 证据: （待执行）
-- [ ] _measured_link_md · 清单进位 — 证据: （待执行）
-- [ ] _measured_link_md · commit — 证据: （待执行）
+- [x] _measured_link_md · implemented — 证据: bash -c grep -qF 'def _measured_link_md(' fn_work/src/build_report/build_report.py && grep -qF 'stopped_early: bool | None = None,' fn_work/src/build_report/build_report.py && grep -qF 'window_end=file_end' fn_work/src/build_report/build_report.py && echo IMPL_OK_窗上界_阶梯口径行_六列 → IMPL_OK_窗上界_阶梯口径行_六列 (11-26)
+- [x] _measured_link_md · tested — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/build_report/test_r175_r177_measured_link.py -q -p no:cacheprovider | tail -1 | grep -qF '38 passed' && echo TESTED_OK_新测试文件38例 → TESTED_OK_新测试文件38例 (11-26)
+- [x] _measured_link_md · wired — 证据: bash -c test $(grep -cF '_measured_link_md(' fn_work/src/build_report/build_report.py) -eq 2 && echo WIRED_OK_build_report调用 → WIRED_OK_build_report调用 (11-26)
+- [x] _measured_link_md · 清单进位 — 证据: bash -c grep -qF '| _measured_link_md | B102 | wired 11-26' fn_docs/implementation/functions.md && echo LIST_OK_B102行在盘 → LIST_OK_B102行在盘 (11-26)
+- [x] _measured_link_md · commit — 证据: bash -c git log --oneline --grep='fn(报告路两函数)' -1 | grep -q wired && echo COMMIT_OK_B102_measured_link_md_f88fa58 → COMMIT_OK_B102_measured_link_md_f88fa58 (11-26)
 ### build_report（改造承载：实测对照节逐格增列）
-- [ ] build_report · implemented〔R175/R177 实测对照节〕 — 证据: （待执行）
-- [ ] build_report · tested〔R175/R177 实测对照节〕 — 证据: （待执行）
-- [ ] build_report · wired〔R175/R177 实测对照节〕 — 证据: （待执行）
-- [ ] build_report · 清单进位〔R175/R177 实测对照节〕 — 证据: （待执行）
-- [ ] build_report · commit〔R175/R177 实测对照节〕 — 证据: （待执行）
+- [x] build_report · implemented〔R175/R177 实测对照节〕 — 证据: bash -c grep -qF 'from src.run_power_ladder.run_power_ladder import read_stopped_early' fn_work/src/build_report/build_report.py && grep -qF 'stopped_early = read_stopped_early(protocol_result)' fn_work/src/build_report/build_report.py && echo IMPL_OK_read_stopped_early接线 → IMPL_OK_read_stopped_early接线 (11-26)
+- [x] build_report · tested〔R175/R177 实测对照节〕 — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/build_report tests/verify_report_traceability -q -p no:cacheprovider | tail -1 | grep -qF '290 passed' && echo TESTED_OK_报告112加溯源178 → TESTED_OK_报告112加溯源178 (11-26)
+- [x] build_report · wired〔R175/R177 实测对照节〕 — 证据: bash -c test $(grep -rnF 'build_report(' fn_work/src --include=*.py | grep -vF 'def build_report(' | wc -l) -eq 1 && echo WIRED_OK_run_demo场景分派沿用 → WIRED_OK_run_demo场景分派沿用 (11-26)
+- [x] build_report · 清单进位〔R175/R177 实测对照节〕 — 证据: bash -c grep -qF '| build_report | B102 | wired 11-26' fn_docs/implementation/functions.md && echo LIST_OK_B102行在盘 → LIST_OK_B102行在盘 (11-26)
+- [x] build_report · commit〔R175/R177 实测对照节〕 — 证据: bash -c git log --oneline --grep='fn(报告路两函数)' -1 | grep -q wired && echo COMMIT_OK_B102_build_report_f88fa58 → COMMIT_OK_B102_build_report_f88fa58 (11-26)
 - 注: 失效电平表增列留 B103——build_report 分两批各记一行（按节切片）
+- Ruling: 合入复核后的口径细化（2026-11-26，主会话复核两路补丁后定）——①“（帧级）”后缀的判据＝ci_basis 是否为 frames（不看 source：新 run 的事件若标 ci_basis=frames 也加），卡片与报告同；②collect_link_quality 的空态（无实测样本）与改前逐字相同：不带顶层 window_end 键，档位字典也不带 window_end（子代理一版在空态下仍给档位带该键，主会话改掉并补一条用例）；③调用关系保持责任文档所写：collect_link_quality 仍经 _read_power_steps 取档位（读两遍 events.jsonl，文件小、代价可忽略），_read_power_steps 不得成为无人调用的兼容入口；④畸形形态（stop 早于某非末档 ts）：停机后的行不进任何窗，优先于“非末档窗零变”（后者只对正常形态成立）；⑤报告口径行的标点：既有句号让位给分号、整句以句号收尾（直接追加会写出“.；”；主会话改，三条期望常量随之更新）；⑥报告侧按字面定的三处（卡片侧同口径）：存量口径 n_frames 无出处——“可判帧数/帧数”整格写“—”、n_judged 即既有“样本数”；存量口径的区间只在均值是 [0, 1] 内有限数时才算；无档位时只要 stopped_early 非 None 也出阶梯口径行 — 原因=复核 — 代价=无 — 落点=本行
+- 注: B102 批内收尾读数（2026-11-26）——提交：卡片路 d0015ab（四函数同一提交）、报告路 f88fa58（两函数同一提交）；tests/build_link_quality_area 16→44 passed（新文件 test_link_quality_window_end_and_cells.py 28 例、25 个测试函数）、tests/build_report 74→112 passed（新文件 test_r175_r177_measured_link.py 38 例）、tests/verify_report_traceability 178、tests/localize_console_assets 121、tests/run_demo 164、tests/guard_compliance 82、tests/audit_responsibility_alignment 6；变异体：卡片路子代理 25 个（含按裁决补的三个）与主会话抽查三个（末档不截断／新 run 全走存量口径／不可比档仍出数字）、报告路子代理 18 个与主会话抽查三个（停机后的行仍计入／stopped_early 取反／表头写回 95% 区间）全必红；全量 6461 passed／0 failed／0 skipped（512.95s；合入两路补丁与主会话三处复核改动之后、账本提交之前实跑） — 落点=本行
+- 注: 验收对拍（主会话，主工作区；载体 /tmp/fnanalyze-1124/b102/run_b102_variants.py，改前基线＝HEAD 18c75f8 时留档，易失）——①R175 验收②（存量复算；run 20261117-180842 的拷贝上重生成，原目录不动）：末档行由 `-5.0 dBm | 0.0105 | 0.0141 | 71` 变为实测 PER 均值 0.1000、样本数 10（卡片 by_step 末档 per_mean 0.0141→0.1、n 71→10），其余四档既有键逐字不变，window_end={ts: 8650471.0, source: ladder_stop}；实测节之外报告全文逐字相同。②R177“sim 运行报告与改前逐字相同”：smoke_default、smoke_window 两场景 report.md 在 run_id 归一后逐字节相同（均不含实测节）。③R177“带 judge_window 的 run 报告含上述列且逐格等于事件值”：真串口新 run 20261126-091713（零发射预演的通过轮，NRF 真串口链）——报告实测节六档新增列逐格等于 judge_window 事件值（可判帧数/帧数 10/10、发包 250/251、丢包 0、判据窗 PER 0.0000、区间 0.0000–0.0151、可比），卡片 by_step 六档对事件逐键照抄、source=judge_window、window_end＝ladder_stop；阶梯口径行“判据触发后继续扫描到末档（未早停）”；溯源 passed — 落点=本行
+- 注: 表头列名“置信区间”的来由见上方开工后口径更正 Ruling；改表头后既有用例 test_report_builder_measured_layer_traceability_stays_green 回绿——子代理用变异体（表头改回“95% 区间”）证明它不是假绿 — 落点=本行
+- 登记: **移交 B103**——①R177 验收“篡改任一区间数字→fail 并点名行号”对实测对照节不成立：区间数字无单位、不入溯源校验器的读数抽取面（失效电平对比节是整节重生成逐字比对，才受保护）；是否把实测对照节也纳入重生成比对或给区间数字加回查，随 B103 的校验器改造定；②溯源校验器把表头／口径行里“数值＋%”抽成读数——置信水平写法的处理与“95% 区间”列名终稿；③不可比原因码若含“数字_数字”形态会被校验器既有的下划线规则判 unverifiable（现有原因码不含数字）；④新 run 的实测对照节并排出现两个样本数口径（既有“样本数”＝kpi 行口径，新增“可判帧数/帧数”＝事件口径），呈现上是否合并由 B103 一并看；⑤judge_cells_from_events 的第四个消费点（失效电平对比节）随 B103 — 落点=本行
 ## B102 批间门
 - [ ] B102 · 评审三轴 — 证据: （待执行）
 - [ ] B102 · 对抗审查 — 证据: （待执行）
@@ -3959,6 +3965,8 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [ ] R182 交付物 · commit — 证据: （待执行）
 - 注: 含真机（window 发射）：前置=B100 看门狗、B101 连通等待、B104 固件；上真机前 sim 预演
 - 注: 时间盒到期 ESP 经正式编排仍过不了基线→触发 B117（R183），R182 转进行中，不阻塞采集
+- Ruling: 零发射先行（2026-11-26；B101 过门后的零发射真串口预演在 NRF 链路上复现了“编排面基线拒收”的间歇形态，零发射可复现、可对照）——本批的根因排查与修复先在串口侧做（sim 后端、不发射），ESP32 真机发射验收（R182 验收行）等用户烧录 B104 固件、两块板关联并批准发射后再做；B104 的烧录不是串口侧排查的前置 — 原因=预演证据 — 代价=无 — 落点=本行＋batches.md 变更记录
+- 登记: **根因线索（零发射预演与对照实验，2026-11-26 09:13–09:41；载体 /tmp/fnanalyze-1124/rehearsal/，易失）**——①现象：正式编排（scenarios/b91_nrf_adjacent.yaml＋`--backend sim`，NRF 真串口链 /dev/ttyUSB1）出现间歇性基线拒收——头四轮“拒收、通过、拒收、通过”，之后连续三轮通过（run 20261126-091313／091429／091641／091713／092653／093007／093141）。拒收轮：link_ready 在 18–20 毫秒就判 ready（取到流里第一帧）、基线 10 帧可判 0 帧、`insufficient_baseline_samples`、protocol_start 后 40–62 毫秒即 baseline_rejected；通过轮：link_ready 约 0.73 秒、基线 10 帧可判 10、六档走完、溯源 passed。②直接证据：拒收轮开串口瞬间（打开后 4 毫秒内）先到一段陈旧突发——同一条 KPI 行重复（091641：首两块 378＋147 字节，全是 `NRF,6550,6550,0,4,0`）；驱动按约定给流首帧带绝对计数，wait_for_link_ready 据此判“已连通”，基线窗随即被突发里增量 0 的不可判重复帧填满。③对照实验（只听不发；burst_exp.py／abrupt.py／cap.py）：上一个进程带着串口没关就退出（os._exit；读过与没读过各一次）→ 下一次开串口，0.000 秒即到 4096 字节（同一条 KPI 行重复 241 遍）＋0.006 秒 1275 字节（花屏的启动横幅行重复），随后才是复位横幅、reporter 行、正常帧（0.66 秒起），两次都复现；正常 close() 之后再开（关 1 秒／关 30 秒／关 3 秒）都是干净的（396 字节：横幅＋帧），三次都无突发。5.4 KB 不可能经 115200 波特在 6 毫秒内传完——数据在开串口前已缓冲在某处，来源在板卡／桥片侧，机理未定。④触发规律（把七轮编排与随后的四组对照排成时间线后归纳；long_session.py 用平台同款读线程）：上一次串口会话在板子复位后持续 6 秒以上（6、14、90–98 秒都试过）、且关闭 30 秒以上（30、70、74、80、100、200 秒与 12 分钟都试过）→ 下次打开有突发；会话很短（1.2–5 秒）时关多久都干净（关 5–170 秒都试过）；长会话后 1 秒内重开也干净（四次）。平台每轮的串口会话都远长于 6 秒，所以真人节奏（轮间几分钟）下几乎每轮开头都会吃到突发——上午脚本背靠背连跑（轮间约 1 秒）的后几轮“通过”是这个规律的另一面。成功轮与拒收轮在收尾处都干净关闭串口（追踪：CLOSE was_open=True→False）。⑤修复候选（均零发射可验）：F2 wait_for_link_ready 不把流首帧当连通帧——首帧只定计数基线，连通帧须非流首帧、sent_delta>0、非 counter_reset；有突发时突发首帧被跳过、突发其余帧增量 0、复位后首帧是 counter_reset、下一帧才连通（代价：正常路径晚一个帧周期，NRF 约 0.5 秒）；与突发机理无关、改动最小，拟做。F1 轮末由协议关流：撤——每轮收尾本就干净关闭（录制阶段的 finally 关共享流；拒收轮协议另关一次），触发与“是否干净关闭”无关。F3 读线程在开串口后丢弃“首个静默间隔之前”的到达（把突发与横幅一并丢掉）——改的是共享读线程 start_serial_line_reader，树外改动，列为候选新增改动待用户批准。⑥串口现状（听窗判属，09:09）：/dev/ttyUSB1＝NRF 链路 reporter 板（`[reporter] ESB 通道 76（2476 MHz）节拍 20ms`；KPI 帧 `NRF,<seq>,<sent>,<err>,<retries>,<rssi>` 每 0.4–0.6 秒一行、sent 增量 25、err 0）；/dev/ttyUSB0＝ESP32 wifi rx 节点（启动横幅后静默——tx 节点不在位、无关联不出帧）；两块板开串口即复位（非侵入配方 rts/dtr=False 也拦不住，打开后 4 毫秒内出 `rst:0x1 (POWERON_RESET)`）。B104 的“KPI 帧板在哪个串口”据此可答：当前接在位的这块 rx 板是 /dev/ttyUSB0 — 落点=本行
 ## B105 批间门
 - [ ] B105 · 评审三轴 — 证据: （待执行）
 - [ ] B105 · 对抗审查 — 证据: （待执行）
