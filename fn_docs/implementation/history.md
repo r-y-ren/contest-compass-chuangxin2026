@@ -157,4 +157,5 @@
 | 11-26 | B114 | 发布清洗·双许可·英文 README（R195）＋export_release 精简发布仓（R196） | 敏感扫描 0 命中、独立目录三步回放 exit 0 口径在盘；**门放行: X3**（同上）；实现已 wired（见 functions.md） |
 | 11-26 | B115 | 数据集第一版（R197）：build/validate 七函数＋DATASHEET；本地校验全过 | Zenodo 外发仍停等用户批；**门放行: X3**（同上）；实现已 wired（见 functions.md） |
 | 11-26 | B116 | 测量方法学短文（R199）＋jam: 扩展提案（R198）：verify_note_numbers；117/117 数字复算 | arXiv／投稿／SigMF issue 仍停等用户批；**门放行: X3**（同上）；实现已 wired（见 functions.md） |
+| 11-26 | B111·C3 | `config_signature_count_from_runs`＋日志范围对账；真机 JSON 重写（50 轮）；criteria ①②④⑤过／③ pulse=1；C2 听窗 FAIL；pulse 语料 A/B/C 旋钮勘正待重采 | 快速通道已登；停问 D1／D2 |
 | 11-26 | B111 | 联合采集轮（R190）：五对账函数＋10 轮真机（ESP×3／NRF×7，含失败轮 193517）；交付场景 adjacent_bln／cochannel_tone 等；对账 JSON `fn_docs/results/b111_verify_capture_round.json` | pairs esp32=3 nrf24=7；exposure／ann_kpi 抽检 OK；门放行 X4 |

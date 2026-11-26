@@ -1,5 +1,6 @@
-# R190 识别语料（计划 C0）：NRF24 同信道 2476 MHz + window 发射外壳；
-# 旋钮取自 b94_lad_pulse_A.yaml；record:true；KPI=/dev/ttyUSB1。
+# R190 识别语料（计划 C0／C3 勘正）：NRF24 同信道 2476 MHz + window 发射外壳；
+# 旋钮取自 b94_cal_pulse_K1（pulse_width/repeat 互异，避免 _PULSE_KEYS 塌缩）；
+# record:true；KPI=/dev/ttyUSB1。
 style: pulse
 fs: 1000000.0
 freq_hz: 2476000000.0
@@ -26,5 +27,6 @@ dut:
   serial_config:
     port: /dev/ttyUSB1
     baud: 115200
-pulse_width_s: 0.00015
-repeat_hz: 1000
+pulse_width_s: 0.0001
+repeat_hz: 900
+channel_note: r190_nrf_corpus_pulse_A
