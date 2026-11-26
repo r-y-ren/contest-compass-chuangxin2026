@@ -20,6 +20,14 @@ power_step 档位分段曲线；无实测数据如实空态不冒充。〕
 - 零外链：仅同源相对路径 fetch（/api/link_quality），无任何 http(s)
   外部资源引用（R56 断网全可用口径）。
 
+〔改造·演进轮⑭ 2026-11-26（R175、R177）：卡片侧两处——①逐档窗上界：末档
+窗止于事件 ``ladder_stop`` 的时间戳（无则取 ``protocol_stop``；两者皆无→
+沿文件末并标注 ``window_end=file_end``），停机后的 kpi 行不进任何窗，非
+末档窗语义零变；②档位表右起增六列（可判帧数/帧数、发包数、丢包数、判据
+窗 PER、置信区间、是否可比）——数字单一出处＝shared
+``judge_cells_from_events``（新 run 逐键照抄 judge_window 事件；没有对应
+格的窗沿既有聚合并给帧级区间），与报告表格同一套写法。〕
+
 ``collect_link_quality`` 为 /api/link_quality 端点的服务逻辑（请求期延迟
 import 消费，R70 先例沿）：读 run 目录 kpi.csv 真串口源样本（link 列非
 sim 判别，source 列=sim 的旧形状行剔除——不冒充）+events.jsonl power_step
@@ -31,6 +39,9 @@ import csv
 import json
 import math
 import os
+
+from src.shared.judge_cells_from_events import judge_cells_from_events
+from src.shared.wilson_interval import wilson_interval
 
 __all__ = [
     "LINK_QUALITY_CARD_CLASS",
@@ -90,14 +101,12 @@ def _read_real_serial_samples(kpi_path: str) -> "list[dict]":
     return samples
 
 
-def _read_power_steps(events_path: str) -> "list[dict]":
-    """events.jsonl → power_step 档位序列（按 ts 升序）。
+def _read_events(events_path: str) -> "list[dict]":
+    """events.jsonl → 事件字典列表（文件行序）。
 
-    档位形状 {'ts': float, 'target_db': float|None, 'step': int|None}
-    （step 优先取事件自带档序号——run_power_ladder 记录口径；缺失回退
-    升序位次）。坏行/非 dict 跳过（不虚构）。
+    坏行/非 dict 跳过（不虚构）；文件缺失/不可读 → []。
     """
-    steps: list[dict] = []
+    events: list[dict] = []
     try:
         with open(events_path, encoding="utf-8") as handle:
             for line in handle:
@@ -108,28 +117,78 @@ def _read_power_steps(events_path: str) -> "list[dict]":
                     event = json.loads(line)
                 except ValueError:
                     continue
-                if not isinstance(event, dict) or event.get("type") != "power_step":
+                if not isinstance(event, dict):
                     continue
-                ts = _opt_float(event.get("ts"))
-                if ts is None:
-                    continue
-                step = event.get("step")
-                if isinstance(step, bool) or not isinstance(step, int):
-                    step = None
-                steps.append(
-                    {
-                        "ts": ts,
-                        "target_db": _opt_float(event.get("target_db")),
-                        "step": step,
-                    }
-                )
+                events.append(event)
     except OSError:
         return []
+    return events
+
+
+def _window_end_from_events(events: "list[dict]") -> dict:
+    """事件列表 → 末档窗上界 ``{'ts': float|None, 'source': str}``（R175）。
+
+    取文件里第一条 ts 可解析为有限数的 ``ladder_stop``；没有则取第一条
+    ts 可解析的 ``protocol_stop``；两者都没有 → ``{'ts': None, 'source':
+    'file_end'}``（末档沿文件末）。source ∈ {'ladder_stop', 'protocol_stop',
+    'file_end'}——按文件行序取，不按 ts 排序（"第一条"即如此）。
+    """
+    for kind in ("ladder_stop", "protocol_stop"):
+        for event in events:
+            if not isinstance(event, dict) or event.get("type") != kind:
+                continue
+            ts = _opt_float(event.get("ts"))
+            if ts is not None:
+                return {"ts": ts, "source": kind}
+    return {"ts": None, "source": "file_end"}
+
+
+def _steps_from_events(events: "list[dict]") -> "list[dict]":
+    """事件列表 → power_step 档位序列（按 ts 升序），每档带窗上界 window_end。
+
+    档位形状 {'ts': float, 'target_db': float|None, 'step': int|None,
+    'window_end': float|None}（step 优先取事件自带档序号——run_power_ladder
+    记录口径；缺失回退升序位次）。window_end＝该档窗 [ts_i, window_end) 的
+    上界（R175）：非末档＝下一档的 ts；末档＝:func:`_window_end_from_events`
+    的 ts（None＝沿文件末）。非 power_step 事件不计。
+    """
+    steps: list[dict] = []
+    for event in events:
+        if not isinstance(event, dict) or event.get("type") != "power_step":
+            continue
+        ts = _opt_float(event.get("ts"))
+        if ts is None:
+            continue
+        step = event.get("step")
+        if isinstance(step, bool) or not isinstance(step, int):
+            step = None
+        steps.append(
+            {
+                "ts": ts,
+                "target_db": _opt_float(event.get("target_db")),
+                "step": step,
+            }
+        )
     steps.sort(key=lambda item: item["ts"])
     for ordinal, item in enumerate(steps):
         if item["step"] is None:
             item["step"] = ordinal
+    last_end = _window_end_from_events(events)["ts"]
+    for index, item in enumerate(steps):
+        item["window_end"] = (
+            steps[index + 1]["ts"] if index + 1 < len(steps) else last_end
+        )
     return steps
+
+
+def _read_power_steps(events_path: str) -> "list[dict]":
+    """events.jsonl → power_step 档位序列（按 ts 升序），每档带 window_end。
+
+    档位形状见 :func:`_steps_from_events`（R175 起每档增一键 window_end：
+    非末档＝下一档的 ts，末档＝ladder_stop／protocol_stop 的 ts，两者皆无
+    为 None＝沿文件末）。坏行/非 dict 跳过（不虚构）。
+    """
+    return _steps_from_events(_read_events(events_path))
 
 
 def _window_label(
@@ -148,23 +207,96 @@ def _window_label(
     return False, None
 
 
+def _window_bound(item: dict, default: float) -> float:
+    """末档字典的窗上界 → 有限数或 +inf。
+
+    没有 window_end 键 → default（旧口径：末档 +inf）；有键而取值为 None／非法／
+    非有限 → +inf（末档沿文件末）。
+    """
+    if "window_end" not in item:
+        return default
+    bound = _opt_float(item["window_end"])
+    return math.inf if bound is None else bound
+
+
+def _is_int(value: object) -> bool:
+    """int 且非 bool（档标签与格的 level_index 的合格形态）。"""
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _cells_by_level(cells: "list[dict] | None") -> "dict[int, dict]":
+    """judge_cells_from_events 的 cells → {level_index: 格}（窗↔格对应的查找表）。
+
+    格的 level_index 之间有重复（一对多）时不猜：重复的档序号一律不进表。
+    档序号只认非负 int（bool 拒——与 judge_cells_from_events 同口径）；
+    非 dict 的项不计。
+    """
+    table: "dict[int, dict]" = {}
+    duplicated: set[int] = set()
+    for cell in cells or []:
+        if not isinstance(cell, dict):
+            continue
+        level = cell.get("level_index")
+        if not _is_int(level) or level < 0:
+            continue
+        if level in table:
+            duplicated.add(level)
+        else:
+            table[level] = cell
+    for level in duplicated:
+        del table[level]
+    return table
+
+
 def _aggregate_by_step(
-    samples: "list[dict]", steps: "list[dict]"
+    samples: "list[dict]", steps: "list[dict]", *, cells: "list[dict] | None" = None
 ) -> "list[dict]":
-    """样本按 power_step 档位窗 [ts_i, ts_{i+1}) 对齐聚合（末档延伸 +inf）。
+    """样本按 power_step 档位窗对齐聚合，每行带逐档格数字（R175、R177）。
+
+    窗（R175）：非末档窗 [ts_i, ts_{i+1}) 半开，语义零变（上界恒为下一档 ts，
+    不读其 window_end）；末档窗止于末档窗上界——steps 末档字典的 window_end
+    （ladder_stop／protocol_stop 的 ts；None＝沿文件末，即 +inf）。末档窗上界
+    有限时同时是所有窗的上界：停机后的样本（ts ≥ 该上界）不进任何窗，含首档前
+    基线窗（stop 早于某档 ts 的畸形形态照此处理，不特判不抛——该档窗自然为空
+    或被截短）。steps 的档位字典没有 window_end 键时按旧口径（下一档 ts／末档
+    +inf），既有调用方零影响。
 
     首档前样本归 step=None 基线窗（如实呈现不丢弃）；无档位事件且含实测
-    样本时聚合为单条 step=None 窗。n=窗内参与 PER 均值的样本数（per 缺失
-    样本不计入均值与 n——两口径一致，不虚构）；ts 缺失样本不参与对位。
+    样本时聚合为单条 step=None 窗（不截断）。n=窗内参与 PER 均值的样本数
+    （per 缺失样本不计入均值与 n——两口径一致，不虚构）；ts 缺失样本不
+    参与对位。
     B90 补审 I3：聚合按**窗身份**（bounds 索引）而非 step 标签——标签撞值
     （step 重复事件）时各窗如实分列（各自行 target_db/均值/n），不混合。
+
+    逐档格（R177；``cells``＝shared judge_cells_from_events 的 cells，缺省
+    None＝全部走存量口径）：窗↔格按档序号对应——窗的 step 标签（None＝基线
+    窗，不对应任何格）等于格的 level_index；窗标签之间或格的 level_index
+    之间有重复（一对多）时该窗不对应格（不猜）。每行＝既有四键
+    step／target_db／per_mean／n（kpi 行口径不变）＋新增十键：
+
+    - 对应到格（新 run）：n_frames／n_judged／n_sent／n_lost／per（＝格的
+      per_mean）／wilson95／ci_basis／comparable／incomparable_reason 逐键
+      照抄格（不重算不四舍五入），source="judge_window"；
+    - 没有对应格（存量口径）：n_frames／n_sent／n_lost／comparable／
+      incomparable_reason＝None，n_judged＝n，per＝per_mean，
+      wilson95＝wilson_interval(per_mean×n, n)（帧级等效命中数，夹到
+      [0, n]——浮点误差可使 k 略大于 n），ci_basis="frames"，
+      source="kpi_aggregate"。
+
+    没有 kpi 行的窗仍不出行（既有）。
     """
     if steps:
+        # 末档窗上界：末档的 window_end（缺键＝旧口径的 +inf；None＝沿文件末）。它有限时
+        # 同时是所有窗的上界；非末档窗上界仍是下一档 ts（语义零变，不读其 window_end）。
+        last_end = _window_bound(steps[-1], math.inf)
         bounds: "list[tuple[object, float, float]]" = [
             (
                 item["step"],
                 item["ts"],
-                steps[index + 1]["ts"] if index + 1 < len(steps) else math.inf,
+                min(
+                    steps[index + 1]["ts"] if index + 1 < len(steps) else last_end,
+                    last_end,
+                ),
             )
             for index, item in enumerate(steps)
         ]
@@ -173,7 +305,7 @@ def _aggregate_by_step(
             sample["ts"] is not None and sample["ts"] < steps[0]["ts"]
             for sample in samples
         ):
-            bounds.insert(0, (None, -math.inf, steps[0]["ts"]))
+            bounds.insert(0, (None, -math.inf, min(steps[0]["ts"], last_end)))
             step_items.insert(0, None)
     else:
         bounds = [(None, -math.inf, math.inf)]
@@ -190,18 +322,65 @@ def _aggregate_by_step(
             continue
         per_by_window.setdefault(window, []).append(per)
 
+    # 窗↔格按档序号对应：窗标签之间有重复（一对多）的窗不对应格（不猜）。
+    label_counts: "dict[int, int]" = {}
+    for label, _start, _end in bounds:
+        if _is_int(label):
+            label_counts[label] = label_counts.get(label, 0) + 1
+    cell_by_level = _cells_by_level(cells)
+
     aggregated: list[dict] = []
     for index, (label, _start, _end) in enumerate(bounds):
         per_values = per_by_window.get(index)
         if not per_values:
             continue
         item = step_items[index] or {}
+        per_mean = sum(per_values) / len(per_values)
+        n = len(per_values)
+        cell = (
+            cell_by_level.get(label)
+            if _is_int(label) and label_counts.get(label) == 1
+            else None
+        )
+        if cell is not None:
+            wilson95 = cell.get("wilson95")
+            # 逐键照抄格；wilson95 另给一份（格与本行不共用可变对象）。
+            extras = {
+                "n_frames": cell.get("n_frames"),
+                "n_judged": cell.get("n_judged"),
+                "n_sent": cell.get("n_sent"),
+                "n_lost": cell.get("n_lost"),
+                "per": cell.get("per_mean"),
+                "wilson95": (
+                    list(wilson95) if isinstance(wilson95, list) else wilson95
+                ),
+                "ci_basis": cell.get("ci_basis"),
+                "comparable": cell.get("comparable"),
+                "incomparable_reason": cell.get("incomparable_reason"),
+                "source": "judge_window",
+            }
+        else:
+            # 帧级等效命中数 k＝per_mean×n；夹到 [0, n]（浮点误差可使 k 略大于 n，
+            # kpi 行的 per 越界同理——不出列、不抛）。
+            extras = {
+                "n_frames": None,
+                "n_judged": n,
+                "n_sent": None,
+                "n_lost": None,
+                "per": per_mean,
+                "wilson95": wilson_interval(min(max(per_mean * n, 0.0), n), n),
+                "ci_basis": "frames",
+                "comparable": None,
+                "incomparable_reason": None,
+                "source": "kpi_aggregate",
+            }
         aggregated.append(
             {
                 "step": label,
                 "target_db": item.get("target_db"),
-                "per_mean": sum(per_values) / len(per_values),
-                "n": len(per_values),
+                "per_mean": per_mean,
+                "n": n,
+                **extras,
             }
         )
     return aggregated
@@ -216,39 +395,75 @@ def collect_link_quality(run_dir: str) -> dict:
 
     Returns:
         ``{'run_id': 目录名, 'samples': [{'ts','per','link','retries'}, ...]
-        （真串口源样本，kpi 行序）, 'steps': [{'ts','target_db','step'}, ...]
-        （power_step 档位升序）, 'by_step': [{'step','target_db','per_mean',
-        'n'}, ...]（档位窗对齐聚合，见 _aggregate_by_step）, 'note': 口径
-        注记}``——无实测数据 → samples/by_step 空 + note=:data:`EMPTY_NOTE`
-        固定文案（不冒充）；任何数据面缺失收敛为空态，不虚构不抛出。
+        （真串口源样本，kpi 行序）, 'steps': [{'ts','target_db','step',
+        'window_end'}, ...]（power_step 档位升序；window_end＝该档窗上界，
+        末档为 None＝沿文件末）, 'by_step': [{'step','target_db','per_mean',
+        'n', 'n_frames', 'n_judged', 'n_sent', 'n_lost', 'per', 'wilson95',
+        'ci_basis', 'comparable', 'incomparable_reason', 'source'}, ...]
+        （档位窗对齐聚合，见 _aggregate_by_step）, 'note': 口径注记,
+        'window_end': {'ts': float|None, 'source': 'ladder_stop'|
+        'protocol_stop'|'file_end'}}（末档窗上界——R175；**仅有实测样本时给出**）``
+        ——无实测数据 → 与改前逐字相同的五键（samples/by_step 空、
+        note=:data:`EMPTY_NOTE` 固定文案、不带 window_end 键——不冒充）；任何
+        数据面缺失收敛为空态，不虚构不抛出。
+
+    note 末尾追加末档窗上界说明（有档位事件时才有末档窗可言）：有 stop →
+    "；末档窗上界＝ladder_stop（停机后的 kpi 行不计入）"（来源是
+    protocol_stop 时照换）；无 stop 且有档位 → "；window_end=file_end（无
+    ladder_stop／protocol_stop 事件，末档沿文件末）"；无档位事件 → 不追加，
+    且 window_end 固定为 file_end（不看有没有 stop 事件——没有档位就没有
+    末档窗，不截断）。
     """
     run_dir = os.fspath(run_dir)
     run_id = os.path.basename(os.path.normpath(run_dir))
     samples: list[dict] = []
     steps: list[dict] = []
+    events: list[dict] = []
     if os.path.isdir(run_dir):
         samples = _read_real_serial_samples(os.path.join(run_dir, "kpi.csv"))
-        steps = _read_power_steps(os.path.join(run_dir, "events.jsonl"))
+        events_path = os.path.join(run_dir, "events.jsonl")
+        # 档位经 _read_power_steps 取（它读一遍 events.jsonl）；末档窗上界与逐档格
+        # 所需的事件列表另读一遍——文件小，两次读取代价可忽略。
+        steps = _read_power_steps(events_path)
+        events = _read_events(events_path)
 
     by_step: list[dict] = []
     note = EMPTY_NOTE
+    window_end: dict = {"ts": None, "source": "file_end"}
     if samples:
-        by_step = _aggregate_by_step(samples, steps)
+        by_step = _aggregate_by_step(
+            samples, steps, cells=judge_cells_from_events(events)["cells"]
+        )
         links = "、".join(sorted({sample["link"] for sample in samples}))
+        # 没有档位就没有末档窗可言：window_end 固定 file_end（不看有没有 stop 事件）。
+        window_end = _window_end_from_events(events if steps else [])
         if steps:
             note = (
                 f"实测样本 {len(samples)} 条（link={links}），"
                 f"power_step 档位 {len(steps)} 档对齐"
             )
+            # 末档窗上界说明（卡片档位表下方同一句上屏——文本单一出处）。
+            if window_end["source"] == "file_end":
+                note += "；window_end=file_end（无 ladder_stop／protocol_stop 事件，末档沿文件末）"
+            else:
+                note += f"；末档窗上界＝{window_end['source']}（停机后的 kpi 行不计入）"
         else:
             note = f"实测样本 {len(samples)} 条（link={links}）；无 power_step 档位事件（未做档位对齐）"
-    return {
+    result = {
         "run_id": run_id,
         "samples": samples,
         "steps": steps,
         "by_step": by_step,
         "note": note,
     }
+    if not samples:
+        # 空态：与改前逐字相同——既有五键、不带顶层 window_end 键，档位字典也
+        # 不带 window_end（_read_power_steps 给每档加了该键；空态下撤掉）。
+        for item in steps:
+            item.pop("window_end", None)
+        return result
+    result["window_end"] = window_end
+    return result
 
 
 def build_link_quality_area() -> str:
@@ -276,6 +491,7 @@ _BLOCK_TEMPLATE = r"""<section id="link-quality-area" aria-label="链路质量�
 #link-quality-area svg.lqa-timeline { width: 100%; height: 120px; background: #f6f8fb; border: 1px solid #e3e9f2; border-radius: 4px; }
 #link-quality-area svg.lqa-step-curve { width: 100%; height: 120px; background: #f6f8fb; border: 1px solid #e3e9f2; border-radius: 4px; margin-bottom: 4px; }
 #link-quality-area svg.lqa-step-curve text { font-size: 9px; }
+#link-quality-area .lqa-window-end { color: #6b7486; font-size: 12px; margin: 4px 0 0; }
 </style>
 <h2>链路质量（实测 PER 时间线 / 档位-PER）</h2>
 <p class="lqa-status" id="lqa-status">输入运行标识（run_id）查看该运行的实测链路数据（GET /api/link_quality，只读）。</p>
@@ -292,6 +508,7 @@ _BLOCK_TEMPLATE = r"""<section id="link-quality-area" aria-label="链路质量�
     <h3>档位-PER 曲线/表（按 power_step 档位窗对齐聚合）</h3>
     <svg class="lqa-step-curve" id="lqa-step-svg" viewBox="0 0 600 120" preserveAspectRatio="none"></svg>
     <table id="lqa-step-table"></table>
+    <p class="lqa-window-end" id="lqa-window-end" hidden></p>
   </div>
 </div>
 <script>
@@ -304,6 +521,7 @@ _BLOCK_TEMPLATE = r"""<section id="link-quality-area" aria-label="链路质量�
   var stepCard = document.getElementById('lqa-step-card');
   var stepSvg = document.getElementById('lqa-step-svg');
   var stepTable = document.getElementById('lqa-step-table');
+  var windowEndLine = document.getElementById('lqa-window-end');
   if (!statusLine || !loadBtn) { return; }
   var say = function (text, isError) {
     statusLine.textContent = text;
@@ -316,6 +534,40 @@ _BLOCK_TEMPLATE = r"""<section id="link-quality-area" aria-label="链路质量�
     return String(text).replace(/[<>&"']/g, function (ch) {
       return { '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&#39;' }[ch];
     });
+  };
+  var isNum = function (value) {
+    return typeof value === 'number' && isFinite(value);
+  };
+  var fmt4 = function (value) {
+    return isNum(value) ? value.toFixed(4) : '—';
+  };
+  var ciText = function (row) {
+    // 置信区间单元格（R177，与报告表格同一套写法）：下限四位小数＋en dash＋上限
+    // 四位小数；任一端缺 → 占位符。帧级区间（ci_basis=frames——存量口径，或事件
+    // 自身标帧级）后面加（帧级），与报告侧同按 ci_basis 判。
+    var ci = row.wilson95;
+    if (!ci || !isNum(ci[0]) || !isNum(ci[1])) { return '—'; }
+    return fmt4(ci[0]) + '–' + fmt4(ci[1]) + (row.ci_basis === 'frames' ? '（帧级）' : '');
+  };
+  var cellExtras = function (row) {
+    // 新增五列（可判帧数/帧数、发包数、丢包数、判据窗 PER、置信区间）的单元格文本
+    // （R177）。不可比档一律写“不可比”、不出数字——数据层原值仍带在 JSON 里，只是
+    // 不上屏；是否可比列另由 comparableText 出文本。
+    if (row.comparable === false) {
+      return ['不可比', '不可比', '不可比', '不可比', '不可比'];
+    }
+    var judged = (isNum(row.n_judged) && isNum(row.n_frames))
+      ? String(row.n_judged) + '/' + String(row.n_frames)
+      : '—';
+    return [judged, fmt(row.n_sent), fmt(row.n_lost), fmt4(row.per), ciText(row)];
+  };
+  var comparableText = function (row) {
+    // 是否可比单元格：可比 / 不可比（原因码）——原因码缺时只写“不可比”；其余占位符。
+    if (row.comparable === true) { return '可比'; }
+    if (row.comparable === false) {
+      return row.incomparable_reason ? '不可比（' + row.incomparable_reason + '）' : '不可比';
+    }
+    return '—';
   };
   var drawTimeline = function (samples) {
     var pts = samples.filter(function (s) { return typeof s.ts === 'number' && typeof s.per === 'number'; });
@@ -371,17 +623,33 @@ _BLOCK_TEMPLATE = r"""<section id="link-quality-area" aria-label="链路质量�
     if (!stepTable) { return; }
     stepTable.textContent = '';
     var head = document.createElement('tr');
-    ['档位 step', 'target_db (dBm)', '实测 PER 均值', '样本量 n'].forEach(function (name) {
+    // 左起四列既有表头与单元格文本逐字不变；右起六列（R177）按 cellExtras／
+    // comparableText 出文本，与报告表格同一套写法。
+    ['档位 step', 'target_db (dBm)', '实测 PER 均值', '样本量 n'].concat([
+      '可判帧数/帧数', '发包数', '丢包数', '判据窗 PER', '置信区间', '是否可比'
+    ]).forEach(function (name) {
       var th = document.createElement('th'); th.textContent = name; head.appendChild(th);
     });
     stepTable.appendChild(head);
     byStep.forEach(function (row) {
       var tr = document.createElement('tr');
-      [String(row.step), fmt(row.target_db), fmt(row.per_mean), String(row.n)].forEach(function (cell) {
+      [String(row.step), fmt(row.target_db), fmt(row.per_mean), String(row.n)].concat(
+        cellExtras(row), [comparableText(row)]
+      ).forEach(function (cell) {
         var td = document.createElement('td'); td.textContent = cell; tr.appendChild(td);
       });
       stepTable.appendChild(tr);
     });
+  };
+  var renderWindowEnd = function (note) {
+    // 表格下方一行：末档窗上界说明（R175）——取 note 末尾追加的那一句（文本与端点
+    // note 单一出处；空态／无档位事件时 note 没有这一句 → 不上屏，不虚构）。
+    if (!windowEndLine) { return; }
+    var at = typeof note === 'string' ? note.indexOf('；') : -1;
+    var tail = at >= 0 ? note.slice(at + 1) : '';
+    var isEndNote = tail.indexOf('末档窗上界＝') === 0 || tail.indexOf('window_end=file_end') === 0;
+    windowEndLine.textContent = isEndNote ? tail : '';
+    windowEndLine.hidden = !isEndNote;
   };
   var load = function () {
     var runId = runInput && runInput.value ? String(runInput.value).trim() : '';
@@ -396,6 +664,7 @@ _BLOCK_TEMPLATE = r"""<section id="link-quality-area" aria-label="链路质量�
       if (stepCard) { stepCard.hidden = false; }
       drawTimeline(samples);
       renderStepTable(data.by_step || []);
+      renderWindowEnd(samples.length ? data.note : '');  // 末档窗上界说明（同源 note）
       drawStepCurve(data.by_step || []);  // 档位-PER 曲线与表并存（同源 by_step 数据）
       if (!samples.length) {
         say('该运行无实测链路数据');

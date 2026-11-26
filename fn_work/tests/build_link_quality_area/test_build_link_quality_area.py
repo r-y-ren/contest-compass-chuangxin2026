@@ -112,16 +112,40 @@ def test_link_quality_collect_aggregates_real_serial_samples_by_step(tmp_path):
         "link": "nrf24",
         "retries": 2,
     }
+    # R175：每档增 window_end（非末档＝下一档 ts；末档＝None——本例无 stop 事件，沿文件末）
     assert result["steps"] == [
-        {"ts": 1000.0, "target_db": -10.0, "step": 1},
-        {"ts": 2000.0, "target_db": -5.0, "step": 2},
+        {"ts": 1000.0, "target_db": -10.0, "step": 1, "window_end": 2000.0},
+        {"ts": 2000.0, "target_db": -5.0, "step": 2, "window_end": None},
     ]
+    assert result["window_end"] == {"ts": None, "source": "file_end"}
+    # R177：既有四键语义不变；本例无 judge_window 事件 → 每行走存量口径（帧级区间）
     assert result["by_step"] == [
-        {"step": None, "target_db": None, "per_mean": 0.0, "n": 1},
-        {"step": 1, "target_db": -10.0, "per_mean": 0.2, "n": 2},
-        {"step": 2, "target_db": -5.0, "per_mean": 0.6, "n": 2},
+        {
+            "step": None, "target_db": None, "per_mean": 0.0, "n": 1,
+            "n_frames": None, "n_judged": 1, "n_sent": None, "n_lost": None,
+            "per": 0.0, "wilson95": [0.0, 0.7934506856227626], "ci_basis": "frames",
+            "comparable": None, "incomparable_reason": None, "source": "kpi_aggregate",
+        },
+        {
+            "step": 1, "target_db": -10.0, "per_mean": 0.2, "n": 2,
+            "n_frames": None, "n_judged": 2, "n_sent": None, "n_lost": None,
+            "per": 0.2, "wilson95": [0.01762700262264605, 0.776944860873362],
+            "ci_basis": "frames",
+            "comparable": None, "incomparable_reason": None, "source": "kpi_aggregate",
+        },
+        {
+            "step": 2, "target_db": -5.0, "per_mean": 0.6, "n": 2,
+            "n_frames": None, "n_judged": 2, "n_sent": None, "n_lost": None,
+            "per": 0.6, "wilson95": [0.13155529025503765, 0.936920755246293],
+            "ci_basis": "frames",
+            "comparable": None, "incomparable_reason": None, "source": "kpi_aggregate",
+        },
     ]
     assert "5 条" in result["note"] and "2 档" in result["note"]
+    # R175：无 stop 事件而有档位 → note 末尾追加 file_end 说明
+    assert result["note"].endswith(
+        "；window_end=file_end（无 ladder_stop／protocol_stop 事件，末档沿文件末）"
+    )
 
 
 def test_link_quality_collect_step_ordinal_fallback_and_ts_skips(tmp_path):
@@ -137,9 +161,17 @@ def test_link_quality_collect_step_ordinal_fallback_and_ts_skips(tmp_path):
         ],
     )
     result = collect_link_quality(run_dir)
-    assert result["steps"] == [{"ts": 5.0, "target_db": None, "step": 0}]
+    assert result["steps"] == [
+        {"ts": 5.0, "target_db": None, "step": 0, "window_end": None}
+    ]
     assert result["by_step"] == [
-        {"step": 0, "target_db": None, "per_mean": 0.2, "n": 1}
+        {
+            "step": 0, "target_db": None, "per_mean": 0.2, "n": 1,
+            "n_frames": None, "n_judged": 1, "n_sent": None, "n_lost": None,
+            "per": 0.2, "wilson95": [0.009534483580070918, 0.8665359277935867],
+            "ci_basis": "frames",
+            "comparable": None, "incomparable_reason": None, "source": "kpi_aggregate",
+        }
     ]
 
 
@@ -153,7 +185,13 @@ def test_link_quality_collect_real_samples_without_steps_single_window(tmp_path)
     assert len(result["samples"]) == 2
     assert result["steps"] == []
     assert result["by_step"] == [
-        {"step": None, "target_db": None, "per_mean": 0.2, "n": 2}
+        {
+            "step": None, "target_db": None, "per_mean": 0.2, "n": 2,
+            "n_frames": None, "n_judged": 2, "n_sent": None, "n_lost": None,
+            "per": 0.2, "wilson95": [0.01762700262264605, 0.776944860873362],
+            "ci_basis": "frames",
+            "comparable": None, "incomparable_reason": None, "source": "kpi_aggregate",
+        }
     ]
     assert "无 power_step" in result["note"]
 
@@ -172,18 +210,27 @@ def test_link_quality_collect_empty_states(tmp_path, kpi_rows, events):
     （不冒充），不抛。"""
     run_dir = _write_run(tmp_path, "run-empty", kpi_rows, events)
     result = collect_link_quality(run_dir)
-    assert result["samples"] == []
-    assert result["by_step"] == []
-    assert result["note"] == EMPTY_NOTE
+    # R175（主会话裁决）：空态与改前逐字相同——既有五键，不带 window_end 键
+    assert result == {
+        "run_id": "run-empty",
+        "samples": [],
+        "steps": [],
+        "by_step": [],
+        "note": EMPTY_NOTE,
+    }
 
 
 def test_link_quality_collect_missing_run_dir_empty_state(tmp_path):
     """run 不存在 → 空态结构（端点 200 承载的同一口径），不抛。"""
     result = collect_link_quality(str(tmp_path / "runs" / "no-such-run"))
-    assert result["samples"] == []
-    assert result["steps"] == []
-    assert result["by_step"] == []
-    assert result["note"] == EMPTY_NOTE
+    # R175（主会话裁决）：空态与改前逐字相同——既有五键，不带 window_end 键
+    assert result == {
+        "run_id": "no-such-run",
+        "samples": [],
+        "steps": [],
+        "by_step": [],
+        "note": EMPTY_NOTE,
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -228,9 +275,20 @@ def test_link_quality_endpoint_aggregates_synthetic_run(tmp_path):
     payload = resp.json()
     assert payload["run_id"] == "run-ep"
     assert [s["link"] for s in payload["samples"]] == ["nrf24", "nrf24"]
-    assert payload["steps"] == [{"ts": 1000.0, "target_db": -15.0, "step": 3}]
+    # R175／R177：端点原样返回 collect_link_quality 的字典（steps 带 window_end、
+    # by_step 带逐档格十键、顶层 window_end 键）——存量口径（无 judge_window 事件）
+    assert payload["steps"] == [
+        {"ts": 1000.0, "target_db": -15.0, "step": 3, "window_end": None}
+    ]
+    assert payload["window_end"] == {"ts": None, "source": "file_end"}
     assert payload["by_step"] == [
-        {"step": 3, "target_db": -15.0, "per_mean": 0.2, "n": 2}
+        {
+            "step": 3, "target_db": -15.0, "per_mean": 0.2, "n": 2,
+            "n_frames": None, "n_judged": 2, "n_sent": None, "n_lost": None,
+            "per": 0.2, "wilson95": [0.01762700262264605, 0.776944860873362],
+            "ci_basis": "frames",
+            "comparable": None, "incomparable_reason": None, "source": "kpi_aggregate",
+        }
     ]
 
 
@@ -365,9 +423,22 @@ def test_link_quality_endpoint_two_step_by_step_feeds_curve_and_table(tmp_path):
         resp = client.get("/api/link_quality", params={"run_id": "run-curve2"})
     assert resp.status_code == 200
     payload = resp.json()
+    # R175／R177：既有四键零变；每行增十键（存量口径），steps 每档增 window_end
     assert payload["by_step"] == [
-        {"step": 1, "target_db": -10.0, "per_mean": 0.2, "n": 2},
-        {"step": 2, "target_db": -5.0, "per_mean": 0.6, "n": 2},
+        {
+            "step": 1, "target_db": -10.0, "per_mean": 0.2, "n": 2,
+            "n_frames": None, "n_judged": 2, "n_sent": None, "n_lost": None,
+            "per": 0.2, "wilson95": [0.01762700262264605, 0.776944860873362],
+            "ci_basis": "frames",
+            "comparable": None, "incomparable_reason": None, "source": "kpi_aggregate",
+        },
+        {
+            "step": 2, "target_db": -5.0, "per_mean": 0.6, "n": 2,
+            "n_frames": None, "n_judged": 2, "n_sent": None, "n_lost": None,
+            "per": 0.6, "wilson95": [0.13155529025503765, 0.936920755246293],
+            "ci_basis": "frames",
+            "comparable": None, "incomparable_reason": None, "source": "kpi_aggregate",
+        },
     ]
 
 
@@ -393,9 +464,22 @@ def test_link_quality_collect_duplicate_step_labels_split_by_window(tmp_path):
         ],
     )
     result = collect_link_quality(run_dir)
+    # R177：窗标签重复的窗不对应格——本例无 judge_window 事件，两窗各走存量口径
     assert result["by_step"] == [
-        {"step": 1, "target_db": -10.0, "per_mean": 0.2, "n": 2},
-        {"step": 1, "target_db": -5.0, "per_mean": 0.5, "n": 1},
+        {
+            "step": 1, "target_db": -10.0, "per_mean": 0.2, "n": 2,
+            "n_frames": None, "n_judged": 2, "n_sent": None, "n_lost": None,
+            "per": 0.2, "wilson95": [0.01762700262264605, 0.776944860873362],
+            "ci_basis": "frames",
+            "comparable": None, "incomparable_reason": None, "source": "kpi_aggregate",
+        },
+        {
+            "step": 1, "target_db": -5.0, "per_mean": 0.5, "n": 1,
+            "n_frames": None, "n_judged": 1, "n_sent": None, "n_lost": None,
+            "per": 0.5, "wilson95": [0.05462075552885204, 0.945379244471148],
+            "ci_basis": "frames",
+            "comparable": None, "incomparable_reason": None, "source": "kpi_aggregate",
+        },
     ]
 
 
