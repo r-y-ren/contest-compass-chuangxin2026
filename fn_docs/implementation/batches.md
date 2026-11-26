@@ -11,6 +11,7 @@
 
 | 日期 | 事件 | 说明 |
 |---|---|---|
+| 2026-11-26 | 计划 E4/E5 中途 | B117 去 `unimplemented:fn`；工作树已清；acceptance 归档 c20；`fn-doc-lint` **1314 错**（历史债务）挡③；走查环未开 | 停：问用户——磨 lint／提前验收注明缺口 |
 | 2026-11-26 | 计划 E3：账本总对账 | 机读 `fn_docs/results/e3_ledger_audit.json`；未勾行均有解释（七批对抗原行回退后重记／B117 条件批未触发／R182 commit 待点名）；X2–X4 均 consumed；批次表空；B111 用户裁决证据补引号可复跑 | 下一动作 E4 fn-close |
 | 2026-11-26 | 计划 E2：全量测试 | 7053 passed／0 failed／0 skipped（462.19s）；`bf1a84f` 修正合成器硬顶越顶用例 | 下一动作 E3 账本总对账 |
 | 2026-11-26 | 计划 E1：B115 真数据构建 | `uav-link-jamming-paired v0.1` paired=17／corpus=42／legacy=41；validate ok；`b115_validate_dataset_release.json`；DATASHEET 实计数；Zenodo 未做 | 下一动作 E2 全量 |
