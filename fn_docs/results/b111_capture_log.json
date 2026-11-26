@@ -16,7 +16,17 @@
       "power_dbm": "0.0",
       "status": "done",
       "kpi_rows": 121,
-      "n_recordings": 1
+      "n_recordings": 1,
+      "tx_seconds": 30.994,
+      "tx_span_count": 6,
+      "tx_step_seconds": [
+        4.993,
+        5.005,
+        4.999,
+        6.0,
+        4.999,
+        4.999
+      ]
     },
     {
       "run_id": "20261126-192841",
@@ -26,7 +36,17 @@
       "power_dbm": "0.0",
       "status": "done",
       "kpi_rows": 121,
-      "n_recordings": 1
+      "n_recordings": 1,
+      "tx_seconds": 29.992,
+      "tx_span_count": 6,
+      "tx_step_seconds": [
+        5.047,
+        4.949,
+        4.99,
+        5.011,
+        4.996,
+        4.999
+      ]
     },
     {
       "run_id": "20261126-193001",
@@ -36,7 +56,17 @@
       "power_dbm": "0.0",
       "status": "done",
       "kpi_rows": 121,
-      "n_recordings": 1
+      "n_recordings": 1,
+      "tx_seconds": 30.997,
+      "tx_span_count": 6,
+      "tx_step_seconds": [
+        6.001,
+        4.999,
+        5.006,
+        4.992,
+        5.0,
+        4.999
+      ]
     },
     {
       "run_id": "20261126-193236",
@@ -46,7 +76,17 @@
       "power_dbm": "0.0",
       "status": "done",
       "kpi_rows": 121,
-      "n_recordings": 1
+      "n_recordings": 1,
+      "tx_seconds": 30.044,
+      "tx_span_count": 6,
+      "tx_step_seconds": [
+        4.998,
+        4.999,
+        4.999,
+        5.003,
+        5.042,
+        5.003
+      ]
     },
     {
       "run_id": "20261126-193405",
@@ -56,7 +96,17 @@
       "power_dbm": "0.0",
       "status": "done",
       "kpi_rows": 119,
-      "n_recordings": 1
+      "n_recordings": 1,
+      "tx_seconds": 30.036,
+      "tx_span_count": 6,
+      "tx_step_seconds": [
+        5.04,
+        4.949,
+        5.01,
+        4.989,
+        4.999,
+        5.049
+      ]
     },
     {
       "run_id": "20261126-193517",
@@ -66,7 +116,17 @@
       "power_dbm": "0.0",
       "status": "done",
       "kpi_rows": 121,
-      "n_recordings": 1
+      "n_recordings": 1,
+      "tx_seconds": 29.994,
+      "tx_span_count": 6,
+      "tx_step_seconds": [
+        4.992,
+        5.005,
+        4.999,
+        5.002,
+        4.996,
+        4.999
+      ]
     },
     {
       "run_id": "20261126-193630",
@@ -76,7 +136,17 @@
       "power_dbm": "0.0",
       "status": "done",
       "kpi_rows": 118,
-      "n_recordings": 1
+      "n_recordings": 1,
+      "tx_seconds": 29.998,
+      "tx_span_count": 6,
+      "tx_step_seconds": [
+        5.001,
+        4.999,
+        4.999,
+        5.059,
+        4.939,
+        4.999
+      ]
     },
     {
       "run_id": "20261126-193740",
@@ -86,7 +156,17 @@
       "power_dbm": "0.0",
       "status": "done",
       "kpi_rows": 121,
-      "n_recordings": 1
+      "n_recordings": 1,
+      "tx_seconds": 31.99,
+      "tx_span_count": 6,
+      "tx_step_seconds": [
+        4.992,
+        5.005,
+        4.999,
+        5.001,
+        5.997,
+        5.995
+      ]
     },
     {
       "run_id": "20261126-193935",
@@ -96,7 +176,17 @@
       "power_dbm": "-10.0",
       "status": "done",
       "kpi_rows": 119,
-      "n_recordings": 1
+      "n_recordings": 1,
+      "tx_seconds": 29.991,
+      "tx_span_count": 6,
+      "tx_step_seconds": [
+        5.044,
+        4.949,
+        4.999,
+        5.049,
+        5.0,
+        4.949
+      ]
     },
     {
       "run_id": "20261126-194046",
@@ -106,8 +196,27 @@
       "power_dbm": "0.0",
       "status": "done",
       "kpi_rows": 121,
-      "n_recordings": 1
+      "n_recordings": 1,
+      "tx_seconds": 30.048,
+      "tx_span_count": 6,
+      "tx_step_seconds": [
+        5.052,
+        4.949,
+        4.999,
+        5.049,
+        4.949,
+        5.049
+      ]
     }
   ],
-  "note": "失败轮 193517 保留。对账五函数实现并行中（仍为 stub 时本日志为采集真值）。"
+  "note": "失败轮 193517 保留。对账五函数实现并行中（仍为 stub 时本日志为采集真值）。",
+  "tx_seconds_total": 304.083,
+  "tx_step_max_seconds": 6.001,
+  "criteria": {
+    "failure_per_threshold": 0.1,
+    "judge_per_threshold": 0.1,
+    "dwell_s": 5.0,
+    "single_step_tx_abort_s": 25.0,
+    "note": "失效阈值 10%；可判帧下限取场景生效值；单档发射>25s 停后续轮"
+  }
 }

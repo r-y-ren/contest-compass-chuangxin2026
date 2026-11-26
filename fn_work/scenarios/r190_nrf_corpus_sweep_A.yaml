@@ -1,0 +1,28 @@
+# R190 识别语料（计划 C0）：NRF24 同信道 2476 MHz + window 发射外壳；
+# 旋钮取自 b94_lad_sweep_A.yaml；record:true；KPI=/dev/ttyUSB1。
+style: sweep
+fs: 1000000.0
+freq_hz: 2476000000.0
+dut_freq_hz: 2476000000.0
+power_dbm: -15.0
+bandwidth_hz: 400000.0
+duration_s: 0.01
+duty_cycle: 0.5
+repeats: 1
+backend: auto
+judge_per_threshold: 0.1
+record: true
+emission_span: window
+dwell_s: 5.0
+baseline_samples: 10
+rx_channel: 1
+bands:
+- - 2400
+  - 2483.5
+shielded_box: true
+dut_scope: self_built
+dut:
+  source: nrf24
+  serial_config:
+    port: /dev/ttyUSB1
+    baud: 115200
