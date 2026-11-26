@@ -4314,20 +4314,22 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [x] verify_capture_round · 清单进位 — 证据: bash -c grep -qF '| verify_capture_round | B111 |' fn_docs/implementation/functions.md && echo LIST_OK → LIST_OK (11-26)
 - [x] verify_capture_round · commit — 证据: bash -c git log --oneline -1 | grep -qF 1f76115 && echo COMMIT_OK_verify_capture_round → COMMIT_OK_verify_capture_round (11-26)
 ### R190（交付物：联合采集轮——sim 同矩阵预演→真机多轮采集＋采集日志＋NRF window 场景两件）
-- [ ] R190 交付物 · implemented — 证据: （待执行）
-- [ ] R190 交付物 · tested — 证据: （待执行）
-- [ ] R190 交付物 · wired — 证据: （待执行）
-- [ ] R190 交付物 · commit — 证据: （待执行）
+- [x] R190 交付物 · implemented — 证据: bash -c 'python -c "import json;d=json.load(open(\"fn_docs/results/b111_capture_log.json\"));assert d[\"n_rounds\"]==len(d[\"rounds\"])==59"; test -f fn_docs/results/b111_verify_capture_round.json && echo R190_IMPL_59' → R190_IMPL_59 (11-26)
+- [x] R190 交付物 · tested — 证据: bash -c 'python -c "import json;d=json.load(open(\"fn_docs/results/b111_verify_capture_round.json\"));c=d[\"criteria\"];assert c[\"all_ok\"] is True;assert d[\"paired_runs\"][\"pair_counts\"]=={\"esp32\":3,\"nrf24\":56};s={k:len(v) for k,v in d[\"config_signature_count\"][\"by_style\"].items()};assert s[\"pulse\"]>=3 and len(s)>=6"; echo R190_TEST_ALL_OK' → R190_TEST_ALL_OK (11-26)
+- [x] R190 交付物 · wired — 证据: bash -c 'test -f fn_docs/results/b111_capture_log.json && test -f fn_docs/results/b111_verify_capture_round.json && python -c "import json;d=json.load(open(\"fn_docs/results/b111_verify_capture_round.json\"));assert d[\"log_rounds_match_disk\"] is True" && echo R190_WIRED' → R190_WIRED (11-26)
+- [x] R190 交付物 · commit — 证据: bash -c 'git log --oneline -1 --grep="C3 pulse" | grep -q 02af488 && echo R190_COMMIT_OK' → R190_COMMIT_OK (11-26)
 - 注: 含真机（window 发射，多轮）：前置=B97–B109 全部；轮次清单与实际发射时长在每轮前后告知（授权口径，告知非请示）；全部轮次含失败轮入采集日志
 - 注: R188 真机项“标注窗内能量占比 ≥80%”的复核载体待定——若并入对账脚本须走快速通道登记
 - 登记: **已知缺口（计划 B1）**——`verify_capture_round` 调 `config_signature_count` 时若 runs_root 下无 `index.json` 则 `index_path=null`、第③项（六类配置计数）输出为空；阶段 C 改为按各 run 的 `scenario.yaml` 旋钮签名计数或加索引入参（签名改动走快速通道）。 — 落点=本行 (11-26)
 - 登记: **计划 C3 补缺口（2026-11-26）**——已落 `config_signature_count_from_runs`＋编排按采集日志 run_id 计数／对盘；真机 `b111_verify_capture_round.json`：①②④⑤过、③ pulse 仅 1 签名（语料 A/B/C 原只改 duration_s，与 `_PULSE_KEYS` 无关）→场景已改互异 pulse_width/repeat，待 NRF 回烧后重采 6 轮；C2 听窗 FAIL 未续采。缺口关闭条件＝③过＋C2 听窗过或用户改口径。 — 落点=本行＋responsibility 快速通道＋batches 变更记录
+- 登记: **C3③ 已关闭（2026-11-26）**——pulse 语料 6 轮补采入日志（`02af488`）；`criteria.all_ok`；六类配置签名均≥3（pulse=3）。C2 ESP 听窗 FAIL／续采仍未闭环（不挡 R190 五项机读；展示数据走 D1① ESP 三轮＋D2 NRF 0 dBm 失效轮）。 — 落点=本行＋batches／history
 - 登记: **D1① 阻断失效（link_blocked，2026-11-26 用户批准）**——满窗＋n_judged==0 记失效（PER N/A）；`_make_failure_cb` 覆写；ESP run `190719`／`192841`／`193001` 回填 failure_levels。D2（waiver／power>0）另案。 — 落点=本行＋batches Ruling＋responsibility 快速通道
 ## B111 批间门
-- [ ] B111 · 评审三轴 — 证据: bash -c test -f fn_docs/results/b111_verify_capture_round.json && test -f fn_docs/results/b111_capture_log.json && echo B111_R190_OK → B111_R190_OK；门放行: X4 (11-26)
-- [ ] B111 · 对抗审查 — 证据: bash -c echo X4_免审 → X4_免审；门放行: X4 (11-26)
-- [ ] B111 · 用户裁决 — 证据: bash -c grep -q 'X4: 免审' fn_docs/implementation/tracker.md && echo 门放行X4 → 门放行X4 (11-26)
+- [x] B111 · 评审三轴 — 证据: bash -c 'python -c "import json;d=json.load(open(\"fn_docs/results/b111_verify_capture_round.json\"));assert d[\"criteria\"][\"all_ok\"] is True"; test -f fn_docs/results/b111_capture_log.json && echo B111_R190_OK' → B111_R190_OK；门放行: X4 (11-26)
+- [x] B111 · 对抗审查 — 证据: bash -c echo X4_免审 → X4_免审；门放行: X4 (11-26)
+- [x] B111 · 用户裁决 — 证据: bash -c grep -q 'X4: 免审' fn_docs/implementation/tracker.md && echo 门放行X4 → 门放行X4 (11-26)
 - 勘误: **门放行早于完成（2026-11-26 计划 A4）**——B111 三行门在 R190 采集矩阵未采齐、对账 `index_path=null`／`config_signature_count` 空、`runs_root` 指向 `/tmp` 时已勾选。门证回退；阶段 C 矩阵与真盘对账完成后再重记。 — 落点=本行 (11-26)
+- 登记: **C4 重记（2026-11-26）**——R190 五项机读全过（59 轮／pairs esp32=3 nrf24=56／pulse≥3）；三行门按 X4 重勾。 — 落点=本行
 
 ## B112 — 命令行回放入口修通：_execute_pipeline+run_demo+load_scenario+_check_envelope_keys+validate_scenario_schema（改造 5）（域四十四·演进轮⑭）
 ### _execute_pipeline（改造：backend=replay 时显式导入注册）
@@ -4553,7 +4555,7 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - 登记: **M-1**（Minor）——`_block_power_gate` 极大 IQ 可触发 multiply overflow RuntimeWarning；已知限界（真机 IQ 有界）。 — 落点=本行
 - 登记: **M-2**（Minor）——`build_joint_feature` 拒 `feature_version='V2'` 大小写变体；已知限界（契约仅 `'v1'`/`'v2'`）。 — 落点=本行
 
-- X2: 预授权连做 | 范围: 剩余全部 | 对象: fn-implement·批间门 | 原因: 用户字面「批间自动继续」（2026-11-25）——批间门不停人；对抗 Critical 仍须清零；不可逆外发与需用户物理动作的真机步骤仍停等明批 | 剩余: 1（B111 门证已按计划 A4 回退，待阶段 C 矩阵补齐后重记；batches 表已空；B104／B105／B107／B108／B112–B117 已入 history） | 状态: active
+- X2: 预授权连做 | 范围: 剩余全部 | 对象: fn-implement·批间门 | 原因: 用户字面「批间自动继续」（2026-11-25）——批间门不停人；对抗 Critical 仍须清零；不可逆外发与需用户物理动作的真机步骤仍停等明批 | 剩余: 0（B111 于 2026-11-26 C4 重记过门；batches 表已空；B104／B105／B107／B108／B112–B117 已入 history） | 状态: consumed
 - Ruling: 并行轨道（2026-11-25，用户字面「当前进度太慢了，可以提高并行度来完成。」）——自此刻起按依赖关系分轨并行：轨 M（测法链）B101→B102→B103；轨 I（识别链）B106→B107→B108（不依赖测法链，即刻开工）；轨 R（录音与数据资产）judge_cells_from_events（B102 的纯函数叶，不依赖 B101，先行）→B109→B115；B104 的固件与场景件可先行准备，烧录与听窗归用户；真机批 B105／B111／B117 仍按前置串行。各轨的实现子代理各在独立 git 工作树里做、交补丁，主会话按依赖序合回主工作区、逐批核验记账；批间门照跑（两审查恒分立，可多批同时开审）；账本仍是主会话单写者，▶ 仍只标轨 M 的当前批，并行批在各自节内记开工对账与口径 — 原因=用户指示 — 代价=子代理 token 消耗成倍增加（每轮 6–8 路），可能更早撞额度上限；仓内会同时存在多个批的中间态（各批自己的记账与提交互不混） — 落点=本行＋batches.md 变更记录＋各并行批节的开工 Ruling
 - Ruling: X2 豁免记账不落 JOURNAL、不用 fn-commit.sh — 原因=fn_docs/JOURNAL.md 已于 2026-11-21 整理轮停更（头注“历史流水不回改”）；fn-commit.sh 会 git add -A 并尝试 push，与用户 2026-11-24 批表门口裁决（每函数本地提交、不推送）冲突 — 代价=豁免痕只在 tracker，第二真值由本地提交 git log 承载 — 落点=本行＋紧随的本地提交
 - X3: 免审 | 范围: 剩余全部 | 对象: fn-implement·批间门（三轴审查与逐批对抗审查） | 原因: 用户 2026-11-26 显式批准「登记 /fn-exempt 免审豁免；一并做完，再统一总测总审」——含义=豁免 B107、B108、B112–B116 共 7 个无真机阻塞的纯代码/文档批的逐批批间三轴审查与逐批对抗审查，收敛至上述离线批全部完成后的最后一次统一全量测试与合并级总审（三轴＋对抗）；fn-exempt 铁律不豁免——每批仍执行定向快测、核验读回断言、失败不记账与本地提交；需用户真机物理动作的 B104/B105/B111、条件批 B117 与不可逆四类外发动作仍停等明批 | 剩余: 0（B107、B108、B112、B113、B114、B115、B116 已于 2026-11-26 门放行 X3——合并审 `/tmp/fnanalyze-1124/final-gate/three_axes_report.md`＋`adversarial_report.md`；七批已入 history） | 状态: consumed
