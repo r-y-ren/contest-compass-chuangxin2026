@@ -120,3 +120,12 @@ sim_cal_main_T	python3 -c "import json; print(f\"{json.load(open('fn_docs/result
 leakage_points	python3 -c "import json, re; s=json.load(open('fn_docs/results/2026-11-22-有效性证据盘点.json'))['items']['04_自漏标定表']['读数']; print(re.search(r'points=(\d+)', s).group(1))"	513
 relgain_delta_30_40	python3 -c "import json, re; s=json.load(open('fn_docs/results/2026-11-22-有效性证据盘点.json'))['items']['02_R166六档差值']['读数']; print(f\"{float(re.search(r'30→40 \+([0-9.]+)', s).group(1)):.2f}\")"	2.39
 relgain_delta_50_55	python3 -c "import json, re; s=json.load(open('fn_docs/results/2026-11-22-有效性证据盘点.json'))['items']['02_R166六档差值']['读数']; print(f\"{float(re.search(r'50→55 (-[0-9.]+)', s).group(1)):.2f}\")"	-2.39
+b111_corpus42_rec_tpl_acc	python3 -c "import json; print(f\"{json.load(open('fn_docs/results/2026-11-27-B111多配置语料交叉验证快照.json'))['cv']['recording']['template']['accuracy']:.4f}\")"	0.9286
+b111_corpus42_rec_tpl_f1	python3 -c "import json; print(f\"{json.load(open('fn_docs/results/2026-11-27-B111多配置语料交叉验证快照.json'))['cv']['recording']['template']['macro_f1']:.4f}\")"	0.9345
+b111_corpus42_cfg_tpl_acc	python3 -c "import json; print(f\"{json.load(open('fn_docs/results/2026-11-27-B111多配置语料交叉验证快照.json'))['cv']['config']['template']['accuracy']:.4f}\")"	0.9524
+b111_corpus42_cfg_tpl_f1	python3 -c "import json; print(f\"{json.load(open('fn_docs/results/2026-11-27-B111多配置语料交叉验证快照.json'))['cv']['config']['template']['macro_f1']:.4f}\")"	0.9538
+b111_corpus42_fallback_sum	python3 -c "import json; print(sum(json.load(open('fn_docs/results/2026-11-27-B111多配置语料交叉验证快照.json'))['fallback_full_by_class'].values()))"	0
+b115_v01_total	python3 -c "import json; print(json.load(open('fn_docs/results/b115_validate_dataset_release.json'))['count'])"	100
+b115_v01_paired	python3 -c "import json; print(json.load(open('fn_docs/results/b115_validate_dataset_release.json'))['counts_by_subset']['paired'])"	17
+b115_v01_corpus	python3 -c "import json; print(json.load(open('fn_docs/results/b115_validate_dataset_release.json'))['counts_by_subset']['corpus'])"	42
+b115_v01_legacy	python3 -c "import json; print(json.load(open('fn_docs/results/b115_validate_dataset_release.json'))['counts_by_subset']['legacy'])"	41

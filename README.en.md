@@ -36,14 +36,15 @@ ls tests/fixtures/sample_replay/sample_tone.sigmf-meta tests/fixtures/sample_rep
 
 ### 3. Run offline replay with `run_demo`
 ```bash
-.venv/bin/python -c "import sys; from src.run_demo.run_demo import run_demo; sys.exit(run_demo(['tests/fixtures/sample_replay/sample_replay.yaml', '--backend', 'replay', '--no-ledger']))"
+.venv/bin/python -m src.run_demo tests/fixtures/sample_replay/sample_replay.yaml --backend replay --no-ledger
 ```
 This exits with `0` and writes `kpi.csv`, `events.jsonl`, `result.json`, and `report.md` under a new directory in `fn_work/runs/`.
 
-To run the offline unit test suite:
+To run the offline unit/regression test suite without Chromium browser E2E or slow hardware-recording benchmarks:
 ```bash
-.venv/bin/pytest -m "not slow" -q
+.venv/bin/pytest -m "not slow and not e2e" -q
 ```
+*(To include browser E2E tests, install Playwright Chromium first via `.venv/bin/playwright install chromium`; to include slow held-out regression locks, drop `not slow`.)*
 
 ## Scenario Example
 
