@@ -122,15 +122,30 @@ def check_paired_kpi(dataset_dir: str) -> dict[str, Any]:
                 reasons.append(
                     f"annotation[{ann_idx}] jam:kpi_source 非法或缺失: {kpi_src!r}"
                 )
-            for key in NUMERIC_KPI_KEYS:
-                if key not in ann or not _is_finite_number(ann[key]):
-                    reasons.append(
-                        f"annotation[{ann_idx}] {key} 缺失或非有限数值: {ann.get(key)!r}"
-                    )
             if "jam:comparable" not in ann or not isinstance(ann["jam:comparable"], bool):
                 reasons.append(
                     f"annotation[{ann_idx}] jam:comparable 缺失或非 bool: {ann.get('jam:comparable')!r}"
                 )
+            # D1① link_blocked：满窗零接收时 per/n_sent/n_lost 为 N/A（None），仍须保留有限 n_judged=0 与 n_frames
+            link_blocked_na = (
+                ann.get("jam:comparable") is False
+                and _is_finite_number(ann.get("jam:n_judged"))
+                and int(ann["jam:n_judged"]) == 0
+                and _is_finite_number(ann.get("jam:n_frames"))
+            )
+            for key in NUMERIC_KPI_KEYS:
+                value = ann.get(key)
+                if link_blocked_na and key in ("jam:per", "jam:n_sent", "jam:n_lost"):
+                    if value is None or _is_finite_number(value):
+                        continue
+                    reasons.append(
+                        f"annotation[{ann_idx}] {key} 在 link_blocked 下须为 None 或有限数值: {value!r}"
+                    )
+                    continue
+                if key not in ann or not _is_finite_number(value):
+                    reasons.append(
+                        f"annotation[{ann_idx}] {key} 缺失或非有限数值: {value!r}"
+                    )
 
         if reasons:
             entries_without_kpi.append(

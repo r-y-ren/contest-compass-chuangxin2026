@@ -4016,6 +4016,7 @@
     - 调用方：validate_dataset_release
     - tested 策略：上游覆盖: validate_dataset_release
     - 核验命令：上游覆盖: validate_dataset_release
+    - 〔改造点·快速通道（D1① 2026-11-26）：`jam:comparable=False` 且 `jam:n_judged==0`（link_blocked／满窗零接收）时，允许 `jam:per`／`jam:n_sent`／`jam:n_lost` 为 `None`（PER 不适用）；仍要求有限 `jam:n_judged`／`jam:n_frames` 与合法 `jam:kpi_source`〕
 
 ## 功能块 verify_note_numbers（新增）← R199
 
