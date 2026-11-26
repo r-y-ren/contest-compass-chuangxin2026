@@ -1344,6 +1344,7 @@
 **R196 精简发布仓导出脚本 [P1]**
 - 内容：`fn_work/scripts/export_release.py`〔2026-11-24 门口勘正：入口按仓内先例落 `fn_work/src/export_release/`＋`__main__.py`，`python -m src.export_release`〕 按白名单生成 `dist/release/`：`fn_work/src`、`fn_work/firmware`、`fn_work/scenarios`（含 R180 场景族）、`fn_work/tests`（清洗后）、`fn_work/requirements.txt`、`pytest.ini`、`fn_work/artifacts`、`README.en.md`、两份许可、样例数据（R197 的最小样例包）；不含 `fn_docs/`、`runs/`、`.venv`、`.v2c` 等。导出后自检并写 `MANIFEST.txt`：白名单外文件 0、敏感扫描 0。
 - 验收方式：导出→把 `dist/release/` 复制到 `/tmp` 全新目录→建 venv 装依赖→按 README.en.md 三步回放 exit 0。
+- 实施注记（2026-11-26 B114）：`python -m src.export_release` 导出 `804` 个文件，`MANIFEST.txt` 实录 `out_of_whitelist_count=0`、`secret_hits=0`；将导出包拷至独立 `/tmp` 目录新建 `.venv` 安装 `requirements.txt` 并执行 `README.en.md` 三步回放，实测 `exit 0`（`status=completed`、`traceability=passed`、`kpi.csv`/`events.jsonl`/`result.json`/`report.md` 均产出，已清理临时导出区及仓内 `dist/`）。
 - 参考映射：演进轮⑭参考①。
 
 **R197 数据集第一版：精简子集+datasheet+Zenodo [P1]**

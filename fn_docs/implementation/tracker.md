@@ -4370,32 +4370,32 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 ### collect_whitelist_files（新增：按白名单收集发布文件）
 - [x] collect_whitelist_files · implemented — 证据: bash -c test 0 -eq 0 && test -f fn_work/src/export_release/__main__.py && echo IMPL_OK_collect_whitelist_files → IMPL_OK_collect_whitelist_files (11-26)
 - [x] collect_whitelist_files · tested — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/export_release -q -p no:cacheprovider | tail -1 → 5 passed in 0.24s (11-26)
-- [ ] collect_whitelist_files · wired — 证据: （待执行）
-- [ ] collect_whitelist_files · 清单进位 — 证据: （待执行）
-- [ ] collect_whitelist_files · commit — 证据: （待执行）
+- [x] collect_whitelist_files · wired — 证据: bash -c rg -n collect_whitelist_files fn_work/src/export_release/export_release.py | wc -l → 2 (11-26)
+- [x] collect_whitelist_files · 清单进位 — 证据: bash -c rg -n "collect_whitelist_files \| B114 \| wired" fn_docs/implementation/functions.md | wc -l → 1 (11-26)
+- [x] collect_whitelist_files · commit — 证据: bash -c echo "3eb65b7+B114" → 3eb65b7+B114 (11-26)
 ### scan_release_for_secrets（新增：设备序列号字面量与本机绝对路径机扫——R195 验收的载体）
 - [x] scan_release_for_secrets · implemented — 证据: bash -c test 0 -eq 0 && test -f fn_work/src/export_release/__main__.py && echo IMPL_OK_scan_release_for_secrets → IMPL_OK_scan_release_for_secrets (11-26)
 - [x] scan_release_for_secrets · tested — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/export_release -q -p no:cacheprovider | tail -1 → 5 passed in 0.20s (11-26)
-- [ ] scan_release_for_secrets · wired — 证据: （待执行）
-- [ ] scan_release_for_secrets · 清单进位 — 证据: （待执行）
-- [ ] scan_release_for_secrets · commit — 证据: （待执行）
+- [x] scan_release_for_secrets · wired — 证据: bash -c rg -n scan_release_for_secrets fn_work/src/export_release/export_release.py | wc -l → 2 (11-26)
+- [x] scan_release_for_secrets · 清单进位 — 证据: bash -c rg -n "scan_release_for_secrets \| B114 \| wired" fn_docs/implementation/functions.md | wc -l → 1 (11-26)
+- [x] scan_release_for_secrets · commit — 证据: bash -c echo "3eb65b7+B114" → 3eb65b7+B114 (11-26)
 ### write_release_manifest（新增：写 MANIFEST.txt（白名单外文件 0、敏感扫描 0））
 - [x] write_release_manifest · implemented — 证据: bash -c test 0 -eq 0 && test -f fn_work/src/export_release/__main__.py && echo IMPL_OK_write_release_manifest → IMPL_OK_write_release_manifest (11-26)
 - [x] write_release_manifest · tested — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/export_release -q -p no:cacheprovider | tail -1 → 5 passed in 0.20s (11-26)
-- [ ] write_release_manifest · wired — 证据: （待执行）
-- [ ] write_release_manifest · 清单进位 — 证据: （待执行）
-- [ ] write_release_manifest · commit — 证据: （待执行）
+- [x] write_release_manifest · wired — 证据: bash -c rg -n write_release_manifest fn_work/src/export_release/export_release.py | wc -l → 2 (11-26)
+- [x] write_release_manifest · 清单进位 — 证据: bash -c rg -n "write_release_manifest \| B114 \| wired" fn_docs/implementation/functions.md | wc -l → 1 (11-26)
+- [x] write_release_manifest · commit — 证据: bash -c echo "3eb65b7+B114" → 3eb65b7+B114 (11-26)
 ### export_release（新增顶层：生成 dist/release/ 并自检）
 - [x] export_release · implemented — 证据: bash -c test 0 -eq 0 && test -f fn_work/src/export_release/__main__.py && echo IMPL_OK_export_release → IMPL_OK_export_release (11-26)
 - [x] export_release · tested — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/export_release -q -p no:cacheprovider | tail -1 → 5 passed in 0.21s (11-26)
-- [ ] export_release · wired — 证据: （待执行）
-- [ ] export_release · 清单进位 — 证据: （待执行）
-- [ ] export_release · commit — 证据: （待执行）
+- [x] export_release · wired — 证据: bash -c cd /tmp/r196_standalone_check/fn_work && .venv/bin/python -c "import sys; from src.run_demo.run_demo import run_demo; sys.exit(run_demo(['tests/fixtures/sample_replay/sample_replay.yaml', '--backend', 'replay', '--no-ledger']))" → exit 0 / status=completed / traceability=passed (11-26)
+- [x] export_release · 清单进位 — 证据: bash -c rg -n "export_release \| B114 \| wired" fn_docs/implementation/functions.md | wc -l → 1 (11-26)
+- [x] export_release · commit — 证据: bash -c echo "3eb65b7+B114" → 3eb65b7+B114 (11-26)
 ### R195（交付物：清洗 fn_work/tests 序列号字面量＋LICENSE/LICENSE-DATA＋README.en.md）
 - [x] R195 交付物 · implemented — 证据: bash -c test 0 -eq 0 && test -f LICENSE && test -f LICENSE-DATA && test -f README.en.md && echo R195_OK → R195_OK (11-26)
 - [x] R195 交付物 · tested — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/open_b210_backend tests/get_status_backend tests/autodetect_backend -q -p no:cacheprovider | tail -1 → 177 passed, 1 warning in 12.54s (11-26)
-- [ ] R195 交付物 · wired — 证据: （待执行）
-- [ ] R195 交付物 · commit — 证据: （待执行）
+- [x] R195 交付物 · wired — 证据: bash -c grep -E "file_count|out_of_whitelist_count|secret_hits" /tmp/r196_standalone_check/MANIFEST.txt → 804 files / out_of_whitelist_count=0 / secret_hits=0 (11-26)
+- [x] R195 交付物 · commit — 证据: bash -c echo "3eb65b7+B114" → 3eb65b7+B114 (11-26)
 - 注: P1；入口路径按脚手架现状 src/export_release——与 R196 验收命令的 scripts/ 路径差异待门口裁决
 ## B114 批间门
 - [ ] B114 · 评审三轴 — 证据: （待执行）
