@@ -49,7 +49,10 @@ def test_verify_capture_round_orchestrates(mk_run, tmp_path):
     assert result["log_rounds_match_disk"] is True
     assert result["paired_runs"]["total_pairs"] == 1
     assert "r1" in result["exposure_by_run"]
-    assert result["config_signature_count"]["total_entries"] == 1
+    assert "r2" in result["exposure_by_run"]
+    assert result["config_source"] == "capture_log_scenario_yaml"
+    assert result["config_signature_count"]["total_entries"] == 2
     assert Path(out_path).is_file()
     on_disk = json.loads(out_path.read_text(encoding="utf-8"))
     assert on_disk["capture_log_rounds"] == 2
+    assert on_disk["runs_on_disk"] == 2

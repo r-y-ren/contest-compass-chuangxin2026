@@ -3856,9 +3856,9 @@
     - 核验命令：上游覆盖: verify_capture_round
   - **config_signature_count** [L1|新增]
     - 职责：每类波形配置计数：按样式归并各录音的场景旋钮签名，数互异配置数。
-    - 签名意图：输入: 录音索引 / 输出: {样式: {配置签名: 条数}} / 错误: 无。
+    - 签名意图：输入: 录音索引 / 输出: {样式: {配置签名: 条数}} / 错误: 无。〔改造点·快速通道（计划 C3，2026-11-26）：同模块增 `config_signature_count_from_runs(runs_root, run_ids)`——无 index.json 时从各 run 的 `scenario.yaml` 派生旋钮签名；`verify_capture_round` 优先走采集日志 run_id 列表调用此路径，并按日志范围核对盘上 run 数（不再把全库 runs 数与日志轮数硬比）。〕
     - 调用方：verify_capture_round
-    - tested 策略：上游覆盖: verify_capture_round
+    - tested 策略：上游覆盖: verify_capture_round；自有单测含 from_runs 路径
     - 核验命令：上游覆盖: verify_capture_round
   - **verify_annotation_kpi** [L1|新增]
     - 职责：标注 KPI 对账：对每个新 run 逐条断言标注的 jam:per 等于同序号 judge_window 的 per_mean（4 位小数），且 n_sent、n_lost、n_judged 等于事件值；sim-only run 的标注不得带 KPI 数值。
