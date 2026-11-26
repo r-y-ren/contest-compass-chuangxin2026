@@ -4482,6 +4482,11 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [x] R197 交付物 · wired — 证据: bash -c grep -qF DATASHEET.md fn_work/src/build_dataset_release/build_dataset_release.py && echo R197_WIRED_OK → R197_WIRED_OK (11-26)
 - [x] R197 交付物 · commit — 证据: bash -c git log --oneline -5 | grep -qF B115 && echo COMMIT_OK_R197 → COMMIT_OK_R197 (11-26)
 - 注: P1；Zenodo 上传并公开属不可逆外发，须用户显式批准——不批则停在本地校验
+- 登记: **E1 真数据构建（2026-11-26）**——本地 `fn_work/dataset/uav-link-jamming-paired-v0.1`：paired=17／corpus=42／legacy=41／total=100；`validate_dataset_release` ok；机读 `fn_docs/results/b115_validate_dataset_release.json`；DATASHEET 写入实计数；Zenodo 未做。 — 落点=本行＋history
+- [x] R197 真数据 · implemented — 证据: bash -c 'test -f fn_work/dataset/uav-link-jamming-paired-v0.1/index.json && python -c "import json;d=json.load(open(\"fn_work/dataset/uav-link-jamming-paired-v0.1/index.json\"));assert len(d[\"entries\"])==100"; grep -qF "paired=17" fn_work/src/build_dataset_release/DATASHEET.md && echo R197_REAL_IMPL' → R197_REAL_IMPL (11-26)
+- [x] R197 真数据 · tested — 证据: bash -c 'python -c "import json;d=json.load(open(\"fn_docs/results/b115_validate_dataset_release.json\"));assert d[\"ok\"] is True and d[\"count\"]==100"; echo R197_REAL_TEST' → R197_REAL_TEST (11-26)
+- [x] R197 真数据 · wired — 证据: bash -c 'test -f fn_docs/results/b115_validate_dataset_release.json && test -f fn_work/dataset/uav-link-jamming-paired-v0.1/SHA256SUMS && echo R197_REAL_WIRED' → R197_REAL_WIRED (11-26)
+- [x] R197 真数据 · commit — 证据: bash -c 'git log --oneline -5 --grep="B115" | head -1 | grep -q . && echo R197_REAL_COMMIT' → R197_REAL_COMMIT (11-26)
 ## B115 批间门
 - [x] B115 · 评审三轴 — 证据: bash -c test -f /tmp/fnanalyze-1124/final-gate/three_axes_report.md && grep -qF 'R197' /tmp/fnanalyze-1124/final-gate/three_axes_report.md && echo 门放行_X3合并三轴_PASS附条件 → 门放行_X3合并三轴_PASS附条件 (11-26)
 - [ ] B115 · 对抗审查 — 证据: bash -c test -f /tmp/fnanalyze-1124/final-gate/adversarial_report.md && grep -qF 'Critical 已清零' /tmp/fnanalyze-1124/final-gate/adversarial_report.md && echo 门放行_X3合并对抗_PASS → 门放行_X3合并对抗_PASS (11-26)

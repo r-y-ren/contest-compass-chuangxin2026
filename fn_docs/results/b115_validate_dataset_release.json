@@ -1,0 +1,24 @@
+{
+  "dataset": "uav-link-jamming-paired",
+  "version": "v0.1",
+  "dataset_dir": "fn_work/dataset/uav-link-jamming-paired-v0.1",
+  "ok": true,
+  "counts_by_subset": {
+    "paired": 17,
+    "corpus": 42,
+    "legacy": 41
+  },
+  "count": 100,
+  "excluded_sim": [],
+  "n_index_entries": 100,
+  "pairs_and_hashes": {
+    "missing": [],
+    "hash_mismatch": []
+  },
+  "index_fields": {
+    "bad_entries": []
+  },
+  "paired_kpi": {
+    "entries_without_kpi": []
+  }
+}
