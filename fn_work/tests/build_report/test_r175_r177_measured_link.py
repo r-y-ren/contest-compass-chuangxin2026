@@ -70,6 +70,9 @@ _STEPS = [
     {"type": "power_step", "ts": 2000, "step": 2, "target_db": -10.0},
 ]
 _THIRD_STEP = {"type": "power_step", "ts": 3000, "step": 3, "target_db": -5.0}
+#: 阶梯走完计划的 ladder_stop 事件（新 run 的阶梯口径行据此区分“走完计划”与“中途中止”）。
+_LADDER_STOP_DONE = {"type": "ladder_stop", "ts": 4000, "reason": "truncated", "steps_executed": 2}
+_LADDER_STOP_ERROR = {"type": "ladder_stop", "ts": 4000, "reason": "error", "steps_executed": 2}
 
 #: kpi 行：基线 1 帧（首档前）、首档窗 2 帧（均值 0.2）、末档窗 1 帧（0.5）。
 _BASE_KPI = [
@@ -543,8 +546,9 @@ _CELL_OVERRIDES = [
 
 def test_r177_new_run_columns_copy_judge_window_cells(tmp_path):
     """带 judge_window 的 run：新增六格逐格等于事件值（计数原样、PER 与区间端点按事件
-    原值格式化到四位小数）；基线窗事件（level_index 为 None）不进格；新 run 的区间格不带
-    「（帧级）」后缀——ci_basis 是 frames 的格也不带。"""
+    原值格式化到四位小数）；基线窗事件（level_index 为 None）不进格；新 run 的区间格只在
+    事件的 ci_basis 为 frames 时带「（帧级）」后缀（与卡片侧同一判据——批间门处置更正：
+    此前钉的是“ci_basis 是 frames 的格也不带”，与 Ruling 和卡片侧相反）。"""
     section = _measured(
         tmp_path / "run",
         kpi_lines=_BASE_KPI + ["3500,nrf24,nrf24,0.60,0.60,,5,"],
@@ -558,7 +562,7 @@ def test_r177_new_run_columns_copy_judge_window_cells(tmp_path):
     assert [row[4:] for row in rows[1:]] == [
         ["10/10", "40", "2", "0.2000", _ci_text(_CI_2_OF_40), "可比"],
         ["9/10", "36", "12", "0.3000", _ci_text(_CI_12_OF_36), "可比"],
-        ["4/4", "—", "—", "0.1111", _ci_text(_CI_FRAME_EQ_OF_4), "可比"],
+        ["4/4", "—", "—", "0.1111", _ci_text(_CI_FRAME_EQ_OF_4) + "（帧级）", "可比"],
     ]
     assert rows[0] == ["基线（首档前）", "—", "0.0000", "1"] + _DASHES
     # 既有四列仍是 kpi 行口径（与事件口径的帧数不同源）。
@@ -929,12 +933,14 @@ _LEGACY_EARLY_RESULT = {
 }
 
 
-def _report_with_protocol(tmp_path, monkeypatch, scenario_result: object) -> str:
-    """真串口存量形态 run（无 stop、无 judge_window）出报告；scenario_result 取给定值
-    （_OMIT＝不带该键）。"""
+def _report_with_protocol(
+    tmp_path, monkeypatch, scenario_result: object, events: "list[dict] | None" = None
+) -> str:
+    """真串口存量形态 run（无 judge_window）出报告；scenario_result 取给定值
+    （_OMIT＝不带该键）；events 缺省只有 power_step（无 stop），可显式给 ladder_stop。"""
     _no_global_model(monkeypatch, tmp_path)
     run_dir = tmp_path / "run"
-    _write_run(run_dir, kpi_lines=_BASE_KPI, events=_STEPS)
+    _write_run(run_dir, kpi_lines=_BASE_KPI, events=_STEPS if events is None else events)
     result = dict(_REAL_RUN_RESULT)
     if scenario_result is not _OMIT:
         result["scenario_result"] = scenario_result
@@ -942,9 +948,12 @@ def _report_with_protocol(tmp_path, monkeypatch, scenario_result: object) -> str
 
 
 def test_r200_new_run_says_scan_continues_to_last_level(tmp_path, monkeypatch):
-    """新 run（stopped_early=False）：阶梯口径行写「判据触发后继续扫描到末档（未早停）」，
-    紧随口径行；实测节在失效对比节之后、样式识别节之前。"""
-    report = _report_with_protocol(tmp_path, monkeypatch, _NOT_EARLY_RESULT)
+    """新 run（stopped_early=False、阶梯走完计划——带 ladder_stop 事件）：阶梯口径行写
+    「判据触发后继续扫描到末档（未早停）」，紧随口径行；实测节在失效对比节之后、样式
+    识别节之前。"""
+    report = _report_with_protocol(
+        tmp_path, monkeypatch, _NOT_EARLY_RESULT, events=_STEPS + [_LADDER_STOP_DONE]
+    )
     lines = report.split("\n")
     assert _NOT_EARLY_LINE in lines and _EARLY_LINE not in report
     caliber_index = next(
@@ -954,6 +963,26 @@ def test_r200_new_run_says_scan_continues_to_last_level(tmp_path, monkeypatch):
     assert report.index("## 失效电平对比") < report.index(_MEASURED_TITLE) < report.index(
         "## 样式识别"
     )
+
+
+@pytest.mark.parametrize(
+    "stop_events", [[] , [_LADDER_STOP_ERROR]], ids=["no-ladder-stop", "reason-error"]
+)
+def test_r200_aborted_run_says_aborted_not_completed(tmp_path, stop_events):
+    """阶梯中途中止的 run（新 run 的 stopped_early 恒 false，但没走完计划——没有
+    ladder_stop 事件，或 reason 不是 failure／truncated）：阶梯口径行写“中途中止”，
+    不写“继续扫描到末档”（B102 批间门处置：对抗审查 A10）。"""
+    run_dir = tmp_path / "run"
+    _write_run(run_dir, kpi_lines=_BASE_KPI, events=_STEPS + stop_events)
+    kpi_rows = _read_kpi_rows(str(run_dir / "kpi.csv"))
+    events = _read_events(str(run_dir / "events.jsonl"))
+
+    lines = _measured_link_md(kpi_rows, events, str(run_dir), stopped_early=False).split("\n")
+
+    aborted = "阶梯口径：阶梯中途中止（已执行 2 档，未走完计划；未早停）"
+    ladder_lines = [line for line in lines if line.startswith(_LADDER_LINE_PREFIX)]
+    assert ladder_lines == [aborted]
+    assert _NOT_EARLY_LINE not in lines
 
 
 def test_r200_legacy_early_stop_run_says_stopped_early(tmp_path, monkeypatch):
@@ -1011,7 +1040,8 @@ def test_r200_measured_link_md_stopped_early_three_states(tmp_path):
     """直调 _measured_link_md：不传与显式 None 相同——不出阶梯口径行；False／True 各出
     对应的一行，位置相同（口径行的下一行）；去掉这一行后三份逐字相同。"""
     run_dir = tmp_path / "run"
-    _write_run(run_dir, kpi_lines=_BASE_KPI, events=_STEPS)
+    # 阶梯走完计划的 run（带 ladder_stop 事件）——False 那一支据此写“继续扫描到末档”。
+    _write_run(run_dir, kpi_lines=_BASE_KPI, events=_STEPS + [_LADDER_STOP_DONE])
     kpi_rows = _read_kpi_rows(str(run_dir / "kpi.csv"))
     events = _read_events(str(run_dir / "events.jsonl"))
 

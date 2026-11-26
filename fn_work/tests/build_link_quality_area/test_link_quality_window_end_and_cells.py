@@ -434,8 +434,9 @@ def test_link_quality_r177_cells_none_matches_pre_change_result(tmp_path):
     assert rows == [_legacy_row(None, None, 0.0, 1), _legacy_row(1, -10.0, 0.1, 1)]
 
 
-def test_link_quality_r177_out_of_range_kpi_per_clamped_no_raise():
-    """kpi 行的 per 越界（>1）→ 帧级等效命中数夹到 n，不抛（per_mean 如实出列）。"""
+def test_link_quality_r177_out_of_range_kpi_per_leaves_interval_empty_no_raise():
+    """kpi 行的 per 越界（>1 或 <0）→ 帧级区间如实留空 [None, None]、不抛（per_mean 如实
+    出列）——与报告侧同一判据（B102 批间门处置：此前夹到 [0, n]，两侧对同一档显示不同）。"""
     rows = _aggregate_by_step(
         [{"ts": 1100.0, "per": 1.5}], [{"ts": 1000.0, "target_db": None, "step": 0}]
     )
@@ -443,11 +444,38 @@ def test_link_quality_r177_out_of_range_kpi_per_clamped_no_raise():
         {
             "step": 0, "target_db": None, "per_mean": 1.5, "n": 1,
             "n_frames": None, "n_judged": 1, "n_sent": None, "n_lost": None,
-            "per": 1.5, "wilson95": [0.20654931437723745, 1.0], "ci_basis": "frames",
+            "per": 1.5, "wilson95": [None, None], "ci_basis": "frames",
             "comparable": None, "incomparable_reason": None, "source": "kpi_aggregate",
         }
     ]
-    assert rows[0]["wilson95"] == wilson_interval(1, 1)
+    below = _aggregate_by_step(
+        [{"ts": 1100.0, "per": -0.2}], [{"ts": 1000.0, "target_db": None, "step": 0}]
+    )
+    assert below[0]["wilson95"] == [None, None] and below[0]["per_mean"] == -0.2
+
+
+def test_link_quality_r177_cell_without_kpi_rows_still_gets_a_row():
+    """有格而没有 kpi 行的档照样出行（B102 批间门处置：R177“不可比档写不可比”在卡片上
+    不落空）——kpi 行口径的均值与样本数如实写 None／0，新增十键逐键照抄格；既没有格也
+    没有 kpi 行的档仍不出行（既有）。"""
+    from src.shared.judge_cells_from_events import judge_cells_from_events
+
+    steps = [_step(0, 1000.0, -10.0), _step(1, 2000.0, -5.0)]
+    samples = [{"ts": 1100.0, "per": 0.0}]  # 只有档 0 有 kpi 行
+    cell = judge_cells_from_events(
+        [_judge_window(1, -5.0, n_frames=10, n_judged=6, per_mean=0.2, comparable=False,
+                       incomparable_reason="insufficient_judged_frames")]
+    )["cells"][0]
+    rows = _aggregate_by_step(samples, steps, cells=[cell])
+    assert [(row["step"], row["per_mean"], row["n"]) for row in rows] == [(0, 0.0, 1), (1, None, 0)]
+    middle = rows[1]
+    assert middle["target_db"] == -5.0 and middle["source"] == "judge_window"
+    assert middle["comparable"] is False
+    assert middle["incomparable_reason"] == "insufficient_judged_frames"
+    assert middle["n_judged"] == 6 and middle["n_frames"] == 10
+    assert middle["per"] == 0.2 and middle["wilson95"] == [None, None]
+    # 没有格也没有 kpi 行的档：不出行（既有）。
+    assert _aggregate_by_step(samples, steps, cells=[]) == [rows[0]]
 
 
 def test_link_quality_r177_event_from_summarize_judge_window_roundtrip(tmp_path):

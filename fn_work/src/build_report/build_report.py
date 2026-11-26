@@ -544,11 +544,27 @@ def _measured_link_md(
         )
     lines.append(caliber_line)
     # 阶梯口径行（R200 移交项）：stopped_early 只认 bool——None＝没有协议
-    # 结果，不出这一行。
+    # 结果，不出这一行。未早停的 run 再按事件分两种（B102 批间门处置：R200 起
+    # 新 run 的 stopped_early 恒 false，中途中止的 run 也落在这一支——不能写成
+    # “继续扫描到末档”）：有 ladder_stop 事件且 reason 是 failure／truncated＝
+    # 阶梯走完了计划；没有 ladder_stop 事件、或 reason 是别的（如 error）＝中途中止。
     if stopped_early is True:
         lines.append("阶梯口径：判据触发即停（存量早停 run）")
     elif stopped_early is False:
-        lines.append("阶梯口径：判据触发后继续扫描到末档（未早停）")
+        ladder_reason = next(
+            (
+                event.get("reason")
+                for event in events or []
+                if isinstance(event, dict) and event.get("type") == "ladder_stop"
+            ),
+            None,
+        )
+        if ladder_reason in ("failure", "truncated"):
+            lines.append("阶梯口径：判据触发后继续扫描到末档（未早停）")
+        else:
+            lines.append(
+                f"阶梯口径：阶梯中途中止（已执行 {len(steps)} 档，未走完计划；未早停）"
+            )
     if steps and signal_power_db is None:
         lines.append(
             "sim 模型层推算口径：run 场景副本未记录 signal_power_db，按绝对电平"
@@ -576,7 +592,8 @@ def _measured_link_md(
 
     def _fmt_interval(wilson95: object, legacy: bool) -> str:
         """下限四位小数＋en dash＋上限四位小数；任一端非有限数 → 「—」；
-        存量口径（legacy）后缀「（帧级）」——区间按帧级等效命中数算。"""
+        帧级口径（legacy：存量口径，或事件的 ci_basis 为 frames）后缀「（帧级）」
+        ——区间按帧级等效命中数算（与链路质量卡片同一判据：看 ci_basis）。"""
         low = high = None
         if isinstance(wilson95, list) and len(wilson95) == 2:
             low, high = wilson95
@@ -630,7 +647,8 @@ def _measured_link_md(
 
     def _cell_columns(cell: dict) -> "list[str]":
         """新 run（档对应到 judge_window 格）：新增字段逐键照抄格，不重算、
-        不四舍五入（区间口径随事件的 ci_basis，不加后缀）。"""
+        不四舍五入；区间格的后缀看事件的 ci_basis——为 frames 时加「（帧级）」
+        （B102 批间门处置：与卡片侧同一判据；此前恒不加，和卡片对同一格显示不同）。"""
         return _extra_columns(
             cell["n_judged"],
             cell["n_frames"],
@@ -640,7 +658,7 @@ def _measured_link_md(
             cell["wilson95"],
             cell["comparable"],
             cell["incomparable_reason"],
-            False,
+            cell["ci_basis"] == "frames",
         )
 
     def _legacy_columns(per_values: "list[float]") -> "list[str]":

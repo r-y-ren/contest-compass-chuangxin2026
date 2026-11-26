@@ -279,11 +279,13 @@ def _aggregate_by_step(
       照抄格（不重算不四舍五入），source="judge_window"；
     - 没有对应格（存量口径）：n_frames／n_sent／n_lost／comparable／
       incomparable_reason＝None，n_judged＝n，per＝per_mean，
-      wilson95＝wilson_interval(per_mean×n, n)（帧级等效命中数，夹到
-      [0, n]——浮点误差可使 k 略大于 n），ci_basis="frames"，
-      source="kpi_aggregate"。
+      wilson95＝wilson_interval(per_mean×n, n)（帧级等效命中数；均值是
+      [0, 1] 内的有限数才算——越界时区间如实留空、不抛，与报告侧同一判据），
+      ci_basis="frames"，source="kpi_aggregate"。
 
-    没有 kpi 行的窗仍不出行（既有）。
+    有格而没有 kpi 行的窗也出行（B102 批间门处置：kpi 行口径的均值与样本数
+    如实写 None／0，新增十键照抄格——R177“不可比档写不可比”在卡片上不落空）；
+    既没有格也没有 kpi 行的窗不出行（既有）。
     """
     if steps:
         # 末档窗上界：末档的 window_end（缺键＝旧口径的 +inf；None＝沿文件末）。它有限时
@@ -332,16 +334,21 @@ def _aggregate_by_step(
     aggregated: list[dict] = []
     for index, (label, _start, _end) in enumerate(bounds):
         per_values = per_by_window.get(index)
-        if not per_values:
-            continue
         item = step_items[index] or {}
-        per_mean = sum(per_values) / len(per_values)
-        n = len(per_values)
         cell = (
             cell_by_level.get(label)
             if _is_int(label) and label_counts.get(label) == 1
             else None
         )
+        if per_values:
+            per_mean = sum(per_values) / len(per_values)
+            n = len(per_values)
+        elif cell is not None:
+            # 有格而没有 kpi 行的窗照样出行：kpi 行口径如实写 None／0，新增十键照抄格。
+            per_mean = None
+            n = 0
+        else:
+            continue  # 既没有格也没有 kpi 行的窗不出行（既有）
         if cell is not None:
             wilson95 = cell.get("wilson95")
             # 逐键照抄格；wilson95 另给一份（格与本行不共用可变对象）。
@@ -360,15 +367,20 @@ def _aggregate_by_step(
                 "source": "judge_window",
             }
         else:
-            # 帧级等效命中数 k＝per_mean×n；夹到 [0, n]（浮点误差可使 k 略大于 n，
-            # kpi 行的 per 越界同理——不出列、不抛）。
+            # 帧级等效命中数 k＝per_mean×n；均值是 [0, 1] 内的有限数才算（B102 批间门
+            # 处置：原对越界 per 夹到 [0, n]，与报告侧“越界留空”不一致——现同一判据），
+            # 越界时区间如实留空、不抛。
             extras = {
                 "n_frames": None,
                 "n_judged": n,
                 "n_sent": None,
                 "n_lost": None,
                 "per": per_mean,
-                "wilson95": wilson_interval(min(max(per_mean * n, 0.0), n), n),
+                "wilson95": (
+                    wilson_interval(per_mean * n, n)
+                    if math.isfinite(per_mean) and 0 <= per_mean <= 1
+                    else [None, None]
+                ),
                 "ci_basis": "frames",
                 "comparable": None,
                 "incomparable_reason": None,
