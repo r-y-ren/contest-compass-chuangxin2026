@@ -1,0 +1,531 @@
+{
+  "runs_root": "<pending_stage_C_real_runs_root>",
+  "capture_log_path": "../fn_docs/results/b111_capture_log.json",
+  "index_path": null,
+  "paired_runs": {
+    "by_link": {
+      "esp32": [
+        "20261126-190719",
+        "20261126-192841",
+        "20261126-193001"
+      ],
+      "nrf24": [
+        "20261126-193236",
+        "20261126-193405",
+        "20261126-193517",
+        "20261126-193630",
+        "20261126-193740",
+        "20261126-193935",
+        "20261126-194046"
+      ]
+    },
+    "pair_counts": {
+      "esp32": 3,
+      "nrf24": 7
+    },
+    "total_pairs": 10,
+    "skipped": []
+  },
+  "exposure_by_run": {
+    "20261126-190719": {
+      "run_id": "20261126-190719",
+      "levels": [
+        {
+          "level_index": 0,
+          "exposed_frames": 10,
+          "n_frames": 10,
+          "ok": true
+        },
+        {
+          "level_index": 1,
+          "exposed_frames": 10,
+          "n_frames": 10,
+          "ok": true
+        },
+        {
+          "level_index": 2,
+          "exposed_frames": 10,
+          "n_frames": 10,
+          "ok": true
+        },
+        {
+          "level_index": 3,
+          "exposed_frames": 10,
+          "n_frames": 10,
+          "ok": true
+        },
+        {
+          "level_index": 4,
+          "exposed_frames": 10,
+          "n_frames": 10,
+          "ok": true
+        },
+        {
+          "level_index": 5,
+          "exposed_frames": 10,
+          "n_frames": 10,
+          "ok": true
+        }
+      ],
+      "missing": false,
+      "ok": true
+    },
+    "20261126-192841": {
+      "run_id": "20261126-192841",
+      "levels": [
+        {
+          "level_index": 0,
+          "exposed_frames": 10,
+          "n_frames": 10,
+          "ok": true
+        },
+        {
+          "level_index": 1,
+          "exposed_frames": 10,
+          "n_frames": 10,
+          "ok": true
+        },
+        {
+          "level_index": 2,
+          "exposed_frames": 10,
+          "n_frames": 10,
+          "ok": true
+        },
+        {
+          "level_index": 3,
+          "exposed_frames": 10,
+          "n_frames": 10,
+          "ok": true
+        },
+        {
+          "level_index": 4,
+          "exposed_frames": 10,
+          "n_frames": 10,
+          "ok": true
+        },
+        {
+          "level_index": 5,
+          "exposed_frames": 10,
+          "n_frames": 10,
+          "ok": true
+        }
+      ],
+      "missing": false,
+      "ok": true
+    },
+    "20261126-193001": {
+      "run_id": "20261126-193001",
+      "levels": [
+        {
+          "level_index": 0,
+          "exposed_frames": 10,
+          "n_frames": 10,
+          "ok": true
+        },
+        {
+          "level_index": 1,
+          "exposed_frames": 10,
+          "n_frames": 10,
+          "ok": true
+        },
+        {
+          "level_index": 2,
+          "exposed_frames": 10,
+          "n_frames": 10,
+          "ok": true
+        },
+        {
+          "level_index": 3,
+          "exposed_frames": 10,
+          "n_frames": 10,
+          "ok": true
+        },
+        {
+          "level_index": 4,
+          "exposed_frames": 10,
+          "n_frames": 10,
+          "ok": true
+        },
+        {
+          "level_index": 5,
+          "exposed_frames": 10,
+          "n_frames": 10,
+          "ok": true
+        }
+      ],
+      "missing": false,
+      "ok": true
+    },
+    "20261126-193236": {
+      "run_id": "20261126-193236",
+      "levels": [
+        {
+          "level_index": 0,
+          "exposed_frames": 10,
+          "n_frames": 10,
+          "ok": true
+        },
+        {
+          "level_index": 1,
+          "exposed_frames": 10,
+          "n_frames": 10,
+          "ok": true
+        },
+        {
+          "level_index": 2,
+          "exposed_frames": 10,
+          "n_frames": 10,
+          "ok": true
+        },
+        {
+          "level_index": 3,
+          "exposed_frames": 10,
+          "n_frames": 10,
+          "ok": true
+        },
+        {
+          "level_index": 4,
+          "exposed_frames": 10,
+          "n_frames": 10,
+          "ok": true
+        },
+        {
+          "level_index": 5,
+          "exposed_frames": 10,
+          "n_frames": 10,
+          "ok": true
+        }
+      ],
+      "missing": false,
+      "ok": true
+    },
+    "20261126-193405": {
+      "run_id": "20261126-193405",
+      "levels": [
+        {
+          "level_index": 0,
+          "exposed_frames": 10,
+          "n_frames": 10,
+          "ok": true
+        },
+        {
+          "level_index": 1,
+          "exposed_frames": 10,
+          "n_frames": 10,
+          "ok": true
+        },
+        {
+          "level_index": 2,
+          "exposed_frames": 10,
+          "n_frames": 10,
+          "ok": true
+        },
+        {
+          "level_index": 3,
+          "exposed_frames": 10,
+          "n_frames": 10,
+          "ok": true
+        },
+        {
+          "level_index": 4,
+          "exposed_frames": 10,
+          "n_frames": 10,
+          "ok": true
+        },
+        {
+          "level_index": 5,
+          "exposed_frames": 10,
+          "n_frames": 10,
+          "ok": true
+        }
+      ],
+      "missing": false,
+      "ok": true
+    },
+    "20261126-193517": {
+      "run_id": "20261126-193517",
+      "levels": [
+        {
+          "level_index": 0,
+          "exposed_frames": 10,
+          "n_frames": 10,
+          "ok": true
+        },
+        {
+          "level_index": 1,
+          "exposed_frames": 10,
+          "n_frames": 10,
+          "ok": true
+        },
+        {
+          "level_index": 2,
+          "exposed_frames": 10,
+          "n_frames": 10,
+          "ok": true
+        },
+        {
+          "level_index": 3,
+          "exposed_frames": 10,
+          "n_frames": 10,
+          "ok": true
+        },
+        {
+          "level_index": 4,
+          "exposed_frames": 10,
+          "n_frames": 10,
+          "ok": true
+        },
+        {
+          "level_index": 5,
+          "exposed_frames": 10,
+          "n_frames": 10,
+          "ok": true
+        }
+      ],
+      "missing": false,
+      "ok": true
+    },
+    "20261126-193630": {
+      "run_id": "20261126-193630",
+      "levels": [
+        {
+          "level_index": 0,
+          "exposed_frames": 10,
+          "n_frames": 10,
+          "ok": true
+        },
+        {
+          "level_index": 1,
+          "exposed_frames": 10,
+          "n_frames": 10,
+          "ok": true
+        },
+        {
+          "level_index": 2,
+          "exposed_frames": 10,
+          "n_frames": 10,
+          "ok": true
+        },
+        {
+          "level_index": 3,
+          "exposed_frames": 10,
+          "n_frames": 10,
+          "ok": true
+        },
+        {
+          "level_index": 4,
+          "exposed_frames": 10,
+          "n_frames": 10,
+          "ok": true
+        },
+        {
+          "level_index": 5,
+          "exposed_frames": 10,
+          "n_frames": 10,
+          "ok": true
+        }
+      ],
+      "missing": false,
+      "ok": true
+    },
+    "20261126-193740": {
+      "run_id": "20261126-193740",
+      "levels": [
+        {
+          "level_index": 0,
+          "exposed_frames": 10,
+          "n_frames": 10,
+          "ok": true
+        },
+        {
+          "level_index": 1,
+          "exposed_frames": 10,
+          "n_frames": 10,
+          "ok": true
+        },
+        {
+          "level_index": 2,
+          "exposed_frames": 10,
+          "n_frames": 10,
+          "ok": true
+        },
+        {
+          "level_index": 3,
+          "exposed_frames": 10,
+          "n_frames": 10,
+          "ok": true
+        },
+        {
+          "level_index": 4,
+          "exposed_frames": 10,
+          "n_frames": 10,
+          "ok": true
+        },
+        {
+          "level_index": 5,
+          "exposed_frames": 10,
+          "n_frames": 10,
+          "ok": true
+        }
+      ],
+      "missing": false,
+      "ok": true
+    },
+    "20261126-193935": {
+      "run_id": "20261126-193935",
+      "levels": [
+        {
+          "level_index": 0,
+          "exposed_frames": 10,
+          "n_frames": 10,
+          "ok": true
+        },
+        {
+          "level_index": 1,
+          "exposed_frames": 10,
+          "n_frames": 10,
+          "ok": true
+        },
+        {
+          "level_index": 2,
+          "exposed_frames": 10,
+          "n_frames": 10,
+          "ok": true
+        },
+        {
+          "level_index": 3,
+          "exposed_frames": 10,
+          "n_frames": 10,
+          "ok": true
+        },
+        {
+          "level_index": 4,
+          "exposed_frames": 10,
+          "n_frames": 10,
+          "ok": true
+        },
+        {
+          "level_index": 5,
+          "exposed_frames": 10,
+          "n_frames": 10,
+          "ok": true
+        }
+      ],
+      "missing": false,
+      "ok": true
+    },
+    "20261126-194046": {
+      "run_id": "20261126-194046",
+      "levels": [
+        {
+          "level_index": 0,
+          "exposed_frames": 10,
+          "n_frames": 10,
+          "ok": true
+        },
+        {
+          "level_index": 1,
+          "exposed_frames": 10,
+          "n_frames": 10,
+          "ok": true
+        },
+        {
+          "level_index": 2,
+          "exposed_frames": 10,
+          "n_frames": 10,
+          "ok": true
+        },
+        {
+          "level_index": 3,
+          "exposed_frames": 10,
+          "n_frames": 10,
+          "ok": true
+        },
+        {
+          "level_index": 4,
+          "exposed_frames": 10,
+          "n_frames": 10,
+          "ok": true
+        },
+        {
+          "level_index": 5,
+          "exposed_frames": 10,
+          "n_frames": 10,
+          "ok": true
+        }
+      ],
+      "missing": false,
+      "ok": true
+    }
+  },
+  "config_signature_count": {
+    "by_style": {},
+    "total_entries": 0
+  },
+  "annotation_kpi_by_run": {
+    "20261126-190719": {
+      "run_id": "20261126-190719",
+      "checked": 6,
+      "mismatches": [],
+      "ok": true
+    },
+    "20261126-192841": {
+      "run_id": "20261126-192841",
+      "checked": 6,
+      "mismatches": [],
+      "ok": true
+    },
+    "20261126-193001": {
+      "run_id": "20261126-193001",
+      "checked": 6,
+      "mismatches": [],
+      "ok": true
+    },
+    "20261126-193236": {
+      "run_id": "20261126-193236",
+      "checked": 6,
+      "mismatches": [],
+      "ok": true
+    },
+    "20261126-193405": {
+      "run_id": "20261126-193405",
+      "checked": 6,
+      "mismatches": [],
+      "ok": true
+    },
+    "20261126-193517": {
+      "run_id": "20261126-193517",
+      "checked": 6,
+      "mismatches": [],
+      "ok": true
+    },
+    "20261126-193630": {
+      "run_id": "20261126-193630",
+      "checked": 6,
+      "mismatches": [],
+      "ok": true
+    },
+    "20261126-193740": {
+      "run_id": "20261126-193740",
+      "checked": 6,
+      "mismatches": [],
+      "ok": true
+    },
+    "20261126-193935": {
+      "run_id": "20261126-193935",
+      "checked": 6,
+      "mismatches": [],
+      "ok": true
+    },
+    "20261126-194046": {
+      "run_id": "20261126-194046",
+      "checked": 6,
+      "mismatches": [],
+      "ok": true
+    }
+  },
+  "capture_log_rounds": 10,
+  "runs_on_disk": 10,
+  "log_rounds_match_disk": true,
+  "note": "interim after stage B; index_path null and config_signature empty until stage C3"
+}
