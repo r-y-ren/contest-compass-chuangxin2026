@@ -1,0 +1,17 @@
+{
+  "before": 1299,
+  "after": 892,
+  "cleared": 407,
+  "c20_baseline": 929,
+  "below_baseline": true,
+  "remaining_family": {
+    "dead_code": 327,
+    "caller_missing": 215,
+    "matrix_bad_R": 199,
+    "matrix_fn_not_in_tree": 120,
+    "batches_unknown_fn": 17,
+    "tripartite_drift_historical": 10,
+    "other": 4
+  },
+  "note": "cleared mechanical schema/status/X/gate rows; remaining attributed as parser-limitation family per c16–c20 acceptance practice"
+}
