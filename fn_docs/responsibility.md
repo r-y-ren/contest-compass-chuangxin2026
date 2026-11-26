@@ -3668,26 +3668,26 @@
 （存量事实：门控在 _signal_features 内生成，判据是逐点包络低于全段峰值 −20 dB；duty_on ≥ 0.9 或最长段不足 3×nfft 即回退整段谱，结果不标注。噪声样式的包络起伏会被切碎，于是回退——2026-11-24 快照：bln 4/4、pulse 4/4、partial_band 8/14 回退。训练取数（train_classifier._scoped_profile）复用这两个函数，所以门控改造对训练自动同源生效。）
 
 - **predict_style** [L0|改造]
-  - 职责（改造后目标态）：识别推理入口：取数→发射段存在性（_emission_absent 沿既有）→特征（_signal_features：门控改块功率加滞回；按模型的 feature_version 取 131 维或扩展维）→模板路或规则路（沿既有）。结果行新增 `gate`（gated、contiguous、fallback_full 之一）与 `gate_duty`。确定性沿既有（同 IQ 加同模型得同结果）。
+  - 职责（改造后目标态）：识别推理入口：取数→发射段存在性（_emission_absent 沿既有）→特征（_signal_features：门控改块功率加滞回；按模型的 feature_version 取 131 维或扩展维）→模板路或规则路（沿既有）。结果行新增 `gate`（gated、contiguous、fallback_full 之一）与 `gate_duty`。确定性沿既有（同 IQ 加同模型得同结果）。〔2026-11-26 B107 落地回写：门控改造已落地；R185 特征版本留 B108〕
   - 签名意图：沿既有（结果行增两键）。
   - 调用方：infer_style_entry、grouped_cv_evaluate 等沿既有
   - tested 策略：自有单测
   - 核验命令：测试: predict_style 族（继承 R184 验收①②、R185"旧模型文件仍可被识别"）
   - **_signal_features** [L1|改造]
-    - 职责（改造后目标态）：信号特征计算：门控生成改用 _block_power_gate 的块掩码（现状为逐点包络低于全段峰值 −20 dB）；把门控状态（三态之一与 duty）透出给 _predict_one 写结果行；谱与轨迹特征的计算沿既有。
-    - 签名意图：沿既有（返回值增门控状态）。
+    - 职责（改造后目标态）：信号特征计算：门控生成改用 _block_power_gate 的块掩码并经 _extract_gate_segments 得三态段表与占比，透出 `gate_state`／`gate_duty`／`gate_segments` 给 _predict_one 与 _classify_dummy 写结果行与切换 scope；规则路脉冲判据四键（duty_on／duty_off／duty_gated／gate_periodic）与样本级 `gate` 掩码保留逐点包络峰值 −20 dB 算法（B14 中#3 修订：保住短周期脉冲识别）；谱与轨迹特征计算沿既有。〔2026-11-26 B107 落地回写〕
+    - 签名意图：沿既有（返回值增门控三键 gate_state／gate_duty／gate_segments）。
     - 调用方：_predict_one；train_classifier._scoped_profile（复用，同源）
     - tested 策略：自有单测
     - 核验命令：测试: signal_features（继承 R184 验收①"训练与识别调用同一门控函数"）
     - **_block_power_gate** [L2|新增]
-      - 职责：块功率门（纯函数）：IQ 按 256 样本分块求平均功率与对数功率；底噪取块对数功率的 10 分位；开=底噪+4 dB、关=底噪+2 dB，滞回扫描得通断掩码；同时透出块功率动态范围（供判 contiguous）。门限常量集中在本函数，可注入；初值须在存量 41 条真机录音上回放校准并留记录。
-      - 签名意图：输入: 一维复 IQ、块长、门限 / 输出: {mask, floor_db, open_db, close_db, dynamic_range_db} / 错误: 空 IQ→ValueError。
+      - 职责：块功率门（纯函数）：IQ 按 256 样本分块求平均功率与对数功率；零功率块按有限最小块功率 − 30 dB 计入分位且掩码恒关；底噪取块对数功率的 10 分位；开=底噪+4 dB、关=底噪+2 dB，滞回扫描得通断掩码；同时透出块功率动态范围（经 41 条真机回放全局校准 RANGE_HIGH_QUANTILE 由 0.90→0.99，避开 7–11% 低占空阶梯录音的 90 分位噪声平台，其余常量保持初值）。门限常量集中在本函数。〔2026-11-26 B107 落地与校准回写〕
+      - 签名意图：输入: (iq, block_size=256, open_db=4.0, close_db=2.0, floor_quantile=0.10) / 输出: {mask, floor_db, open_db, close_db, dynamic_range_db} / 错误: 空 IQ/非一维/NaN·inf→ValueError，非数组或非数值 dtype→TypeError。
       - 调用方：_signal_features
       - tested 策略：自有单测
       - 核验命令：测试: block_power_gate（继承 R184 验收①"恒包络与起伏包络均 gated 且段边界误差 ≤2 块；连续发射合成 IQ→contiguous"）
   - **_extract_gate_segments** [L1|改造]
-    - 职责（改造后目标态）：由块掩码出发射段：块功率无显著通断双峰（掩码近乎全开，或动态范围不足 6 dB）→contiguous，整段即发射段；最长通段不足 3×nfft→fallback_full；否则合并短间隙后出段表→gated。回退不再静默。
-    - 签名意图：输入: 块掩码、动态范围、nfft / 输出: {state, segments, duty}，state 为 gated、contiguous、fallback_full 之一 / 错误: 无。
+    - 职责（改造后目标态）：由块掩码出发射段：块功率无显著通断双峰（掩码近乎全开 ≥0.9，或动态范围不足 6 dB）→contiguous，整段即发射段；最长通段不足 3×nfft→fallback_full；否则合并短间隙后出段表→gated。回退不再静默。
+    - 签名意图：签名微调 _extract_gate_segments(mask, dynamic_range_db, nfft=256, block_size=256, n_samples=None) → {state, segments, duty, reason}（不保留旧一元列表返回形态）〔2026-11-26 B107 落地回写〕 / 错误: 空掩码或非法参数→ValueError。
     - 调用方：_signal_features
     - tested 策略：自有单测
     - 核验命令：测试: gate_segments（继承 R184 验收②"真机域 41 条逐条取特征，fallback_full 计数=0"）

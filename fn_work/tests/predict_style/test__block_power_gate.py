@@ -387,3 +387,17 @@ def test_block_power_gate_validation_message_names_the_value(value, needle):
     with pytest.raises(ValueError) as excinfo:
         _block_power_gate(_tone(1024), **value)
     assert needle in str(excinfo.value)
+
+
+def test_block_power_gate_low_duty_dynamic_range_exceeds_contiguous_threshold():
+    """B107 41 条真机回放校准锁：活跃段仅占 ~8% 的低占空比发射，99 分位动态范围仍
+    显著大于 6 dB（0.90 分位则会落回底噪使动态范围 <6 dB、误判 contiguous）。"""
+    assert bpg.RANGE_HIGH_QUANTILE == 0.99
+    rng = np.random.default_rng(107)
+    # 100 块中 92 块底噪、8 块 +15 dB 突发（占空比 8%，低于 10%）
+    n_blocks = 100
+    block = int(bpg.GATE_BLOCK_SIZE)
+    noise = (rng.normal(0.0, 1e-3, n_blocks * block) + 1j * rng.normal(0.0, 1e-3, n_blocks * block)) / np.sqrt(2.0)
+    noise[: 8 * block] = 0.05 * np.exp(1j * np.linspace(0, 80, 8 * block))
+    out = _block_power_gate(noise)
+    assert out["dynamic_range_db"] >= 10.0

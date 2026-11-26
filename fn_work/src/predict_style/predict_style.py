@@ -86,7 +86,7 @@ _PULSE_GUARD_BW3DB_MAX = 0.25
 #: 直出判据（底噪尾巴实测 duty_on 58.5–77.5%，含真实通断结构的阶梯驻留录音
 #: duty_on≈0.23–0.42 恒入门控路）。
 _GATED_CONTINUOUS_MIN = 0.9
-#: contiguous 判据二（R184）：块对数功率动态范围（90 分位 − 10 分位）不足此值
+#: contiguous 判据二（R184，41 条回放校准后取 99 分位 − 10 分位）：块对数功率动态范围不足此值
 #: （dB）即块功率无显著通断双峰，整段即发射段。初值按 R184 原文，校准与
 #: _block_power_gate 的门限一同由主会话在存量真机录音上回放后决定。
 _GATE_CONTIGUOUS_RANGE_DB = 6.0

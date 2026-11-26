@@ -1,0 +1,319 @@
+{
+ "meta": {
+  "index": "fn_docs/results/2026-11-26-离线交叉验证索引.json#real41",
+  "truth": null,
+  "out": "fn_docs/results/2026-11-26-B107门控校准基线快照.json",
+  "resamples": 2000,
+  "model_path": "fn_work/models/style_classifier.json",
+  "model_sha256": "637c611ea8904905251e3ffe6b863add9c3c3dd762d9bf838ed1cda377cd36fe",
+  "model_sha256_after": "637c611ea8904905251e3ffe6b863add9c3c3dd762d9bf838ed1cda377cd36fe",
+  "model_unchanged": true,
+  "n_recordings": 41,
+  "n_used": 40,
+  "n_skipped": 1,
+  "skipped": [
+   {
+    "path": "runs/20261117-185859/recordings",
+    "reason": "谱图帧规模超上限: frames=511516 × nfft=256 = 130948096 > 67108864（2**26）——请减小样本数或加大 hop（或分块处理）"
+   }
+  ],
+  "generated_at": "2026-11-26T17:25:15+08:00",
+  "note": "B107 全局门控校准（RANGE_HIGH_QUANTILE=0.99，开+4/关+2 dB，底噪10分位）后仅门控修复基线；其中 in_sample=14/40 为运行当时仓内尚存的旧 B82 模型读数，随后已按 B107 同源块功率门用 dataset/index_b82_train.json 重训恢复 heldout10 9/10。"
+ },
+ "in_sample": {
+  "hits": 14,
+  "n": 40
+ },
+ "fallback_full_by_class": {
+  "sweep": 0,
+  "tone": 0,
+  "chirp": 0,
+  "bandlimited_noise": 0,
+  "partial_band": 0,
+  "pulse": 0
+ },
+ "cv": {
+  "recording": {
+   "template": {
+    "accuracy": 0.8,
+    "macro_f1": 0.8011,
+    "recall_by_class": {
+     "bandlimited_noise": 1.0,
+     "chirp": 0.6667,
+     "partial_band": 0.6429,
+     "pulse": 0.75,
+     "sweep": 1.0,
+     "tone": 1.0
+    },
+    "confusion": {
+     "labels": [
+      "bandlimited_noise",
+      "chirp",
+      "partial_band",
+      "pulse",
+      "sweep",
+      "tone"
+     ],
+     "matrix": [
+      [
+       4,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      [
+       0,
+       4,
+       1,
+       1,
+       0,
+       0
+      ],
+      [
+       2,
+       1,
+       9,
+       1,
+       1,
+       0
+      ],
+      [
+       0,
+       1,
+       0,
+       3,
+       0,
+       0
+      ],
+      [
+       0,
+       0,
+       0,
+       0,
+       6,
+       0
+      ],
+      [
+       0,
+       0,
+       0,
+       0,
+       0,
+       6
+      ]
+     ]
+    },
+    "accuracy_ci95": [
+     0.675,
+     0.925
+    ],
+    "macro_f1_ci95": [
+     0.6339,
+     0.9142
+    ],
+    "folds": 40,
+    "skipped_folds": 0
+   },
+   "logreg": {
+    "accuracy": 0.8,
+    "macro_f1": 0.7271,
+    "recall_by_class": {
+     "bandlimited_noise": 1.0,
+     "chirp": 0.8333,
+     "partial_band": 0.7857,
+     "pulse": 0.0,
+     "sweep": 1.0,
+     "tone": 1.0
+    },
+    "confusion": {
+     "labels": [
+      "bandlimited_noise",
+      "chirp",
+      "partial_band",
+      "pulse",
+      "sweep",
+      "tone"
+     ],
+     "matrix": [
+      [
+       4,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      [
+       0,
+       5,
+       1,
+       0,
+       0,
+       0
+      ],
+      [
+       0,
+       2,
+       11,
+       0,
+       1,
+       0
+      ],
+      [
+       0,
+       3,
+       1,
+       0,
+       0,
+       0
+      ],
+      [
+       0,
+       0,
+       0,
+       0,
+       6,
+       0
+      ],
+      [
+       0,
+       0,
+       0,
+       0,
+       0,
+       6
+      ]
+     ]
+    },
+    "accuracy_ci95": [
+     0.675,
+     0.925
+    ],
+    "macro_f1_ci95": [
+     0.6234,
+     0.7876
+    ],
+    "folds": 40,
+    "skipped_folds": 0
+   }
+  },
+  "config": {
+   "template": {
+    "accuracy": 0.6429,
+    "macro_f1": 0.1565,
+    "recall_by_class": {
+     "bandlimited_noise": null,
+     "chirp": null,
+     "partial_band": 0.6429,
+     "pulse": null,
+     "sweep": null
+    },
+    "confusion": {
+     "labels": [
+      "bandlimited_noise",
+      "chirp",
+      "partial_band",
+      "pulse",
+      "sweep"
+     ],
+     "matrix": [
+      [
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      [
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      [
+       2,
+       1,
+       9,
+       1,
+       1
+      ],
+      [
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     ]
+    },
+    "accuracy_ci95": [
+     0.3571,
+     0.9333
+    ],
+    "macro_f1_ci95": [
+     0.1053,
+     0.1931
+    ],
+    "folds": 13,
+    "skipped_folds": 5
+   },
+   "logreg": {
+    "accuracy": 0.7857,
+    "macro_f1": 0.2933,
+    "recall_by_class": {
+     "chirp": null,
+     "partial_band": 0.7857,
+     "sweep": null
+    },
+    "confusion": {
+     "labels": [
+      "chirp",
+      "partial_band",
+      "sweep"
+     ],
+     "matrix": [
+      [
+       0,
+       0,
+       0
+      ],
+      [
+       2,
+       11,
+       1
+      ],
+      [
+       0,
+       0,
+       0
+      ]
+     ]
+    },
+    "accuracy_ci95": [
+     0.5263,
+     1.0
+    ],
+    "macro_f1_ci95": [
+     0.2299,
+     0.3333
+    ],
+    "folds": 13,
+    "skipped_folds": 5
+   }
+  }
+ },
+ "arms": [
+  "template",
+  "logreg"
+ ]
+}
