@@ -1,7 +1,7 @@
 # 使用手册：无人机链路抗干扰测试平台·全能力网页操控台（演进周期版）
 > fn-close 独占产出。示例命令经"用户走查环"逐条实跑；测后清理临时物。
-> 本手册聚焦演进周期交付的**七页全能力操控台**；命令行用法与场景文件写法详见同目录 README.md（fn-grill 维护的用户手册）。
-> 缺陷闭合轮③（R88/R89）增量已并入正文：录音/监测窗与发射窗对齐（模拟模式录音含样式调制内容）、EMC 三流程结果自动进报告节。
+> 本手册聚焦演进周期交付的**七页全能力操控台**与**演进轮⑭（R173–R200，c21 收口）**测法修正、真机闭环、离线评测及数据集/发布校验入口；命令行用法与场景文件写法详见同目录 README.md（fn-grill 维护的用户手册）与英文发布说明 README.en.md。
+> 缺陷闭合轮③（R88/R89）与测法修正轮⑭（R173–R200）增量已并入正文：录音/监测窗与发射窗对齐、EMC 三流程结果自动进报告节、window 贯穿发射、可判帧下限 `n_judged ≥ 8`、判据触发后继续扫描、block-power `v2` 识别与本地配对数据集工具链均已就位。
 
 ## 环境配置
 
@@ -11,23 +11,30 @@
 cd fn_work
 python3 -m venv --system-site-packages .venv    # 必须带此参：继承系统 UHD/GNU Radio 绑定
 .venv/bin/pip install -r requirements.txt       # 16 条依赖（其中 5 条 numpy/scipy/matplotlib/markdown/pytest 由系统/用户 site 提供，装时多为 already satisfied）
-.venv/bin/playwright install chromium           # 仅浏览器自动化测试用（下载约 114MB，解压后约 660MB（含 headless_shell），装进 ~/.cache；非官方支持的 Linux 发行版会打印 BEWARE 告警并回退 ubuntu 构建——属预期，能装能跑）
+.venv/bin/playwright install chromium           # 仅浏览器自动化测试用（Chromium 1.63.0，下载约 114MB，解压后约 660MB 含 headless_shell，装进 ~/.cache；本机已预装）
 ```
 
-验证：`.venv/bin/python -c "import markdown, playwright, fastapi"` 应无输出（即成功）。
+验证与测试口径：
+- 依赖检查：`.venv/bin/python -c "import markdown, playwright, fastapi"` 应无输出（即成功）；固件构建另需 `.venv/bin/pio`（PlatformIO，已装）；短文排版需系统 `pdflatex`。
+- 自动化测试：`.venv/bin/pytest -m "not slow and not e2e" -q`（快速离线回归，`7005` 项）；`.venv/bin/pytest -q` 跑全量回归（共 `7058` 项：`7005` 离线 + `51` 条带 `e2e` marker 用例［其中 15 文件 / `40` 条驱动 Chromium 无头浏览器、3 文件 / `11` 条为纯 Python 端到端链路］+ `2` 条 `slow` 回归锁；2026-11-27 修复 `test_power_step_rhythm_fidelity_within_1p2x_dwell` 短 dwell 脆测后实测全绿）。
 
-工程工具口径：fn-ladder 检查脚本（`fn-doc-lint.py`/`fn-check.sh`）**必须在仓库根目录执行**——在 `fn_work/` 等子目录跑 `fn-doc-lint.py` 会得到错误口径（约 5 错——脚本按相对路径找 `fn_docs/` 落空）；lint 汇总行的错误数是钉死判据、警告数与 git 环境耦合（干净导出目录约 40 警告 vs 仓内约 100（举例值，非判据项）），断言只看错误数。
+工程工具口径：fn-ladder 检查脚本（`fn-doc-lint.py`/`fn-check.sh`）**必须在仓库根目录执行**——在 `fn_work/` 等子目录跑 `fn-doc-lint.py` 会得到错误口径（`5` 错——脚本按相对路径找 `fn_docs/` 落空）；根目录执行时脚本会遍历 `fn_work/runs/`（约 `16 GB`）与 `fn_work/dataset/`（约 `3.5 GB`），耗时通常 5 分钟以上且因历史解析口径差异返回 `exit 1`（`877 错误, 194 警告`，详述见已知限制 21）；lint 汇总行的错误数是钉死判据、警告数与 git 环境耦合（干净导出目录约 40 警告 vs 仓内 `194` 警告），断言只看逐项归因而非警告数。
 
 ## 快速开始
 
-一条命令起操控台，浏览器打开就是七页全能力界面（断网也可用——全部页面资源已本地化）：
+一条命令起操控台，浏览器打开就是七页全能力界面（断网也可用——全部页面资源已本地化）；也可直接用 `python -m src.run_demo` 从命令行执行测评或离线回放：
 
 ```bash
 cd fn_work
+# ① 网页操控台（Ctrl+C 关服务；dry_run: True 可仅验装配不监听）
 .venv/bin/python -c "from src.serve_console.serve_console import serve_console; serve_console({'scenario_dir': 'scenarios', 'report_root': 'runs', 'port': 8000, 'dry_run': False})"
+# ② CLI 一键演示（sim 中段触发失效 → exit 1 属预期）
+.venv/bin/python -m src.run_demo --demo --no-ledger
+# ③ 离线 SigMF 样本回放（不依赖 SDR 硬件，exit 0）
+.venv/bin/python -m src.run_demo tests/fixtures/sample_replay/sample_replay.yaml --backend replay --no-ledger
 ```
 
-浏览器访问 `http://localhost:8000/pages/index`（Ctrl+C 关服务）。Ctrl+C 后立即同端口重启若提示 `TIME_WAIT`（进程刚退出、端口尚未完全释放——R119 细分后仅**真 TIME_WAIT 残留**归此类，绑而未听的半开 socket 一律按"已被占用"提示换 `port` 不劝等），等待释放或换 `port` 即可（本机实测残留最长约 1 分钟释放）；活动监听仍报"端口已被占用"（R114/R119）。顶部导航七页：**总览 / 运行 / 报告 / 数据 / AI / 仪表 / 台账**。往 `scenarios/` 放场景文件（写法见 README.md）后**重启服务或刷新浏览器页面**（场景列表为页面装载期读取，刷新即重拉），运行页卡片才会出现（卡片为装配期快照，运行期放入不自动刷新；页内场景编辑器保存的场景即时可见）。
+浏览器访问 `http://localhost:8000/pages/index`（Ctrl+C 关服务）。Ctrl+C 后立即同端口重启若提示 `TIME_WAIT`（进程刚退出、端口尚未完全释放——R119 细分后仅**真 TIME_WAIT 残留**归此类，绑而未听的半开 socket 一律按"已被占用"提示换 `port` 不劝等），等待释放或换 `port` 即可（本机实测残留最长约 1 分钟释放）；活动监听仍报"端口已被占用"（R114/R119）。顶部导航七页：**总览 / 运行 / 报告 / 数据 / AI / 仪表 / 台账**。往 `scenarios/` 手工放场景文件（写法见 README.md）后需**重启服务**（或进入运行页通过场景编辑器执行任意一次保存/删除触发 `/api/scenarios` 重拉），运行页卡片才会出现（单靠刷新浏览器页面不会重新扫描磁盘；页内场景编辑器保存/删除的场景通过 `scenarios-updated` 事件即时可见）。
 
 ## 使用方法
 
@@ -48,7 +55,7 @@ cd fn_work
 ### AI 页——训练/评测/识别
 1. 训练：选远程显卡机或本机、可勾 dry_run 试跑；进度轮询、模型列表在页；样本不足会如实报「拒训」（报错原文如"样本不足拒训：查询匹配 0 条"）。**训练产物统一落仓库根锚定的 `fn_work/models/`（cwd 无关）**——列表/评测/识别/报告五处同源读取该目录；run 自带 `run_dir/models` 的旧模型仍被识别与报告优先使用（全局目录兜底）。
 2. 评测：分组交叉验证（防泄漏口径），混淆矩阵与 Macro-F1 表格化呈现，数据划分有夸大嫌疑时如实警告。**评测口径默认"对齐模板路"**（分类判据与当场识别部署**同一实现**（spectral_template_match）且特征提取同切发射段谱——结果页标注"评测口径：aligned_template（评测的=部署的）"）；此操作经 API 检索条件 `"protocol": "intrinsic_dummy"` 可切内置对照口径（网页表单暂无该下拉）。注：内置对照（欧氏最近类均值）与模板路在纯特征向量上数学同构——两口径数字可能逐位相同，切换的价值在口径标注与后续判据演进，不在数值差异。
-3. 识别：选任一历史运行或录音，当场判它是哪种干扰并给置信度，与录制时的"标准答案"对照显示命中与否（**新采集的运行须先点数据页「重建索引」**——页面索引不随采集自动更新）（无模型时提示先训练，不阻塞）。识别器按模型状态分流：训练出过模型（本机轻量训练产物）→"对照模板"认（频谱形状与各类标准模板比距离——训练与识别在通断录音上同切发射段谱、口径一致）；**没有模型时识别返回"未识别（无模型）"提示先训练**（不冒充识别）；模型存在但缺模板数据时走内置规则判据兜底（note 如实标注）。置信度为未校准分数（近距样本不再饱和、真悬殊样本仍可达 1.0——欧氏距离按维度归一）。平台自跑测试攒的录音同样识得准——按国标流程一档一档间歇发射的通断节奏不再被误认成脉冲干扰（识别器先分清发射段、只在发射段里认样式；真脉冲干扰仍照常认出）——**该保证以真机域为实证口径**（sim 域模板语料为短录音变体，ladder 长录音不在其适用面、可能误判 pulse）。**当前在库模型（授权轮 R162 更新，2026-11-17）**：真机域模板 **26 条**训练（B82 20+pb fraction 0.5/0.7/0.9 补采 6；六类 131 维联合特征：z-score 谱形+轨迹），held-out 10 条留出验证 **9/10 命中**维持（sweep 3/3、tone 2/2、chirp 2/2；唯一混判 partial_band→pulse 未翻正——根因登记：victim 20k 窄带维度未变，扩 fraction 不改带宽，后续试 victim 200k+）。〔2026-11-24 勘正（原文不回改，见 `fn_docs/results/2026-11-24-识别增强可行性探针.json`、`2026-11-26-离线交叉验证快照.json`、`fn_docs/analyses/2026-11-24-466546.md`）：26 条训练集 `in-sample` 命中 **21/26**（5 条失分全为 `partial_band`，模型未能拟合自身训练池里的 `partial_band` 样本）；41 条真机可用池（1 条超帧规模上限跳过，实际 40 条）录音级留一交叉验证为 **25/40（62.5%，95% CI [47.5%, 77.5%]，宏 F1 0.6397）**，其中 `partial_band` 召回 **0/14**、其余五类 **25/26（96.15%）**；门控在 16/40 条回退整段谱（`bln` 4/4、`pulse` 4/4、`pb` 8/14）。留出 10 条五类各仅 1 个波形配置（配置级留一 6 折全跳、零评估；录音级留一仅 7 条有效），因此“留出 9/10”度量的是同配置重复稳定性而非跨配置泛化；11-21 补采 `victim` 200k/400k 共 4 条同样全判 `bln`，已证失分根因在发射段门控特征口径不一致而非 `victim` 带宽维度。〕**sim 域（c18 起双域可用，2026-11-15）**：识别链按录音来源自动选域模型（sim 录音→sim 域模板 style_classifier_sim.json、真机录音→真机域模板，识别结果行标"域"），不再"仅供参考"——域分离部署已落地（R151–R155+B88）；sim 域模板=B94 语料三合一终态 **54 条**训练（B88 22+ladder 阶梯节奏 12+跨旋钮组合 C 20——宽带慢扫 4 条剔除在册），纯 novel 考卷 12 条 **10/12** 命中、六类各≥1（仍 MISS：慢扫 sweep→pulse、慢 chirp→pulse 各 1）；ladder 考卷 6 条 **6/6 全中**（阶梯节奏录音不再误判 pulse——走查 I-5 翻正）；组合观察考卷 12 条 8/12 如实披露（宽带/组合外推点与 bln 时均谱交叠）；规则路 bandlimited_noise 误判 pulse 已修（脉冲判据加带宽甄别护栏，R153）；识别链无信号如实拒识（B81 后判据=块级能量动态）。**域分派路径例外如实**：网页识别/run_id/检索路自动分派；CLI `sigmf_path` 直给路无索引语境→域未定（落真机域缺省模型，结果行 domain=undetermined）——域自动分派不在该路生效。〔历史口径存档（B71，2026-10-29，**已被 B82 收口取代——以下数字为当时快照**）**〕60 个训练样本=57 sim+3 真机（sweep/tone/chirp 各一，各 22.9M samples——经 record_max_blocks 采集护栏（场景键，350 块预算）压进训练帧上限内，超长段问题已由护栏绕开、训练侧分段仍登记为远期改进）；**真机识别已验证：3 条真机录音对照 1/3 命中**（chirp✔；sweep/tone 均判 chirp，置信度 0.67–0.71）——错判已归因登记（时均谱模板下 sweep/chirp 长时平均谱同构+真机录音发射窗占比低被底噪稀释+训练集 sim 占比高），AI 页对真机数据的识别结果仍应保留此限界预期（R126 历史：57 样本全 sim 时自对照 56/59、唯二真机 sweep 曾被判 partial_band）。
+3. 识别：选任一历史运行或录音，当场判它是哪种干扰并给置信度，与录制时的"标准答案"对照显示命中与否（**新采集的运行须先点数据页「重建索引」**——页面索引不随采集自动更新）（无模型时提示先训练，不阻塞）。识别器按模型状态分流：训练出过模型（本机轻量训练产物）→"对照模板"认（频谱形状与各类标准模板比距离——训练与识别在通断录音上同切发射段谱、口径一致）；**没有模型时识别返回"未识别（无模型）"提示先训练**（不冒充识别）；模型存在但缺模板数据时走内置规则判据兜底（note 如实标注）。置信度为未校准分数（近距样本不再饱和、真悬殊样本仍可达 1.0——欧氏距离按维度归一）。平台自跑测试攒的录音同样识得准——按国标流程一档一档间歇发射的通断节奏不再被误认成脉冲干扰（识别器先分清发射段、只在发射段里认样式；真脉冲干扰仍照常认出）——**该保证以真机域为实证口径**（sim 域模板语料为短录音变体，ladder 长录音已在 B94 并入 `style_classifier_sim.json`）。〔**2026-11-27 演进轮⑭收口现态（R184–R187）**〕：① 发射段检测已由“−20 dB 峰值包络”替换为块功率加滞回显式门控 `_block_power_gate`（256 样本块、底噪 10 分位、`+4/+2 dB` 滞回、`RANGE_HIGH_QUANTILE=0.99` 全局校准），显式输出 `gated`/`contiguous`/`fallback_full`；② `build_joint_feature`（`v2`，134 维）在原 131 维之后追加 `-10 dB` 占用带宽与帧间谱相关，并与 `v1`（131 维，含在库保留 R164 冻结校准节 `T=0.038446` 的 `style_classifier_sim.json`——注意 R184 后若以现行代码重跑 sim 校准，专池为 `0.0863`、整池为 `0.2924`）同库兼容共存；③ 在 `real41` 可用池（`n=40`）上，`template` 录音级留一由 `0.6250 (25/40)` 升至 `0.8250`（宏 F1 `0.8363`，`fallback_full=0/40`）；在 `B111` 新采六类 3 配置 42 条 `corpus` 上，配置级留一达 **`0.9524 [0.8333, 1.0000]`**（宏 F1 `0.9538`，`fallback_full=0/42`）；④ 当前冻结在库真机模型 `fn_work/models/style_classifier.json`（同步冻结至 `artifacts/models/style_classifier.json`）已于纯真机 `real68` 池（`index_b82_train` 26 + `B111 corpus` 42，与 `B82 held-out 10` 零交集）重训，`train_meta.feature_version="v2"`、`held-out 7/10`、`corpus42 in-sample 34/42`。〔**历史演化快照存档**〕2026-11-17 R162 旧模型曾记 26 条训练 / held-out 9/10；2026-11-24 复核揭示该模型实测 in-sample `21/26`、全真机池 `25/40`（`partial_band` 0/14、`fallback_full` 16/40）且 `held-out 9/10` 为同配置重复稳定性（见 `fn_docs/results/2026-11-26-离线交叉验证快照.json` 与 `2026-11-24-466546.md`）；上述问题已由 R184–R187 与多配置补采翻正。**sim 域（c18 起双域可用）**：识别链按录音来源自动选域模型（sim 录音→`style_classifier_sim.json`，B94 54 条训练，纯 novel 10/12、ladder 6/6；真机录音→`style_classifier.json`）；`sigmf_path` CLI 直给路无索引语境时 `domain=undetermined`。
 
 ### 仪表页——五台模拟仪表+EMC+标定+二期演示
 1. 五台远期仪表（信号源/频谱仪/混频/EMI 接收机/程控衰减器）面板：打开→读数演示→关闭，超量程如实标注；VISA 槽位状态总览。
@@ -74,9 +81,9 @@ cd fn_work
 6. **帧数口径分档（R157）**：真串口链判据窗按帧数（min_frames=10）；sim/replay 沿样本数口径逐位零变。
 
 ### 置信度校准（R164/B94）与相对增益标定（R166）
-1. **cal_conf**：识别结果行并列 `confidence`（原始 softmax）与 `cal_conf`（温度缩放后）——sim 域在库模型已带 calibration 节（T=0.0384、独立校准集 12 条三方双零交）；T=1 退化时逐位相等。注：T 锐化形态下 MISS 样本 cal_conf 仍可能偏高，小样本（12 条）方差大——引用读数宜注明样本量。
-2. **校准 CLI**：`cd fn_work && .venv/bin/python -m src.calibrate_confidence --model <模型.json> --index <语料索引.json> --domain sim [--train-index …] [--exam-manifest …] [--obs-manifest …]`——缺省排除锚三层（训练索引/考卷/观察考卷，缺失即 fail-closed 拒）；读数 JSON 打印（T/ECE 前后/cal_ids）。**注意（走查 F1 补 2026-11-20）：该命令会把校准结果写回 `--model` 指定文件**（模型 JSON 根级 calibration 节读改写——指向在库模型即覆写其校准节，试验请先拷贝到 /tmp）；**复现在库读数 T=0.0384 须用专池索引 `--index dataset/index_b94_cal.json`**（B94 收口口径——缺省 `dataset/index.json` 整池跑出的是整池口径 T≈0.219，同为真实读数但非在册口径）。
-3. **相对增益标定 CLI**：`.venv/bin/python -m src.run_relative_gain_calibration --backend b210 --rx-channel 1 --tx-gains 30 40 45 50 55 60 --out fn_work/calibrations/relative_gain.json`——TRX1 发→RX2 收自发自收逐档差值表（**非绝对 dBm——档间差值口径**，看板标定段同步呈现）；`--backend sim` 为无硬件演练（环回线性档差恰=设定步进）。**在册限界**：TRX1/RX2 邻近耦合下读数呈 AGC 压缩形态（+10dB 增益步进只见 +2.4dB）——改布线后复标定才可用；`--rx-channel` 缺省 0 向后兼容。
+1. **cal_conf**：识别结果行并列 `confidence`（原始 softmax）与 `cal_conf`（温度缩放后）——在库冻结模型 `style_classifier_sim.json` 保留 R164 原始校准节（`T=0.038446`，`ECE 0.6681→0.1013`，独立校准集 12 条三方双零交）；T=1 退化时逐位相等。注：T 锐化形态下 MISS 样本 cal_conf 仍可能偏高，小样本（12 条）方差大——引用读数宜注明样本量；因 R184 将 `_signal_features` 门控统一升级为 `_block_power_gate` 且 `_scoped_profile` 对 `v1` 同样调用新门控，**若在现行代码下重跑 `calibrate_confidence`**，读数会由静态历史快照（`0.0384` / 整池 `0.2859`）变为 `0.0863`（专池）与 `0.2924`（整池）。
+2. **校准 CLI**：`cd fn_work && .venv/bin/python -m src.calibrate_confidence --model <模型.json> --index <语料索引.json> --domain sim [--train-index …] [--exam-manifest …] [--obs-manifest …]`——缺省排除锚三层（训练索引/考卷/观察考卷，缺失即 fail-closed 拒）；读数 JSON 打印（T/ECE 前后/cal_ids）。**注意（走查 F1 补 2026-11-20）：该命令会把校准结果写回 `--model` 指定文件**（模型 JSON 根级 calibration 节读改写——指向在库模型即覆写其校准节，试验请先拷贝到 `/tmp`）；`--index dataset/index_b94_cal.json` 为 B94 专池 12 条校准集（R184 后现行重跑实测 `T=0.0863`, `ECE 0.6004→0.1782`；缺省 `dataset/index.json` 整池重跑实测 `T=0.2924`, `ECE 0.1887→0.1803`；在库 `style_classifier_sim.json` 仍维持 R164 冻结校准节 `T=0.038446`，论文追踪快照 `2026-11-26-sim校准双索引读数.json` 则记录 R184 前 `201` 条整池对照 `T=0.2859`）。
+3. **相对增益标定 CLI**：`cd fn_work && .venv/bin/python -m src.run_relative_gain_calibration --backend b210 --rx-channel 1 --tx-gains 30 40 45 50 55 60 --out calibrations/relative_gain.json`——TRX1 发→RX2 收自发自收逐档差值表（**非绝对 dBm——档间差值口径**，看板标定段同步呈现；注意 `--out` 在 `fn_work` 目录下应写 `calibrations/relative_gain.json`，不要多套一层 `fn_work/`）；`--backend sim` 为无硬件演练（环回线性档差恰=设定步进）。**在册限界**：TRX1/RX2 邻近耦合下读数呈 AGC 压缩形态（+10dB 增益步进只见 +2.4dB）——改布线后复标定才可用；`--rx-channel` 缺省 0 向后兼容。
 
 ### 宽带发射约束（授权轮②实证）
 B210 发射采样率 fs≥40MHz（如 20MHz 满带宽干扰）**必须接 USB3 总线**（56MHz fc32 流=448Mbps > USB2 有效带宽——欠载断流、发射灯微弱）；发射块建议≥65536 样本（写流层已含 numpy 快速路径）。
@@ -107,7 +114,7 @@ B210 发射采样率 fs≥40MHz（如 20MHz 满带宽干扰）**必须接 USB3 �
    入索 `index_dataset('register', record={'run_id':…, 'path': 'runs/<id>/recordings', 'style':…, 'freq_mhz':2450.0, 'date':…, 'backend':'B210Backend'}, index_path='dataset/index.json')`（**path 必须带 /recordings 层**；在 fn_work 目录下运行防相对路径误写）；
    训练 `train_classifier({}, where='local', hyperparams={'out_path':'models/demo.json','index_path':'dataset/index.json','runs_root':'runs'})`（真机样本计入 n_samples）；
    识别 `infer_style_entry({'sigmf_path':'runs/<id>/recordings/<id>.sigmf-meta'})`（返回 label/confidence/truth/hit）。**注意（走查 F3 补 2026-11-20）**：sigmf_path 直给形态走真机域缺省模型（无域分派、无 cal_conf——sim 语料可能 MISS，例外口径详见 AI 页节"域分派路径例外如实"句）；sim 语料要获得域分派+cal_conf 请走网页识别页，或 run_id/query 形态（缺省索引按仓库根锚定——CLI 下须 cwd=仓库根或显式 index_path）。
-   **索引口径注记**：本节 CLI 用 `dataset/index.json`（**c19 实查口径（2026-11-18）：183 条=B210 36（含授权轮 R162 补采 6）+sim 147（B94 语料三合一后全活，111 空壳已按 R168 清零）**；条数以 `len(json.load(open("dataset/index.json"))["entries"])` 实查为准——空壳已清，历史 111 空壳条目（c18 前口径）不复存在）；AI 页训练按钮缺省用页面侧索引（重建后为 runs 扫描全量，条目更多）——两处口径不同，页面上重新训练得到的 n_samples 可能大于 CLI 口径（如 68 vs 60），以显式 index_path 参数为准。**⚠ 覆写警示（c16 走查 F4）**：AI 页训练**缺省会覆写全局模型 `fn_work/models/style_classifier.json`**——当前在库模型为真机域 **26 条**域分离模板（B82 20+授权轮 R162 pb 补采 6；held-out 9/10 维持，B82/授权轮双收口）；页面侧索引为 runs 扫描全量混合域（c19 实查 418 条、无空壳），一键重训会把它覆写为混合域模型（B82 Ruling：混合模板 b 级 5/10）——如需保留当前模型先备份该文件，或训练时显式指定 out_path。当前真机识别水平（B82 收口）：held-out 10 条留出验证 9/10 命中——见 AI 页节注与 acceptance c16；历史口径（B71 时点 3 条 1/3、录音已于 B80 删除）作废。〔2026-11-24 勘正（含 2026-11-22 对账，原文不回改）：`fn_work/dataset/index.json` 现行机读条数为 **201 条**（由上文 c19 口径 **183 → 201**，+18＝2026-11-21 遗留①兑现轮新增 `r163_pb` 4 条 + 同日 `rebuild` 误用缺省 `runs_root` 全量重扫复活空壳后修剪为 201 全活：`SimBackend` 157 + `B210Backend` 44，status `done` 198 / `failed` 3；事件见 `fn_docs/实施-遗留①兑现轮-20261121.json` 与 `fn_docs/results/2026-11-22-有效性证据盘点.json`）；B82 训练索引 `index_b82_train.json` 的 83 条中 57 条为 `SimBackend` 旧录音、26 条为 `B210Backend` 真机录音，全真机可用录音池为 41 条（40 条可评测），非 83 条全真机。识别读数勘正见 L51 与 L172 注记。〕
+   **索引口径注记**：本节 CLI 用 `dataset/index.json`（**c19 实查口径（2026-11-18）：183 条=B210 36（含授权轮 R162 补采 6）+sim 147（B94 语料三合一后全活，111 空壳已按 R168 清零）**；条数以 `len(json.load(open("dataset/index.json"))["entries"])` 实查为准——空壳已清，历史 111 空壳条目（c18 前口径）不复存在）；AI 页训练按钮缺省用页面侧索引（重建后为 runs 扫描全量，条目更多）——两处口径不同，页面上重新训练得到的 n_samples 可能大于 CLI 口径（如 68 vs 60），以显式 index_path 参数为准。**⚠ 覆写警示（c16 走查 F4 · 演进轮⑭同步）**：AI 页训练**缺省会覆写全局模型 `fn_work/models/style_classifier.json`**——**当前在库最新冻结真机模型**（2026-11-27 c21）已升级为纯真机 `real68` 池（`index_b82_train` 26 + `B111 corpus` 42）重训的 **`v2` 模型（`n_samples=68`，`held-out 7/10`、`corpus42 in-sample 34/42`；多配置配置级 CV 达 `0.9524`）**，并同步冻结至 `artifacts/models/style_classifier.json`（SHA256 在案）。页面侧索引为 `runs` 扫描全量混合域（2026-11-18 曾实查 418 条、现随实测递增），在页面上直接点击重训会把 `real68` 冻结模型覆写为混合域模型（B82 曾裁决混合模板 b 级 `5/10`）——如需保留当前冻结模型请先备份该文件，或训练时显式指定 `out_path`。〔历史演化备案（2026-11-17→11-24）：B82/R162 时期旧款 `26` 条 `v1` 模型曾记 `held-out 9/10`，2026-11-24 复核实测全池仅 `25/40`（`pb 0/14`），B71 时点 `3 条 1/3` 录音亦已删除，均已由 `B107/B108 + B111 + real68` 取代；`fn_work/dataset/index.json` 现行机读条数为 **201 条**（`SimBackend` 157 + `B210Backend` 44，status `done` 198 / `failed` 3），`index_b82_train.json` 83 条含 57 条 sim 旧录音与 26 条 B210 真机录音，详见 AI 页节注与 `fn_docs/results/2026-11-22-有效性证据盘点.json`。〕
 
 ### 台账证据重放工具（R133，2026-11-01 交付）
 
@@ -128,6 +135,33 @@ cd fn_work
 全量重放分类口径与七类环境依赖行（commit 时点/tmp 依赖/lint 计数/硬件/计数断言/git 时点/
 隐含环境前提）见 fn_docs/实施-B74全量回改-20261101.txt；全量生成器
 `fn_work/scripts/replay_ledger_all.py`（输出 JSONL，多命中行自动按行号）。
+
+### 演进轮⑭测法修正与真机新能力（R173–R182 / R200）
+
+1. **连续贯穿判据窗（`emission_span: window`）**：每档循环发射持续至该档 `judge_min_samples`（真串口链 `min_frames=10`）凑齐，`judge_window` 事件完整记录 `exposed_frames`、`n_judged`、`n_sent`、`n_lost`、`per_mean`、`wilson95` 与 `tx_start_ts/tx_stop_ts`。`dwell_s` 须不小于 `judge_min_samples × 0.5 s`（不足会被场景校验以 `dwell_shorter_than_window` 拒收）。
+2. **基线/档位门槛与全程扫描（R174 / R200）**：真串口链可判帧下限 `min_judged = ceil(0.8 × min_frames) = 8`；基线要求 `n_judged ≥ 8` 且 `per_mean < 0.05`，单档不足 8 帧标为 `comparable=false`；满窗且 `n_judged==0` 标为 `link_blocked`（严重阻断），重度断联按 `partial_link_blocked` 处理。任何后端下阶梯判据触发后均继续扫完全程（新 run 恒记 `stopped_early=false`），报告照常记首个超阈档；单档 20 s / 单轮 240 s 发射看门狗 `tx_watchdog` 始终在位。
+3. **ESP32 连通等待与最新双链真机现态（R179–R182 / C2·D2）**：真串口链在基线前自动等首帧新发包确认（`dut.link_ready_timeout_s` 缺省 20 s），超时则 `link_not_ready` 且零发射中止。2026-11-27 最新真机验证：① `nrf24_link` 下 `r190_nrf_cochannel_bln_waiver5_window.yaml`（`20261127-011408`）已打通 `+5 dBm` 豁免正靶位增益映射（`tx_gain_db=65.0`、`9/10` 可比、`PER=1.0 [0.7009, 1.0]`，打出失效电平 `5.0 dB`）；② 板卡重烧为 `esp32_wifi`（现行停留态：**`/dev/ttyUSB1 = rx`、`/dev/ttyUSB0 = tx`**，`rssi=-21 dBm`），63 秒稳态听窗 PASS（`125` 帧、`fps=1.9682`、`sent_span=630`、`err=0`、`PER=0.0`），并完成 `esp32_2412_bln_20m.yaml` 3 轮连续真机实测（`20261127-011825`、`014745`、`014858` 均在基线 `10/10` 后于 `-20.0 dBm` 触发 `link_blocked`，`traceability=passed`）。
+
+### 离线评测、数据集与发布校验工具（R186–R199）
+
+```bash
+cd fn_work
+# ① 只读双臂离线交叉验证（template vs logreg，绝不修改 fn_work/models/）
+.venv/bin/python -m src.cv_realdevice --index dataset/index_b82_train.json --out /tmp/cv_b82.json
+# ② 本地构建/校验数据集发行包 uav-link-jamming-paired v0.1（当前 100 条：paired 17 / corpus 42 / legacy 41）
+.venv/bin/python -m src.validate_dataset_release dataset/uav-link-jamming-paired-v0.1
+# ③ 冻结模型与标定表到 fn_work/artifacts/ 并校验 SHA256
+.venv/bin/python -m src.freeze_artifacts
+sha256sum -c artifacts/SHA256SUMS
+# ④ 导出精简开源发布仓到 /tmp/release_preview（脱敏自检，不含 fn_docs/ 与 runs/）
+.venv/bin/python -m src.export_release --out-dir /tmp/release_preview
+# ⑤ 复算短文 130 项数字与快照的一致性
+.venv/bin/python -m src.verify_note_numbers ../docs/paper/number_trace.tsv
+# ⑥ 联合采集轮日志与盘上产物机读核对（Python API，该包无 __main__.py；须传第 3 参 out_path）
+.venv/bin/python -c "from src.verify_capture_round.verify_capture_round import verify_capture_round; import json; r = verify_capture_round('runs', '../fn_docs/results/b111_capture_log.json', '/tmp/b111_verify_capture_round.json'); print(json.dumps({k: r[k] for k in ('capture_log_rounds', 'runs_on_disk', 'log_rounds_match_disk', 'paired_runs', 'config_signature_count')}, ensure_ascii=False))"
+```
+
+> 说明：R197 Zenodo 上传、R198 SigMF `jam:` issue 提交、R199 arXiv/DySPAN 投稿属不可逆外发动作，按当前指令均维持本地就绪态、暂不对外发布。
 
 ## 已知限制
 
@@ -168,8 +202,11 @@ cd fn_work
 3. **数据页**：录音卡每页 20 张+翻页+本地搜索（按运行编号或样式名）——"另有 N 条无录音记录未列出"提示保持不变（那说的是被过滤的无录音条目，与翻页是两回事）；
 4. 接口层：**运行清单接口 `/api/runs`** 支持 limit/offset/q 三参数（缺省每页 20、limit 上限 200、运行目录名倒序——注意非运行目录（如 models）可能排前，已知限制 14 在册）；报告中心/数据页的分页搜索是**页面内本地实现**（数据一次取全、前端切片过滤），这两个接口传分页参数会被忽略。
 
-以上为使用说明；平台验收事实见同目录 acceptance.md（**当前 c20**；历史分卷 acceptance-c1…c19.md）。
-18. **干扰识别的域限界（域三十五+B88 修复后现状，2026-11-15 收口）**：双域模型按录音来源自动分派——真机域模板（TX 修复后 26 条采集训练——B82 20+授权轮 R162 pb 补采 6、held-out 10 条 **9/10** 命中，回归锁在仓钉判据下限 ≥7+三类各≥1——实测 9）+sim 域模板（B94 语料三合一终态 54 条训练——B88 22+ladder 12+组合 C 20（宽带慢扫 4 条剔除在册——36 采 4 观 20 训）、纯 novel 考卷 12 条 **10/12 六类各≥1**（B88 终态 9→B94 终态 10），读数锁在仓钉判据下限 ≥8——实测 10；另观察考卷 18 条=ladder 6/6 全中+组合 O 8/12 如实披露）；旧"sim 域仅供参考"限界已收口。现存限界如实：①sim 域考卷口径分层（B94 后）：b88 12 条=同轴单旋钮插值/外推检验（旋钮=freq_offset_hz/pulse_width_s/bandwidth_hz/duration_s）；B94 组合观察 12 条=**跨旋钮组合轴观察读数**（8/12，不设判据门槛——宽带慢扫组合点与 bln 时均谱交叠的外推失分如实披露）；ladder 6 条=六档阶梯节奏录音 6/6 全中（R161 翻正——ladder 误判 pulse 旧形态消除）；②置信度**已校准**（R164/B94 收口 2026-11-17：sim 域模型带 calibration 节——T=0.0384、独立校准集 12 条（三方 run_id+sha 双零交），识别结果行 cal_conf=softmax(logits/T) 与原 conf 并列；校准集 ECE 0.668→0.101。注：12 条小样本的 T 估计方差大，引用读数宜注明样本量；T 锐化形态下 MISS 样本的 cal_conf 仍可能偏高（如组合观察 165545 chirp→bln MISS 而 cal_conf=0.996）——cal_conf 是温度缩放后的相对把握度，不保证错误预测低置信）；③CV 两口径并存——原 57 语料对照口径 0.9741（含同波形重复膨胀：历史语料 57 条实为 11 个 unique 波形）与去膨胀真实基线 **0.8809**（81 条含 novel 语料），引用须注明口径；④partial_band 采集协议判据已放宽（R162/B92：fraction<1 部分带占用合法，事件键 partial_band_occupied 如实标注——B94 组合语料 fraction 0.45–0.95 已入训）；sim 域 partial_band 2/2 全中；真机域 9/10 唯一失分点（pb→pulse，fraction 1.0 退化承压）待 R162 真机授权轮补采后复判；⑤连续平稳弱信号与底噪物理不可分，识别如实返回"不可识别（无信号）"；拒识判据为块级能量动态——对发射占比极低（<2%）且幅度弱于 +7dB 的录音可能拒识（B81 实测最低 6.96dB 过线，余量约 2dB）。〔2026-11-24 勘正（原文不回改，见 `fn_docs/results/2026-11-24-识别增强可行性探针.json`、`2026-11-26-离线交叉验证快照.json`、`fn_docs/analyses/2026-11-24-466546.md`）：①真机域 26 条模板训练集内命中 **21/26**（5 条失分全为 `partial_band`）；41 条全真机可用池（跳过 1 条超帧规模上限，实际 40 条）录音级留一交叉验证 **25/40 = 62.5% [47.5%, 77.5%]**（宏 F1 0.6397），其中 `partial_band` 召回 **0/14**，其余五类 **25/26（96.15%）**；门控在 16/40 条回退整段谱（`bln` 4/4、`pulse` 4/4、`pb` 8/14）。②“留出 9/10”五类各仅 1 个波形配置（配置级留一 6 折全跳、零评估），仅反映同配置重复稳定性而非跨配置泛化；④所记待补采复判已于 11-21 遗留①兑现轮执行（`victim` 200k/400k 补采 4 条同样全判 `bln`），证明仅扩 `victim` 带宽不能翻正，失分根因在发射段门控特征口径不一致（待演进轮⑭ R184–R187 修正）。〕
+以上为使用说明；平台验收事实见同目录 acceptance.md（**当前 c21**；历史分卷 acceptance-c1…c20.md）。
+18. **干扰识别的域限界（域三十五+B88 修复；演进轮⑭ R184–R187 已升级）**：双域模型按录音来源自动分派——真机域模板（2026-11-27 **c21 最新冻结**：基于纯真机 `real68` 池重训的 `style_classifier.json`，`feature_version="v2"` 134 维，`held-out 7/10`、`corpus42 34/42`；B107/B108 在 41 条真机池录音级留一达 `0.8250`、`corpus42` 六类 3 配置配置级留一达 `0.9524 [0.8333, 1.0000]`/`fallback_full=0/42`）与 sim 域模板（`style_classifier_sim.json`、`v1` 131 维，B94 54 条训练、纯 novel 考卷 `10/12`、`ladder 6/6`、带 R164 校准节 `T=0.038446`）。现存限界如实：① sim 域考卷按同轴/组合/ladder 分层；② 仅 sim 域模型启用温度缩放 `cal_conf`，真机域 `real68` 模型 `calibration=None`；③ CLI `sigmf_path` 直给形态 `domain=undetermined`；④ `partial_band` 少数样本与 `pulse` 仍有少量混淆（`corpus42` `pb` 召回 `0.6667`）；⑤ 连续平稳弱信号与底噪物理不可分，仍按 `no_signal` 拒识。〔2026-11-24 早期基线勘正仍归档备查：`train26` 旧版 `v1` 模型曾在 `real41` 上得 `25/40`（`pb` `0/14`），已被 `B107/B108 + B111 + real68` 取代。〕
+19. **条件兜底模块与远期仪器边界**：`B117`（`src/esp32_leg_direct/` 四函数：`stream_level_emission`/`collect_level_kpi`/`write_probe_run_dir`/`esp32_leg_direct`）因 `R182` ESP32 正式编排在实机打通、触发条件未成立而未触发关闭，源码保持骨架并抛 `NotImplementedError("B117 条件批未触发关闭：…")`；远期①–⑤仪器（程控衰减器、1433D 信号源、RSA513A 频谱仪、EMI 接收机/LISN、13GHz 混频器）仍为 `sim` 插槽占位，未作真机实测。
+20. **无功率计口径、宽带录音截断与外部发布态**：现场无射频功率计，`calibrations/gain`/`link_loss`/`antenna` 未实测，B210 阶梯档位与物理 TX 增益为未标定名义相对值，跨实验不可直接比较绝对 EIRP；20 MHz 宽带场景（`56 Msps`）录音受 `record_max_blocks` 防爆护栏截断至首段（实测 `3936143` 样本），不作为识别特征入池；按当前决策暂不执行 Zenodo/arXiv/DySPAN/SigMF 外发，相关导出/校验均在本地验证闭环。
+21. **文档 lint 历史解析债务**：根目录运行 `python3 .../fn-doc-lint.py .` 会遍历 `fn_work/runs/`（约 `16 GB`）与 `fn_work/dataset/`（约 `3.5 GB`），耗时通常 5 分钟以上且因历史解析器局限返回 `exit 1`（主因脚本按 `^### R` 匹配、而台账使用 `**R<id>**` 格式，及长周期改造/矩阵条目切分局限），终检时按双点对账与逐项核验在 `acceptance.md` 中逐类归因说明，不使用 `--fix` 掩盖或删改历史正文。
 
 ## 复现轮与审计收口快照（2026-11-18/20，演进轮⑬）
 - **复现轮读数机读载体**（R172）：`fn_docs/实施-复现轮读数-20261118.json`——复现轮（2026-11-18"问题再复现一遍以防巧合"）的 R166 六档差值（复现轮/在库轮两组，在库轮自 calibrations 机读嵌入）与 ESP 复位听窗读数；来源口径在 JSON `source` 字段如实标注（复现轮 CLI 读数未落盘=txt 转录；在库轮=calibrations 机读）。

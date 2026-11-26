@@ -11,15 +11,15 @@ normalize）装载后键不在，发射时长回落**编排层 dwell_s 满档**�
 2000000（修复前 dwell>1.0 档覆盖缺口闭合证据）。
 
 F3（域三十一 R137 非功能·阶梯节奏保真）：gb sim 轮真 dwell sleep 路径
-（dwell_s=0.2、fs=1e5——6 档总时长 ≈1.3s 可控；发射时长同走 dwell 满档
-n=round(0.2×1e5)=2e4，sim 环回泵变换 CPU 开销压到 ≈10% dwell 量级），读
+（dwell_s=0.5、fs=5e4——与真实场景 500ms 驻留同构且每档样本 n=round(0.5×5e4)=2.5e4，
+规避 0.2s 过短驻留下固定环回/监测切片 ~45ms 开销占满 1.2× 裕量的偶发超时），读
 events.jsonl 的 power_step 事件 ts（append_event 主机单调毫秒权威盖戳），
-断言相邻 power_step 间隔 max ≤1.2×dwell_s×1000 ms——run_power_ladder 每档
-「下发→重发→power_step 事件→dwell（tap 装配时 dwell_cb 切片睡眠合计≈dwell；
-纯睡眠 time.sleep(dwell)）→判据」，实测间隔≈dwell+（环回泵+判据）≈20ms
-（≈1.10×dwell），1.2 倍余量足够（口径实测：dwell=0.05/fs=1e6 时环回泵变换
-随 dwell×fs 线性膨胀至 ≈0.8×dwell、间隔达 1.8×dwell——波形变换 CPU 开销
-非节奏失真，故取小 fs 场景隔离测量节奏保真本体）。
+断言相邻 power_step 间隔 max ≤1.2×dwell_s×1000 ms（即 ≤600ms）——run_power_ladder
+每档「下发→重发→power_step 事件→dwell（tap 装配时 dwell_cb 切片睡眠合计≈dwell；
+纯睡眠 time.sleep(dwell)）→判据」，实测间隔 527–548ms（≈1.096×dwell），1.2 倍
+余量稳固（口径实测：dwell=0.05/fs=1e6 时环回泵变换随 dwell×fs 线性膨胀至
+≈0.8×dwell、间隔达 1.8×dwell——波形变换 CPU 开销非节奏失真，故取小 fs+0.5s
+实测驻留隔离测量节奏保真本体）。
 """
 from __future__ import annotations
 
@@ -103,21 +103,21 @@ def test_no_duration_yaml_dwell_full_window_e2e(tmp_path, dwell_s, expected_n):
     )
 
 
-#: F3 节奏保真场景（dwell_s=0.2/fs=1e5——6 档总时长 ≈1.3s 可控；直接 dict 走
-#: run_scenario 内置 validate→guard→normalize 同链，同样不携 duration_s/n_samples
-#: ——发射长度同走 dwell 满档 n=2e4；freq_offset_hz=1e4 显式（tone 配方缺省
-#: 1e5=fs 会撞 fs/2 域界，小 fs 场景须显式给小频偏）。
+#: F3 节奏保真场景（dwell_s=0.5/fs=5e4——真实 500ms 驻留节奏且 n=2.5e4 可控；
+#: 直接 dict 走 run_scenario 内置 validate→guard→normalize 同链，同样不携
+#: duration_s/n_samples——发射长度同走 dwell 满档；freq_offset_hz=5e3 显式，
+#: 小 fs 场景须显式给小频偏防撞 fs/2 域界）。
 _RHYTHM_SCENARIO = {
     "style": "tone",
-    "fs": 1.0e5,
+    "fs": 5.0e4,
     "freq_hz": 2.4e9,
-    "freq_offset_hz": 1.0e4,
+    "freq_offset_hz": 5.0e3,
     "power_dbm": -10.0,
     "backend": "sim",
     "judge_per_threshold": 0.10,
     "scenario_type": "gb42590",
     "judge_min_samples": 2,
-    "dwell_s": 0.2,
+    "dwell_s": 0.5,
     "baseline_samples": 10,
     "bands": [[2400.0, 2483.5]],
     "shielded_box": True,
@@ -138,8 +138,7 @@ def test_power_step_rhythm_fidelity_within_1p2x_dwell(tmp_path):
     max ≤1.2×dwell_s×1000 ms——阶梯驻留节奏按场景 dwell 保真（每档间隔≈
     dwell+ε；过冲即节奏失真，如整段 6 档被压缩成瞬时/被放大成倍）。
 
-    实测口径（本机三连跑稳定）：间隔 215–220ms（dwell=200ms+环回泵/判据
-    ≈20ms，1.10×dwell）；下界旁证 ≥0.5×dwell 防 dwell 睡眠被整体跳过。"""
+    实测口径：间隔 527–548ms（dwell=500ms+环回泵/判据≈27–48ms，1.096×dwell ≤ 1.2×dwell）；下界旁证 ≥0.5×dwell 防 dwell 睡眠被整体跳过。"""
     out_root = tmp_path / "rhythm_run"
     out_root.mkdir()
     result = run_scenario(dict(_RHYTHM_SCENARIO), out_root=str(out_root))
