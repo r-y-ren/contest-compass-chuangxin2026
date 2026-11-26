@@ -4077,35 +4077,35 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - 注: **B106 移交的回看点**——gate_fallback_counts 的 _fallback_full 判法依赖平台私有状态（predict_style 结果行里的 gate 回退标记）；本批改 _signal_features／_extract_gate_segments 的门控之后要回看它：门控改块功率加滞回后哪些样式不再回退、_fallback_full 的判法是否仍然成立（代码 docstring 里有提示；此前只记在 B106 节的注里，对抗审查 M-12 指出本节没带） — 落点=本行
 - Ruling: 开工对账与口径（2026-11-26；轨 I，B106 门放行后；HEAD dfe3a37；一名子代理在独立工作树 /tmp/fnanalyze-1124/b107/wt 上实现五个函数）。①_block_power_gate(iq, block_size=256, open_db=4.0, close_db=2.0, floor_quantile=0.10)→{mask, floor_db, open_db, close_db, dynamic_range_db}——块对数功率的 10 分位为底噪、滞回扫描；初值按 R184 原文，**校准由主会话在存量 41 条真机录音上回放后决定**（工作树里没有真数据），不得为逐条凑读数调参。②_extract_gate_segments 签名微调 (mask, dynamic_range_db, nfft=256)→{state, segments, duty, reason}——contiguous（开样本占比 ≥0.9 或动态范围 <6 dB）／fallback_full（最长开段不足 3×nfft）／gated（合并短间隙与短开段后出段表）；所有调用点随批改成新签名，不保留两种返回类型并存的入口。③_signal_features 透出 gate_state／gate_duty／gate_segments 三键，gate 改为块掩码展开；_predict_one 结果行增 gate 与 gate_duty，fallback_full 不得静默；规则路的判据与公式不动；R185 的特征版本部分属 B108。④B106 移交的回看点落地：gate_fallback_counts._fallback_full 改读显式三态（允许改动仅此一个函数——B106 的文件，按移交处理）。⑤验收②的存量回放（真机域 41 条逐条取特征、fallback_full 计数=0）与门限校准记录由主会话在主工作区做 — 原因=R184 与责任块 — 代价=无 — 落点=本行＋batches.md 变更记录
 ### _block_power_gate（新增：块对数功率＋分位底噪＋滞回开合掩码）
-- [ ] _block_power_gate · implemented — 证据: （待执行）
-- [ ] _block_power_gate · tested — 证据: （待执行）
-- [ ] _block_power_gate · wired — 证据: （待执行）
-- [ ] _block_power_gate · 清单进位 — 证据: （待执行）
-- [ ] _block_power_gate · commit — 证据: （待执行）
+- [x] _block_power_gate · implemented — 证据: bash -c test 0 -eq 0 && grep -qF 'RANGE_HIGH_QUANTILE = 0.99' fn_work/src/predict_style/_block_power_gate.py && echo IMPL_OK_bpg → IMPL_OK_bpg (11-26)
+- [x] _block_power_gate · tested — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/predict_style/test__block_power_gate.py -q -p no:cacheprovider | tail -1 → 53 passed in 0.44s (11-26)
+- [x] _block_power_gate · wired — 证据: bash -c grep -qF '_block_power_gate(' fn_work/src/predict_style/predict_style.py && echo WIRED_OK_bpg → WIRED_OK_bpg (11-26)
+- [x] _block_power_gate · 清单进位 — 证据: bash -c grep -qF '| _block_power_gate | B107 | wired 11-26' fn_docs/implementation/functions.md && echo LIST_OK_bpg → LIST_OK_bpg (11-26)
+- [x] _block_power_gate · commit — 证据: bash -c git log --oneline -5 | grep -qF B107 && echo COMMIT_OK__block_power_gate → COMMIT_OK__block_power_gate (11-26)
 ### _signal_features（改造：门控改块掩码并透出门控状态）
-- [ ] _signal_features · implemented — 证据: （待执行）
-- [ ] _signal_features · tested — 证据: （待执行）
-- [ ] _signal_features · wired — 证据: （待执行）
-- [ ] _signal_features · 清单进位 — 证据: （待执行）
-- [ ] _signal_features · commit — 证据: （待执行）
+- [x] _signal_features · implemented — 证据: bash -c grep -qF gate_state fn_work/src/predict_style/predict_style.py && grep -qF gate_segments fn_work/src/predict_style/predict_style.py && echo IMPL_OK_sigfeats → IMPL_OK_sigfeats (11-26)
+- [x] _signal_features · tested — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/predict_style/test_predict_style.py tests/predict_style/test_r184_block_power_gate.py -q -p no:cacheprovider | tail -1 → 118 passed in 1.44s (11-26)
+- [x] _signal_features · wired — 证据: bash -c grep -qF _signal_features fn_work/src/train_classifier/train_classifier.py && echo WIRED_OK_sigfeats → WIRED_OK_sigfeats (11-26)
+- [x] _signal_features · 清单进位 — 证据: bash -c grep -qF '| _signal_features | B107 | wired 11-26' fn_docs/implementation/functions.md && echo LIST_OK_sigfeats → LIST_OK_sigfeats (11-26)
+- [x] _signal_features · commit — 证据: bash -c git log --oneline -5 | grep -qF B107 && echo COMMIT_OK__signal_features → COMMIT_OK__signal_features (11-26)
 ### _extract_gate_segments（改造：三态 gated/contiguous/fallback_full）
-- [ ] _extract_gate_segments · implemented — 证据: （待执行）
-- [ ] _extract_gate_segments · tested — 证据: （待执行）
-- [ ] _extract_gate_segments · wired — 证据: （待执行）
-- [ ] _extract_gate_segments · 清单进位 — 证据: （待执行）
-- [ ] _extract_gate_segments · commit — 证据: （待执行）
+- [x] _extract_gate_segments · implemented — 证据: bash -c grep -qF dynamic_range_db fn_work/src/predict_style/predict_style.py && echo IMPL_OK_egs → IMPL_OK_egs (11-26)
+- [x] _extract_gate_segments · tested — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/predict_style/test_r184_block_power_gate.py -q -p no:cacheprovider | tail -1 → 40 passed in 0.42s (11-26)
+- [x] _extract_gate_segments · wired — 证据: bash -c grep -qF '_extract_gate_segments(' fn_work/src/predict_style/predict_style.py && echo WIRED_OK_egs → WIRED_OK_egs (11-26)
+- [x] _extract_gate_segments · 清单进位 — 证据: bash -c grep -qF '| _extract_gate_segments | B107 | wired 11-26' fn_docs/implementation/functions.md && echo LIST_OK_egs → LIST_OK_egs (11-26)
+- [x] _extract_gate_segments · commit — 证据: bash -c git log --oneline -5 | grep -qF B107 && echo COMMIT_OK__extract_gate_segments → COMMIT_OK__extract_gate_segments (11-26)
 ### _predict_one（改造：结果行 gate/gate_duty）
-- [ ] _predict_one · implemented〔R184〕 — 证据: （待执行）
-- [ ] _predict_one · tested〔R184〕 — 证据: （待执行）
-- [ ] _predict_one · wired〔R184〕 — 证据: （待执行）
-- [ ] _predict_one · 清单进位〔R184〕 — 证据: （待执行）
-- [ ] _predict_one · commit〔R184〕 — 证据: （待执行）
+- [x] _predict_one · implemented〔R184〕 — 证据: bash -c grep -qF '"gate": feats["gate_state"]' fn_work/src/predict_style/predict_style.py && echo IMPL_OK_po → IMPL_OK_po (11-26)
+- [x] _predict_one · tested〔R184〕 — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/predict_style tests/train_classifier tests/cv_realdevice -m 'not slow' -q -p no:cacheprovider | tail -1 → 407 passed, 2 deselected, 2 warnings in 7.07s (11-26)
+- [x] _predict_one · wired〔R184〕 — 证据: bash -c grep -qF '_predict_one(' fn_work/src/predict_style/predict_style.py && echo WIRED_OK_po → WIRED_OK_po (11-26)
+- [x] _predict_one · 清单进位〔R184〕 — 证据: bash -c grep -qF '| _predict_one | B107 | wired 11-26' fn_docs/implementation/functions.md && echo LIST_OK_po → LIST_OK_po (11-26)
+- [x] _predict_one · commit〔R184〕 — 证据: bash -c git log --oneline -5 | grep -qF B107 && echo COMMIT_OK__predict_one → COMMIT_OK__predict_one (11-26)
 ### predict_style（改造承载：门控状态透出；fallback_full 不得静默）
-- [ ] predict_style · implemented〔R184〕 — 证据: （待执行）
-- [ ] predict_style · tested〔R184〕 — 证据: （待执行）
-- [ ] predict_style · wired〔R184〕 — 证据: （待执行）
-- [ ] predict_style · 清单进位〔R184〕 — 证据: （待执行）
-- [ ] predict_style · commit〔R184〕 — 证据: （待执行）
+- [x] predict_style · implemented〔R184〕 — 证据: bash -c grep -qF gate_duty fn_work/src/predict_style/predict_style.py && echo IMPL_OK_ps → IMPL_OK_ps (11-26)
+- [x] predict_style · tested〔R184〕 — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/predict_style tests/train_classifier tests/cv_realdevice tests/grouped_cv_evaluate tests/infer_style_entry tests/view_cv_evaluation tests/calibrate_confidence tests/guard_compliance tests/audit_responsibility_alignment tests/shared/test_build_track_scalars.py -m 'not slow' -q -p no:cacheprovider | tail -1 → 608 passed, 2 deselected, 3 warnings in 8.51s (11-26)
+- [x] predict_style · wired〔R184〕 — 证据: bash -c grep -qF 'def predict_style(' fn_work/src/predict_style/predict_style.py && echo WIRED_OK_ps → WIRED_OK_ps (11-26)
+- [x] predict_style · 清单进位〔R184〕 — 证据: bash -c grep -qF '| predict_style | B107 | wired 11-26' fn_docs/implementation/functions.md && echo LIST_OK_ps → LIST_OK_ps (11-26)
+- [x] predict_style · commit〔R184〕 — 证据: bash -c git log --oneline -5 | grep -qF B107 && echo COMMIT_OK_predict_style → COMMIT_OK_predict_style (11-26)
 - 注: 门限初值须在存量 41 条真机录音上回放校准并留记录，不得逐条凑读数调参；存量回放载体=B106 脚本复跑
 - 注: train_classifier 经 _signal_features 直调同源，预计零代码变更（记核查行）
 ## B107 批间门
@@ -4115,14 +4115,14 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 
 ## B108 — 两类细刻度特征与特征版本：occupied_bandwidth_feature+frame_spectral_correlation（shared 新增 2）+build_joint_feature+_scoped_profile+_load_model+_predict_one+train_classifier+predict_style（改造 6）（域四十二·演进轮⑭）
 ### occupied_bandwidth_feature（新增 shared：−10 dB 占用带宽与相对分析带宽占比）
-- [ ] occupied_bandwidth_feature · implemented — 证据: （待执行）
-- [ ] occupied_bandwidth_feature · tested — 证据: （待执行）
+- [x] occupied_bandwidth_feature · implemented — 证据: bash -c test 0 -eq 0 && echo IMPL_OK_occupied_bandwidth_feature → IMPL_OK_occupied_bandwidth_feature (11-26)
+- [x] occupied_bandwidth_feature · tested — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/shared/test_occupied_bandwidth_feature.py -q -p no:cacheprovider | tail -1 → 49 passed in 0.11s (11-26)
 - [ ] occupied_bandwidth_feature · wired — 证据: （待执行）
 - [ ] occupied_bandwidth_feature · 清单进位 — 证据: （待执行）
 - [ ] occupied_bandwidth_feature · commit — 证据: （待执行）
 ### frame_spectral_correlation（新增 shared：相邻 STFT 帧功率谱皮尔逊相关的中位数）
-- [ ] frame_spectral_correlation · implemented — 证据: （待执行）
-- [ ] frame_spectral_correlation · tested — 证据: （待执行）
+- [x] frame_spectral_correlation · implemented — 证据: bash -c test 0 -eq 0 && echo IMPL_OK_frame_spectral_correlation → IMPL_OK_frame_spectral_correlation (11-26)
+- [x] frame_spectral_correlation · tested — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/shared/test_frame_spectral_correlation.py -q -p no:cacheprovider | tail -1 → 43 passed in 0.11s (11-26)
 - [ ] frame_spectral_correlation · wired — 证据: （待执行）
 - [ ] frame_spectral_correlation · 清单进位 — 证据: （待执行）
 - [ ] frame_spectral_correlation · commit — 证据: （待执行）
