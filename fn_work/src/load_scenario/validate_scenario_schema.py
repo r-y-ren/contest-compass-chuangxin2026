@@ -435,6 +435,20 @@ def _check_envelope_keys(raw: dict, errors: list) -> None:
                 f"sigmf_path 应为非空 str（.sigmf-meta 路径），实际值 {sigmf_path!r}"
             )
     if "speed" in raw:
+        # R193／终审 I-4：拒 Unicode 数字类别字符（如阿拉伯-印度数字 '١٢'），
+        # 仅宽容 ASCII 数字 str（含可选小数点／科学计数），避免 float() 静默吃进。
+        raw_speed = raw["speed"]
+        if isinstance(raw_speed, str):
+            stripped = raw_speed.strip()
+            if stripped and not re.fullmatch(
+                r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?",
+                stripped,
+            ):
+                errors.append(
+                    f"speed 须为正有限数（回放倍速；仅 ASCII 数字 str 可宽容），"
+                    f"实际值 {raw_speed!r}"
+                )
+                return
         speed = _number_field(raw, "speed", errors)
         if speed is not None and speed <= 0:
             errors.append(f"speed 须为正有限数（回放倍速），实际值 {speed!r}")

@@ -1042,3 +1042,18 @@ def test_r193_speed_non_positive_or_non_finite_rejected(bad):
     pub_errors = validate_scenario_schema(raw)
     assert len(pub_errors) == 1, pub_errors
     assert "speed" in pub_errors[0]
+
+
+@pytest.mark.parametrize("bad", ["١٢", "2١٢", "１", "2\u0661", "²"])
+def test_r193_speed_rejects_non_ascii_digits(bad):
+    """终审 I-4：speed 拒 Unicode 数字类别字符（float() 会静默接受阿拉伯数字）。"""
+    errors = _envelope_errors({"speed": bad})
+    assert len(errors) == 1, errors
+    assert "speed" in errors[0]
+    assert "ASCII" in errors[0]
+
+    raw = _legal_scenario("tone")
+    raw["speed"] = bad
+    pub_errors = validate_scenario_schema(raw)
+    assert len(pub_errors) == 1, pub_errors
+    assert "speed" in pub_errors[0]
