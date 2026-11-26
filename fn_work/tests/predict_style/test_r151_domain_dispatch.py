@@ -345,6 +345,12 @@ def test_r151_batch_none_model_per_source_dispatch(tmp_path, monkeypatch):
 #: 改前基线（2026-11-09 实跑留值，采集口径 /tmp/b85_baseline/capture_baseline.py：
 #: B85 动手前 predict_style 输出 JSON 原文；tmp 路径归一化 <TMP>）。断言=改后
 #: 同输入重建输出逐位相等（含 model=None 裸 IQ 形态——不分派路径）。
+#: 〔R184·域四十二 2026-11-26 重采：结果行增 'gate'／'gate_duty' 两键（ok 行
+#: 恒有）；门控三态按块功率门判定——gated_tone_pulse（周期 200 样本短于块长
+#: 256，块平均下不呈现通断）与 wide_noise（Rayleigh 起伏不再被切碎）均判
+#: contiguous、不进门控段内分支（不再扩 gated／on_ratio／on_segments 三键），而
+#: 规则路脉冲判据保持逐点包络四键，故 gated_tone_pulse 仍判 pulse@0.83739。
+#: 失败行与其余 ok 行逐键不变。〕
 _EXPLICIT_BASELINE = {
     "explicit_dict_bare__tone_ndarray": {
         "status": "ok",
@@ -358,6 +364,8 @@ _EXPLICIT_BASELINE = {
             "note": "无模板数据（裸模型缺 weights/class_mean_spectra），回退规则路",
         },
         "iq_source": "ndarray:complex64[4096]",
+        "gate": "contiguous",
+        "gate_duty": 0.0,
     },
     "explicit_dict_bare__gated_tone_pulse": {
         "status": "ok",
@@ -368,12 +376,11 @@ _EXPLICIT_BASELINE = {
         "features": {
             "centroid_hz": 0.2040384512371366,
             "bandwidth_3db": 0.031007751937984496,
-            "gated": True,
-            "on_ratio": 0.250244140625,
-            "on_segments": 0,
             "note": "无模板数据（裸模型缺 weights/class_mean_spectra），回退规则路",
         },
         "iq_source": "ndarray:complex64[8192]",
+        "gate": "contiguous",
+        "gate_duty": 0.0,
     },
     "explicit_str_file__wide_noise": {
         "status": "ok",
@@ -384,12 +391,11 @@ _EXPLICIT_BASELINE = {
         "features": {
             "centroid_hz": 0.09712114579365097,
             "bandwidth_3db": 0.20155038759689922,
-            "gated": True,
-            "on_ratio": 0.8968505859375,
-            "on_segments": 0,
             "note": "无模板数据（裸模型缺 weights/class_mean_spectra），回退规则路",
         },
         "iq_source": "ndarray:complex64[8192]",
+        "gate": "contiguous",
+        "gate_duty": 0.0,
     },
     "explicit_dict_template__tone_nfft64": {
         "status": "ok",
@@ -406,6 +412,8 @@ _EXPLICIT_BASELINE = {
             "template_path": True,
         },
         "iq_source": "ndarray:complex64[4096]",
+        "gate": "contiguous",
+        "gate_duty": 0.0,
     },
     "explicit_dict_bare__sigmf_tone": {
         "status": "ok",
@@ -419,6 +427,8 @@ _EXPLICIT_BASELINE = {
             "note": "无模板数据（裸模型缺 weights/class_mean_spectra），回退规则路",
         },
         "iq_source": "sigmf:<TMP>/sigmf_tone/rec.sigmf-meta#blocks[1/4096]",
+        "gate": "contiguous",
+        "gate_duty": 0.0,
     },
     "explicit_str_file__broken_sigmf": {
         "status": "bad_iq",
@@ -438,6 +448,8 @@ _EXPLICIT_BASELINE = {
             "note": "模板路缺合规 class_mean_spectra，回退规则路",
         },
         "iq_source": "ndarray:complex64[4096]",
+        "gate": "contiguous",
+        "gate_duty": 0.0,
     },
     "none_model__tone_ndarray": {
         "status": "no_model",
@@ -480,7 +492,8 @@ def _norm_tmp(row, tmp):
 
 
 def test_r151_explicit_model_zero_perturbation_bit_identical(tmp_path):
-    """⑤ 显式 model（dict/str）+model=None 裸 IQ 形态 → 输出与改前基线**逐位同**
+    """⑤ 显式 model（dict/str）+model=None 裸 IQ 形态 → 输出与基线**逐位同**（基线
+    按 R184 重采：行增 gate／gate_duty 两键，见 _EXPLICIT_BASELINE 注），
     （9 形态：裸 dict 规则路两 IQ/str 文件路/模板路 dict/SigMF 显式/坏 SigMF/
     非合规 weights 回退/裸 IQ+None 不分派/全零 no_signal——零扰动断言承载：
     R151 分派只在 model=None+str/dict 源开，其余路径行结构含 domain 键零出现）。"""
@@ -553,7 +566,7 @@ def test_r151_explicit_model_zero_perturbation_bit_identical(tmp_path):
 
 
 def test_r151_explicit_batch_model_shared_once_bit_identical(tmp_path):
-    """⑤b 批量+显式 model → 逐源结果与改前逐位同（批量清单三行 ok/no_iq/ok——
+    """⑤b 批量+显式 model → 逐源结果与基线逐位同（基线按 R184 重采；批量清单三行 ok/no_iq/ok——
     基线 explicit_dict_bare__batch 原文；模型只载入一次共享的既有口径不变）。"""
     baseline = [
         {
@@ -568,6 +581,8 @@ def test_r151_explicit_batch_model_shared_once_bit_identical(tmp_path):
                 "note": "无模板数据（裸模型缺 weights/class_mean_spectra），回退规则路",
             },
             "iq_source": "ndarray:complex64[4096]",
+            "gate": "contiguous",
+            "gate_duty": 0.0,
         },
         {
             "status": "no_iq",
@@ -584,12 +599,11 @@ def test_r151_explicit_batch_model_shared_once_bit_identical(tmp_path):
             "features": {
                 "centroid_hz": 0.09712114579365097,
                 "bandwidth_3db": 0.20155038759689922,
-                "gated": True,
-                "on_ratio": 0.8968505859375,
-                "on_segments": 0,
                 "note": "无模板数据（裸模型缺 weights/class_mean_spectra），回退规则路",
             },
             "iq_source": "ndarray:complex64[8192]",
+            "gate": "contiguous",
+            "gate_duty": 0.0,
         },
     ]
     rows = predict_style([_tone_iq(), None, _wide_noise_iq()], model=dict(_BARE))

@@ -1,7 +1,9 @@
 """识别推理入口：模型加载（缺失→未识别标注不阻塞；model=None 缺省路径经
 resolve_domain_model 域分派——R151·域三十五）→IQ 取数→make_spectrogram→
 七类 dummy 规则分类（pulse 首判据带宽护栏——R153）→模板路校准置信度
-cal_conf（R164·域三十七：读模型 calibration 节 T，softmax(logits/T)）——
+cal_conf（R164·域三十七：读模型 calibration 节 T，softmax(logits/T)）→发射段
+门控三态（R184·域四十二：块功率门 _block_power_gate→_extract_gate_segments，
+结果行 gate／gate_duty，fallback_full 不静默）——
 重写规约与签名意图详见 fn_docs/responsibility.md（B14 顶层/R32；调用方
 build_report/serve_console）。"""
 from __future__ import annotations
@@ -18,6 +20,8 @@ import numpy as np
 from src.index_dataset.index_dataset import index_dataset
 from src.make_spectrogram.make_spectrogram import make_spectrogram
 from src.open_replay_backend.read_sigmf_timeline import read_sigmf_timeline
+from src.predict_style import _block_power_gate as _bpg
+from src.predict_style._block_power_gate import _block_power_gate
 from src.predict_style._emission_absent import _emission_absent
 from src.shared.build_joint_feature import build_joint_feature
 from src.shared.build_track_scalars import build_track_scalars
@@ -47,8 +51,9 @@ _NO_MODEL_NOTE = "未识别（无模型）——不阻塞主流程"
 #: nfft 域干跑预检用空段（长度 0 < 任何合法 nfft → 只走参数校验分支）
 _EMPTY_IQ = np.zeros(0, dtype=np.complex128)
 
-#: 脉冲门控包络二值化阈值（B14 中#3）：包络低于峰值 -20dB（比值 1/10）判关断——
-#: 全段样本口径量化，不再按块聚合（短周期脉冲周期 < 块长时块均值永不下探）。
+#: 脉冲门控包络二值化阈值（B14 中#3；R184 修订保留用于规则路脉冲判据四键与
+#: 逐点包络 gate 掩码）：包络低于峰值 -20dB（比值 1/10）判关断——全段样本口径
+#: 量化，不再按块聚合（短周期脉冲周期 < 块长时块均值永不下探）。
 _GATE_FLOOR_RATIO = 10.0
 #: 脉冲占空比带宽（on 段占全段比例的闭区间）与门控周期性自相关峰阈值——
 #: duty∈[0.05,0.5] 且二值门控自相关出现显著周期峰才判 pulse（噪声门控占空比
@@ -76,14 +81,20 @@ _PULSE_AC_PEAK = 0.3
 #: 0–75）但依赖门控段长形态（长段 pulse 可达 75+、bln 短段可低）；pwr_sum
 #: 可分性被增益/段数打破；bandwidth_3db 归一化带宽与段长/增益双无关故稳健〕。
 _PULSE_GUARD_BW3DB_MAX = 0.25
-#: 门控感知两级分类连续判据（R91）：duty_on ≥ 此值视为无显著通断（连续录音），
-#: 全段决策直出——连续合成信号零漂移。底噪尾巴实测 duty_on 58.5–77.5%，故含
-#: 真实通断结构的阶梯驻留录音（duty_on≈0.23–0.42）恒入门控路。
+#: contiguous 判据一（R91 连续判据沿用到 R184 块掩码）：开块占比 ≥ 此值视为掩码
+#: 近乎全开（无显著通断），整段即发射段。改前同一数值作 duty_on ≥0.9 的全段
+#: 直出判据（底噪尾巴实测 duty_on 58.5–77.5%，含真实通断结构的阶梯驻留录音
+#: duty_on≈0.23–0.42 恒入门控路）。
 _GATED_CONTINUOUS_MIN = 0.9
+#: contiguous 判据二（R184）：块对数功率动态范围（90 分位 − 10 分位）不足此值
+#: （dB）即块功率无显著通断双峰，整段即发射段。初值按 R184 原文，校准与
+#: _block_power_gate 的门限一同由主会话在存量真机录音上回放后决定。
+_GATE_CONTIGUOUS_RANGE_DB = 6.0
 #: 段内谱分析所需最少窗数（R91）：最长单段 ≥ _ON_SEGMENT_KFFT×nfft 才做段内
 #: 分类——判据取最长单段而非拼接累计：两层门控（阶梯×pulse）下 on 段=脉内碎片，
 #: 碎片累计可超 3×nfft 而拼接谱=连续载波会误判 tone；最长单段短于此（真脉冲串/
-#: 脉内碎片/短驻留段）维持全段规则一判定不重判。
+#: 脉内碎片/短驻留段）维持全段规则一判定不重判。R184 起同值作 _extract_gate_segments
+#: 的 fallback_full 判据（最长开段不足 → 退回整段谱并如实标注）。
 _ON_SEGMENT_KFFT = 3
 #: 零能量退化判定（B14 低#4）：全段总能量（包络平方和）与谱平坦度（dB 峰谷差）阈值。
 _DEGENERATE_ENERGY = 1e-12
@@ -353,18 +364,22 @@ def _gate_autocorr_peak(gate: np.ndarray) -> bool:
 def _classify_dummy(iq: np.ndarray, spec_res: dict) -> tuple[str, float, dict]:
     """规则路分类编排（R91 门控感知两级）：全段特征→通断分流→全段/段内决策。
 
-    纯编排——特征计算（_signal_features）、on 段提取（_extract_gate_segments）、
-    决策序（_rule_decision）、段内谱（make_spectrogram）全部调用已落地三叶与共用
-    谱图，本函数不自算特征。决策序：
+    纯编排——特征计算（_signal_features，on 段提取 _extract_gate_segments 经其透出
+    的 gate_segments）、决策序（_rule_decision）、段内谱（make_spectrogram）全部
+    调用已落地三叶与共用谱图，本函数不自算特征。决策序：
 
-    ① feats = _signal_features(iq, 全段谱) → 分流判据 duty_on：
-    - duty_on ≥ _GATED_CONTINUOUS_MIN（0.9，无显著通断——连续录音/合成信号）→
-      _rule_decision(feats) 全段决策直出，外发 centroid_hz/bandwidth_3db 取全段
-      值——与门控感知改造前行为完全一致（连续合成信号零漂移）；
-    - duty_on < 0.9（显著通断结构，如平台阶梯驻留录音：占空入脉冲窗+驻留周期峰
-      曾劫持规则一恒判 pulse）→ 门控感知两级：_extract_gate_segments(feats["gate"])
-      取段长 ≥ nfft（spec_res["params"]["nfft"]）的 on 段（段间直连——无底噪
-      间隙故段内包络连续）——
+    ① feats = _signal_features(iq, 全段谱) → 分流判据 feats["gate_state"]（R184
+    三态——块功率门 _block_power_gate → _extract_gate_segments；改前分流读逐点
+    包络门的样本级 duty_on）：
+    - contiguous（开块占比 ≥ _GATED_CONTINUOUS_MIN〔0.9〕或块功率动态范围不足
+      _GATE_CONTIGUOUS_RANGE_DB〔6 dB〕——无显著通断双峰：连续发射／高占空比／
+      周期短于块长的脉冲串）→ _rule_decision(feats) 全段决策直出，外发
+      centroid_hz/bandwidth_3db 取全段值，features 不扩门控三键（连续路零扩键）；
+    - gated（找到发射段）／fallback_full（最长开段不足 3×nfft——退回整段谱）＝
+      显著通断 → 门控感知两级：开段取 feats["gate_segments"]（_extract_gate_segments
+      合并短间隙后的段表；fallback_full 时为空——无段可谱分析）里段长 ≥ nfft
+      （spec_res["params"]["nfft"]）的 on 段（段间直连——无底噪间隙故段内包络
+      连续）——
       · 最长单段 ≥ _ON_SEGMENT_KFFT×nfft（3 窗，段可谱分析；判据取最长单段
         而非拼接累计——两层门控（阶梯×pulse）下全段 gate 的 on 段=脉内碎片，
         碎片累计可超 3×nfft 而拼接谱=连续载波会误判 tone，最长单段判据下碎片
@@ -377,8 +392,9 @@ def _classify_dummy(iq: np.ndarray, spec_res: dict) -> tuple[str, float, dict]:
         门控的 pulse 即由此兜底承载：拼接谱无脉间结构，段内再判 pulse 在拼接
         口径下不可达（iq_on 样本包络恒 > 全段阈值 ≥ 段内阈值 ⟹ 段内 gate 恒
         全开、duty_on≡1.0）——如实描述。
-      门控路 features 恒扩三键：gated=True / on_ratio=全段 duty_on / on_segments=
-      段长 ≥nfft 的段数——如实披露看到了门控。
+      门控路（gated 与 fallback_full 均如此，无论段内重判与否）features 恒扩
+      三键：gated=True / on_ratio=全段 duty_on / on_segments=段长 ≥nfft 的段数
+      ——如实披露看到了门控；三态状态名由 _predict_one 写进结果行 'gate' 键。
 
     ② 零能量退化钳（B14 低#4 口径不变）：全段 spec_span 与 pwr_sum 双低 →
     confidence 钳 ≤0.1 + features['degenerate']='zero_energy'；confidence 终钳
@@ -393,11 +409,14 @@ def _classify_dummy(iq: np.ndarray, spec_res: dict) -> tuple[str, float, dict]:
         "bandwidth_3db": min(feats["bandwidth_3db"], 1.0),
     }
 
-    if feats["duty_on"] < _GATED_CONTINUOUS_MIN:  # 显著通断 → 门控感知两级
+    gate_state = feats["gate_state"]
+    if gate_state != "contiguous":  # 显著通断（gated／fallback_full）→ 门控感知两级
         nfft = int(spec_res["params"]["nfft"])
+        # R184：开段取三态段表 gate_segments；fallback_full（最长开段不足 3×nfft）
+        # 段不可谱分析 → 段表为空，维持全段规则一判定。
         segments = [
             (start, end)
-            for start, end in _extract_gate_segments(feats["gate"])
+            for start, end in (feats["gate_segments"] if gate_state == "gated" else [])
             if end - start >= nfft
         ]
         features["gated"] = True
@@ -465,9 +484,11 @@ def _predict_one(
 
     ⑤⑥ 分类分流（R92）：模型 weights 含非空 dict 'class_mean_spectra' → 模板路
     ——门控感知骨架与 _classify_dummy 规则路同型（docstring 互指）：全段
-    _signal_features → duty_on < _GATED_CONTINUOUS_MIN 时 _extract_gate_segments
-    取段长 ≥nfft 的 on 段、最长单段 ≥ _ON_SEGMENT_KFFT×nfft 才拼接长段重算
-    make_spectrogram 为 scope（否则全段兜底不切换），scope 谱的 dB 时间平均谱
+    _signal_features → gate_state=='gated' 时取 feats["gate_segments"] 里段长
+    ≥nfft 的 on 段、最长单段 ≥ _ON_SEGMENT_KFFT×nfft 才拼接长段重算
+    make_spectrogram 为 scope（contiguous／fallback_full 取整段——R184：回退不再
+    静默，三态状态名与开块占比写进结果行 'gate'／'gate_duty' 两键），scope 谱的
+    dB 时间平均谱
     profile（与 class_mean_spectra 训练口径一致）→ _template_classify（经
     shared/spectral_template_match）出标签与置信度；features = centroid_hz/
     bandwidth_3db（scope 特征，外发口径与规则路一致）+ confidence_note/
@@ -583,10 +604,11 @@ def _predict_one(
         nfft_seg = int(spec_res["params"]["nfft"])
         iq_scope, spec_scope, gated = iq, spec, False
         segments = []
-        if feats["duty_on"] < _GATED_CONTINUOUS_MIN:  # 显著通断 → 门控感知
+        if feats["gate_state"] == "gated":  # 找到发射段 → 门控感知（其余两态取整段）
+            # R184：开段取三态段表 gate_segments（改前为样本级掩码现提段）。
             segments = [
                 (start, end)
-                for start, end in _extract_gate_segments(feats["gate"])
+                for start, end in feats["gate_segments"]
                 if end - start >= nfft_seg
             ]
             # 段内判据=最长单段（非拼接累计），与规则路同口径：两层门控的脉内
@@ -675,6 +697,10 @@ def _predict_one(
         "model_version": _model_version(kind, loaded.get("weights")),
         "features": features,
         "iq_source": summary,
+        # R184：门控三态（gated／contiguous／fallback_full）与开块占比如实落行——
+        # fallback_full 不静默（改前回退整段谱不标注）。
+        "gate": feats["gate_state"],
+        "gate_duty": float(feats["gate_duty"]),
     }
     if cal_conf is not None:  # R164：模板路+模型带 calibration 节才落键
         row["cal_conf"] = cal_conf
@@ -732,9 +758,14 @@ def predict_style(iq_source, model=None, nfft: int = 256) -> dict | list[dict]:
         'label': 七类名 str, 'confidence': 0–1 float, 'model_version':
         kind+'-'+sha256(weights)[:8]（无 weights → kind+'-dummy'）, 'features':
         dict（键集随分类路扩键，见下）, 'iq_source': 来源摘要,
+        'gate': 'gated'|'contiguous'|'fallback_full'（R184·域四十二：发射段门控
+        三态——块功率门 _block_power_gate 找到发射段／块功率无显著双峰整段即发射
+        段／最长开段不足 3×nfft 退回整段谱；回退不再静默）, 'gate_duty': 0–1
+        float（开块占比——连续满幅发射的底噪分位落在发射段内时读 0）,
         'cal_conf': 0–1 float（可选——R164·域三十七：模板路且模型带 calibration
         节时附，softmax(logits/T) 校准后置信度；无节不落键）}。失败行：no_model/
-        unsupported_model/no_iq/bad_iq/short_iq + recognized=False + note。
+        unsupported_model/no_iq/bad_iq/short_iq/no_signal + recognized=False +
+        note（不扩 gate 两键——无发射段仍走既有 no_signal 拒识）。
         〔R151〕分派路（model=None+str/dict 源）且域可判时结果行增 'domain':
         'sim'|'b210'（ok 与失败行同附——setdefault 不覆写既有值）；undetermined
         不落 domain 键（无域语境不虚构，推断归上游语境——如 infer_style_entry
@@ -744,17 +775,18 @@ def predict_style(iq_source, model=None, nfft: int = 256) -> dict | list[dict]:
         features 基础两键恒在：'centroid_hz'（谱质心，相对量纲 0=DC/1=Nyquist）/
         'bandwidth_3db'（-3dB 带宽，正频率轴份额 0–1）；按分类路扩键——
 
-        · 规则路（模型无模板；R91 门控感知两级防劫持/防退化）：全段占空
-          duty_on ≥0.9（无显著通断——连续合成信号）→ 全段规则决策直出，
-          features 恰基础两键（连续路零扩键）；duty_on <0.9（显著通断，如平台
-          阶梯驻留录音）→ 提取段长 ≥nfft 的 on 段、最长单段 ≥3×nfft 才拼接
-          长段做段内谱重判（防驻留录音被门控占空+驻留周期峰劫持恒判 pulse——
-          样式信息在 on 段谱形，外发 centroid/bandwidth 取段内值）；最长单段
-          不足（真脉冲串/脉内碎片/两层门控阶梯×pulse）→ 维持全段规则一判定
-          不重判（防退化：短 on 段不可谱分析不冒充连续载波，两层门控的
-          pulse 由该兜底如实承载）。门控路（无论段内重判与否）features 恒扩
-          三键：'gated': True / 'on_ratio': 全段占空 / 'on_segments': 段长
-          ≥nfft 的段数——如实披露看到了门控。
+        · 规则路（模型无模板；R91 门控感知两级防劫持/防退化，分流判据 R184 起
+          读门控三态 gate_state——改前读逐点包络门的样本级 duty_on）：contiguous
+          （无显著通断双峰——连续发射/高占空比）→ 全段规则决策直出，features
+          恰基础两键（连续路零扩键）；gated（找到发射段）→ 取段长 ≥nfft 的
+          on 段、最长单段 ≥3×nfft 才拼接长段做段内谱重判（防驻留录音被门控
+          占空+驻留周期峰劫持恒判 pulse——样式信息在 on 段谱形，外发
+          centroid/bandwidth 取段内值）；fallback_full（最长开段不足 3×nfft——
+          真脉冲串/脉内碎片）→ 维持全段规则一判定不重判（防退化：短 on 段
+          不可谱分析不冒充连续载波）。门控路（gated 与 fallback_full，无论段内
+          重判与否）features 恒扩三键：'gated': True / 'on_ratio': 全段样本级
+          开占比 / 'on_segments': 段长 ≥nfft 的段数（fallback_full 恒 0）——
+          如实披露看到了门控。
         · 模板路（R92；模型含非空 class_mean_spectra）：门控感知骨架与规则路
           同型（scope=全段谱或长 on 段拼接谱，切换判据同为最长单段 ≥3×nfft），
           scope 的 dB 时间平均谱（与 class_mean_spectra 训练口径一致）→
@@ -767,7 +799,7 @@ def predict_style(iq_source, model=None, nfft: int = 256) -> dict | list[dict]:
           无 calibration 节不落 cal_conf 键（存量模型零变）。features 扩
           'confidence_note'（未校准标注）与 'template_path': True
           两键；门控三键（gated/on_ratio/on_segments）两路口径**有意不同**——
-          模板路仅 scope 实际切换（gated）时扩三键，规则路 duty_on<0.9 恒扩
+          模板路仅 scope 实际切换（gated）时扩三键，规则路 gated／fallback_full 恒扩
           三键（模板路 note 键承载回退信息）；模板形状非法（维度不一致等
           ValueError）→ 回退规则路判定且 features 附 'note':
           '模板路形状异常回退规则路: …'（不新增错误类型）；weights 为非空
@@ -815,20 +847,41 @@ def predict_style(iq_source, model=None, nfft: int = 256) -> dict | list[dict]:
 def _signal_features(iq: np.ndarray, spec: np.ndarray) -> dict:
     """特征计算纯函数（R91；现 _classify_dummy 前半计算段 :249–292 原样提出，全段/
     段内两处同源复用——提取不重写，改造接线归后续 _classify_dummy 改造步）：IQ+谱
-    → 13 键特征 dict（键名与 _rule_decision 共用契约，不得增删改）。
+    → 13 键特征 dict（键名与 _rule_decision 共用契约，不得增删改）＋R184 门控
+    三键 gate_state／gate_duty／gate_segments。
 
     键：'centroid'（0–1 折合质心）/'bandwidth_3db'（-3dB bin 份额 0–1）/'ripple20'/
     'env_cv'/'duty_on'/'duty_off'/'duty_gated'/'gate_periodic'/'gate'（bool ndarray，
-    供 on 段提取）/'sweep_range'/'reversals'（int）/'spec_span'（prof.max−prof.min，
-    零能量退化判据用）/'pwr_sum'（包络平方和）。spec 为 dB 谱矩阵（行=频率 bin）。
+    逐点包络布尔掩码——高于峰值 −20 dB 为 True，供 duty_on 与规则路脉冲判据及
+    既有规则路测试使用）/'sweep_range'/'reversals'（int）/'spec_span'
+    （prof.max−prof.min，零能量退化判据用）/'pwr_sum'（包络平方和）；R184 增三键
+    承载发射段检测三态：'gate_state'（"gated"／"contiguous"／"fallback_full" 之一）/
+    'gate_duty'（块功率门开块占比 0–1——与逐点包络 duty_on 口径不同）/
+    'gate_segments'（样本下标 [start, end) 段表）。spec 为 dB 谱矩阵（行=频率 bin）。
+
+    门控职责分工（R184 修订口径·域四十二 2026-11-26）：
+    - 规则路脉冲判据四键（duty_on／duty_off／duty_gated／gate_periodic）与样本级
+      ``gate`` 掩码保持逐点包络算法（峰值 −20 dB），保住周期短于块长的脉冲识别；
+    - 发射段检测（gate_state／gate_duty／gate_segments）由块功率门
+      _block_power_gate（块长/开/关/底噪分位四常量运行时取自该模块——门控与门限只
+      实现一处，训练侧 _scoped_profile 经本函数同源）→ _extract_gate_segments 出
+      三态，负责 scope 切换与结果行 gate／gate_duty；谱与轨迹特征的计算沿既有。
+      fallback_full 判据的窗长由谱行数推断（make_spectrogram 行数＝nfft//2+1；
+      奇 nfft 得 nfft−1）。
+
+    已知限界（如实）：发射占满全程的录音（底噪分位落在发射段内）块功率门掩码
+    全关、gate_duty 读 0——发射段三态仍如实为 contiguous（规则路脉冲判据走逐点
+    包络 gate，不受块功率门掩码影响）。
 
     错误：空输入由上游 short_iq 先拒（_predict_one ④——frames==0 即返回不进
-    本层）；本层空数组 ValueError（zero-size reduction——空谱 prof.max() 抛）
-    ——主链不可达，如实注明（本层对空输入形态不承诺，直测须自担）。
+    本层）；本层空数组 ValueError（空谱 prof.max() 的 zero-size reduction、空 IQ
+    经 _block_power_gate 拒）——主链不可达，如实注明（本层对空输入形态不承诺，
+    直测须自担）。含 NaN/inf 的 IQ 同经 _block_power_gate 拒为 ValueError。
     """
     spec = spec.astype(np.float64)
     freq_bins = int(spec.shape[0])
     axis = max(freq_bins - 1, 1)  # bin i 折合位置 i/(freq_bins-1)：末 bin=Nyquist=1.0
+    nfft = 2 * (freq_bins - 1) if freq_bins >= 2 else 256  # R184 fallback_full 判据的窗长
 
     prof = spec.mean(axis=1)  # 时间平均功率谱（dBFS）
     lin = 10.0 ** (prof / 10.0)
@@ -844,12 +897,13 @@ def _signal_features(iq: np.ndarray, spec: np.ndarray) -> dict:
     ripple20 = float(prof[occ20].std()) if occ20.any() else 0.0
 
     env = np.abs(iq)
-    mean_env = float(env.mean())
+    mean_env = float(env.mean()) if env.size else 0.0
     env_cv = float(env.std() / mean_env) if mean_env > 0.0 else 0.0
     pwr = env * env
 
-    # 脉冲门控（B14 中#3 全段口径重标定）：包络二值化（峰值 -20dB 以下为关断）→
-    # 占空 duty_on 与关断占比 duty_off；门控规律以二值序列 FFT 自相关周期峰验证。
+    # 脉冲门控（B14 中#3 全段口径重标定；R184 修订保留为规则路脉冲判据四键与
+    # 逐点包络 gate 掩码）：包络二值化（峰值 -20dB 以下为关断）→ 占空 duty_on 与
+    # 关断占比 duty_off；门控规律以二值序列 FFT 自相关周期峰验证。
     peak_env = float(env.max()) if env.size else 0.0
     if peak_env > 0.0:
         gate = env > (peak_env / _GATE_FLOOR_RATIO)
@@ -857,6 +911,22 @@ def _signal_features(iq: np.ndarray, spec: np.ndarray) -> dict:
     else:
         gate = np.zeros_like(env, dtype=bool)
         duty_on = 0.0  # 全零段无门控可言（零能量退化另行标注）
+    # 发射段检测（R184）：块功率门 _block_power_gate → _extract_gate_segments 给出
+    # 三态（gate_state／gate_duty／gate_segments），仅用于发射段检测与 scope 切换。
+    gate_res = _block_power_gate(
+        iq,
+        block_size=_bpg.GATE_BLOCK_SIZE,
+        open_db=_bpg.GATE_OPEN_DB,
+        close_db=_bpg.GATE_CLOSE_DB,
+        floor_quantile=_bpg.GATE_FLOOR_QUANTILE,
+    )
+    gate_info = _extract_gate_segments(
+        gate_res["mask"],
+        gate_res["dynamic_range_db"],
+        nfft=nfft,
+        block_size=int(_bpg.GATE_BLOCK_SIZE),
+        n_samples=int(env.size),
+    )
     duty_off = 1.0 - duty_on
     duty_gated = (
         _PULSE_DUTY_MIN - _PULSE_DUTY_EPS
@@ -888,26 +958,170 @@ def _signal_features(iq: np.ndarray, spec: np.ndarray) -> dict:
         "reversals": reversals,
         "spec_span": spec_span,
         "pwr_sum": pwr_sum,
+        "gate_state": gate_info["state"],
+        "gate_duty": float(gate_info["duty"]),
+        "gate_segments": gate_info["segments"],
     }
 
 
-def _extract_gate_segments(gate: np.ndarray) -> list[tuple[int, int]]:
-    """二值门控序列 → 连通 on 段表 [(start, end_exclusive), ...]（R91；空输入→空表，
-    段序确定=按出现顺序）。规则路（_classify_dummy）与模板路（_predict_one）门控
-    感知共用。
+def _gate_positive_int(name: str, value: Any) -> int:
+    """门控叶的正整数校验（bool 不算 int；numpy 整数按 int 收）→ ValueError。"""
+    if (
+        isinstance(value, (bool, np.bool_))
+        or not isinstance(value, (int, np.integer))
+        or int(value) <= 0
+    ):
+        raise ValueError(f"{name} 须为正整数，收到 {value!r}")
+    return int(value)
 
-    向量化口径：前后各补一个 False 后差分（布尔异或）找沿——flatnonzero 出的沿
-    位置天然上升/下降交替，两两成对即 (start, end_exclusive)。输入宽进防御
-    （上游 _signal_features 恒给一维 bool，非 bool/非一维不承诺）：list 转
-    ndarray、非 bool 数组按真值性（!=0）转、多维摊平。
-    """
-    arr = np.asarray(gate)
-    if arr.dtype != np.bool_:  # 宽进：非 bool 数值数组按真值性转
-        arr = arr != 0
-    arr = arr.reshape(-1)  # 上游恒一维；多维防御性摊平
+
+def _gate_segment_result(
+    state: str, segments: "list[tuple[int, int]]", duty: float, reason: str
+) -> dict:
+    """三态结果行构造（恰四键 state／segments／duty／reason；段表规整为 int 对）。"""
+    return {
+        "state": state,
+        "segments": [(int(start), int(end)) for start, end in segments],
+        "duty": float(duty),
+        "reason": reason,
+    }
+
+
+def _bool_runs(arr: np.ndarray) -> "list[tuple[int, int]]":
+    """一维 bool 序列 → 连通 True 段表 [(start, end_exclusive), ...]（按出现顺序；
+    全关 → 空表）。向量化口径：前后各补一个 False 后差分（布尔异或）找沿——
+    flatnonzero 出的沿位置天然上升/下降交替，两两成对即 (start, end_exclusive)。"""
     padded = np.concatenate((np.zeros(1, dtype=bool), arr, np.zeros(1, dtype=bool)))
     edges = np.flatnonzero(padded[1:] != padded[:-1])  # 上升/下降沿交替位置
     return [(int(edges[i]), int(edges[i + 1])) for i in range(0, edges.size, 2)]
+
+
+def _merge_short_runs(
+    segments: "list[tuple[int, int]]", block_size: int, n_samples: int
+) -> "list[tuple[int, int]]":
+    """短间隙与短开段合并（R184 gated 出段表前的清理）：开段之间夹着的关段长
+    <block_size（短间隙）→ 填平（两侧开段并为一）；末尾不足一个块长的关段尾巴 →
+    并入最后开段（延到录音结束——不足一块的尾巴并入最后一块，不独立成段）；随后
+    长度 <block_size 的开段（短开段）并入关段（出表）。块级掩码上中间的关段/开段
+    恒为整数块长，故实际命中的是不足一块的尾巴（末块被关/开且比一个块长短时）。"""
+    filled: "list[tuple[int, int]]" = []
+    for start, end in segments:
+        if filled and start - filled[-1][1] < block_size:
+            filled[-1] = (filled[-1][0], end)
+        else:
+            filled.append((start, end))
+    if filled and 0 < n_samples - filled[-1][1] < block_size:
+        filled[-1] = (filled[-1][0], n_samples)
+    return [seg for seg in filled if seg[1] - seg[0] >= block_size]
+
+
+def _extract_gate_segments(
+    mask: np.ndarray,
+    dynamic_range_db: float,
+    nfft: int = 256,
+    block_size: int = _bpg.GATE_BLOCK_SIZE,
+    n_samples: "int | None" = None,
+) -> dict:
+    """块掩码 → 发射段三态（R184）。规则路 _classify_dummy、模板路 _predict_one、
+    训练侧 train_classifier._scoped_profile 与 B106 的 gate_fallback_counts 一律
+    经 _signal_features 透出的三键消费（改前一元调用形态——传样本级掩码返回段表
+    列表——不再保留：不并存两种返回类型）。
+
+    输入:
+        mask: _block_power_gate 的块级布尔掩码（函数内按块长展开成样本下标；宽进
+            防御同改前：list 转 ndarray、非 bool 按真值性转、多维摊平）。
+        dynamic_range_db: 块对数功率动态范围（_block_power_gate 同名键，dB）。
+        nfft: 谱图窗长（fallback_full 判据 _ON_SEGMENT_KFFT×nfft 的样本口径）。
+        block_size: 块长（样本）——缺省取 _block_power_gate 的同一常量。
+        n_samples: 真实样本数（不足一块的尾巴如实展开）；缺省 None → 末块按满块长
+            展开（_signal_features 恒传真实样本数）。
+
+    输出（恰四键）:
+        'state': "gated"／"contiguous"／"fallback_full" 之一；
+        'segments': 样本下标 [start, end) 列表——contiguous／fallback_full 为
+            [(0, n_samples)]（整段即 scope）；gated 为合并短间隙后的开段表；
+        'duty': 开样本占比 0–1（块级口径：开块数／块数——与逐点包络 duty_on 口径不同）；
+        'reason': 给人看的判据短句（如"动态范围 3.1 dB 不足 6 dB"）。
+
+    判定次序:
+        ① contiguous——掩码近乎全开（duty ≥ _GATED_CONTINUOUS_MIN）或
+           dynamic_range_db < _GATE_CONTIGUOUS_RANGE_DB → 整段即发射段；
+        ② fallback_full——最长开段（合并前，按样本计）不足 _ON_SEGMENT_KFFT×nfft
+           → 退回整段谱；
+        ③ gated——先合并短间隙与短开段，再出段表；合并后无开段（仅 nfft 很小时
+           可达）如实降 fallback_full。
+
+    纯函数、确定性。错误：空掩码 → ValueError；nfft／block_size／n_samples 非正
+    整数、n_samples 与块数不符、dynamic_range_db 非实数或为 NaN → ValueError。
+    """
+    arr = np.asarray(mask)
+    if arr.dtype != np.bool_:  # 宽进：非 bool 数值数组按真值性转
+        arr = arr != 0
+    arr = arr.reshape(-1)  # 上游恒一维；多维防御性摊平
+    if arr.size == 0:
+        raise ValueError("mask 为空（无块可出段）")
+    n_blocks = int(arr.size)
+    nfft = _gate_positive_int("nfft", nfft)
+    block_size = _gate_positive_int("block_size", block_size)
+    if (
+        isinstance(dynamic_range_db, (bool, np.bool_))
+        or not isinstance(dynamic_range_db, Real)
+        or math.isnan(float(dynamic_range_db))
+    ):
+        raise ValueError(
+            f"dynamic_range_db 须为实数（可为 ±inf，不可为 NaN），收到 {dynamic_range_db!r}"
+        )
+    if n_samples is None:
+        n_samp = n_blocks * block_size
+    else:
+        n_samp = _gate_positive_int("n_samples", n_samples)
+        if not (n_blocks - 1) * block_size < n_samp <= n_blocks * block_size:
+            raise ValueError(
+                f"n_samples={n_samp} 与块数不符（{n_blocks} 块 × 块长 {block_size} 须有 "
+                f"{(n_blocks - 1) * block_size} < n_samples ≤ {n_blocks * block_size}）"
+            )
+    duty = float(arr.mean())
+    if duty >= _GATED_CONTINUOUS_MIN:
+        return _gate_segment_result(
+            "contiguous",
+            [(0, n_samp)],
+            duty,
+            f"开块占比 {duty:.2f} ≥ {_GATED_CONTINUOUS_MIN}（掩码近乎全开），整段即发射段",
+        )
+    if dynamic_range_db < _GATE_CONTIGUOUS_RANGE_DB:
+        return _gate_segment_result(
+            "contiguous",
+            [(0, n_samp)],
+            duty,
+            f"动态范围 {float(dynamic_range_db):.1f} dB 不足 "
+            f"{_GATE_CONTIGUOUS_RANGE_DB:g} dB，整段即发射段",
+        )
+    lengths = np.full(n_blocks, block_size, dtype=np.int64)
+    lengths[-1] = n_samp - (n_blocks - 1) * block_size  # 尾巴不足一块如实展开
+    runs = _bool_runs(np.repeat(arr, lengths))
+    need = _ON_SEGMENT_KFFT * nfft
+    longest = max((end - start for start, end in runs), default=0)
+    if longest < need:
+        return _gate_segment_result(
+            "fallback_full",
+            [(0, n_samp)],
+            duty,
+            f"最长开段 {longest} 样本不足 {need} 样本（{_ON_SEGMENT_KFFT}×nfft），退回整段谱",
+        )
+    merged = _merge_short_runs(runs, block_size, n_samp)
+    if not merged:  # 理论不达（need ≥ 3×nfft 通常已 ≥ 一个块长）兜底：如实降回退
+        return _gate_segment_result(
+            "fallback_full",
+            [(0, n_samp)],
+            duty,
+            f"合并短开段（不足一个块长 {block_size} 样本）后无发射段，退回整段谱",
+        )
+    return _gate_segment_result(
+        "gated",
+        merged,
+        duty,
+        f"最长开段 {longest} 样本 ≥ {need} 样本，合并短间隙后 {len(merged)} 段",
+    )
 
 
 def _rule_decision(feats: dict) -> tuple[str, float]:

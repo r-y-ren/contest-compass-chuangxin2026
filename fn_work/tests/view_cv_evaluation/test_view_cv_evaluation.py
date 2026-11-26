@@ -482,10 +482,7 @@ def test_ai_eval_view_gated_entry_profile_is_on_segment_scope(tmp_path, monkeypa
     macro_f1==1.0）。"""
     import src.view_cv_evaluation.view_cv_evaluation as vmod
     from src.make_spectrogram.make_spectrogram import make_spectrogram
-    from src.predict_style.predict_style import (
-        _extract_gate_segments,
-        _signal_features,
-    )
+    from src.predict_style.predict_style import _signal_features
 
     captured = {}
     real_gce = vmod.grouped_cv_evaluate
@@ -518,12 +515,13 @@ def test_ai_eval_view_gated_entry_profile_is_on_segment_scope(tmp_path, monkeypa
     assert out["ok"] is True
     assert out["macro_f1"] == 1.0  # on 段谱口径下两类仍可分（评测照常跑通）
 
-    # 手工 on 段拼接谱（部署同型骨架：包络门控二值化 → 段长 ≥nfft 段拼接）
+    # 手工 on 段拼接谱（部署同型骨架：块功率门三态段表 → 段长 ≥nfft 段拼接）
     spec_full = make_spectrogram(gated, nfft=64)["spec"].astype(np.float64)
     feats = _signal_features(gated, spec_full)
+    assert feats["gate_state"] == "gated"
     segments = [
         (start, end)
-        for start, end in _extract_gate_segments(feats["gate"])
+        for start, end in feats["gate_segments"]
         if end - start >= 64
     ]
     assert max(end - start for start, end in segments) >= 3 * 64  # scope 判据达成

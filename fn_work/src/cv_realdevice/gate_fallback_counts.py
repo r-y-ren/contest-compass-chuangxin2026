@@ -31,12 +31,7 @@ from pathlib import Path
 import numpy as np
 
 from src.make_spectrogram.make_spectrogram import make_spectrogram
-from src.predict_style.predict_style import (
-    _GATED_CONTINUOUS_MIN,
-    _ON_SEGMENT_KFFT,
-    _extract_gate_segments,
-    _signal_features,
-)
+from src.predict_style.predict_style import _signal_features
 from src.shared.resolve_domain_model import resolve_domain_model
 import src.shared.resolve_models_dir as _shared_models_dir
 from src.shared.spectral_template_match import spectral_template_match
@@ -98,24 +93,19 @@ def _load_templates(model_path: str) -> tuple[dict, list | None]:
 def _fallback_full(feats: dict, nfft: int) -> bool:
     """单条录音的门控是否"回退到全段"（fallback_full）。
 
-    平台尚未透出三态状态名（R184 的 gated／contiguous／fallback_full 落 B107）——
-    按 2026-11-24 探针的判法取：读 predict_style._signal_features 返回的 ``duty_on``
-    与 ``gate``（样本级门控掩码）两键——duty_on ≥ _GATED_CONTINUOUS_MIN（无显著
-    通断，全段即发射段）不算回退；否则经 _extract_gate_segments(feats["gate"]) 取
-    段长 ≥nfft 的 on 段，最长单段 < _ON_SEGMENT_KFFT×nfft（段不可谱分析、特征退回
-    全段时均谱——train_classifier._scoped_profile 与部署模板路的同一判据）即回退。
-    探针记作 on_scope_switched 的反（限门控内）：改前真机域 bln 4/4、pulse 4/4、
-    partial_band 8/14 即此口径。
+    口径随 R184 落地而变（B107）：改前平台未透出三态状态名，按 2026-11-24 探针的
+    判法近似——读 duty_on 与样本级 gate 两键、现提 on 段、以"最长单段 <
+    _ON_SEGMENT_KFFT×nfft"近似回退；现改读 predict_style._signal_features 透出的
+    **显式三态** ``feats["gate_state"] == "fallback_full"``（块功率门 →
+    _extract_gate_segments 的判定：开块占比 ≥0.9 或块功率动态范围不足 6 dB 记
+    contiguous、最长开段不足 3×nfft 记 fallback_full——训练侧 _scoped_profile 与
+    部署模板路消费同一状态，回退不再静默）。contiguous（整段即发射段）不算回退。
+
+    nfft 保留位（_entry_feature 的既有调用形态不变）：R184 后本判法不再依赖窗长。
+    2026-11-24 探针的回退读数（真机域 bln 4/4、pulse 4/4、partial_band 8/14）是
+    改前逐点包络门口径下的近似计数，与本口径不可直接比较。
     """
-    if feats["duty_on"] >= _GATED_CONTINUOUS_MIN:
-        return False
-    segments = [
-        (start, end)
-        for start, end in _extract_gate_segments(feats["gate"])
-        if end - start >= nfft
-    ]
-    longest = max((end - start for start, end in segments), default=0)
-    return longest < _ON_SEGMENT_KFFT * nfft
+    return feats["gate_state"] == "fallback_full"
 
 
 def _entry_style(entry: dict) -> str:

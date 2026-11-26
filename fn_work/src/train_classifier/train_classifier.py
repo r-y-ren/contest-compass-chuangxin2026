@@ -44,13 +44,12 @@ from src.index_dataset.index_dataset import QueryError, index_dataset
 from src.make_spectrogram.make_spectrogram import make_spectrogram
 from src.shared.build_joint_feature import build_joint_feature
 from src.shared.resolve_domain_model import resolve_domain_model
-# C1 修复：库内跨模块引用 predict_style 私有叶（_signal_features/
-# _extract_gate_segments）与门控判据常量——门控感知 scope 与部署模板路
-# （_predict_one 模板路 scope 判定）同型骨架，特征与判据同源不复制魔数。
+# C1 修复：库内跨模块引用 predict_style 私有叶（_signal_features）与段内判据
+# 常量——门控感知 scope 与部署模板路（_predict_one 模板路 scope 判定）同型骨架，
+# 特征与判据同源不复制魔数。〔R184·域四十二：取段改读 _signal_features 透出的
+# 三态段表 gate_segments，不再直调 _extract_gate_segments。〕
 from src.predict_style.predict_style import (
-    _GATED_CONTINUOUS_MIN,
     _ON_SEGMENT_KFFT,
-    _extract_gate_segments,
     _signal_features,
 )
 
@@ -154,29 +153,31 @@ def _scoped_profile(iq: np.ndarray, spec: np.ndarray, nfft: int) -> np.ndarray:
     nfft//2+1+2）——训练/评测（view_cv 经 import 同源）/部署三处同构。
 
     与部署 predict_style 模板路（_predict_one 的 scope 判定）同型骨架——特征
-    计算复用其私有叶 _signal_features/_extract_gate_segments，判据常量
-    _GATED_CONTINUOUS_MIN/_ON_SEGMENT_KFFT 同源 import（不复制魔数）：
+    计算复用其私有叶 _signal_features，段内判据常量 _ON_SEGMENT_KFFT 同源
+    import（不复制魔数）：
 
-    - 全段 _signal_features → duty_on ≥ _GATED_CONTINUOUS_MIN（无显著通断，
-      连续录音/合成信号）→ 全段谱 spec.mean(axis=1)（现状口径不变）；
-    - duty_on < 该值（显著通断，如平台阶梯驻留录音）→ _extract_gate_segments
-      取段长 ≥nfft 的 on 段（段间直连）；**最长单段** ≥ _ON_SEGMENT_KFFT×nfft
+    - 全段 _signal_features → gate_state（R184 三态）非 "gated"（contiguous：
+      块功率无显著通断双峰——连续录音/合成信号；fallback_full：最长开段不足
+      3×nfft）→ 全段谱 spec.mean(axis=1)（现状口径不变）；
+    - gate_state == "gated" → 取 _signal_features 透出的 gate_segments 中段长
+      ≥nfft 的 on 段（段间直连）；**最长单段** ≥ _ON_SEGMENT_KFFT×nfft
       才拼接长段重算 make_spectrogram 取时间平均谱（判据取最长单段而非拼接
       累计——两层门控（阶梯×pulse）下碎片累计可超阈而拼接谱=连续载波，与部署
-      同口径防错位）；最长单段不足（真脉冲串/脉内碎片）→ 全段谱兜底（部署同）。
+      同口径防错位）；最长单段不足（理论不达——fallback_full 已在上游判出）
+      → 全段谱兜底（部署同）。
 
     谱维度恒 nfft//2+1（scope 切换只换样本集不换 nfft）——联合模板维度
     nfft//2+1+2（B79 批间门 F4 勘正：原文"时间平均谱向量/维度不变"已随
     R142 联合口径失效）。
     """
     feats = _signal_features(iq, spec)
-    if feats["duty_on"] >= _GATED_CONTINUOUS_MIN:
+    if feats["gate_state"] != "gated":  # contiguous／fallback_full：整段即发射段
         # R142·域三十三：返回值谱向量→联合向量（谱+轨迹拼接——模板维度
         # nfft//2+1+2；门控骨架与全段兜底语义零变）。
-        return build_joint_feature(spec.mean(axis=1), spec)  # 连续/不显著通断：全段谱
+        return build_joint_feature(spec.mean(axis=1), spec)  # 无可谱分析的开段：全段谱
     segments = [
         (start, end)
-        for start, end in _extract_gate_segments(feats["gate"])
+        for start, end in feats["gate_segments"]  # R184：三态段表（改前现提样本级掩码）
         if end - start >= nfft
     ]
     longest = max((end - start for start, end in segments), default=0)

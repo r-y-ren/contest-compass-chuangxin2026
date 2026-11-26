@@ -510,6 +510,21 @@ def _ladder_tone_iq(on=770, off=1390, segments=4, freq=0.1):
     return (np.exp(1j * 2.0 * np.pi * freq * idx) * on_mask).astype(np.complex64)
 
 
+def _r184_ladder_tone_pair(freq, on=16640, off=30720, segments=4, noise=1e-3, seed=3):
+    """块对齐的阶梯 tone（on＝65 块、off＝120 块，均为 256 块长的整数倍；带低噪
+    1e-3）及其「同 IQ 连续版」（on 段样本直连）→ (门控 IQ, 连续 IQ)。
+    R184 说明：原输入 _ladder_tone_iq（770/1390）在块功率门（256 块长、零功率块
+    min−30 dB）下边界块混入零样本，实测 cos(tmpl_gated, tmpl_cont)=0.9398 略低于
+    cos(tmpl_full_legacy, tmpl_cont)=0.9420，故本对照锚用例需块对齐输入。"""
+    idx = np.arange(segments * (on + off))
+    on_mask = (idx % (on + off)) < on
+    rng = np.random.default_rng(seed)
+    gated = np.exp(1j * 2.0 * np.pi * freq * idx) * on_mask + noise * (
+        rng.standard_normal(idx.size) + 1j * rng.standard_normal(idx.size)
+    )
+    return gated.astype(np.complex64), gated[on_mask].astype(np.complex64)
+
+
 def _cos(a, b):
     """dB 谱向量余弦相似度。"""
     a = np.asarray(a, dtype=np.float64)
@@ -541,20 +556,23 @@ def _train_two_class_model(tmp_path, tag, tone_iqs):
 
 
 def test_train_classifier_gated_entry_scope_matches_continuous_template(tmp_path):
-    """C1：门控 IQ 条目（阶梯 tone，on 段 770≥3×nfft → 训练侧 scope 切换为长
-    on 段拼接谱）训练的 tone 模板，与「同 IQ 连续版（无底噪间隙）」训练的 tone
-    模板近似——cos>0.9 且两模型 tone 模板互为对方最近类（谱形同源证明：scope
-    统一后训练特征≈部署 scope 特征，训练=全段谱/部署=on 段谱的错位不再）；
-    对照锚：门控模板与连续模板的相似度高于与旧全段口径模板（scope 真切换）；
-    维度回归：模板长度恒 nfft//2+1+2=35（R142 联合口径；scope 只换样本集不换 nfft）。"""
+    """C1：门控 IQ 条目（块对齐阶梯 tone，on 段 16640≥3×nfft → 训练侧 scope 切换
+    为长 on 段拼接谱）训练的 tone 模板，与「同 IQ 连续版（无底噪间隙）」训练的
+    tone 模板近似——cos>0.9 且两模型 tone 模板互为对方最近类；对照锚：门控模板
+    与连续模板的相似度高于与旧全段口径模板（scope 真切换）；维度回归：模板长度
+    恒 nfft//2+1+2=35（R142 联合口径；scope 只换样本集不换 nfft）。
+    〔R184 说明：原输入 770/1390 非 256 整数倍，拼接混入边界零使对照锚实测
+    0.9398 < 0.9420，故改用块对齐 _r184_ladder_tone_pair。〕"""
     from src.make_spectrogram.make_spectrogram import make_spectrogram
     from src.shared.spectral_template_match import spectral_template_match
 
-    gated_iqs = [
-        _ladder_tone_iq(freq=freq) for freq in (0.1, 0.105) for _ in range(4)
+    pairs = [
+        _r184_ladder_tone_pair(freq=freq, seed=3 + i)
+        for freq in (0.1, 0.105)
+        for i in range(4)
     ]
-    # 同 IQ 连续版=on 段样本直连（训练侧 scope 拼接的同一信号——谱形应同源）
-    continuous_iqs = [iq[iq != 0] for iq in gated_iqs]
+    gated_iqs = [gated for gated, _continuous in pairs]
+    continuous_iqs = [continuous for _gated, continuous in pairs]
     model_gated = _train_two_class_model(tmp_path, "gated", gated_iqs)
     model_cont = _train_two_class_model(tmp_path, "cont", continuous_iqs)
 

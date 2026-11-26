@@ -18,6 +18,8 @@ import src.cv_realdevice.gate_fallback_counts as gfc
 import src.make_spectrogram.make_spectrogram as spectrogram_module
 from src.cv_realdevice.gate_fallback_counts import gate_fallback_counts
 from src.index_dataset.index_dataset import index_dataset
+from src.make_spectrogram.make_spectrogram import make_spectrogram
+from src.train_classifier.train_classifier import _DEFAULT_NFFT
 from src.train_classifier.train_classifier import train_classifier
 
 _SIX = {"sweep": 1, "tone": 0, "chirp": 0, "bandlimited_noise": 0, "partial_band": 1, "pulse": 2}
@@ -358,3 +360,62 @@ def test_gate_fallback_counts_default_model_path_missing_dir_raises_without_crea
     with pytest.raises(FileNotFoundError, match="模型目录不在位"):
         gate_fallback_counts(str(index_path))
     assert not missing.exists()
+
+
+# --- B107（R184）：_fallback_full 改读 _signal_features 透出的显式三态 ---
+
+
+def _gate_feats_of(iq):
+    """合成 IQ 经平台 make_spectrogram（训练缺省 nfft）与 predict_style._signal_features
+    的特征——与 _entry_feature 取门控诊断量的同一条链。"""
+    x = np.asarray(iq, dtype=np.complex128)
+    spec = np.asarray(make_spectrogram(x, nfft=_DEFAULT_NFFT)["spec"], dtype=np.float64)
+    return gfc._signal_features(x, spec)
+
+
+def test_fallback_full_reads_explicit_gate_state():
+    """B107（R184）：_fallback_full 读 _signal_features 透出的显式三态——fallback_full 即
+    回退、contiguous／gated 不算回退；合成池四种形态的门控三态如实（块功率门口径）。"""
+    cases = [
+        (_tone_iq(), "contiguous", False),  # 连续单音：发射占满全程
+        (_burst_tone_iq(), "fallback_full", True),  # 短脉冲串：最长开段 2 块 < 3×nfft
+        (_ladder_tone_iq(), "gated", False),  # 块对齐长段门控（零功率块按 min−30 dB 计入分位）
+        (_noise_iq(), "contiguous", False),  # 噪声：块功率无显著双峰
+    ]
+    for iq, state, expect in cases:
+        feats = _gate_feats_of(iq)
+        assert feats["gate_state"] == state
+        assert gfc._fallback_full(feats, _DEFAULT_NFFT) is expect
+
+
+def test_fallback_full_only_reads_gate_state():
+    """只读 gate_state：不读 duty_on／gate 两键（只含 gate_state 的 dict 不 KeyError）；
+    nfft 为保留位（换窗长不改判定）。连续单音在块功率门下掩码全关、gate_duty 读 0——
+    而规则路逐点包络 duty_on=1.0；显式三态如实记 contiguous 不算回退。"""
+    assert gfc._fallback_full({"gate_state": "fallback_full"}, 64) is True
+    assert gfc._fallback_full({"gate_state": "contiguous"}, 64) is False
+    assert gfc._fallback_full({"gate_state": "gated"}, 64) is False
+    feats = _gate_feats_of(_tone_iq())
+    assert feats["gate_state"] == "contiguous" and feats["gate_duty"] == 0.0
+    assert gfc._fallback_full(feats, _DEFAULT_NFFT) is False
+    assert gfc._fallback_full(feats, 64) is False
+
+
+def test_gate_fallback_counts_pool_flags_match_explicit_gate_state(tmp_path):
+    """合成池逐条的回退标志（经 _entry_feature 的公开取数链）＝显式三态为
+    fallback_full：pulse×2／partial_band 短脉冲串／sweep 短脉冲串回退，其余不回退——
+    与 fallback_full_by_class 的构造读数（_SIX）一致。"""
+    index_path, model_path = _pool(tmp_path)
+    entries = json.loads(index_path.read_text(encoding="utf-8"))["entries"]
+    flags = {
+        entry["run_id"]: bool(gfc._entry_feature(entry)[2])
+        for entry in entries
+        if entry["backend"] != "SimBackend"
+    }
+    assert flags == {
+        "r-tone-0": False, "r-tone-1": False, "r-chirp-0": False,
+        "r-pulse-0": True, "r-pulse-1": True,
+        "r-pb-0": True, "r-pb-1": False,
+        "r-sweep-0": True,
+    }
+    assert sum(flags.values()) == sum(_SIX.values()) == 4
