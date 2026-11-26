@@ -3462,6 +3462,7 @@
 ## 功能块 record_run_streams（改造承载）← R176, R188
 
 （两处改动：①kpi.csv 的表头与行写入跟上新四列（KPI_HEADER、_advance 建表、append_kpi_rows 重追加）；②录制起点——现生产调用 build_recording_facts 时不传 window，jam:window_start_ts 因此恒为空；改为录制开始时取主机单调毫秒，经 facts.window 透出。采集泵、监测块处理、对齐、停写簿记零变。）
+  〔2026-11-26 B109 批间门回写（接线波 Ruling 曾声明“responsibility record_run_streams 条回写”、此前未落）：录制窗口由 record_run_streams **直接写进 facts**——进入录制分支前写 facts["window"]={start_ts: 录制分支入口新取的一次主机单调毫秒, end_ts: 同值}（不经 build_recording_facts._valid_window；仅 backend 为 b210 且调用方没自带 facts 时写，sim／replay 的 facts.window 保持 None），采集收束处（_recording_stream 因 done 收束时）把 end_ts 更新为采集终点；原因＝write_sigmf_recording 是流式 tee、在采集循环之前就建 meta，captures 的 jam:window_start_ts 取自那一刻的 facts.window。另：facts["kpi_source"] 为 None 时由本函数用已校验的被测源名回填（_fill_kpi_source——场景没声明 dut、被测源经 ctx 直给时；sim 路径也回填成 "sim"，按 R189 写入层给 sim 档写 jam:kpi_source=sim；场景已声明的不覆盖）。上文“经 facts.window 传给 build_recording_facts”据此读作“写进传给 write_sigmf_recording 的 facts”〕
 
 - **record_run_streams** [L0|改造]
   - 职责（改造后目标态）：运行流录制（监测、KPI、录音），在既有职责上增两处：表头与行写入含新四列；录制开始时取主机单调毫秒作为录制窗口起点，经 facts.window 传给 build_recording_facts 与 write_sigmf_recording。其余零变。
@@ -3724,16 +3725,22 @@
   - 核验命令：测试: write_sigmf_recording 族（继承 R188 pytest、R189 机读对账命令，由 verify_capture_round.verify_annotation_kpi 承载）
   - **annotation_span_from_tx** [L1|新增]
     - 职责：发射区间→样本跨度（纯函数）：由该档的 [tx_start_ts, tx_stop_ts]（主机单调毫秒）与录制窗口起点、采样率换算为 sample_start 与 sample_count；窗内能量占比低于 80% 时标 annotation_quality=low。
-    - 签名意图：输入: 发射区间、录制窗口起点、采样率、该窗能量占比 / 输出: {core:sample_start, core:sample_count, jam:annotation_quality} / 错误: 发射区间在录制窗口之外→返回零跨度并标 low（不抛）。
+    - 签名意图：输入: 发射区间 [tx_start_ts, tx_stop_ts]（主机单调毫秒）、录制窗口起点、采样率、该窗能量占比 / 输出: 恰四个 SigMF 键 {core:sample_start, core:sample_count, jam:annotation_quality, jam:energy_ratio}〔2026-11-26 B109 批间门回写（先行叶 Ruling e032f52 曾声明回写、此前未落）：jam:energy_ratio 保留 4 位小数，供 R188 真机验收“标注窗内信号占比 ≥80%”对账；调用方直接并入标注条目；质量标记按写入的 4 位小数值判（占比不足 0.8→low）；零跨度（sample_count 为 0）一律 low、不看占比；起点早于录制起点则贴 0 并扣减计数（不为负）；取整用内建 round（恰半取偶）〕/ 错误: 入参不合格或换算溢出→ValueError（除 ValueError 外不抛）。“发射区间落在录制窗口之外→零跨度并标 low”由上一层 _backfill_annotation_spans 判（叶函数看不到窗口终点），不是本函数的错误分支〔同一回写更正：原句写在叶函数头上〕。
     - 调用方：_backfill_annotation_spans
     - tested 策略：自有单测（纯函数）
     - 核验命令：测试: annotation_span_from_tx（继承 R188"标注 sample 跨度=发射区间×fs，误差 ≤1 块"）
   - **_backfill_annotation_spans** [L1|改造]
     - 职责（改造后目标态）：标注跨度回填：facts 带发射区间则逐档用 annotation_span_from_tx；不带则沿旧法（power_step 时间戳外推）。
-    - 签名意图：沿既有（facts 增发射区间时走新法）。
+    - 签名意图：签名微调 (power_steps, num_samples, window=None, tx_blocks=None, *, emission_spans=None, sample_rate=None, energy_ratio_fn=None)〔2026-11-26 B109 批间门回写：三个仅关键字入参——不给 emission_spans 时旧法结果逐字不变；给了就按档序号覆盖（下标即档序号），每档先以 energy_ratio=1.0 调 annotation_span_from_tx 得跨度、再量占比、再定最终结果；发射区间形状坏→ValueError；发射起点已到窗口终点→零跨度＋no_overlap；tx_stop_ts 为 None→终点取窗口终点、质量强制 low、标 tx_stop_unconfirmed；量不到占比（函数返回 None／抛错／没给函数）→jam:energy_ratio 为 null、质量 low〕。
     - 调用方：write_sigmf_recording
     - tested 策略：自有单测
     - 核验命令：测试: backfill_annotation_spans（继承 R188"sim 录音 meta 与改前逐字相同"）
+  - **annotation_energy_ratio** [L1|新增]（shared 纯函数——2026-11-25 B109 开工快速通道补列：R188“标注窗内能量占比”仓内原无算法）
+    - 职责：标注跨度的信号占比——把跨度切成 1 毫秒块，块平均功率高于“全录音块功率 10 分位＋6 dB”的块所占比例；生产路径与能量门复核脚本共用这一个定义。
+    - 签名意图：输入: 录音 IQ（复数一维）、样本起点、样本数、采样率 / 输出: float（0–1；跨度为空或全在录音之外→0.0）/ 错误: 入参形状或类型不合格→ValueError。
+    - 调用方：write_sigmf_recording（经 _backfill_annotation_spans 把占比交给 annotation_span_from_tx）；B111 的能量门复核脚本
+    - tested 策略：自有单测
+    - 核验命令：测试: annotation_energy_ratio
   - **attach_kpi_to_annotations** [L1|新增]
     - 职责：逐档 KPI 并入标注（纯函数）：按档序号把 judge_window 事件（经 judge_cells_from_events）挂到第 k 条标注，写 jam:kpi_source、jam:per、jam:n_judged、jam:n_frames、jam:n_sent、jam:n_lost、jam:comparable；sim 档只写 jam:kpi_source=sim。
     - 签名意图：输入: annotations 列表、事件列表 / 输出: (并入 KPI 的 annotations 列表, 写入条数)〔2026-11-24 门口勘正：脚手架签名已定为 tuple[list[dict], int]，原句漏写计数〕 / 错误: 事件数与标注数不等→按序号对到较短者，其余标注原样返回并计数（不抛）。
@@ -3743,14 +3750,8 @@
     - 核验命令：测试: attach_kpi_to_annotations（继承 R189 对账命令）
   - **build_recording_facts** [L1|改造]（shared）
     - 职责（改造后目标态）：录制真值 facts 组装：window（录制起止单调毫秒）落实；从 events 取各档 judge_window 的发射区间与逐档 KPI 随 facts 透出；既有字段零变。
-    - 签名意图：沿既有（增 window 入参；输出 facts 增 window、emission_spans、judge_windows）。
-      〔2026-11-25 B109 开工回写：输出 facts 增四键——window（record_run_streams 实际传入录制起止单调毫秒，此前生产调用不传）——沿既有字典形状 {start_ts, end_ts}，且只对 backend 为 b210 的录音写入（sim／replay 保持 None，R188“sim 录音逐字相同”）、emission_spans（{档序号: {tx_start_ts, tx_stop_ts}}，取自带档序号的 judge_window 事件）、judge_windows（带档序号的 judge_window 事件按档序号升序的拷贝）、kpi_source（场景 dut.source）；既有字段零变〕
-    - **annotation_energy_ratio** [L1|新增]（shared 纯函数——2026-11-25 B109 开工快速通道补列：R188“标注窗内能量占比”仓内原无算法）
-      - 职责：标注跨度的信号占比——把跨度切成 1 毫秒块，块平均功率高于“全录音块功率 10 分位＋6 dB”的块所占比例；生产路径与能量门复核脚本共用这一个定义。
-      - 签名意图：输入: 录音 IQ（复数一维）、样本起点、样本数、采样率 / 输出: float（0–1；跨度为空或全在录音之外→0.0）/ 错误: 入参形状或类型不合格→ValueError。
-      - 调用方：write_sigmf_recording（经 _backfill_annotation_spans 把占比交给 annotation_span_from_tx）；B111 的能量门复核脚本
-      - tested 策略：自有单测
-      - 核验命令：测试: annotation_energy_ratio
+    - 签名意图：沿既有（window 入参与输出沿既有；输出 facts 增 emission_spans、judge_windows、kpi_source）〔2026-11-26 批间门回写〕
+      〔2026-11-25 B109 开工回写：输出 facts 增三键〔2026-11-26 批间门回写：开工时写“增四键”并把 window 说成“record_run_streams 传入”——更正：window 入参与输出沿既有（经 _valid_window 校验，生产调用不传、恒 None）；b210 的录制窗口由 record_run_streams 直接写进 facts、不经本函数（见其块回写）〕——emission_spans（{档序号: {tx_start_ts, tx_stop_ts}}，取自带档序号的 judge_window 事件，同档保留先出现的）、judge_windows（带档序号的 judge_window 事件按档序号升序的拷贝、不去重）、kpi_source（场景 dut.source：nrf24／esp32／sim，取不到 None）；既有字段零变〕
     - 调用方：record_run_streams；run_demo（沿既有）
     - tested 策略：自有单测
     - 核验命令：测试: build_recording_facts（继承 R188"window_start_ts 非 None"）
