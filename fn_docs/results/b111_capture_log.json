@@ -2,7 +2,7 @@
   "batch": "B111",
   "requirement": "R190",
   "written_at": "2026-11-26T19:42:05+08:00",
-  "n_rounds": 53,
+  "n_rounds": 59,
   "by_link": {
     "esp32": 3,
     "nrf24": 47
@@ -1047,6 +1047,66 @@
       "failure_level_db": -0.0,
       "per_at_failure": 0.7427790346907994,
       "note": "d2_retry_0dbm"
+    },
+    {
+      "run_id": "20261126-232308",
+      "scenario": "r190_nrf_corpus_pulse_A.yaml",
+      "link": "nrf24",
+      "style": "pulse",
+      "status": "done",
+      "tx_seconds": 29.986,
+      "n_failures": 0,
+      "note": "corpus_pulse_rep=1"
+    },
+    {
+      "run_id": "20261126-232420",
+      "scenario": "r190_nrf_corpus_pulse_B.yaml",
+      "link": "nrf24",
+      "style": "pulse",
+      "status": "done",
+      "tx_seconds": 30.992,
+      "n_failures": 0,
+      "note": "corpus_pulse_rep=1"
+    },
+    {
+      "run_id": "20261126-232533",
+      "scenario": "r190_nrf_corpus_pulse_C.yaml",
+      "link": "nrf24",
+      "style": "pulse",
+      "status": "done",
+      "tx_seconds": 29.992,
+      "n_failures": 0,
+      "note": "corpus_pulse_rep=1"
+    },
+    {
+      "run_id": "20261126-232645",
+      "scenario": "r190_nrf_corpus_pulse_A.yaml",
+      "link": "nrf24",
+      "style": "pulse",
+      "status": "done",
+      "tx_seconds": 29.992,
+      "n_failures": 0,
+      "note": "corpus_pulse_rep=2"
+    },
+    {
+      "run_id": "20261126-232757",
+      "scenario": "r190_nrf_corpus_pulse_B.yaml",
+      "link": "nrf24",
+      "style": "pulse",
+      "status": "done",
+      "tx_seconds": 30.044,
+      "n_failures": 0,
+      "note": "corpus_pulse_rep=2"
+    },
+    {
+      "run_id": "20261126-232909",
+      "scenario": "r190_nrf_corpus_pulse_C.yaml",
+      "link": "nrf24",
+      "style": "pulse",
+      "status": "done",
+      "tx_seconds": 30.993,
+      "n_failures": 0,
+      "note": "corpus_pulse_rep=2"
     }
   ],
   "note": "失败轮 193517 保留。对账五函数实现并行中（仍为 stub 时本日志为采集真值）。",
