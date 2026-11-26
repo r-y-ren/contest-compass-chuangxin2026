@@ -3389,11 +3389,11 @@
 （R181：正式编排从启动到查基线只隔 0.75 或 5.7 秒，没有"等链路连通"这一步；直测要先同步冷启动、等约 10 秒关联。本函数只消费帧、不发射、不落盘；事件由调用方记。）
 
 - **wait_for_link_ready** [L0|新增]（叶子）
-  - 职责：真串口链"等链路连通"：从 dut 迭代器逐帧取 KPI 帧，遇到首帧 sent_delta>0 且 per_note 非 counter_reset、非 counter_reset_err 的帧即判连通，返回 {ready: True, waited_s}；取到超时仍无→{ready: False, waited_s: 超时值}。被消费的帧不再交回基线窗。
+  - 职责：真串口链"等链路连通"：从 dut 迭代器逐帧取 KPI 帧，遇到流首帧之后首个 sent_delta>0 且 per_note 非 counter_reset、非 counter_reset_err 的帧即判连通〔2026-11-26 B105·R182 修复 F2 回写（9dd976a）：**流首帧不作连通帧**——串口驱动给流首帧带的是绝对计数，只用来定计数基线，无论它带绝对计数、增量 0 还是 counter_reset 一律跳过；原句“遇到首帧…即判连通”据此读。原因：开串口瞬间常先到一段陈旧突发（同一条 KPI 行重复几百遍），旧判据把突发里的流首帧当成连通，基线窗随即被增量 0 的不可判帧填满而拒收（零发射真串口预演实测）；代价＝连通时刻晚一个帧周期〕，返回 {ready: True, waited_s}；取到超时仍无、或流首帧之后帧流即终结→{ready: False, waited_s: 实际经过的秒数}。被消费的帧不再交回基线窗。
   - 签名意图：输入: dut 迭代器、超时秒（缺省 20）/ 输出: {ready, waited_s} / 错误: 读线程异常原样上抛（此时尚未发射）。
   - 调用方：execute_gb42590_protocol（协议起点之后、基线窗之前）
   - tested 策略：自有单测（合成串口流）
-  - 核验命令：测试: wait_for_link_ready（继承 R181：3 秒后出首帧→waited_s≈3 且基线照常；恒 sent_delta=0→超时且发射调用次数为 0；sim 路径事件序列逐位相同）
+  - 核验命令：测试: wait_for_link_ready（继承 R181：3 秒后出帧→waited_s≈3 且基线照常〔脚本流要多给一帧：流首帧只定基线〕；恒 sent_delta=0→超时且发射调用次数为 0；sim 路径事件序列逐位相同；陈旧突发之后连通、流首帧之后流终结即未连通——B105 修复 F2 的用例）
   〔2026-11-25 B101 开工回写：取帧抛 StopIteration 时按串口流既有约定分两种：`getattr(dut_iter, "per_tick_idle", False)` 为真＝活跃流本拍无帧→视为尚未连通、等到截止，不提前判未连通；为假＝流已终结（耗尽／读线程错误终态／已 close，或缺该属性的生成器流）→立即返回未连通〔开工后更正：原写“一律等到截止”〕；waited_s 自调用起算（单次取帧至多阻塞约 0.5 秒，故可略超超时值）；入参 timeout_s 须为正有限数（否则 ValueError）、dut_iter 须可迭代（否则 TypeError）；判连通的两条件读原始 KPI 帧的 sent_delta 与 per_note（缺键按不满足计）〕
 
 ## 功能块 validate_scenario_schema（改造承载）← R173, R180, R193
