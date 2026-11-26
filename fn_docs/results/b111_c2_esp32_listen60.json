@@ -1,0 +1,35 @@
+{
+  "port": "/dev/ttyUSB1",
+  "seconds": 60,
+  "n_frames": 116,
+  "mean_interval_s": 0.5171160697937012,
+  "sent_delta_mode": 5,
+  "sent_deltas_unique": [
+    0,
+    5,
+    15,
+    478
+  ],
+  "per_all_zero": null,
+  "sample": [
+    {
+      "t": 0.6005246639251709,
+      "raw": "ESP,0,0,0,0,NA*13",
+      "seq": 0,
+      "sent": 0
+    },
+    {
+      "t": 1.0008928775787354,
+      "raw": "ESP,0,0,0,0,NA*13",
+      "seq": 0,
+      "sent": 0
+    },
+    {
+      "t": 1.6015796661376953,
+      "raw": "ESP,0,0,0,0,NA*13",
+      "seq": 0,
+      "sent": 0
+    }
+  ],
+  "status": "FAIL"
+}
