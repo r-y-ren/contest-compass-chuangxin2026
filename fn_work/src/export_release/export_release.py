@@ -66,6 +66,48 @@ def _list_exported_relpaths(out_dir: Path) -> set[str]:
     return actual
 
 
+def _is_path_under(child: Path, parent: Path) -> bool:
+    """判断 child 是否等于 parent 或其子路径（经 resolve）。"""
+    try:
+        child.resolve().relative_to(parent.resolve())
+    except ValueError:
+        return False
+    return True
+
+
+def _assert_safe_export_target(root: Path, target: Path, files: list[dict]) -> None:
+    """拒绝会毁掉白名单源文件或误清空无关目录的输出路径。
+
+    - 输出不可是仓库根或其父目录；
+    - 清空 target 前，任一白名单源路径不得位于 target 之下（防 rmtree 删源）；
+    - 已存在的非空目录仅允许覆盖「上一份发布」（含 MANIFEST.txt），避免误删无关内容。
+    """
+    if target == root or target in root.parents:
+        raise ValueError(f"输出目录不可指向仓库根或其父目录: {target}")
+
+    for item in files:
+        src = (root / item["path"]).resolve()
+        if _is_path_under(src, target):
+            raise ValueError(
+                f"输出目录与白名单源路径重叠，拒绝清空以免毁掉源文件: "
+                f"out_dir={target} 覆盖 {src}"
+            )
+
+    if not target.exists():
+        return
+    if not target.is_dir():
+        raise ValueError(f"输出路径已存在且不是目录: {target}")
+    children = list(target.iterdir())
+    if not children:
+        return
+    if (target / MANIFEST_FILENAME).is_file():
+        return
+    raise ValueError(
+        f"输出目录已存在且非空、亦非上一份发布（缺 {MANIFEST_FILENAME}），"
+        f"拒绝清空以免误删: {target}"
+    )
+
+
 def export_release(repo_root: str | None = None, out_dir: str | None = None) -> dict:
     """精简发布仓导出编排：白名单收集、敏感信息机扫、写发布目录与 MANIFEST（R196）。
 
@@ -78,14 +120,13 @@ def export_release(repo_root: str | None = None, out_dir: str | None = None) -> 
         if out_dir is not None
         else (root / "dist" / "release").resolve()
     )
-    if target == root or target in root.parents:
-        raise ValueError(f"输出目录不可指向仓库根或其父目录: {target}")
 
     whitelist = list(DEFAULT_WHITELIST)
     if (root / OPTIONAL_ARTIFACTS_ENTRY).exists():
         whitelist.append(OPTIONAL_ARTIFACTS_ENTRY)
 
     files = collect_whitelist_files(str(root), whitelist)
+    _assert_safe_export_target(root, target, files)
 
     if target.exists():
         shutil.rmtree(target)

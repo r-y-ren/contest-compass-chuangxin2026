@@ -146,6 +146,20 @@ def trim_to_annotations(
     if not os.path.isfile(src_data):
         raise FileNotFoundError(f"源 SigMF 数据文件不存在: {src_data}")
 
+    # 同源同目标会先以 "wb" 截断数据文件再读，造成不可恢复的数据丢失。
+    src_meta_abs = os.path.realpath(src_meta)
+    src_data_abs = os.path.realpath(src_data)
+    dst_meta_abs = os.path.realpath(os.path.abspath(dst_meta))
+    dst_data_abs = os.path.realpath(os.path.abspath(dst_data))
+    if src_data_abs == dst_data_abs:
+        raise ValueError(
+            f"dst_data 不可与 src_data 指向同一路径（会截断源数据）: {src_data_abs}"
+        )
+    if src_meta_abs == dst_meta_abs:
+        raise ValueError(
+            f"dst_meta 不可与 src_meta 指向同一路径（就地覆写非本函数契约）: {src_meta_abs}"
+        )
+
     with open(src_meta, "r", encoding="utf-8") as fh:
         meta = json.load(fh, parse_constant=_reject_nonfinite)
     if not isinstance(meta, dict):

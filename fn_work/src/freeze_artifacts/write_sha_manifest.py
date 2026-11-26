@@ -55,6 +55,11 @@ def write_sha_manifest(directory: str) -> str:
                 continue
             if not full_path.is_file():
                 continue
+            # 换行会破坏 sha256sum -c 逐行格式，拒绝而非写出不可校验清单。
+            if "\n" in rel_posix or "\r" in rel_posix:
+                raise ValueError(
+                    f"相对路径含换行，无法写入兼容 sha256sum -c 的清单: {rel_posix!r}"
+                )
             entries.append((rel_posix, full_path))
 
     entries.sort(key=lambda item: item[0])

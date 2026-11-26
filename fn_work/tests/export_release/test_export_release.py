@@ -168,6 +168,10 @@ def test_export_release_clean_repo_and_secret_failure_cli(tmp_path: Path):
     assert not (out_dir / "fn_work" / ".venv").exists()
     assert not (out_dir / ".v2c").exists()
 
+    # 同一发布目录可再次覆盖（含 MANIFEST.txt 的上一份发布）
+    res_again = export_release(repo_root=str(repo), out_dir=str(out_dir))
+    assert res_again["ok"] is True
+
     # 注入敏感命中 → 仍写 MANIFEST.txt（status: FAIL），CLI 返回非零
     (repo / "fn_work" / "src" / "pkg" / "leaked.py").write_text(
         f"path = '{_SYNTH_HOME}'\n", encoding="utf-8"
@@ -179,6 +183,23 @@ def test_export_release_clean_repo_and_secret_failure_cli(tmp_path: Path):
     assert "status: FAIL" in manifest_text
     assert "secret_hits: 1" in manifest_text
     assert "fn_work/src/pkg/leaked.py" in manifest_text
+
+
+def test_export_release_refuses_overlapping_or_unrelated_nonempty_outdir(tmp_path: Path):
+    """输出目录与白名单源重叠、或非空无关目录（无 MANIFEST）时拒绝清空。"""
+    repo = tmp_path / "repo"
+    _seed_minimal_repo(repo, with_artifacts=False)
+
+    with pytest.raises(ValueError, match="白名单源路径重叠"):
+        export_release(repo_root=str(repo), out_dir=str(repo / "fn_work"))
+
+    precious = tmp_path / "precious"
+    precious.mkdir()
+    (precious / "keep.txt").write_text("KEEP\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="非空"):
+        export_release(repo_root=str(repo), out_dir=str(precious))
+    assert (precious / "keep.txt").read_text(encoding="utf-8") == "KEEP\n"
+    assert (repo / "fn_work" / "src" / "pkg" / "mod.py").is_file()
 
 
 def test_export_release_real_repo_passes_and_includes_sample_replay(tmp_path: Path):

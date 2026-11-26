@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 
 __all__ = ["scan_release_for_secrets"]
@@ -34,12 +35,38 @@ _BINARY_SUFFIXES: frozenset[str] = frozenset(
     }
 )
 
-#: 动态拼装扫描字面量，防止源码自身落入导出集后触发自命中。
-_FORBIDDEN_LITERALS: tuple[str, ...] = (
-    "31B" + "92DD",
-    "/" + "home" + "/",
-    "/" + "mnt" + "/",
-)
+
+def _serial_needle() -> str:
+    """动态拼装设备序列号字面量，防止源码自身落入导出集后触发自命中。"""
+    return "31B" + "92DD"
+
+
+def _path_needles() -> tuple[str, ...]:
+    """本机绝对路径前缀（大小写敏感子串；匹配时对正文做大小写折叠）。"""
+    return (
+        "/" + "home" + "/",
+        "/" + "mnt" + "/",
+        "/" + "Users" + "/",
+        "C:\\" + "Users" + "\\",
+        "C:/" + "Users" + "/",
+    )
+
+
+def _count_hits(text: str) -> int:
+    """在正文中统计序列号与路径禁字（序列号大小写不敏感；允许空白／换行插入）。"""
+    hits = 0
+    serial = _serial_needle()
+    # 大小写不敏感；字母之间允许任意空白（含换行）——挡住分行序列号
+    serial_re = re.compile(
+        r"".join(re.escape(ch) + r"\s*" for ch in serial[:-1]) + re.escape(serial[-1]),
+        re.IGNORECASE,
+    )
+    hits += len(serial_re.findall(text))
+
+    lowered = text.casefold()
+    for needle in _path_needles():
+        hits += lowered.count(needle.casefold())
+    return hits
 
 
 def scan_release_for_secrets(directory: str) -> dict:
@@ -67,7 +94,7 @@ def scan_release_for_secrets(directory: str) -> dict:
             if b"\x00" in raw:
                 continue
             text = raw.decode("utf-8", errors="replace")
-            file_hits = sum(text.count(needle) for needle in _FORBIDDEN_LITERALS)
+            file_hits = _count_hits(text)
             if file_hits > 0:
                 total_hits += file_hits
                 hit_files.append(full_path.relative_to(root).as_posix())

@@ -204,3 +204,20 @@ def test_trim_rejects_missing_files_and_bad_metadata(tmp_path: Path):
     Path(src_meta).write_text(json.dumps(meta), encoding="utf-8")
     with pytest.raises(ValueError, match="num_samples"):
         trim_to_annotations(src_meta, src_data, str(tmp_path / "o.m"), str(tmp_path / "o.d"))
+
+
+def test_trim_rejects_same_path_inplace_to_avoid_data_loss(tmp_path: Path):
+    """同源同目标会截断源数据——契约拒绝，源字节保持不变。"""
+    samples = [complex(float(i), 0.0) for i in range(1000)]
+    annotations = [{"core:sample_start": 100, "core:sample_count": 100}]
+    src_meta, src_data = _write_cf32_sigmf(tmp_path / "src", "same", samples, annotations)
+    size_before = Path(src_data).stat().st_size
+
+    with pytest.raises(ValueError, match="dst_data 不可与 src_data"):
+        trim_to_annotations(src_meta, src_data, src_meta, src_data)
+    assert Path(src_data).stat().st_size == size_before
+
+    dst_data_ok = str(tmp_path / "dst" / "same.sigmf-data")
+    with pytest.raises(ValueError, match="dst_meta 不可与 src_meta"):
+        trim_to_annotations(src_meta, src_data, src_meta, dst_data_ok)
+    assert Path(src_data).stat().st_size == size_before
