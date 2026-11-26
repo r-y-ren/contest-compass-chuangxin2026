@@ -3687,28 +3687,28 @@
     - 核验命令：测试: bootstrap_interval（继承 R186）
   - **gate_fallback_counts** [L1|新增]
     - 职责：门控回退统计：逐条取特征时收集结果行的 gate 状态，按六类计 fallback_full 条数；并统计在库模型对训练集的 in-sample 命中数。
-    - 签名意图：输入: 录音池与在库模型 / 输出: {fallback_full_by_class, in_sample_hits} / 错误: 无。
-    - 调用方：cv_realdevice
-    - tested 策略：上游覆盖: cv_realdevice
+    - 签名意图：输入: 录音池索引路径与在库模型路径（模型路径缺省解析同平台）/ 输出: {fallback_full_by_class, in_sample_hits, n_recordings, n_skipped, skipped}〔2026-11-26 B106 批间门回写：波 B 起返回五键——n_recordings＝真机域条目数（含被跳过的），n_skipped 与 skipped（{path, reason} 列表）＝条目级失败的跳过与原因；此前责任文档未回写〕/ 错误: 索引缺失或非法 JSON、模型缺模板→上抛；条目级失败（录音不可读、缺 style、帧规模超限等）→跳过并进 skipped，不抛。
+    - 调用方：独立入口（测试直接调用；cv_realdevice 不调本函数——两者共用模块内的逐条取特征助手 _collect_entry_features、各自汇总，用例对账两者逐值相同）〔2026-11-26 批间门回写：原文“调用方：cv_realdevice”与实现不符〕
+    - tested 策略：自有单测（tests/cv_realdevice/test_gate_fallback_counts.py 10 条，既有用例一条未改）
     - 核验命令：上游覆盖: cv_realdevice（继承 R184 验收②"fallback_full 计数=0"）
   - **logreg_arm** [L1|新增] ← R187
     - 职责：逻辑回归对照臂：特征标准化加 L2 的多类逻辑回归，用 numpy 与 scipy.optimize 求解；在 leave_one_out_evaluate 的同一折划分上训练与预测，与模板法并列输出。只出数字，不接平台识别链。
     - 签名意图：输入: 训练特征与真值、留出特征 / 输出: 留出预测标签 / 错误: 类别数不足 2→ValueError。
-    - 调用方：cv_realdevice（作为模型臂之一交给 leave_one_out_evaluate）
+    - 调用方：leave_one_out_evaluate（按名字 “logreg” 作为模型臂之一）；cv_realdevice 的同折重放 _replay_predictions〔2026-11-26 批间门回写：直接调用点两处〕
     - tested 策略：自有单测
     - 核验命令：测试: logreg_arm（继承 R187"两臂同口径表"）
     - **fit_logreg** [L2|新增]
       - 职责：拟合：特征标准化与 L2 正则的多类逻辑回归参数（确定性求解，固定初值）。
-      - 签名意图：输入: 特征矩阵、真值、L2 系数 / 输出: {W, b, mean, std} / 错误: 特征维度与样本数不匹配→ValueError。
+      - 签名意图：输入: 特征矩阵、真值、L2 系数 / 输出: {W, b, mean, std, classes}（classes＝类序，predict_logreg 靠它把行号映回标签）〔2026-11-26 批间门回写〕/ 错误: 特征维度与样本数不匹配→ValueError。
       - 调用方：logreg_arm
-      - tested 策略：上游覆盖: logreg_arm
-      - 核验命令：上游覆盖: logreg_arm
+      - tested 策略：自有单测〔2026-11-26 批间门回写：原文“上游覆盖”〕
+      - 核验命令：自有单测
     - **predict_logreg** [L2|新增]
       - 职责：预测：用拟合参数对留出特征出标签（取最大得分，平手取类序最小者，确定性）。
       - 签名意图：输入: 拟合参数、特征矩阵 / 输出: 标签数组 / 错误: 维度不匹配→ValueError。
       - 调用方：logreg_arm
-      - tested 策略：上游覆盖: logreg_arm
-      - 核验命令：上游覆盖: logreg_arm
+      - tested 策略：自有单测〔2026-11-26 批间门回写：原文“上游覆盖”〕
+      - 核验命令：自有单测
 
 ### 域四十三：配对数据资产与联合采集（2026-11-24 fn-divide·演进轮⑭；R188–R192——旧块不动，write_sigmf_recording 与 record_run_streams 的改造以本域新块承载；record_run_streams 的块见域四十一）
 

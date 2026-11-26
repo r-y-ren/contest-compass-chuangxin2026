@@ -1285,6 +1285,7 @@
 
 **R186 离线交叉验证脚本入仓 [P0]**
 - 内容：把 `/tmp` 探针（易失）固化为 `fn_work/scripts/probes/cv_realdevice.py`〔2026-11-24 门口勘正：入口按仓内先例落 `fn_work/src/cv_realdevice/`＋`__main__.py`〕：输入=录音池索引与真值清单；输出 JSON 快照——录音级留一与配置级留一两套：准确率、宏 F1、各类召回、混淆对、录音级自助 95% 区间（重采样 ≥2000 次）、六类 `fallback_full` 计数、in-sample 命中数。特征与训练只读复用平台函数（import，不复制实现）；产物只写调用方指定路径（缺省 `/tmp`），绝不写 `fn_work/models`。配置=scenario 波形旋钮签名（pulse 取 `pulse_width_s`／`repeat_hz`；`duty_cycle`／`period_s` 对 pulse 不生效）。
+- 实施注记（2026-11-26 B106 开工口径；对抗审查 M-9 补注）：真值清单可选——验收命令不带真值清单，脚本缺省用索引条目自带的 style；给了就读 JSON {run_id: style} 覆盖同名条目、查不到的真机域条目跳过并报告。
 - 验收方式：命令 `python scripts/probes/cv_realdevice.py --index dataset/index_b82_train.json --out /tmp/cv.json` exit 0〔2026-11-24 门口勘正：按 `python -m src.cv_realdevice --index dataset/index_b82_train.json --out /tmp/cv.json` 执行〕；运行前后在库模型 sha256 不变；对现存量跑出的 in-sample 21/26、留出 9/10、全池 25/40（partial_band 0/14）作为"改前基线"入快照并写进实施记录。
 - 参考映射：演进轮⑭参考①（识别探针快照）。
 
