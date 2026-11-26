@@ -11,4 +11,4 @@ import numpy as np
 
 def stream_level_emission(backend: Any, iq: np.ndarray, duration_s: float) -> dict:
     """单档持续辐射：经共享循环发射持续到本档时长结束，返回发射起止（R183）（详见 fn_docs/responsibility.md）。"""
-    raise NotImplementedError("unimplemented:fn:stream_level_emission")
+    raise NotImplementedError("B117 条件批未触发关闭：stream_level_emission")

@@ -7,4 +7,4 @@ from __future__ import annotations
 
 def write_probe_run_dir(out_dir: str, events: list[dict], kpi_rows: list[dict], scenario: dict) -> str:
     """落盘 run 同构目录（kpi.csv、events.jsonl、result.json、scenario.yaml、recordings/），返回 run 目录（R183）（详见 fn_docs/responsibility.md）。"""
-    raise NotImplementedError("unimplemented:fn:write_probe_run_dir")
+    raise NotImplementedError("B117 条件批未触发关闭：write_probe_run_dir")

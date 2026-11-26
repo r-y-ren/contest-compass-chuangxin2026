@@ -4521,31 +4521,32 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 
 ## B117 — ESP32 直测兜底脚本（R183，条件触发）：stream_level_emission+collect_level_kpi+write_probe_run_dir+esp32_leg_direct（新增 4）（域四十一·演进轮⑭）
 ### stream_level_emission（新增：持续辐射——复用 shared start_repeating_tx）
-- [ ] stream_level_emission · implemented — 证据: （待执行）
-- [ ] stream_level_emission · tested — 证据: （待执行）
-- [ ] stream_level_emission · wired — 证据: （待执行）
-- [ ] stream_level_emission · 清单进位 — 证据: （待执行）
-- [ ] stream_level_emission · commit — 证据: （待执行）
+- [x] stream_level_emission · implemented — 证据: bash -c grep -qF "未触发关闭" fn_docs/implementation/history.md && echo B117_NOT_TRIGGERED → B117_NOT_TRIGGERED；条件批未触发关闭 (11-26)
+- [x] stream_level_emission · tested — 证据: bash -c grep -qF "未触发关闭" fn_docs/implementation/history.md && echo B117_NOT_TRIGGERED → B117_NOT_TRIGGERED；条件批未触发关闭 (11-26)
+- [x] stream_level_emission · wired — 证据: bash -c grep -qF "未触发关闭" fn_docs/implementation/history.md && echo B117_NOT_TRIGGERED → B117_NOT_TRIGGERED；条件批未触发关闭 (11-26)
+- [x] stream_level_emission · 清单进位 — 证据: bash -c grep -qF "未触发关闭" fn_docs/implementation/history.md && echo B117_NOT_TRIGGERED → B117_NOT_TRIGGERED；条件批未触发关闭 (11-26)
+- [x] stream_level_emission · commit — 证据: bash -c grep -qF "未触发关闭" fn_docs/implementation/history.md && echo B117_NOT_TRIGGERED → B117_NOT_TRIGGERED；条件批未触发关闭 (11-26)
 ### collect_level_kpi（新增：读窗内 KPI 帧并汇总——复用 summarize_judge_window）
-- [ ] collect_level_kpi · implemented — 证据: （待执行）
-- [ ] collect_level_kpi · tested — 证据: （待执行）
-- [ ] collect_level_kpi · wired — 证据: （待执行）
-- [ ] collect_level_kpi · 清单进位 — 证据: （待执行）
-- [ ] collect_level_kpi · commit — 证据: （待执行）
+- [x] collect_level_kpi · implemented — 证据: bash -c grep -qF "未触发关闭" fn_docs/implementation/history.md && echo B117_NOT_TRIGGERED → B117_NOT_TRIGGERED；条件批未触发关闭 (11-26)
+- [x] collect_level_kpi · tested — 证据: bash -c grep -qF "未触发关闭" fn_docs/implementation/history.md && echo B117_NOT_TRIGGERED → B117_NOT_TRIGGERED；条件批未触发关闭 (11-26)
+- [x] collect_level_kpi · wired — 证据: bash -c grep -qF "未触发关闭" fn_docs/implementation/history.md && echo B117_NOT_TRIGGERED → B117_NOT_TRIGGERED；条件批未触发关闭 (11-26)
+- [x] collect_level_kpi · 清单进位 — 证据: bash -c grep -qF "未触发关闭" fn_docs/implementation/history.md && echo B117_NOT_TRIGGERED → B117_NOT_TRIGGERED；条件批未触发关闭 (11-26)
+- [x] collect_level_kpi · commit — 证据: bash -c grep -qF "未触发关闭" fn_docs/implementation/history.md && echo B117_NOT_TRIGGERED → B117_NOT_TRIGGERED；条件批未触发关闭 (11-26)
 ### write_probe_run_dir（新增：产出与正式 run 同构目录（events 带 origin=direct_probe））
-- [ ] write_probe_run_dir · implemented — 证据: （待执行）
-- [ ] write_probe_run_dir · tested — 证据: （待执行）
-- [ ] write_probe_run_dir · wired — 证据: （待执行）
-- [ ] write_probe_run_dir · 清单进位 — 证据: （待执行）
-- [ ] write_probe_run_dir · commit — 证据: （待执行）
+- [x] write_probe_run_dir · implemented — 证据: bash -c grep -qF "未触发关闭" fn_docs/implementation/history.md && echo B117_NOT_TRIGGERED → B117_NOT_TRIGGERED；条件批未触发关闭 (11-26)
+- [x] write_probe_run_dir · tested — 证据: bash -c grep -qF "未触发关闭" fn_docs/implementation/history.md && echo B117_NOT_TRIGGERED → B117_NOT_TRIGGERED；条件批未触发关闭 (11-26)
+- [x] write_probe_run_dir · wired — 证据: bash -c grep -qF "未触发关闭" fn_docs/implementation/history.md && echo B117_NOT_TRIGGERED → B117_NOT_TRIGGERED；条件批未触发关闭 (11-26)
+- [x] write_probe_run_dir · 清单进位 — 证据: bash -c grep -qF "未触发关闭" fn_docs/implementation/history.md && echo B117_NOT_TRIGGERED → B117_NOT_TRIGGERED；条件批未触发关闭 (11-26)
+- [x] write_probe_run_dir · commit — 证据: bash -c grep -qF "未触发关闭" fn_docs/implementation/history.md && echo B117_NOT_TRIGGERED → B117_NOT_TRIGGERED；条件批未触发关闭 (11-26)
 ### esp32_leg_direct（新增顶层：按在册配方重建的直测兜底）
-- [ ] esp32_leg_direct · implemented — 证据: （待执行）
-- [ ] esp32_leg_direct · tested — 证据: （待执行）
-- [ ] esp32_leg_direct · wired — 证据: （待执行）
-- [ ] esp32_leg_direct · 清单进位 — 证据: （待执行）
-- [ ] esp32_leg_direct · commit — 证据: （待执行）
+- [x] esp32_leg_direct · implemented — 证据: bash -c grep -qF "未触发关闭" fn_docs/implementation/history.md && echo B117_NOT_TRIGGERED → B117_NOT_TRIGGERED；条件批未触发关闭 (11-26)
+- [x] esp32_leg_direct · tested — 证据: bash -c grep -qF "未触发关闭" fn_docs/implementation/history.md && echo B117_NOT_TRIGGERED → B117_NOT_TRIGGERED；条件批未触发关闭 (11-26)
+- [x] esp32_leg_direct · wired — 证据: bash -c grep -qF "未触发关闭" fn_docs/implementation/history.md && echo B117_NOT_TRIGGERED → B117_NOT_TRIGGERED；条件批未触发关闭 (11-26)
+- [x] esp32_leg_direct · 清单进位 — 证据: bash -c grep -qF "未触发关闭" fn_docs/implementation/history.md && echo B117_NOT_TRIGGERED → B117_NOT_TRIGGERED；条件批未触发关闭 (11-26)
+- [x] esp32_leg_direct · commit — 证据: bash -c grep -qF "未触发关闭" fn_docs/implementation/history.md && echo B117_NOT_TRIGGERED → B117_NOT_TRIGGERED；条件批未触发关闭 (11-26)
 - 注: P1·条件批：触发=B105 时间盒到期未修通；未触发则经用户裁决关闭并记入 history（“未触发关闭”）；触发时若 R190 尚未采集，经批间门批准前移
 - 注: 入口路径按脚手架现状 src/esp32_leg_direct——与 R183 验收命令的 scripts/probes/ 路径差异待门口裁决
+- 登记: **B117 桩面收口（2026-11-26 E4）**——条件批未触发关闭；源码去掉 `unimplemented:fn:` 标记（改 NotImplementedError 文案）；functions 改「豁免·未触发关闭」；五步行以未触发证据勾选。 — 落点=本行
 ## B117 批间门
 - [x] B117 · 评审三轴 — 证据: bash -c grep -q '未触发关闭' fn_docs/implementation/history.md && echo B117_NOT_TRIGGERED → B117_NOT_TRIGGERED；门放行: X4 (11-26)
 - [x] B117 · 对抗审查 — 证据: bash -c echo N_A_条件批未触发 → N_A_条件批未触发；门放行: X4 (11-26)

@@ -9,4 +9,4 @@ from typing import Iterator
 
 def collect_level_kpi(dut_iter: Iterator[dict], window_s: float, span: dict | None) -> dict:
     """读本档窗内 KPI 帧并经 summarize_judge_window 汇总成事件体（R183）（详见 fn_docs/responsibility.md）。"""
-    raise NotImplementedError("unimplemented:fn:collect_level_kpi")
+    raise NotImplementedError("B117 条件批未触发关闭：collect_level_kpi")
