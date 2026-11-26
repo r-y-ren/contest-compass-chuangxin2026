@@ -3527,8 +3527,21 @@
     - 调用方：build_report
     - tested 策略：上游覆盖: build_report
     - 核验命令：上游覆盖: build_report（继承 R175 pytest"末档后追加 N 行停机帧，重算末档 n 不含追加行；无 stop 事件形态带 window_end=file_end"）
+  〔2026-11-26 B103 合入与门处置回写：阶梯口径行四种——存量早停 run／走完计划（有 ladder_stop 事件；reason 取 failure／truncated／complete／max_steps 都是走完）／中途中止（未早停而无 ladder_stop 事件）／无协议结果不出；新增六格文本调 shared judge_columns／judge_cell_columns（与失效节同一份实现）〕
+  - **_has_real_serial_rows** [L1|新增]（模块内私有助手——2026-11-26 B103 门处置补列）
+    - 职责：run 是否真串口形态（kpi 行里有一条 _is_real_serial_row）——失效节取不取格、实测对照节出不出、验证器的取格判别与实测节比对都以它为准。
+    - 签名意图：_has_real_serial_rows(kpi_rows) → bool
+    - 调用方：build_report；verify_report_traceability（跨模块导入私有名——两侧同一判别、不各写一份）；_measured_link_md 经同一判别函数 _is_real_serial_row
+    - tested 策略：上游覆盖: build_report
+    - 核验命令：上游覆盖: build_report
+  - **_measured_section** [L1|新增]（模块内私有助手——2026-11-26 B103 门处置补列）
+    - 职责：「实测链路质量对照」节的输入收口——协议结果取 result['scenario_result']['result']（dict 才经 read_stopped_early 读 stopped_early，读不了按 None）再调 _measured_link_md；build_report 与验证器同调（同一份代码出同一节）。
+    - 签名意图：_measured_section(run_dir, kpi_rows, events, result) → str | None
+    - 调用方：build_report；verify_report_traceability（跨模块导入私有名）
+    - tested 策略：上游覆盖: build_report
+    - 核验命令：上游覆盖: build_report
   - **_failure_md** [L1|改造]（既有子函数首次入树）
-    - 职责（现状→目标态）：现状：失效电平对比节的 Markdown 生成。改造：格数据经 shared judge_cells_from_events 自 events 取得，节体交 shared render_failure_section 渲染，与 verify_report_traceability 的重生成同一出处。
+    - 职责（现状→目标态）：现状：失效电平对比节的 Markdown 生成。改造：格数据由入参 cells 传入（build_report 取——run 的 kpi.csv 有真串口行才取 shared judge_cells_from_events 的格，否则 None），节体交 shared render_failure_section 渲染，与 verify_report_traceability 的重生成同一出处。〔2026-11-26 B103 门处置勘正：原写“格数据…自 events 取得”〕
     - 签名意图：签名微调 _failure_md(failure_levels, missing, cells=None)——cells＝judge_cells_from_events 的格列表，缺省 None（不增列）〔2026-11-26 B103 实现回写〕
     - 调用方：build_report
     - tested 策略：上游覆盖: build_report
@@ -3536,9 +3549,34 @@
   - **failure_section_body** [L1|改造]（shared；模块 render_failure_section——旧 shared 条目以模块名登记，沿册不改）
     - 职责（改造后目标态）：失效电平对比节节体渲染（单一来源，build_report 与 verify_report_traceability 共用）：对比表每行增列可判帧数/帧数、发包数、丢包数、判据窗 PER、置信区间、是否可比（该样式条目恰一条且其档序号有同号格时按格填，否则“—”）；另有失效档判据窗表——每个失效条目一行（B103 批内补，主会话口径：生产 run 的失效节几乎都是单样式结论行、没有对比表）；cells 非空且没有一格可比时节体末尾追加“无可比档”注（R174 移交项）；不可比档与无事件档的呈现按 build_report 所述；条目↔格只认档序号（_judge_cell_for_step 是唯一一份对应逻辑）。
     - 签名意图：签名微调 failure_section_body(entries, cells=None)——cells＝judge_cells_from_events 的格列表（可为空列表），缺省 None 时输出与改前逐字相同 / 输出: 节体行列表（Markdown） / 错误: entries 非 list 或元素非 dict→ValueError（沿既有）；格的畸形值不猜不抛、如实写“—”〔2026-11-26 B103 实现回写〕
-    - 调用方：build_report._failure_md；verify_report_traceability（failure_section_body）
-    - tested 策略：上游覆盖: build_report
-    - 核验命令：上游覆盖: build_report（继承 R177）
+    - 调用方：build_report._failure_md；verify_report_traceability（failure_section_body）；build_report._measured_link_md（judge_cell_columns——实测对照节的新增六格，门处置起）
+    - tested 策略：自有单测〔2026-11-26 B103 门处置勘正：原写“上游覆盖: build_report”——本条目自有单测 tests/shared/test_render_failure_section.py〕
+    - 核验命令：测试: render_failure_section（tests/shared/test_render_failure_section.py，继承 R177）
+  〔2026-11-26 B103 门处置回写：六格文本收成 shared judge_columns／judge_cell_columns 一份实现（实测对照节同调，不再自持副本）；计数格只认非 bool 的非负 int（超出 float 范围的整数同样不合格）、其余写“—”，可判帧数/帧数任一侧不合格整格“—”；区间留空时帧级口径写“—（帧级）”；失效档判据窗表的档序号格不合格写“—”，电平格有限实数带 dB、'unknown' 照写、其余写“—”；条目为空时不出失效档判据窗表；“不四舍五入”更正为“PER 与区间端点按四位小数呈现”〕
+    - **judge_columns** [L1|新增]（shared 公开函数——2026-11-26 B103 门处置快速通道补列）
+      - 职责：一档（一行）新增六格文本的唯一一份实现——失效电平对比表、失效档判据窗表、实测链路质量对照节三处都调它；不可比档前五格“不可比”；计数格只认非 bool 的非负 int、其余“—”；PER 与区间端点四位小数呈现；帧级口径区间格后缀“（帧级）”，区间留空时后缀照加；计数之间的一致性不在这里判。
+      - 签名意图：judge_columns(n_judged, n_frames, n_sent, n_lost, per, wilson95, comparable, reason, frame_level) → list[str]（六格：可判帧数/帧数｜发包数｜丢包数｜判据窗 PER｜置信区间｜是否可比）
+      - 调用方：render_failure_section.judge_cell_columns；build_report._measured_link_md（存量口径行）
+      - tested 策略：自有单测
+      - 核验命令：测试: render_failure_section
+    - **judge_cell_columns** [L1|新增]（shared 公开函数——2026-11-26 B103 门处置快速通道补列）
+      - 职责：一格（judge_cells_from_events 的格）的新增六格文本＝judge_columns 逐键取格，缺键按 None；后缀看格的 ci_basis。
+      - 签名意图：judge_cell_columns(cell) → list[str]
+      - 调用方：failure_section_body（对比表行、失效档判据窗表行）；build_report._measured_link_md
+      - tested 策略：上游覆盖: failure_section_body
+      - 核验命令：上游覆盖: failure_section_body
+    - **_judge_cell_for_step** [L1|新增]（模块内私有助手——2026-11-26 B103 门处置补列）
+      - 职责：条目↔格按档序号对应的唯一一份逻辑——档序号合格（非负 int，bool 拒）且 cells 里恰有一格同 level_index→该格；否则 None（一对多不猜）。
+      - 签名意图：_judge_cell_for_step(step, cells) → dict | None
+      - 调用方：failure_section_body（对比表行、失效档判据窗表行）
+      - tested 策略：上游覆盖: failure_section_body
+      - 核验命令：上游覆盖: failure_section_body
+    - **_failure_cell_table** [L1|新增]（模块内私有助手——2026-11-26 B103 门处置补列）
+      - 职责：失效档判据窗表的行——标题行、表头、分隔行、_failure_cell_rows 的数据行（每个失效条目一行：样式、档序号 _fmt_step、电平 _fmt_level、六格）、空行；只在条目非空时调用。
+      - 签名意图：_failure_cell_table(entries, cells) → list[str]
+      - 调用方：failure_section_body
+      - tested 策略：上游覆盖: failure_section_body
+      - 核验命令：上游覆盖: failure_section_body
 
 ## 功能块 build_link_quality_area（改造承载）← R175, R177
 
@@ -3578,9 +3616,46 @@
   - 调用方：run_demo._verify_traceability；probe_b54_corpus（沿既有）
   - tested 策略：自有单测
   - 核验命令：测试: verify_report_traceability（继承 R177"对新报告 passed=True，篡改任一区间数字→fail 并点名行号"）
-  - **_failure_entries_from_events** [L1|改造]
-    - 职责（改造后目标态）：由 events 生成失效节条目：经 judge_cells_from_events 增 judge_window 各字段（可判帧数、发包数、丢包数、区间、是否可比）。
-    - 签名意图：签名微调 _failure_entries_from_events(events, *, cells=None)——给了 cells 时每条目附 judge_cell（同号格，经渲染器的 _judge_cell_for_step；没有则 None）〔2026-11-26 B103 实现回写〕
+  〔2026-11-26 B103 门处置回写：结构防伪的表头判据扩为“失效电平标签＋（有效条目数标签｜档序号标签）”——失效节之外出现失效档判据窗表的表头（引用块里的表、plain 表、拆到相邻两行）即结构 mismatch、点名表头行，只认表头不认数据行（与跨样式对比表的既有判据同口径）；kpi.csv 非 UTF-8 时抛 UnicodeDecodeError——三处调用方各有用例（验证器抛出、reverify 端点 unverifiable 六键、run_demo 不反杀运行）〕
+  - **_failure_entries_from_events** [L1|改造→核查零变更]
+    - 职责（改造后目标态）：由 events 生成失效节条目：failure_level 事件去掉 type 键、其余原样，与 build_report 消费的 result['failure_levels'] 同形；条目↔格不在这里对应（只在共享渲染器 _judge_cell_for_step 一处）。〔2026-11-26 B103 门处置勘正：原写“经 judge_cells_from_events 增 judge_window 各字段”不实〕
+    - 签名意图：沿既有 _failure_entries_from_events(events)。〔2026-11-26 B103 门处置回写：实现回写时写的签名微调 (events, *, cells=None) 与“每条目附 judge_cell”已撤——该键没有读取方，门处置删除；本函数本批净变更为零〕
+    - 调用方：verify_report_traceability
+    - tested 策略：上游覆盖: verify_report_traceability
+    - 核验命令：上游覆盖: verify_report_traceability
+  - **_has_failure_table_header** [L1|新增]（模块内私有助手——2026-11-26 B103 门处置补列）
+    - 职责：文本像不像失效表的表头——失效电平标签＋（有效条目数标签｜档序号标签）同现；覆盖跨样式对比表与失效档判据窗表两种表头。
+    - 签名意图：_has_failure_table_header(text) → bool
+    - 调用方：_failure_structure_anomalies（单行判定与拆行窗口判定）
+    - tested 策略：上游覆盖: verify_report_traceability
+    - 核验命令：上游覆盖: verify_report_traceability
+  - **_read_result_json** [L1|新增]（模块内私有助手——2026-11-26 B103 门处置补列）
+    - 职责：run 目录 result.json 读回为 dict（协议结果的唯一落盘来源）；不存在／不可读／非法 UTF-8／不可解析／非 dict→{}（按“没有协议结果”重生成，不抛）。
+    - 签名意图：_read_result_json(path) → dict
+    - 调用方：verify_report_traceability（实测对照节重生成之前）
+    - tested 策略：上游覆盖: verify_report_traceability
+    - 核验命令：上游覆盖: verify_report_traceability
+  - **_named_section_bounds** [L1|新增]（模块内私有助手——2026-11-26 B103 门处置补列）
+    - 职责：以给定标题为唯一定义形标题的节的全部出现——[(标题行号, 正文结束行号)]；代码块／注释／缩进内的行不算标题。
+    - 签名意图：_named_section_bounds(lines, ignored, title) → list[tuple[int, int]]
+    - 调用方：_verify_measured_section
+    - tested 策略：上游覆盖: verify_report_traceability
+    - 核验命令：上游覆盖: verify_report_traceability
+  - **_measured_disguised_headings** [L1|新增]（模块内私有助手——2026-11-26 B103 门处置补列）
+    - 职责：可见标题行里像实测对照节标题但非唯一定义形的行号（### 层级／后缀修订／零宽字符／引用块里的标题）——与失效节同款的结构防伪。
+    - 签名意图：_measured_disguised_headings(lines, ignored) → list[int]
+    - 调用方：_verify_measured_section
+    - tested 策略：上游覆盖: verify_report_traceability
+    - 核验命令：上游覆盖: verify_report_traceability
+  - **_compare_measured_section** [L1|新增]（模块内私有助手——2026-11-26 B103 门处置补列）
+    - 职责：实测对照节正文逐字比对（口径同 _compare_section）——返回（差异记录, 逐字一致行号）；差异行有点名数字的逐数字记 mismatch，纯文字／结构差异记一条 value=None。
+    - 签名意图：_compare_measured_section(items, expected, entries_by_line, fallback_line_no) → (list[dict], list[int])
+    - 调用方：_verify_measured_section
+    - tested 策略：上游覆盖: verify_report_traceability
+    - 核验命令：上游覆盖: verify_report_traceability
+  - **_verify_measured_section** [L1|新增]（模块内私有助手——2026-11-26 B103 门处置补列）
+    - 职责：实测链路质量对照节的整节重生成比对的入口——节缺失／重复／标题伪装／正文差异各记 mismatch，该节数字不回流普通回查。
+    - 签名意图：_verify_measured_section(lines, ignored, entries_by_line, expected_md) → (mismatches, section_line_nos, disguised_line_nos, unverifiable)
     - 调用方：verify_report_traceability
     - tested 策略：上游覆盖: verify_report_traceability
     - 核验命令：上游覆盖: verify_report_traceability
