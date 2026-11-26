@@ -1,0 +1,45 @@
+{
+  "kind": "relative_gain",
+  "status": "ok",
+  "meta": {
+    "note": "非绝对 dBm——档间差值口径",
+    "backend": "b210(b210)",
+    "dwell_s": 1.0,
+    "tx_gains": [
+      30.0,
+      40.0,
+      45.0,
+      50.0,
+      55.0,
+      60.0
+    ],
+    "created_at": "2026-11-17T10:28:04.631229+00:00"
+  },
+  "deltas_db": [
+    {
+      "from_gain": 30.0,
+      "to_gain": 40.0,
+      "delta_db": 2.3940445324260793
+    },
+    {
+      "from_gain": 40.0,
+      "to_gain": 45.0,
+      "delta_db": 0.15029222457972935
+    },
+    {
+      "from_gain": 45.0,
+      "to_gain": 50.0,
+      "delta_db": 0.6261218747991393
+    },
+    {
+      "from_gain": 50.0,
+      "to_gain": 55.0,
+      "delta_db": -2.3892017331162236
+    },
+    {
+      "from_gain": 55.0,
+      "to_gain": 60.0,
+      "delta_db": 1.1982461858639937
+    }
+  ]
+}

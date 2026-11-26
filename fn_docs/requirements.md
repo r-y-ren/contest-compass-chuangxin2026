@@ -1333,6 +1333,7 @@
 **R194 模型与标定表入 git [P1]**
 - 内容：在库模型 3 个与标定表 2 个以受跟踪副本入 `fn_work/artifacts/{models,calibrations}/`，附 `SHA256SUMS`；工作目录 `fn_work/models/`、`fn_work/calibrations/` 仍按 .gitignore 不入库（运行时覆写不影响受跟踪副本）。提供一条冻结命令把当前工作模型复制进 artifacts 并重算清单；用例断言受跟踪副本与清单一致。
 - 验收方式：`git ls-files fn_work/artifacts | wc -l` ≥6；`sha256sum -c` 通过；在库 sha（637c611e…／e676da00…）在清单内。
+- 实施注记（2026-11-26 B113）：因 `B107` 全局门控校准与 `B108` 134 维 `v2` 特征升级已在冻结前先按 `dataset/index_b82_train.json` 重训 `models/style_classifier.json`，`fn_work/artifacts/SHA256SUMS` 中实录真机模型 sha256 为 `bf4bfb668c954d84c0051b03d79428b16a5f8e5afa67350e0f8f4a28a24a019f`（替代演进轮⑭开轮前旧 B82 模型 `637c611e…`）；`models/style_classifier_sim.json` 保留旧版 `e676da00…`（含 R164 校准参数），`demo.json` 保留 `441f9c59…`；共 6 个受跟踪文件，`sha256sum -c` 全过。
 - 参考映射：同日复审 I-6（模型与标定表单副本）。
 
 **R195 发布清洗、双许可与英文 README [P1]**

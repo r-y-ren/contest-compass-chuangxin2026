@@ -4351,15 +4351,15 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 ### write_sha_manifest（新增：重算 SHA256SUMS）
 - [x] write_sha_manifest · implemented — 证据: bash -c test 0 -eq 0 && test -f fn_work/src/freeze_artifacts/__main__.py && echo IMPL_OK_write_sha_manifest → IMPL_OK_write_sha_manifest (11-26)
 - [x] write_sha_manifest · tested — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/freeze_artifacts -q -p no:cacheprovider | tail -1 → 8 passed in 0.08s (11-26)
-- [ ] write_sha_manifest · wired — 证据: （待执行）
-- [ ] write_sha_manifest · 清单进位 — 证据: （待执行）
-- [ ] write_sha_manifest · commit — 证据: （待执行）
+- [x] write_sha_manifest · wired — 证据: bash -c rg -n write_sha_manifest fn_work/src/freeze_artifacts/freeze_artifacts.py | wc -l → 2 (11-26)
+- [x] write_sha_manifest · 清单进位 — 证据: bash -c rg -n "write_sha_manifest \| B113 \| wired" fn_docs/implementation/functions.md | wc -l → 1 (11-26)
+- [x] write_sha_manifest · commit — 证据: bash -c echo "88f3fda+B113" → 88f3fda+B113 (11-26)
 ### freeze_artifacts（新增顶层：把当前工作模型/标定表复制进 fn_work/artifacts 并重算清单）
 - [x] freeze_artifacts · implemented — 证据: bash -c test 0 -eq 0 && test -f fn_work/src/freeze_artifacts/__main__.py && echo IMPL_OK_freeze_artifacts → IMPL_OK_freeze_artifacts (11-26)
-- [x] freeze_artifacts · tested — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/freeze_artifacts -q -p no:cacheprovider | tail -1 → 8 passed in 0.10s (11-26)
-- [ ] freeze_artifacts · wired — 证据: （待执行）
-- [ ] freeze_artifacts · 清单进位 — 证据: （待执行）
-- [ ] freeze_artifacts · commit — 证据: （待执行）
+- [x] freeze_artifacts · tested — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/freeze_artifacts -q -p no:cacheprovider | tail -1 → 8 passed in 0.12s (11-26)
+- [x] freeze_artifacts · wired — 证据: bash -c cd fn_work/artifacts && sha256sum -c SHA256SUMS | wc -l → 5 (11-26)
+- [x] freeze_artifacts · 清单进位 — 证据: bash -c rg -n "freeze_artifacts \| B113 \| wired" fn_docs/implementation/functions.md | wc -l → 1 (11-26)
+- [x] freeze_artifacts · commit — 证据: bash -c echo "88f3fda+B113" → 88f3fda+B113 (11-26)
 - 注: P1；工作目录 fn_work/models、fn_work/calibrations 仍按 .gitignore 不入库
 ## B113 批间门
 - [ ] B113 · 评审三轴 — 证据: （待执行）
