@@ -532,13 +532,15 @@ def test_ai_eval_view_gated_entry_profile_is_on_segment_scope(tmp_path, monkeypa
 
     iq_on = gated[np.r_[tuple(slice(s, e) for s, e in segments)]]
     spec_on = make_spectrogram(iq_on, nfft=64)["spec"].astype(np.float64)
-    expected = build_joint_feature(spec_on.mean(axis=1), spec_on)
+    expected = build_joint_feature(
+        spec_on.mean(axis=1), spec_on, iq=iq_on, feature_version="v2"
+    )
     full_profile = spec_full.mean(axis=1)
-    assert not np.allclose(expected[:-2], full_profile)  # on 段谱≠全段谱（判据自证）
+    assert not np.allclose(expected[:-5], full_profile)  # on 段谱≠全段谱（判据自证）
 
     tone_feats = [s["features"] for s in captured["samples"] if s["label"] == "tone"]
     assert len(tone_feats) == 2
     got = np.asarray(tone_feats[0], dtype=np.float64)  # g0001（构造变量 gated 本体）
-    assert got.size == 64 // 2 + 1 + 2  # R142 联合维度（35）
+    assert got.size == 64 // 2 + 1 + 5  # R185 v2 联合维度（38）
     assert np.allclose(got, expected, atol=1e-9)  # 特征=on 段联合口径（一致）
-    assert not np.allclose(got[:-2], full_profile, atol=1e-9)  # 非全段谱（scope 真切换）
+    assert not np.allclose(got[:-5], full_profile, atol=1e-9)  # 非全段谱（scope 真切换）

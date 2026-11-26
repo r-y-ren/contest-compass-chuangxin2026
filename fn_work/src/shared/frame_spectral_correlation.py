@@ -21,6 +21,9 @@ _MAX_NFFT = 2 ** 16
 _DEFAULT_NFFT = 64
 _DEFAULT_HOP = 16
 
+#: 分块 STFT 批大小（O(1) 峰值内存，避免千万级样本构造完整帧索引矩阵触发 GB 级分配）。
+_CHUNK_FRAMES = 16384
+
 #: 可接受的 IQ 数组 dtype 类别（整数、浮点、复数；拒绝 bool/object/str 等）。
 _COMPLEX_DTYPE_KINDS = frozenset("iufc")
 #: (N, 2) 双列实矩阵允许的 dtype 类别（仅实数）。
@@ -140,23 +143,40 @@ def frame_spectral_correlation(
         )
 
     n_frames = 1 + (n_samples - nfft_i) // hop_i
-    starts = np.arange(n_frames, dtype=np.int64) * hop_i
-    idx = starts[:, None] + np.arange(nfft_i, dtype=np.int64)[None, :]
-
     win = _hann(nfft_i)
-    # 复基带信号的单音可能落在负频率半轴，故使用全 nfft 点复 FFT 功率谱。
-    spec = np.fft.fft(x[idx] * win[None, :], n=nfft_i, axis=1)
-    power = spec.real ** 2 + spec.imag ** 2
-
-    centered = power - power.mean(axis=1, keepdims=True)
-    norms = np.linalg.norm(centered, axis=1)
-    dots = np.sum(centered[:-1] * centered[1:], axis=1)
-    denoms = norms[:-1] * norms[1:]
+    win_row = win[None, :]
+    nfft_bins = np.arange(nfft_i, dtype=np.int64)[None, :]
 
     corrs = np.zeros(n_frames - 1, dtype=np.float64)
-    valid = denoms > 0.0
-    corrs[valid] = dots[valid] / denoms[valid]
-    corrs = np.clip(corrs, -1.0, 1.0)
+    prev_centered: np.ndarray | None = None
+    prev_norm = 0.0
+
+    for start_f in range(0, n_frames, _CHUNK_FRAMES):
+        end_f = min(start_f + _CHUNK_FRAMES, n_frames)
+        starts = np.arange(start_f, end_f, dtype=np.int64) * hop_i
+        idx = starts[:, None] + nfft_bins
+        # 复基带信号的单音可能落在负频率半轴，故使用全 nfft 点复 FFT 功率谱。
+        spec = np.fft.fft(x[idx] * win_row, n=nfft_i, axis=1)
+        power = spec.real ** 2 + spec.imag ** 2
+        centered = power - power.mean(axis=1, keepdims=True)
+        norms = np.linalg.norm(centered, axis=1)
+
+        if prev_centered is not None:
+            b_denom = float(prev_norm * norms[0])
+            if b_denom > 0.0:
+                corrs[start_f - 1] = float(
+                    np.clip(float(np.dot(prev_centered, centered[0])) / b_denom, -1.0, 1.0)
+                )
+
+        if end_f - start_f >= 2:
+            dots = np.sum(centered[:-1] * centered[1:], axis=1)
+            denoms = norms[:-1] * norms[1:]
+            valid = denoms > 0.0
+            c_slice = corrs[start_f : end_f - 1]
+            c_slice[valid] = np.clip(dots[valid] / denoms[valid], -1.0, 1.0)
+
+        prev_centered = centered[-1]
+        prev_norm = float(norms[-1])
 
     med = float(np.median(corrs))
     return float(np.clip(med, -1.0, 1.0))

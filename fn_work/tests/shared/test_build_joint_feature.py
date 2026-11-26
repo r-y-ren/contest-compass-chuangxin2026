@@ -9,7 +9,11 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from src.shared.build_joint_feature import build_joint_feature
+from src.shared.build_joint_feature import (
+    CURRENT_FEATURE_VERSION,
+    LEGACY_FEATURE_VERSION,
+    build_joint_feature,
+)
 
 
 def test_concat_order_and_scale():
@@ -72,3 +76,66 @@ def test_spectrum_segment_zscore_normalized():
     p3 = np.full(64, -80.0); p3[32] = -60.0  # 不同形状（峰在 bin32）
     j3 = build_joint_feature(p3, spec)
     assert float(np.linalg.norm(j1[:-2] - j3[:-2])) > 0.1  # 形状可分
+
+
+def test_v2_appends_three_fine_scale_features_and_is_deterministic():
+    """R185 v2：nfft=256（129 bins）下出 134 维（131+3），同 IQ 确定性，且复用
+    occupied_bandwidth_feature + frame_spectral_correlation 区分单音与噪声。"""
+    from src.make_spectrogram.make_spectrogram import make_spectrogram
+
+    assert LEGACY_FEATURE_VERSION == "v1"
+    assert CURRENT_FEATURE_VERSION == "v2"
+
+    n = 4096
+    tone = np.exp(1j * 2.0 * np.pi * 0.1 * np.arange(n)).astype(np.complex64)
+    rng = np.random.default_rng(17)
+    noise = (rng.standard_normal(n) + 1j * rng.standard_normal(n)).astype(np.complex64)
+
+    spec_t = make_spectrogram(tone, nfft=256)["spec"].astype(np.float64)
+    spec_n = make_spectrogram(noise, nfft=256)["spec"].astype(np.float64)
+
+    v1 = build_joint_feature(spec_t.mean(axis=1), spec_t)
+    assert v1.size == 131
+    assert np.array_equal(
+        v1, build_joint_feature(spec_t.mean(axis=1), spec_t, feature_version="v1")
+    )
+
+    v2_t1 = build_joint_feature(
+        spec_t.mean(axis=1), spec_t, iq=tone, fs_hz=1_000_000.0, feature_version="v2"
+    )
+    v2_t2 = build_joint_feature(
+        spec_t.mean(axis=1), spec_t, iq=tone, fs_hz=1_000_000.0, feature_version="v2"
+    )
+    v2_n = build_joint_feature(
+        spec_n.mean(axis=1), spec_n, iq=noise, fs_hz=1_000_000.0, feature_version="v2"
+    )
+    assert v2_t1.size == 134
+    assert v2_n.size == 134
+    assert np.array_equal(v2_t1, v2_t2)
+    assert np.all(np.isfinite(v2_t1)) and np.all(np.isfinite(v2_n))
+    # 前 131 维与 v1 逐位一致
+    assert np.array_equal(v2_t1[:131], v1)
+    # 细刻度特征：单音占用带宽更窄、帧间谱相关接近 1（显著高于复高斯噪声）
+    assert v2_t1[-3] < v2_n[-3]  # log1p(occupied_khz)
+    assert v2_t1[-2] < v2_n[-2]  # occupied_ratio * 10
+    assert v2_t1[-1] > 8.0 and v2_t1[-1] > v2_n[-1] + 5.0  # spec_corr * 10
+
+
+def test_v2_short_iq_and_invalid_version_or_missing_iq():
+    """R185 边界：短 IQ（<80 及 <9 样本）在 v2 下不崩溃且有限；v2 缺 iq 或未知版本 → ValueError。"""
+    from src.make_spectrogram.make_spectrogram import make_spectrogram
+
+    for n in (64, 16, 8):
+        iq = np.exp(1j * 2.0 * np.pi * 0.1 * np.arange(n)).astype(np.complex64)
+        spec = make_spectrogram(iq, nfft=8)["spec"].astype(np.float64)
+        vec = build_joint_feature(spec.mean(axis=1), spec, iq=iq, feature_version="v2")
+        assert vec.size == 5 + 5
+        assert np.all(np.isfinite(vec))
+
+    spec8 = np.zeros((5, 2), dtype=np.float64)
+    prof8 = np.zeros(5, dtype=np.float64)
+    with pytest.raises(ValueError, match="iq"):
+        build_joint_feature(prof8, spec8, feature_version="v2")
+    for bad_ver in ("v0", "v3", "", 2, True):
+        with pytest.raises(ValueError, match="feature_version"):
+            build_joint_feature(prof8, spec8, feature_version=bad_ver)

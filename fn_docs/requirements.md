@@ -1282,6 +1282,7 @@
 **R185 细刻度时频结构特征并入联合特征 [P0]**
 - 内容：既有 131 维联合特征之后追加两类在细刻度上算的特征（块长 ≤64 样本@1 MHz，须短于 pulse 周期）：①占用带宽——发射段平均功率谱 −10 dB 占用带宽（kHz）及相对分析带宽占比；②帧间谱相关——相邻 STFT 帧功率谱皮尔逊相关的中位数（恒定包络样接近 1，噪声样接近 0）。探针里在真机数据上恒为 0 的三个特征（1 ms 占空比、1 ms 跳变数、样本峰度）不纳入。模型文件 `train_meta` 记录 `feature_version`；旧模型（131 维）识别时按自身版本取特征，不混用；sim 域模型同步重训或如实标注"旧特征版本"。
 - 验收方式：pytest：特征函数对同一 IQ 确定性；维度=131+新增维度且 `train_meta.feature_version` 更新；旧模型文件仍可被识别（走 131 维路径）。R186 脚本：真机域留一录音准确率不低于"仅门控修复后"的读数（新增特征不得使五类退步）。
+- 实施注记（2026-11-26 B108）：新增 shared 纯函数 `occupied_bandwidth_feature` 与分块 O(1) 内存版 `frame_spectral_correlation`（默认 `nfft=64, hop=16`）；`build_joint_feature` 以 `feature_version="v2"` 追加 `[log1p(occupied_khz), occupied_ratio*10, spec_corr*10]` 至 134 维，`feature_version=None/"v1"` 保持 131 维完全向后兼容；`calibrate_confidence` 与 `view_cv_evaluation` 随 `_scoped_profile` 同步兼容 `v1`/`v2` 与 `fs_hz`。已按 `dataset/index_b82_train.json` 重训真机模型 `fn_work/models/style_classifier.json`（`train_meta.feature_version="v2"`）；`style_classifier_sim.json` 保持 `v1`（缺 `feature_version` 视同 `v1`，保留 R164 校准参数 `T=0.038446` 与 B88 `9/12` 回归锁）以验证两版本同库共存，旧 `v1` 真机模型副本实测仍可按 131 维识别。`cv_realdevice` `real41`（`n=40`）`template` 录音级留一准确率由 B107 的 `0.8000` 升至 `0.8250`、宏 F1 由 `0.8011` 升至 `0.8363`（`chirp` 0.6667→0.8333，其余五类零退步，`fallback_full=0/40`）；B82 held-out 与 B88 novel 慢锁全过；快照见 `fn_docs/results/2026-11-26-B108新特征交叉验证快照.json`。
 - 参考映射：演进轮⑭参考①（探针 B2：补充特征后 40/41 为膨胀口径侧证，不作验收门槛）。
 
 **R186 离线交叉验证脚本入仓 [P0]**

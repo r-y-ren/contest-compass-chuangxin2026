@@ -23,12 +23,19 @@ from src.open_replay_backend.read_sigmf_timeline import read_sigmf_timeline
 from src.predict_style import _block_power_gate as _bpg
 from src.predict_style._block_power_gate import _block_power_gate
 from src.predict_style._emission_absent import _emission_absent
-from src.shared.build_joint_feature import build_joint_feature
+from src.shared.build_joint_feature import (
+    CURRENT_FEATURE_VERSION,
+    LEGACY_FEATURE_VERSION,
+    build_joint_feature,
+)
 from src.shared.build_track_scalars import build_track_scalars
 from src.shared.resolve_domain_model import resolve_domain_model
 from src.shared.spectral_template_match import spectral_template_match
 
 __all__ = ["SEVEN_STYLE_LABELS", "predict_style"]
+
+_SUPPORTED_FEATURE_VERSIONS = (LEGACY_FEATURE_VERSION, CURRENT_FEATURE_VERSION)
+_DEFAULT_FS_HZ = 1_000_000.0
 
 #: 七类样式标签域：六生成样式（配方注册表同名）+ composite 合成模式——dummy 分类
 #: 器的阈值匹配只在这七个规范名上进行（模型 labels 字段须含七类名，缺失/非法
@@ -120,7 +127,8 @@ def _load_model(model: Any) -> tuple[dict | None, dict | None]:
     规范 dict：{'kind': str, 'labels': list[str]（七类缺省兜底）, 'weights': 原样，
     但 weights 非 dict 而 raw 顶层 'class_mean_spectra' 为非空 dict
     （train_classifier(local) 产物形态）时顶层模板保留进 weights——train_meta
-    等其余顶层键不入 weights 不入哈希}。
+    等其余顶层键不入 weights 不入哈希, 'feature_version': str（R185：取自
+    train_meta.feature_version，缺省视为 'v1' 旧版 131 维）}。
     R164·域三十七：raw 顶层 'calibration' 为 dict 时随规范 dict 透出
     （loaded['calibration']——calibrate_confidence 写回的校准节，不入 weights
     不入哈希，_predict_one 模板路读 T 应用 cal_conf）；无该键不落（存量零变）。
@@ -182,6 +190,22 @@ def _load_model(model: Any) -> tuple[dict | None, dict | None]:
         "labels": _normalize_labels(raw.get("labels")),
         "weights": weights,
     }
+    train_meta = raw.get("train_meta")
+    raw_fv = train_meta.get("feature_version") if isinstance(train_meta, dict) else None
+    if raw_fv is None:
+        feature_version = LEGACY_FEATURE_VERSION
+    elif isinstance(raw_fv, str) and raw_fv in _SUPPORTED_FEATURE_VERSIONS:
+        feature_version = raw_fv
+    else:
+        return None, {
+            "status": "unsupported_model",
+            "recognized": False,
+            "note": (
+                f"模型特征版本 feature_version={raw_fv!r} 不受支持"
+                f"（仅支持 {list(_SUPPORTED_FEATURE_VERSIONS)}）"
+            ),
+        }
+    normalized["feature_version"] = feature_version  # R185：仅透出不入 weights/哈希
     calibration = raw.get("calibration")
     if isinstance(calibration, dict):
         normalized["calibration"] = calibration  # R164：校准节透出（不入哈希）
@@ -226,6 +250,23 @@ def _sigmf_jam_backend(meta_path: str) -> "str | None":
     if isinstance(backend, str) and backend.strip():
         return backend.strip()
     return None
+
+
+def _sigmf_sample_rate(meta_path: str) -> float:
+    """SigMF global sample_rate 直取（R185 细刻度特征物理带宽用）；缺失/非法回退 1 MHz。"""
+    try:
+        with open(meta_path, "r", encoding="utf-8") as fh:
+            meta = json.load(fh)
+    except (OSError, ValueError):
+        return _DEFAULT_FS_HZ
+    glob = meta.get("global") if isinstance(meta, dict) else None
+    if not isinstance(glob, dict):
+        return _DEFAULT_FS_HZ
+    sr = glob.get("core:sample_rate") if "core:sample_rate" in glob else glob.get("sample_rate")
+    if isinstance(sr, (bool, np.bool_)) or not isinstance(sr, Real):
+        return _DEFAULT_FS_HZ
+    fval = float(sr)
+    return fval if math.isfinite(fval) and fval > 0.0 else _DEFAULT_FS_HZ
 
 
 def _from_sigmf(meta_path: str) -> tuple[np.ndarray, str, "str | None", dict | None]:
@@ -619,6 +660,7 @@ def _predict_one(
                 iq_on = iq[np.r_[tuple(slice(start, end) for start, end in segments)]]
                 spec_on = make_spectrogram(iq_on, nfft=nfft_seg)
                 if int(spec_on["frames"]) > 0:  # 理论不达（≥3×nfft ⟹ ≥5 帧）兜底
+                    iq_scope = iq_on
                     spec_scope = spec_on["spec"].astype(np.float64)
                     gated = True
         # scope 特征：gated 时 scope=on 段拼接（不同输入须重算）；非 gated 时
@@ -628,11 +670,23 @@ def _predict_one(
         feats_scope = (
             _signal_features(iq_scope, spec_scope) if gated else feats
         )
-        # R142·域三十三：模板路特征谱向量→联合向量（谱+轨迹拼接——与训练侧
-        # _scoped_profile 同源 build_joint_feature；旧模型纯谱模板维度不匹配
-        # → 下方 ValueError 回退规则路链如实 note 承载，重训后即匹配）。
-        profile = build_joint_feature(spec_scope.mean(axis=1), spec_scope)
+        # R142·域三十三 + R185·域四十二：按模型 train_meta.feature_version（缺省 v1
+        # 131 维、v2 134 维）构造联合向量——旧模型走 131 维路径不混用，新模型走
+        # 134 维细刻度路径；维度/版本异常 → ValueError 回退规则路链如实 note 承载。
+        fs_hz = (
+            _sigmf_sample_rate(summary[len("sigmf:") :].split("#blocks[", 1)[0])
+            if summary.startswith("sigmf:")
+            else _DEFAULT_FS_HZ
+        )
+        feature_version = loaded.get("feature_version", LEGACY_FEATURE_VERSION)
         try:
+            profile = build_joint_feature(
+                spec_scope.mean(axis=1),
+                spec_scope,
+                iq=iq_scope,
+                fs_hz=fs_hz,
+                feature_version=feature_version,
+            )
             label, confidence, extras = _template_classify(
                 profile, weights, loaded["labels"]
             )

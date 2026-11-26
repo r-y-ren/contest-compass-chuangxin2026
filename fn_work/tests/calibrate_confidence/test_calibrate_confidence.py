@@ -164,7 +164,12 @@ def _build_model(tmp_path, entries, name="model.json"):
             style: [float(v) for v in np.mean(np.stack(vecs), axis=0)]
             for style, vecs in buckets.items()
         },
-        "train_meta": {"n_samples": len(entries), "nfft": 256, "domain": "sim"},
+        "train_meta": {
+            "n_samples": len(entries),
+            "nfft": 256,
+            "domain": "sim",
+            "feature_version": "v2",
+        },
     }
     model_path = str(tmp_path / name)
     with open(model_path, "w", encoding="utf-8") as fh:
@@ -459,3 +464,32 @@ def test_calibrate_confidence_default_anchors_exclude_observation_exam(tmp_path)
     finally:
         mod._DOMAIN_EXCLUSIONS["sim"] = defaults_backup
     assert "cal-0004" not in result["cal_ids"] and "cal-0005" not in result["cal_ids"]
+
+
+def test_calibrate_confidence_legacy_v1_model_without_feature_version(tmp_path):
+    """R185 兼容：无 feature_version 键的旧版 131 维模板模型仍可正常校准。"""
+    entries, index_path, train_path, exam_path = _build_corpus(tmp_path)
+    buckets: dict = {"tone": [], "bandlimited_noise": []}
+    for entry in entries:
+        iq = np.fromfile(os.path.join(entry["path"], "rec.sigmf-data"), dtype="<c8")
+        spec = np.asarray(make_spectrogram(iq, nfft=256)["spec"], dtype=np.float64)
+        buckets[entry["style"]].append(_scoped_profile(iq, spec, 256, feature_version="v1"))
+    model_path = str(tmp_path / "legacy_v1.json")
+    with open(model_path, "w", encoding="utf-8") as fh:
+        json.dump(
+            {
+                "kind": "cnn_dummy",
+                "labels": ["tone", "bandlimited_noise"],
+                "class_mean_spectra": {
+                    s: [float(v) for v in np.mean(np.stack(vs), axis=0)]
+                    for s, vs in buckets.items()
+                },
+                "train_meta": {"n_samples": len(entries), "nfft": 256, "domain": "sim"},
+            },
+            fh,
+        )
+    result = calibrate_confidence(
+        _request(tmp_path, model_path, index_path, train_path, exam_path)
+    )
+    assert result["T"] > 0.0 and np.isfinite(result["T"])
+    assert len(result["cal_ids"]) == 7

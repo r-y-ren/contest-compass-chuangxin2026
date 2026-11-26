@@ -1462,3 +1462,106 @@ def test_multiblock_emission_position_invariant(tmp_path):
         result = predict_style(meta, model=_dummy_model())
         assert result["status"] == "ok", pos
         assert result["label"] == "tone", pos
+
+
+def test_load_model_exposes_feature_version_without_mutating_weights_hash(tmp_path):
+    """R185：_load_model 透出 feature_version（缺省 v1、显式 v2），不污染 weights 哈希；
+    非法 feature_version → unsupported_model。"""
+    from src.predict_style.predict_style import _load_model, _model_version
+
+    templates_v1 = _seven_class_templates(129)
+    legacy = {
+        "kind": "cnn_dummy",
+        "labels": list(_LABELS),
+        "class_mean_spectra": templates_v1,
+        "train_meta": {"n_samples": 10, "nfft": 256},
+    }
+    loaded_v1, err1 = _load_model(legacy)
+    assert err1 is None
+    assert loaded_v1["feature_version"] == "v1"
+    assert "feature_version" not in loaded_v1["weights"]
+    assert "train_meta" not in loaded_v1["weights"]
+
+    v2 = {
+        **legacy,
+        "train_meta": {"n_samples": 10, "nfft": 256, "feature_version": "v2"},
+    }
+    loaded_v2, err2 = _load_model(v2)
+    assert err2 is None
+    assert loaded_v2["feature_version"] == "v2"
+    assert "feature_version" not in loaded_v2["weights"]
+    assert _model_version("cnn_dummy", loaded_v1["weights"]) == _model_version(
+        "cnn_dummy", loaded_v2["weights"]
+    )
+
+    bad = {**legacy, "train_meta": {"feature_version": "v99"}}
+    loaded_bad, err_bad = _load_model(bad)
+    assert loaded_bad is None
+    assert err_bad["status"] == "unsupported_model"
+    assert "feature_version" in err_bad["note"]
+
+
+def test_predict_style_legacy_131_model_still_recognized_without_mismatch():
+    """R185 验收：旧 131 维模型（无 feature_version 或 feature_version='v1'）仍可识别，
+    走 131 维路径而不触发维度不一致回退。"""
+    from src.make_spectrogram.make_spectrogram import make_spectrogram
+    from src.shared.build_joint_feature import build_joint_feature
+
+    iq = _tone_iq()
+    spec = np.asarray(make_spectrogram(iq, nfft=256)["spec"], dtype=np.float64)
+    vec_v1 = build_joint_feature(spec.mean(axis=1), spec)
+    assert vec_v1.size == 131
+    noise_v1 = np.zeros(131, dtype=np.float64)
+
+    for tm in ({"n_samples": 2, "nfft": 256}, {"n_samples": 2, "nfft": 256, "feature_version": "v1"}):
+        model = {
+            "kind": "cnn_dummy",
+            "labels": ["tone", "bandlimited_noise"],
+            "class_mean_spectra": {
+                "tone": vec_v1.tolist(),
+                "bandlimited_noise": noise_v1.tolist(),
+            },
+            "train_meta": tm,
+        }
+        res = predict_style(iq, model=model, nfft=256)
+        assert res["status"] == "ok"
+        assert res["label"] == "tone"
+        assert res["features"].get("template_path") is True
+        assert "note" not in res["features"]
+        assert res == predict_style(iq, model=model, nfft=256)  # 确定性
+
+
+def test_predict_style_v2_model_134_dims_deterministic_and_gated_uses_iq_on(tmp_path):
+    """R185：train_classifier 产出 134 维 v2 模型后，predict_style 确定性识别且 gated 段
+    使用 iq_on 算细刻度特征。"""
+    from src.make_spectrogram.make_spectrogram import make_spectrogram
+    from src.train_classifier.train_classifier import _scoped_profile
+
+    iq_cont = _tone_iq()
+    spec_cont = np.asarray(make_spectrogram(iq_cont, nfft=256)["spec"], dtype=np.float64)
+    vec_v2 = _scoped_profile(iq_cont, spec_cont, 256)
+    assert vec_v2.size == 134
+
+    model = {
+        "kind": "cnn_dummy",
+        "labels": ["tone", "bandlimited_noise"],
+        "class_mean_spectra": {
+            "tone": vec_v2.tolist(),
+            "bandlimited_noise": np.zeros(134, dtype=np.float64).tolist(),
+        },
+        "train_meta": {"n_samples": 2, "nfft": 256, "feature_version": "v2"},
+    }
+    res1 = predict_style(iq_cont, model=model, nfft=256)
+    res2 = predict_style(iq_cont, model=model, nfft=256)
+    assert res1 == res2
+    assert res1["status"] == "ok" and res1["label"] == "tone"
+    assert res1["features"]["template_path"] is True
+
+    # 门控录音走 SigMF（256 点）：验证 _predict_one 传给 build_joint_feature 的是 iq_on
+    ladder = _r184_ladder_tone_iq()
+    meta_path = _write_sigmf_pair(tmp_path, ladder, fs=1_000_000.0)
+    res_gated = predict_style(meta_path, model=model, nfft=256)
+    assert res_gated["status"] == "ok"
+    assert res_gated["gate"] == "gated"
+    assert res_gated["label"] == "tone"
+    assert res_gated["features"]["template_path"] is True

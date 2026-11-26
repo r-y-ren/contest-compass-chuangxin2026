@@ -475,28 +475,50 @@ def test_batch_rows_carry_gate_keys_per_source():
 
 def test_scoped_profile_equals_inference_side_profile(monkeypatch):
     """同源断言：训练侧 _scoped_profile 对同一录音取到的联合特征与识别侧模板路送进
-    build_joint_feature 的 scope 逐值相同（三态各一——contiguous／gated／fallback_full
-    各走各的 scope）。"""
+    build_joint_feature 的 scope 在 v1（旧模型 35 维）与 v2（新模型 38 维）下均逐值相同
+    （三态各一——contiguous／gated／fallback_full 各走各的 scope）。"""
     captured = []
     real = ps.build_joint_feature
 
-    def spy(mean_spec, spec_matrix):
-        captured.append((np.array(mean_spec), np.array(spec_matrix)))
-        return real(mean_spec, spec_matrix)
+    def spy(mean_spec, spec_matrix, **kwargs):
+        captured.append((np.array(mean_spec), np.array(spec_matrix), dict(kwargs)))
+        return real(mean_spec, spec_matrix, **kwargs)
 
     monkeypatch.setattr(ps, "build_joint_feature", spy)
+    v2_templates = {
+        label: np.concatenate([vec, [0.0, 0.0, 0.0]])
+        for label, vec in _template_model()["weights"]["class_mean_spectra"].items()
+    }
+    v2_model = {
+        "kind": "cnn_dummy",
+        "labels": list(ps.SEVEN_STYLE_LABELS),
+        "weights": {"class_mean_spectra": v2_templates},
+        "train_meta": {"feature_version": "v2"},
+    }
     for iq, state, _duty in _three_states():
-        captured.clear()
-        row = predict_style(iq, model=_template_model(), nfft=64)
-        assert row["status"] == "ok"
-        assert len(captured) == 1
         spec = np.asarray(make_spectrogram(iq, nfft=64)["spec"], dtype=np.float64)
-        trained = _scoped_profile(iq, spec, 64)
-        assert trained.shape == (33 + 2,)
-        assert np.array_equal(real(*captured[0]), trained), state  # 联合向量逐值相同
-        # 识别侧 scope 谱＝训练侧按同一三态手算的 scope 谱（gated：开段拼接重算；其余：全段）
+
+        # 旧模型（v1 缺省）：35 维同源
+        captured.clear()
+        row_v1 = predict_style(iq, model=_template_model(), nfft=64)
+        assert row_v1["status"] == "ok" and len(captured) == 1
+        trained_v1 = _scoped_profile(iq, spec, 64, feature_version="v1")
+        assert trained_v1.shape == (33 + 2,)
+        assert np.array_equal(
+            real(captured[0][0], captured[0][1], **captured[0][2]), trained_v1
+        ), state
+
+        # 新模型（v2 缺省）：38 维同源
+        captured.clear()
+        row_v2 = predict_style(iq, model=v2_model, nfft=64)
+        assert row_v2["status"] == "ok" and len(captured) == 1
+        trained_v2 = _scoped_profile(iq, spec, 64)
+        assert trained_v2.shape == (33 + 5,)
+        assert np.array_equal(
+            real(captured[0][0], captured[0][1], **captured[0][2]), trained_v2
+        ), state
         assert np.array_equal(captured[0][0], _hand_scope_spec(iq, spec, 64).mean(axis=1)), state
-        assert row["gate"] == _signal_features(iq, spec)["gate_state"]  # 行级 gate 与训练侧同源
+        assert row_v2["gate"] == _signal_features(iq, spec)["gate_state"]
 
 
 def _hand_scope_spec(iq, spec, nfft):

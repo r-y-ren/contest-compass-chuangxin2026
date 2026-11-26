@@ -35,14 +35,19 @@
 from __future__ import annotations
 
 import json
+import math
 import os
+from numbers import Real
 
 import numpy as np
 
 from .dispatch_remote_training import RemoteError, dispatch_remote_training
 from src.index_dataset.index_dataset import QueryError, index_dataset
 from src.make_spectrogram.make_spectrogram import make_spectrogram
-from src.shared.build_joint_feature import build_joint_feature
+from src.shared.build_joint_feature import (
+    CURRENT_FEATURE_VERSION,
+    build_joint_feature,
+)
 from src.shared.resolve_domain_model import resolve_domain_model
 # C1 修复：库内跨模块引用 predict_style 私有叶（_signal_features）与段内判据
 # 常量——门控感知 scope 与部署模板路（_predict_one 模板路 scope 判定）同型骨架，
@@ -72,6 +77,35 @@ _EMPTY_IQ = np.zeros(0, dtype=np.complex128)
 
 #: cf32_le：float32 实部/虚部交错小端。
 _CF32 = np.dtype("<c8")
+
+#: 缺省采样率（Hz，SigMF 元数据缺省或非 SigMF 直读数据文件时兜底）。
+_DEFAULT_FS_HZ = 1_000_000.0
+
+
+def _read_sample_rate(entry_path: object, data_path: str | None = None) -> float:
+    """从条目路径或 .sigmf-data 旁路 .sigmf-meta 提取采样率（Hz），缺失/非法回退 1 MHz。"""
+    meta_path: str | None = None
+    if isinstance(entry_path, str) and entry_path.endswith(".sigmf-meta") and os.path.isfile(entry_path):
+        meta_path = entry_path
+    elif isinstance(data_path, str) and data_path.endswith(".sigmf-data"):
+        cand = data_path[: -len(".sigmf-data")] + ".sigmf-meta"
+        if os.path.isfile(cand):
+            meta_path = cand
+    if meta_path is None:
+        return _DEFAULT_FS_HZ
+    try:
+        with open(meta_path, "r", encoding="utf-8") as fh:
+            meta = json.load(fh)
+    except (OSError, ValueError):
+        return _DEFAULT_FS_HZ
+    glob = meta.get("global") if isinstance(meta, dict) else None
+    if not isinstance(glob, dict):
+        return _DEFAULT_FS_HZ
+    sr = glob.get("core:sample_rate") if "core:sample_rate" in glob else glob.get("sample_rate")
+    if isinstance(sr, (bool, np.bool_)) or not isinstance(sr, Real):
+        return _DEFAULT_FS_HZ
+    fval = float(sr)
+    return fval if math.isfinite(fval) and fval > 0.0 else _DEFAULT_FS_HZ
 
 
 class TrainError(Exception):
@@ -148,9 +182,18 @@ def _skip_reasons_note(skipped: int, skipped_no_style: int) -> str:
     return f"（跳段归因: {'；'.join(parts)}）"
 
 
-def _scoped_profile(iq: np.ndarray, spec: np.ndarray, nfft: int) -> np.ndarray:
-    """门控感知 scope 的条目联合特征（R142·域三十三：谱+轨迹向量，长度
-    nfft//2+1+2）——训练/评测（view_cv 经 import 同源）/部署三处同构。
+def _scoped_profile(
+    iq: np.ndarray,
+    spec: np.ndarray,
+    nfft: int,
+    *,
+    fs_hz: float = _DEFAULT_FS_HZ,
+    analysis_bw_hz: float | None = None,
+    feature_version: str = CURRENT_FEATURE_VERSION,
+) -> np.ndarray:
+    """门控感知 scope 的条目联合特征（R142·域三十三 + R185·域四十二：v2 为谱+轨迹+细刻度
+    3 维，长度 nfft//2+1+5；v1 为 nfft//2+1+2）——训练/评测（view_cv 经 import 同源）/
+    部署三处同构。
 
     与部署 predict_style 模板路（_predict_one 的 scope 判定）同型骨架——特征
     计算复用其私有叶 _signal_features，段内判据常量 _ON_SEGMENT_KFFT 同源
@@ -158,23 +201,22 @@ def _scoped_profile(iq: np.ndarray, spec: np.ndarray, nfft: int) -> np.ndarray:
 
     - 全段 _signal_features → gate_state（R184 三态）非 "gated"（contiguous：
       块功率无显著通断双峰——连续录音/合成信号；fallback_full：最长开段不足
-      3×nfft）→ 全段谱 spec.mean(axis=1)（现状口径不变）；
+      3×nfft）→ 全段谱 spec.mean(axis=1) 与全段 iq；
     - gate_state == "gated" → 取 _signal_features 透出的 gate_segments 中段长
       ≥nfft 的 on 段（段间直连）；**最长单段** ≥ _ON_SEGMENT_KFFT×nfft
-      才拼接长段重算 make_spectrogram 取时间平均谱（判据取最长单段而非拼接
-      累计——两层门控（阶梯×pulse）下碎片累计可超阈而拼接谱=连续载波，与部署
-      同口径防错位）；最长单段不足（理论不达——fallback_full 已在上游判出）
-      → 全段谱兜底（部署同）。
-
-    谱维度恒 nfft//2+1（scope 切换只换样本集不换 nfft）——联合模板维度
-    nfft//2+1+2（B79 批间门 F4 勘正：原文"时间平均谱向量/维度不变"已随
-    R142 联合口径失效）。
+      才拼接长段重算 make_spectrogram 取时间平均谱与发射段 iq_on 进
+      build_joint_feature；最长单段不足 → 全段谱与全段 iq 兜底（部署同）。
     """
     feats = _signal_features(iq, spec)
     if feats["gate_state"] != "gated":  # contiguous／fallback_full：整段即发射段
-        # R142·域三十三：返回值谱向量→联合向量（谱+轨迹拼接——模板维度
-        # nfft//2+1+2；门控骨架与全段兜底语义零变）。
-        return build_joint_feature(spec.mean(axis=1), spec)  # 无可谱分析的开段：全段谱
+        return build_joint_feature(
+            spec.mean(axis=1),
+            spec,
+            iq=iq,
+            fs_hz=fs_hz,
+            analysis_bw_hz=analysis_bw_hz,
+            feature_version=feature_version,
+        )
     segments = [
         (start, end)
         for start, end in feats["gate_segments"]  # R184：三态段表（改前现提样本级掩码）
@@ -182,13 +224,34 @@ def _scoped_profile(iq: np.ndarray, spec: np.ndarray, nfft: int) -> np.ndarray:
     ]
     longest = max((end - start for start, end in segments), default=0)
     if longest < _ON_SEGMENT_KFFT * nfft:
-        return build_joint_feature(spec.mean(axis=1), spec)  # 最长单段不足：全段谱兜底（部署同口径）
+        return build_joint_feature(
+            spec.mean(axis=1),
+            spec,
+            iq=iq,
+            fs_hz=fs_hz,
+            analysis_bw_hz=analysis_bw_hz,
+            feature_version=feature_version,
+        )
     iq_on = iq[np.r_[tuple(slice(start, end) for start, end in segments)]]
     spec_on = make_spectrogram(iq_on, nfft=nfft)
     if int(spec_on["frames"]) <= 0:  # 理论不达（≥3×nfft ⟹ ≥5 帧）兜底同部署
-        return build_joint_feature(spec.mean(axis=1), spec)
+        return build_joint_feature(
+            spec.mean(axis=1),
+            spec,
+            iq=iq,
+            fs_hz=fs_hz,
+            analysis_bw_hz=analysis_bw_hz,
+            feature_version=feature_version,
+        )
     spec_on_arr = np.asarray(spec_on["spec"], dtype=np.float64)
-    return build_joint_feature(spec_on_arr.mean(axis=1), spec_on_arr)
+    return build_joint_feature(
+        spec_on_arr.mean(axis=1),
+        spec_on_arr,
+        iq=iq_on,
+        fs_hz=fs_hz,
+        analysis_bw_hz=analysis_bw_hz,
+        feature_version=feature_version,
+    )
 
 
 def train_classifier(
@@ -217,7 +280,7 @@ def train_classifier(
         列表、'n_samples': 有效谱样本数、'where': 'remote'|'local'、'train_meta':
         {'n_samples','nfft','per_class','domain'（B84 R152：query backend 推域
         'sim'|'b210'，undetermined 记生效缺省 'b210'；local 另附整体模型同款）,
-        'dispatch'（remote）}、'skipped': 跳段数、'dispatched': bool（remote 派发
+        'feature_version'（R185：当前特征版本 'v2'）, 'dispatch'（remote）}、'skipped': 跳段数、'dispatched': bool（remote 派发
         结果透传；local 恒 False）}。
 
     Raises:
@@ -314,9 +377,9 @@ def train_classifier(
             skipped += 1
             continue
         spec = np.asarray(spec_res["spec"], dtype=np.float64)
-        # C1 修复：门控感知 scope——门控条目特征=长 on 段拼接谱（与部署模板路
-        # 同型），连续条目=全段谱（现状不变）。
-        samples.append((style, _scoped_profile(iq, spec, nfft)))
+        fs_hz = _read_sample_rate(entry.get("path"), data)
+        # C1 修复 + R185：门控感知 scope + 细刻度特征（CURRENT_FEATURE_VERSION='v2'）
+        samples.append((style, _scoped_profile(iq, spec, nfft, fs_hz=fs_hz)))
         data_paths.append(data)
 
     # ③ 样本量与类别覆盖校验（不足拒训，附数与阈值；跳段归因分列计数）。
@@ -346,6 +409,7 @@ def train_classifier(
         "nfft": nfft,
         "per_class": per_class,
         "domain": effective_domain,
+        "feature_version": CURRENT_FEATURE_VERSION,
     }
 
     # ④ remote：组装 task_package 派发；RemoteError → TrainError（附降级提示）。

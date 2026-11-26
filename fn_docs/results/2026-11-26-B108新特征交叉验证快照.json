@@ -1,0 +1,305 @@
+{
+  "meta": {
+    "index": "<tmp_artifact>
+    "truth": null,
+    "out": "<tmp_artifact>
+    "resamples": 2000,
+    "model_path": "fn_work/models/style_classifier.json",
+    "model_sha256": "bf4bfb668c954d84c0051b03d79428b16a5f8e5afa67350e0f8f4a28a24a019f",
+    "model_sha256_after": "bf4bfb668c954d84c0051b03d79428b16a5f8e5afa67350e0f8f4a28a24a019f",
+    "model_unchanged": true,
+    "n_recordings": 41,
+    "n_used": 40,
+    "n_skipped": 1,
+    "skipped": [
+      {
+        "path": "runs/20261117-185859/recordings",
+        "reason": "谱图帧规模超上限: frames=511516 × nfft=256 = 130948096 > 67108864（2**26）——请减小样本数或加大 hop（或分块处理）"
+      }
+    ],
+    "generated_at": "2026-11-26T18:01:42+08:00"
+  },
+  "in_sample": {
+    "hits": 31,
+    "n": 40
+  },
+  "fallback_full_by_class": {
+    "sweep": 0,
+    "tone": 0,
+    "chirp": 0,
+    "bandlimited_noise": 0,
+    "partial_band": 0,
+    "pulse": 0
+  },
+  "cv": {
+    "recording": {
+      "template": {
+        "accuracy": 0.825,
+        "macro_f1": 0.8363,
+        "recall_by_class": {
+          "bandlimited_noise": 1.0,
+          "chirp": 0.8333,
+          "partial_band": 0.6429,
+          "pulse": 0.75,
+          "sweep": 1.0,
+          "tone": 1.0
+        },
+        "confusion": {
+          "labels": [
+            "bandlimited_noise",
+            "chirp",
+            "partial_band",
+            "pulse",
+            "sweep",
+            "tone"
+          ],
+          "matrix": [
+            [
+              4,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              5,
+              1,
+              0,
+              0,
+              0
+            ],
+            [
+              1,
+              0,
+              9,
+              4,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0,
+              3,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              6,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              6
+            ]
+          ]
+        },
+        "accuracy_ci95": [
+          0.7,
+          0.925
+        ],
+        "macro_f1_ci95": [
+          0.6876,
+          0.9282
+        ],
+        "folds": 40,
+        "skipped_folds": 0
+      },
+      "logreg": {
+        "accuracy": 0.8,
+        "macro_f1": 0.7271,
+        "recall_by_class": {
+          "bandlimited_noise": 1.0,
+          "chirp": 0.8333,
+          "partial_band": 0.7857,
+          "pulse": 0.0,
+          "sweep": 1.0,
+          "tone": 1.0
+        },
+        "confusion": {
+          "labels": [
+            "bandlimited_noise",
+            "chirp",
+            "partial_band",
+            "pulse",
+            "sweep",
+            "tone"
+          ],
+          "matrix": [
+            [
+              4,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              5,
+              1,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              2,
+              11,
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              3,
+              1,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              6,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              6
+            ]
+          ]
+        },
+        "accuracy_ci95": [
+          0.675,
+          0.925
+        ],
+        "macro_f1_ci95": [
+          0.6234,
+          0.7876
+        ],
+        "folds": 40,
+        "skipped_folds": 0
+      }
+    },
+    "config": {
+      "template": {
+        "accuracy": 0.5,
+        "macro_f1": 0.1667,
+        "recall_by_class": {
+          "bandlimited_noise": null,
+          "chirp": null,
+          "partial_band": 0.5,
+          "pulse": null
+        },
+        "confusion": {
+          "labels": [
+            "bandlimited_noise",
+            "chirp",
+            "partial_band",
+            "pulse"
+          ],
+          "matrix": [
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              1,
+              2,
+              7,
+              4
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ]
+          ]
+        },
+        "accuracy_ci95": [
+          0.2143,
+          0.8333
+        ],
+        "macro_f1_ci95": [
+          0.0882,
+          0.2273
+        ],
+        "folds": 13,
+        "skipped_folds": 5
+      },
+      "logreg": {
+        "accuracy": 0.7857,
+        "macro_f1": 0.2933,
+        "recall_by_class": {
+          "chirp": null,
+          "partial_band": 0.7857,
+          "sweep": null
+        },
+        "confusion": {
+          "labels": [
+            "chirp",
+            "partial_band",
+            "sweep"
+          ],
+          "matrix": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              2,
+              11,
+              1
+            ],
+            [
+              0,
+              0,
+              0
+            ]
+          ]
+        },
+        "accuracy_ci95": [
+          0.5263,
+          1.0
+        ],
+        "macro_f1_ci95": [
+          0.2299,
+          0.3333
+        ],
+        "folds": 13,
+        "skipped_folds": 5
+      }
+    }
+  },
+  "arms": [
+    "template",
+    "logreg"
+  ]
+}

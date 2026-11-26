@@ -41,10 +41,15 @@ from scipy.optimize import minimize_scalar
 
 from src.make_spectrogram.make_spectrogram import make_spectrogram
 from src.predict_style.predict_style import _normalize_labels
+from src.shared.build_joint_feature import (
+    CURRENT_FEATURE_VERSION,
+    LEGACY_FEATURE_VERSION,
+)
 from src.shared.resolve_domain_model import resolve_domain_model
 from src.train_classifier.train_classifier import (
     TrainError,
     _read_cf32,
+    _read_sample_rate,
     _resolve_data_file,
     _scoped_profile,
 )
@@ -272,13 +277,19 @@ def _template_candidates(templates: dict, labels: list[str]) -> "list[str] | Non
 
 
 def _entry_logits(
-    entry: dict, templates: dict, candidates: list[str], nfft: int
+    entry: dict,
+    templates: dict,
+    candidates: list[str],
+    nfft: int,
+    *,
+    feature_version: str = LEGACY_FEATURE_VERSION,
 ) -> "tuple[np.ndarray, int] | None":
     """单条目→(logits 向量, 真类索引)；数据/谱/标签不可用→None（计跳不短路）。
 
     logits 口径与部署模板路逐位同构：距离=欧氏、logits=−distance/√维度
     （RMS 归一——spectral_template_match 同式）；特征=门控感知联合向量
-    （train_classifier._scoped_profile——训练/评测/部署三处同源）。
+    （train_classifier._scoped_profile——训练/评测/部署三处同源，按模型
+    feature_version 选 131/134 维）。
     """
     style = entry.get("style")
     if not isinstance(style, str) or style not in candidates:
@@ -295,8 +306,15 @@ def _entry_logits(
         return None
     if spec_res["skipped"] or int(spec_res["frames"]) <= 0:
         return None
+    fs_hz = _read_sample_rate(entry.get("path"), data)
     profile = np.asarray(
-        _scoped_profile(iq, np.asarray(spec_res["spec"], dtype=np.float64), nfft),
+        _scoped_profile(
+            iq,
+            np.asarray(spec_res["spec"], dtype=np.float64),
+            nfft,
+            fs_hz=fs_hz,
+            feature_version=feature_version,
+        ),
         dtype=np.float64,
     )
     means = []
@@ -417,6 +435,17 @@ def calibrate_confidence(request: dict) -> dict:
             reason="model_form",
         )
     templates, labels, nfft = parsed
+    train_meta = raw_model.get("train_meta")
+    raw_fv = train_meta.get("feature_version") if isinstance(train_meta, dict) else None
+    if raw_fv is None:
+        feature_version = LEGACY_FEATURE_VERSION
+    elif raw_fv in (LEGACY_FEATURE_VERSION, CURRENT_FEATURE_VERSION):
+        feature_version = raw_fv
+    else:
+        raise TrainError(
+            f"模型特征版本不受支持（feature_version={raw_fv!r}）: {model_path}",
+            reason="model_form",
+        )
     candidates = _template_candidates(templates, labels)
     if candidates is None:
         raise TrainError(
@@ -450,7 +479,9 @@ def calibrate_confidence(request: dict) -> dict:
     for entry, sha in pool:
         if len(cal_ids) >= cal_size:
             break
-        outcome = _entry_logits(entry, templates, candidates, nfft)
+        outcome = _entry_logits(
+            entry, templates, candidates, nfft, feature_version=feature_version
+        )
         if outcome is None:
             continue
         logits, true_index = outcome

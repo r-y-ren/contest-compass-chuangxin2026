@@ -59,7 +59,10 @@ from src.predict_style.predict_style import (
     _extract_gate_segments,
     _signal_features,
 )
-from src.train_classifier.train_classifier import _scoped_profile  # noqa: F401（re-export 供本模块既有引用）
+from src.train_classifier.train_classifier import (  # noqa: F401（re-export 供本模块既有引用）
+    _read_sample_rate,
+    _scoped_profile,
+)
 
 __all__ = ["EvalError", "view_cv_evaluation"]
 
@@ -262,9 +265,9 @@ def view_cv_evaluation(
             skipped += 1
             continue
         spec = np.asarray(spec_res["spec"], dtype=np.float64)
-        # C1 修复：门控感知 scope——门控录音条目特征=长 on 段拼接谱（与部署
-        # 模板路/训练侧同型），连续条目=全段谱（现状不变）。
-        profile = _scoped_profile(iq, spec, nfft)
+        fs_hz = _read_sample_rate(entry.get("path"), data)
+        # C1 修复 + R185：门控感知 scope + 细刻度特征（与训练/部署同源）。
+        profile = _scoped_profile(iq, spec, nfft, fs_hz=fs_hz)
         run_id = entry.get("run_id")
         samples.append(
             {

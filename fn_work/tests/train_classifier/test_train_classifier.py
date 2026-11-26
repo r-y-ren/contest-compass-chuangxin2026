@@ -130,8 +130,10 @@ def test_train_classifier_local_dummy_model_labels_and_mean_spectra(tmp_path):
     model = json.loads(Path(result["model_path"]).read_text(encoding="utf-8"))
     assert set(model["class_mean_spectra"]) == set(result["labels"])
     for label, spec in model["class_mean_spectra"].items():
-        assert isinstance(spec, list) and len(spec) == 64 // 2 + 1 + 2  # R142 联合维度
+        assert isinstance(spec, list) and len(spec) == 64 // 2 + 1 + 5  # R185 v2 联合维度
         assert all(np.isfinite(spec))
+    assert result["train_meta"]["feature_version"] == "v2"
+    assert model["train_meta"]["feature_version"] == "v2"
 
 
 def test_train_classifier_model_json_parses_with_kind_and_labels(tmp_path):
@@ -578,8 +580,8 @@ def test_train_classifier_gated_entry_scope_matches_continuous_template(tmp_path
 
     tmpl_gated = model_gated["class_mean_spectra"]["tone"]
     tmpl_cont = model_cont["class_mean_spectra"]["tone"]
-    # 维度回归：模板长度恒 nfft//2+1（既有结构断言口径不变）
-    assert len(tmpl_gated) == len(tmpl_cont) == 64 // 2 + 1 + 2  # R142 联合维度
+    # 维度回归：模板长度恒 nfft//2+1+5（R185 v2；scope 只换样本集不换 nfft）
+    assert len(tmpl_gated) == len(tmpl_cont) == 64 // 2 + 1 + 5  # R185 v2 联合维度
     assert all(np.isfinite(tmpl_gated)) and all(np.isfinite(tmpl_cont))
 
     # 谱形同源：门控训练模板 ≈ 连续版训练模板
@@ -604,6 +606,8 @@ def test_train_classifier_gated_entry_scope_matches_continuous_template(tmp_path
                 axis=1
             ),
             spec,
+            iq=iq,
+            feature_version="v2",
         )
         for iq in gated_iqs
     ]
@@ -754,3 +758,25 @@ def test_train_classifier_sim_training_leaves_in_repo_b210_model_untouched(tmp_p
     )
     after = hashlib.sha256(real_model.read_bytes()).hexdigest()
     assert after == before  # 逐位同
+
+
+def test_train_classifier_default_nfft_produces_134_dims_and_v2_meta(tmp_path):
+    """R185：缺省 nfft=256 训练产出 134 维（131+3）模板，且 train_meta.feature_version == 'v2'。"""
+    index_path, _ = _dataset(tmp_path, per_class=3)
+    out = tmp_path / "model_256.json"
+    result = train_classifier(
+        {"style": ["tone", "bandlimited_noise"]},
+        hyperparams={
+            "index_path": str(index_path),
+            "runs_root": str(tmp_path / "runs_root"),
+            "min_samples": 6,
+            "out_path": str(out),
+        },
+        where="local",
+    )
+    assert result["train_meta"]["feature_version"] == "v2"
+    model = json.loads(out.read_text(encoding="utf-8"))
+    assert model["train_meta"]["feature_version"] == "v2"
+    for vec in model["class_mean_spectra"].values():
+        assert len(vec) == 134
+        assert all(np.isfinite(vec))

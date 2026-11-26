@@ -3713,14 +3713,14 @@
   - tested 策略：自有单测
   - 核验命令：测试: train_classifier 族（继承 R185"维度=131+新增维度且 train_meta.feature_version 更新"；读数经 R186 脚本）
   - **_scoped_profile** [L1|改造]
-    - 职责（改造后目标态）：单条录音的联合特征剖面：特征向量维度随 feature_version；训练时把 feature_version 写入 train_meta。
-    - 签名意图：沿既有。
-    - 调用方：train_classifier
+    - 职责（改造后目标态）：单条录音的联合特征剖面：特征向量维度随 feature_version；训练时把 feature_version 写入 train_meta；兼容 v1/v2 与采样率 fs_hz。
+    - 签名意图：_scoped_profile(iq, spec, nfft, *, fs_hz=1_000_000.0, analysis_bw_hz=None, feature_version='v2') → 联合特征向量。
+    - 调用方：train_classifier、calibrate_confidence、view_cv_evaluation、cv_realdevice.gate_fallback_counts
     - tested 策略：上游覆盖: train_classifier
     - 核验命令：上游覆盖: train_classifier
     - **build_joint_feature** [L2|改造]（shared）
-      - 职责（改造后目标态）：谱向量与轨迹标量拼接为联合特征向量：在既有 131 维之后追加占用带宽与帧间谱相关两类特征（新特征版本）；按 feature_version 选择维度，旧版仍出 131 维。
-      - 签名意图：沿既有（增 feature_version 入参与两类新特征）。
+      - 职责（改造后目标态）：谱向量与轨迹标量拼接为联合特征向量：在既有 131 维之后追加占用带宽与帧间谱相关两类特征（v2 共 134 维）；按 feature_version 选择维度，None/'v1' 仍出 131 维。
+      - 签名意图：build_joint_feature(profile, spec, *, iq=None, fs_hz=1_000_000.0, analysis_bw_hz=None, feature_version=None) → 一维 float 向量；v2 缺 iq 或未知版本 → ValueError。
       - 调用方：_scoped_profile；predict_style._predict_one
       - tested 策略：自有单测
       - 核验命令：测试: joint_feature（继承 R185"新增特征不得使五类退步"，读数经 R186 脚本）

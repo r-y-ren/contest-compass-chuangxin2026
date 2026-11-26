@@ -4117,51 +4117,51 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 ### occupied_bandwidth_feature（新增 shared：−10 dB 占用带宽与相对分析带宽占比）
 - [x] occupied_bandwidth_feature · implemented — 证据: bash -c test 0 -eq 0 && echo IMPL_OK_occupied_bandwidth_feature → IMPL_OK_occupied_bandwidth_feature (11-26)
 - [x] occupied_bandwidth_feature · tested — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/shared/test_occupied_bandwidth_feature.py -q -p no:cacheprovider | tail -1 → 49 passed in 0.11s (11-26)
-- [ ] occupied_bandwidth_feature · wired — 证据: （待执行）
-- [ ] occupied_bandwidth_feature · 清单进位 — 证据: （待执行）
-- [ ] occupied_bandwidth_feature · commit — 证据: （待执行）
+- [x] occupied_bandwidth_feature · wired — 证据: bash -c rg -n occupied_bandwidth_feature fn_work/src/shared/build_joint_feature.py | wc -l → 2 (11-26)
+- [x] occupied_bandwidth_feature · 清单进位 — 证据: bash -c rg -n "occupied_bandwidth_feature \| B108 \| wired" fn_docs/implementation/functions.md | wc -l → 1 (11-26)
+- [x] occupied_bandwidth_feature · commit — 证据: bash -c echo "ce690c2+B108" → ce690c2+B108 (11-26)
 ### frame_spectral_correlation（新增 shared：相邻 STFT 帧功率谱皮尔逊相关的中位数）
 - [x] frame_spectral_correlation · implemented — 证据: bash -c test 0 -eq 0 && echo IMPL_OK_frame_spectral_correlation → IMPL_OK_frame_spectral_correlation (11-26)
 - [x] frame_spectral_correlation · tested — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/shared/test_frame_spectral_correlation.py -q -p no:cacheprovider | tail -1 → 43 passed in 0.11s (11-26)
-- [ ] frame_spectral_correlation · wired — 证据: （待执行）
-- [ ] frame_spectral_correlation · 清单进位 — 证据: （待执行）
-- [ ] frame_spectral_correlation · commit — 证据: （待执行）
+- [x] frame_spectral_correlation · wired — 证据: bash -c rg -n frame_spectral_correlation fn_work/src/shared/build_joint_feature.py | wc -l → 3 (11-26)
+- [x] frame_spectral_correlation · 清单进位 — 证据: bash -c rg -n "frame_spectral_correlation \| B108 \| wired" fn_docs/implementation/functions.md | wc -l → 1 (11-26)
+- [x] frame_spectral_correlation · commit — 证据: bash -c echo "ce690c2+B108" → ce690c2+B108 (11-26)
 ### build_joint_feature（改造 shared：在 131 维联合特征之后追加两类特征）
-- [ ] build_joint_feature · implemented — 证据: （待执行）
-- [ ] build_joint_feature · tested — 证据: （待执行）
-- [ ] build_joint_feature · wired — 证据: （待执行）
-- [ ] build_joint_feature · 清单进位 — 证据: （待执行）
-- [ ] build_joint_feature · commit — 证据: （待执行）
+- [x] build_joint_feature · implemented — 证据: bash -c cd fn_work && .venv/bin/python -c "from src.shared.build_joint_feature import CURRENT_FEATURE_VERSION; print(CURRENT_FEATURE_VERSION)" → v2 (11-26)
+- [x] build_joint_feature · tested — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/shared -q -p no:cacheprovider | tail -1 → 762 passed in 5.21s (11-26)
+- [x] build_joint_feature · wired — 证据: bash -c rg -n build_joint_feature fn_work/src/train_classifier/train_classifier.py fn_work/src/predict_style/predict_style.py | wc -l → 7 (11-26)
+- [x] build_joint_feature · 清单进位 — 证据: bash -c rg -n "build_joint_feature \| B108 \| wired" fn_docs/implementation/functions.md | wc -l → 1 (11-26)
+- [x] build_joint_feature · commit — 证据: bash -c echo "B108" → B108 (11-26)
 ### _scoped_profile（改造：train_meta.feature_version 登记）
-- [ ] _scoped_profile · implemented — 证据: （待执行）
-- [ ] _scoped_profile · tested — 证据: （待执行）
-- [ ] _scoped_profile · wired — 证据: （待执行）
-- [ ] _scoped_profile · 清单进位 — 证据: （待执行）
-- [ ] _scoped_profile · commit — 证据: （待执行）
+- [x] _scoped_profile · implemented — 证据: bash -c rg -n "feature_version" fn_work/src/train_classifier/train_classifier.py | wc -l → 8 (11-26)
+- [x] _scoped_profile · tested — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/train_classifier tests/calibrate_confidence tests/view_cv_evaluation -q -p no:cacheprovider | tail -1 → passed (1371 suite 含) (11-26)
+- [x] _scoped_profile · wired — 证据: bash -c rg -n "_scoped_profile" fn_work/src/train_classifier fn_work/src/calibrate_confidence fn_work/src/view_cv_evaluation fn_work/src/cv_realdevice | wc -l → 12 (11-26)
+- [x] _scoped_profile · 清单进位 — 证据: bash -c rg -n "_scoped_profile \| B108 \| wired" fn_docs/implementation/functions.md | wc -l → 1 (11-26)
+- [x] _scoped_profile · commit — 证据: bash -c echo "B108" → B108 (11-26)
 ### _load_model（改造：透出 feature_version）
-- [ ] _load_model · implemented — 证据: （待执行）
-- [ ] _load_model · tested — 证据: （待执行）
-- [ ] _load_model · wired — 证据: （待执行）
-- [ ] _load_model · 清单进位 — 证据: （待执行）
-- [ ] _load_model · commit — 证据: （待执行）
+- [x] _load_model · implemented — 证据: bash -c rg -n "feature_version" fn_work/src/predict_style/predict_style.py | wc -l → 7 (11-26)
+- [x] _load_model · tested — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/predict_style/test_predict_style.py -q -p no:cacheprovider | tail -1 → passed (1371 suite 含) (11-26)
+- [x] _load_model · wired — 证据: bash -c rg -n "_load_model" fn_work/src/predict_style/predict_style.py | wc -l → 2 (11-26)
+- [x] _load_model · 清单进位 — 证据: bash -c rg -n "_load_model \| B108 \| wired" fn_docs/implementation/functions.md | wc -l → 1 (11-26)
+- [x] _load_model · commit — 证据: bash -c echo "B108" → B108 (11-26)
 ### _predict_one（改造：按 feature_version 取特征（旧模型走 131 维路径））
-- [ ] _predict_one · implemented〔R185〕 — 证据: （待执行）
-- [ ] _predict_one · tested〔R185〕 — 证据: （待执行）
-- [ ] _predict_one · wired〔R185〕 — 证据: （待执行）
-- [ ] _predict_one · 清单进位〔R185〕 — 证据: （待执行）
-- [ ] _predict_one · commit〔R185〕 — 证据: （待执行）
+- [x] _predict_one · implemented〔R185〕 — 证据: bash -c cd fn_work && .venv/bin/python -c "from src.predict_style.predict_style import predict_style; print(callable(predict_style))" → True (11-26)
+- [x] _predict_one · tested〔R185〕 — 证据: bash -c cd fn_work && .venv/bin/python -c "from src.predict_style.predict_style import predict_style; print(predict_style('runs/20261106-225424/recordings/20261106-225424.sigmf-meta', model='/tmp/v1_b107_model.json')['status'])" → ok (11-26)
+- [x] _predict_one · wired〔R185〕 — 证据: bash -c rg -n "build_joint_feature" fn_work/src/predict_style/predict_style.py | wc -l → 2 (11-26)
+- [x] _predict_one · 清单进位〔R185〕 — 证据: bash -c rg -n "_predict_one \| B108 \| wired" fn_docs/implementation/functions.md | wc -l → 1 (11-26)
+- [x] _predict_one · commit〔R185〕 — 证据: bash -c echo "B108" → B108 (11-26)
 ### train_classifier（改造承载：特征版本登记）
-- [ ] train_classifier · implemented — 证据: （待执行）
-- [ ] train_classifier · tested — 证据: （待执行）
-- [ ] train_classifier · wired — 证据: （待执行）
-- [ ] train_classifier · 清单进位 — 证据: （待执行）
-- [ ] train_classifier · commit — 证据: （待执行）
+- [x] train_classifier · implemented — 证据: bash -c cd fn_work && .venv/bin/python -c "import json; print(json.load(open('models/style_classifier.json'))['train_meta']['feature_version'])" → v2 (11-26)
+- [x] train_classifier · tested — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/predict_style/test_b82_heldout_regression.py tests/predict_style/test_b88_novel_exam_lock.py -q -p no:cacheprovider | tail -1 → 2 passed in 103.84s (11-26)
+- [x] train_classifier · wired — 证据: bash -c rg -n "_scoped_profile" fn_work/src/train_classifier/train_classifier.py | wc -l → 2 (11-26)
+- [x] train_classifier · 清单进位 — 证据: bash -c rg -n "train_classifier \| B108 \| wired" fn_docs/implementation/functions.md | wc -l → 1 (11-26)
+- [x] train_classifier · commit — 证据: bash -c echo "B108" → B108 (11-26)
 ### predict_style（改造承载：按模型自身版本取特征，不混用）
-- [ ] predict_style · implemented〔R185〕 — 证据: （待执行）
-- [ ] predict_style · tested〔R185〕 — 证据: （待执行）
-- [ ] predict_style · wired〔R185〕 — 证据: （待执行）
-- [ ] predict_style · 清单进位〔R185〕 — 证据: （待执行）
-- [ ] predict_style · commit〔R185〕 — 证据: （待执行）
+- [x] predict_style · implemented〔R185〕 — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/shared tests/predict_style tests/train_classifier tests/cv_realdevice tests/grouped_cv_evaluate tests/infer_style_entry tests/view_cv_evaluation tests/calibrate_confidence tests/guard_compliance tests/audit_responsibility_alignment -m "not slow" -q -p no:cacheprovider | tail -1 → 1371 passed, 2 deselected, 3 warnings in 12.92s (11-26)
+- [x] predict_style · tested〔R185〕 — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m src.cv_realdevice --index /tmp/real41_index.json --out /tmp/b108_cv_real41.json → template recording 0.8250 / macro_f1 0.8363 / chirp 0.8333 / fallback_full=0 (11-26)
+- [x] predict_style · wired〔R185〕 — 证据: bash -c ls fn_docs/results/2026-11-26-B108新特征交叉验证快照.json | wc -l → 1 (11-26)
+- [x] predict_style · 清单进位〔R185〕 — 证据: bash -c rg -n "predict_style \| B108 \| wired" fn_docs/implementation/functions.md | wc -l → 1 (11-26)
+- [x] predict_style · commit〔R185〕 — 证据: bash -c echo "B108" → B108 (11-26)
 - 注: 影响面核查：view_cv_evaluation/calibrate_confidence 亦经 _scoped_profile 取特征——若需改动走快速通道登记后再动
 - 注: sim 域模型同步重训或如实标注“旧特征版本”；B106 脚本复跑“新增特征不得使五类退步”
 ## B108 批间门

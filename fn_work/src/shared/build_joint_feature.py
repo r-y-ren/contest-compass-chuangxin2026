@@ -8,11 +8,24 @@
 """
 from __future__ import annotations
 
+import math
+from numbers import Real
+
 import numpy as np
 
 from src.shared.build_track_scalars import build_track_scalars
+from src.shared.frame_spectral_correlation import (
+    _coerce_iq,
+    _hann,
+    frame_spectral_correlation,
+)
+from src.shared.occupied_bandwidth_feature import occupied_bandwidth_feature
 
-__all__ = ["build_joint_feature"]
+__all__ = [
+    "CURRENT_FEATURE_VERSION",
+    "LEGACY_FEATURE_VERSION",
+    "build_joint_feature",
+]
 
 #: 轨迹段尺度因子（B82 调参史注）：×2 中间态已回退——混合模板下轨迹污染
 #: （环境尖峰帧劫持帧峰/argmax 对梳状谱失效）曾为主导项，降尺度缓解；但
@@ -21,20 +34,136 @@ __all__ = ["build_joint_feature"]
 #: ×10。污染轨迹在同域模板（真机 train 同污染）下反向成为匹配特征。
 _TRACK_SCALE = 10.0
 
+#: R185 特征版本契约：v1 为既有 131 维（nfft=256），v2 追加 3 维细刻度时频结构特征（134 维）。
+LEGACY_FEATURE_VERSION = "v1"
+CURRENT_FEATURE_VERSION = "v2"
+_SUPPORTED_FEATURE_VERSIONS = (LEGACY_FEATURE_VERSION, CURRENT_FEATURE_VERSION)
 
-def build_joint_feature(profile: np.ndarray, spec: np.ndarray) -> np.ndarray:
-    """dB 时间平均谱向量 + scope 谱矩阵 → 谱+轨迹联合特征向量（一维 float）。
+#: R185 细刻度 STFT 参数（块长 ≤64 样本@1 MHz，短于 pulse 周期）与缺省采样率。
+_FINE_NFFT = 64
+_FINE_HOP = 16
+_DEFAULT_FS_HZ = 1_000_000.0
+
+
+def _normalize_feature_version(feature_version: object) -> str:
+    """规范化 feature_version：None / 'v1' → 'v1'，'v2' → 'v2'，其余合法性拒收 → ValueError。"""
+    if feature_version is None:
+        return LEGACY_FEATURE_VERSION
+    if isinstance(feature_version, bool) or not isinstance(feature_version, str):
+        raise ValueError(
+            f"feature_version 须为 'v1' | 'v2' | None，收到 {feature_version!r}"
+        )
+    if feature_version not in _SUPPORTED_FEATURE_VERSIONS:
+        raise ValueError(
+            f"不支持的 feature_version={feature_version!r}"
+            f"（仅支持 {' / '.join(_SUPPORTED_FEATURE_VERSIONS)}）"
+        )
+    return feature_version
+
+
+def _positive_finite_real(value: object, name: str) -> float:
+    """校验有限正实数（拒绝 bool/非实数/NaN/inf/≤0）。"""
+    if isinstance(value, (bool, np.bool_)) or not isinstance(value, Real):
+        raise ValueError(f"{name} 须为有限正实数，收到 {value!r}")
+    try:
+        fval = float(value)
+    except OverflowError as exc:
+        raise ValueError(f"{name} 须为有限正实数，收到 {value!r}") from exc
+    if not math.isfinite(fval) or fval <= 0.0:
+        raise ValueError(f"{name} 须为有限正实数（> 0），收到 {value!r}")
+    return fval
+
+
+def _fine_avg_one_sided_psd(x: np.ndarray, nfft: int, hop: int) -> np.ndarray:
+    """分块计算细刻度 Hann STFT 单边线性平均功率谱（块长 ≤64，O(1) 内存，不触帧规模上限）。"""
+    n = int(x.size)
+    n_frames = 1 + (n - nfft) // hop
+    win = _hann(nfft)
+    n_bins = nfft // 2 + 1
+    acc = np.zeros(n_bins, dtype=np.float64)
+    chunk = 16384
+    for start_f in range(0, n_frames, chunk):
+        end_f = min(start_f + chunk, n_frames)
+        starts = np.arange(start_f, end_f, dtype=np.int64) * hop
+        idx = starts[:, None] + np.arange(nfft, dtype=np.int64)[None, :]
+        spec = np.fft.fft(x[idx] * win[None, :], n=nfft, axis=1)[:, :n_bins]
+        acc += np.sum(spec.real ** 2 + spec.imag ** 2, axis=0)
+    return acc / float(n_frames)
+
+
+def _fine_scale_tail(
+    iq: np.ndarray,
+    fs_hz: float,
+    analysis_bw_hz: float | None,
+) -> np.ndarray:
+    """R185 细刻度（块长 ≤64 样本）两类特征：−10 dB 占用带宽（kHz 与占比）+ 帧间谱相关。
+
+    输出三元 float64 向量：[log1p(occupied_khz), occupied_ratio * 10, spec_corr * 10]，
+    尺度控制在 ~[-10, 10] 量级，避免在欧氏距离中压过 z-score 单位化后的谱段。
+    短合成信号（<80 样本）自动向下适配 fine_nfft/fine_hop（极短 <9 样本退化单帧 0.0），
+    保证不因帧数不足崩溃，且保持确定性与有限性。
+    """
+    fs = _positive_finite_real(fs_hz, "fs_hz")
+    bw_hz = fs / 2.0 if analysis_bw_hz is None else _positive_finite_real(
+        analysis_bw_hz, "analysis_bw_hz"
+    )
+    x = _coerce_iq(iq)
+    n_samples = int(x.size)
+
+    if n_samples >= _FINE_NFFT + _FINE_HOP:
+        nfft_fine, hop_fine = _FINE_NFFT, _FINE_HOP
+    elif n_samples >= 9:
+        nfft_fine = min(_FINE_NFFT, max(8, n_samples // 2))
+        hop_fine = min(max(1, nfft_fine // 4), n_samples - nfft_fine)
+    else:
+        nfft_fine = None
+        hop_fine = 0
+
+    if nfft_fine is not None:
+        psd_fine = _fine_avg_one_sided_psd(x, nfft_fine, hop_fine)
+        spec_corr = frame_spectral_correlation(x, nfft=nfft_fine, hop=hop_fine)
+    else:
+        psd_fine = np.abs(np.fft.fft(x, n=8)[:5]) ** 2.0
+        spec_corr = 0.0
+
+    bw_res = occupied_bandwidth_feature(
+        psd_fine, bw_hz, fs, is_db=False, one_sided=True
+    )
+    return np.array(
+        [
+            math.log1p(float(bw_res["occupied_khz"])),
+            float(bw_res["occupied_ratio"]) * _TRACK_SCALE,
+            float(spec_corr) * _TRACK_SCALE,
+        ],
+        dtype=np.float64,
+    )
+
+
+def build_joint_feature(
+    profile: np.ndarray,
+    spec: np.ndarray,
+    *,
+    iq: np.ndarray | None = None,
+    fs_hz: float = _DEFAULT_FS_HZ,
+    analysis_bw_hz: float | None = None,
+    feature_version: str | None = None,
+) -> np.ndarray:
+    """dB 时间平均谱向量 + scope 谱矩阵（+ v2 可选细刻度 IQ 特征）→ 联合特征向量（一维 float）。
 
     - profile：scope 口径 dB 时间平均谱一维向量（调用方算好——训练侧
       _scoped_profile/部署侧 _predict_one 既有门控骨架产物）；
     - spec：与 profile 同 scope 的 dB 谱矩阵（行=频率 bin、列=帧）——内部调
       shared build_track_scalars 出轨迹标量（不重复实现）；
-    - 拼接次序（单一真值）：[谱段原值 dB … | sweep_range×10 | reversals/
-      max(frames−1,1)×10]——向量长度=谱长+2；模板与待测同构拼接；
-    - 错误：非数值/NaN/inf/一维谱向量空/谱矩阵形状非法 → ValueError（沿
-      shared/_numeric_vector 同域——有限值逐元素拒收；谱形状校验经
-      build_track_scalars 透传）。
+    - feature_version：``None`` 或 ``'v1'`` 返回既有 ``nbins + 2`` 维（nfft=256 时
+      131 维）；``'v2'`` 须提供 ``iq``，追加 3 维细刻度时频特征（nfft=256 时 134 维）；
+      未知版本 → ValueError；
+    - 拼接次序（单一真值）：
+      · v1：[z-score 谱段 … | sweep_range×10 | reversals/max(frames−1,1)×10]（谱长+2）；
+      · v2：v1 之后追加 [log1p(occupied_khz) | occupied_ratio×10 | spec_corr×10]（谱长+5）；
+    - 错误：非数值/NaN/inf/一维谱向量空/谱矩阵形状非法/未知 feature_version/v2 缺 iq →
+      ValueError。
     """
+    version = _normalize_feature_version(feature_version)
     prof_arr = np.asarray(profile)
     if prof_arr.ndim != 1:  # B79 批间门 F6：二维 profile 静默摊平收紧为拒
         raise ValueError(
@@ -66,4 +195,9 @@ def build_joint_feature(profile: np.ndarray, spec: np.ndarray) -> np.ndarray:
         [float(track["sweep_range"]) * _TRACK_SCALE, reversals_norm * _TRACK_SCALE],
         dtype=np.float64,
     )
-    return np.concatenate([prof, tail])
+    if version == LEGACY_FEATURE_VERSION:
+        return np.concatenate([prof, tail])
+    if iq is None:
+        raise ValueError("feature_version='v2' 须提供发射段 iq（不能为 None）")
+    fine_tail = _fine_scale_tail(iq, fs_hz, analysis_bw_hz)
+    return np.concatenate([prof, tail, fine_tail])
