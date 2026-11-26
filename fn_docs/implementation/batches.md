@@ -11,6 +11,7 @@
 
 | 日期 | 事件 | 说明 |
 |---|---|---|
+| 2026-11-26 | 计划 E2：全量测试 | 7053 passed／0 failed／0 skipped（462.19s）；`bf1a84f` 修正合成器硬顶越顶用例 | 下一动作 E3 账本总对账 |
 | 2026-11-26 | 计划 E1：B115 真数据构建 | `uav-link-jamming-paired v0.1` paired=17／corpus=42／legacy=41；validate ok；`b115_validate_dataset_release.json`；DATASHEET 实计数；Zenodo 未做 | 下一动作 E2 全量 |
 | 2026-11-26 | 计划 C4：B111 勾账 | R190 交付物四行＋门三行重记；`criteria.all_ok`（59 轮／pulse≥3／pairs 3+56）；X2 剩余→0 consumed；下一动作阶段 E（B115 真构建） | C2 听窗续采仍未闭环（不挡五项） |
 | 2026-11-26 | Ruling／登记：D1① link_blocked 落地 | 满窗＋n_judged==0→失效 basis=`link_blocked`、PER=N/A；`_make_failure_cb` 覆写＋`regen_link_blocked_failures.py` 回填三 ESP run failure_levels／report | 快速通道；D2 由父会话另案 |

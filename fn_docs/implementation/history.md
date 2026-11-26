@@ -155,6 +155,7 @@
 | 11-26 | B112 | 命令行回放入口修通（R193）：回放信封 sigmf_path/speed＋_execute_pipeline 显式注册 replay | R193 定向 pytest＋回放 e2e 零变口径；**门放行: X3**（同上）；实现已 wired（见 functions.md） |
 | 11-26 | B113 | 模型与标定表入 git（R194）：write_sha_manifest＋freeze_artifacts；fn_work/artifacts 清单可 sha256sum -c | 在库模型/标定 sha 在清单内；**门放行: X3**（同上）；实现已 wired（见 functions.md） |
 | 11-26 | B114 | 发布清洗·双许可·英文 README（R195）＋export_release 精简发布仓（R196） | 敏感扫描 0 命中、独立目录三步回放 exit 0 口径在盘；**门放行: X3**（同上）；实现已 wired（见 functions.md） |
+| 11-26 | B115·E2 | 全量 pytest **7053 passed／0 failed／0 skipped**（462.19s）；含 D2 硬顶抬顶后越顶用例修正 `bf1a84f` | 高于计划底线 7022 |
 | 11-26 | B115·E1 | 真数据构建 `uav-link-jamming-paired v0.1`：paired=17／corpus=42／legacy=41／total=100；`validate_dataset_release` ok；结果 `fn_docs/results/b115_validate_dataset_release.json`；DATASHEET 实计数 | Zenodo 未做；发行目录本机 `fn_work/dataset/`（gitignore） |
 | 11-26 | B115 | 数据集第一版（R197）：build/validate 七函数＋DATASHEET；本地校验全过 | Zenodo 外发仍停等用户批；**门放行: X3**（同上）；实现已 wired（见 functions.md） |
 | 11-26 | B116 | 测量方法学短文（R199）＋jam: 扩展提案（R198）：verify_note_numbers；117/117 数字复算 | arXiv／投稿／SigMF issue 仍停等用户批；**门放行: X3**（同上）；实现已 wired（见 functions.md） |
