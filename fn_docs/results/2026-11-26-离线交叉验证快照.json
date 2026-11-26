@@ -1,11 +1,12 @@
 {
  "说明": [
-  "离线交叉验证快照（演进轮⑭ B106：cv_realdevice，R186＋R187；2026-11-26 主会话在主工作区实跑三轮）。",
+  "离线交叉验证快照（演进轮⑭ B106：cv_realdevice，R186＋R187；2026-11-26 主会话在主工作区实跑三轮；批间门处置的代码修复（9ecf57d）之后重跑重生成，读数与首轮逐项相同——唯一例外：留出 10 条的配置级留一是零评估，宏 F1 由 0.0 改记 null（门处置的修复项））。",
   "三轮索引：train26＝fn_work/dataset/index_b82_train.json（混合索引，脚本只统计真机域 26 条）；real41＝fn_work/dataset/index.json 的真机域且 failed 不为真的 41 条（与 2026-11-24 探针的全真机池同口径；条目清单见同目录 2026-11-26-离线交叉验证索引.json）；heldout10＝fn_docs/实施-B81-heldout清单-20261106.json 的 held_out 10 条在 index.json 里的条目。",
   "命令：cd fn_work && python -m src.cv_realdevice --index <索引> --out <快照>（resamples 缺省 2000；真值取索引条目的 style）。",
   "入库副本只改了 meta 里的路径（原样是本机绝对路径）：model_path 写成仓库相对路径，out 写成本文件内的键名，index 对两个临时索引写其来源；读数一字未动。",
   "改前基线（R186）：在库模型训练池命中 21/26、留出 9/10、全池留一 25/40（partial_band 0/14）——三轮 in_sample 与 real41 的 template 录音级留一读数逐项相同。",
-  "在库模型 fn_work/models/style_classifier.json 的 sha256 运行前后相同（见 meta.model_sha256）。"
+  "在库模型 fn_work/models/style_classifier.json 的 sha256 运行前后相同：脚本收尾再算一次并写入 meta.model_sha256_after，meta.model_unchanged=true（另由外部 sha256sum 对照）。",
+  "读表注意：①留出 10 条的录音级留一是 7 条上的读数（10 折跳 3 折）；②全真机池两臂的准确率区间重叠（[0.7000, 0.7750]）；③配置级留一可用折里被评估的样本真值全是 partial_band，零评估的读数记 null、表里打“—”。"
  ],
  "meta_来源": {},
  "train26": {
@@ -16,11 +17,13 @@
    "resamples": 2000,
    "model_path": "fn_work/models/style_classifier.json",
    "model_sha256": "637c611ea8904905251e3ffe6b863add9c3c3dd762d9bf838ed1cda377cd36fe",
+   "model_sha256_after": "637c611ea8904905251e3ffe6b863add9c3c3dd762d9bf838ed1cda377cd36fe",
+   "model_unchanged": true,
    "n_recordings": 26,
    "n_used": 26,
    "n_skipped": 0,
    "skipped": [],
-   "generated_at": "2026-11-26T00:54:55+08:00"
+   "generated_at": "2026-11-26T10:18:33+08:00"
   },
   "in_sample": {
    "hits": 21,
@@ -314,6 +317,8 @@
    "resamples": 2000,
    "model_path": "fn_work/models/style_classifier.json",
    "model_sha256": "637c611ea8904905251e3ffe6b863add9c3c3dd762d9bf838ed1cda377cd36fe",
+   "model_sha256_after": "637c611ea8904905251e3ffe6b863add9c3c3dd762d9bf838ed1cda377cd36fe",
+   "model_unchanged": true,
    "n_recordings": 41,
    "n_used": 40,
    "n_skipped": 1,
@@ -323,7 +328,7 @@
      "reason": "谱图帧规模超上限: frames=511516 × nfft=256 = 130948096 > 67108864（2**26）——请减小样本数或加大 hop（或分块处理）"
     }
    ],
-   "generated_at": "2026-11-26T01:02:33+08:00"
+   "generated_at": "2026-11-26T10:26:02+08:00"
   },
   "in_sample": {
    "hits": 30,
@@ -617,11 +622,13 @@
    "resamples": 2000,
    "model_path": "fn_work/models/style_classifier.json",
    "model_sha256": "637c611ea8904905251e3ffe6b863add9c3c3dd762d9bf838ed1cda377cd36fe",
+   "model_sha256_after": "637c611ea8904905251e3ffe6b863add9c3c3dd762d9bf838ed1cda377cd36fe",
+   "model_unchanged": true,
    "n_recordings": 10,
    "n_used": 10,
    "n_skipped": 0,
    "skipped": [],
-   "generated_at": "2026-11-26T01:04:16+08:00"
+   "generated_at": "2026-11-26T10:27:48+08:00"
   },
   "in_sample": {
    "hits": 9,
@@ -727,7 +734,7 @@
    "config": {
     "template": {
      "accuracy": null,
-     "macro_f1": 0.0,
+     "macro_f1": null,
      "recall_by_class": {},
      "confusion": {
       "labels": [],
@@ -740,7 +747,7 @@
     },
     "logreg": {
      "accuracy": null,
-     "macro_f1": 0.0,
+     "macro_f1": null,
      "recall_by_class": {},
      "confusion": {
       "labels": [],
