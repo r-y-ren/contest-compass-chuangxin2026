@@ -22,10 +22,19 @@
   自带模型时用全局模型）；任一在位即载入 predict_style
   （两处皆无→段标「未识别（无模型）」，R32 口径不阻塞；IQ 取 result
   ['iq_source']，缺则 recordings/ 首个 .sigmf-meta，再缺→no_iq 如实标注）；
-- ④b 实测链路质量对照（R159 实测曲线层）：run 含真串口 KPI 样本
-  （kpi.csv link/source 列非 sim 判别）→ 失效对比节后紧随独立对照节
-  （实测 PER 按 power_step 档位窗聚合 vs 同档位 apply_cliff_model 名义
-  模型推算——分层标注不混同）；无实测样本缺省不画（既有报告零变）；
+- ④b 实测链路质量对照（R159 实测曲线层；R175／R177／R200 报告路）：run 含
+  真串口 KPI 样本（kpi.csv link/source 列非 sim 判别）→ 失效对比节后紧随
+  独立对照节（实测 PER 按 power_step 档位窗聚合 vs 同档位 apply_cliff_model
+  名义模型推算——分层标注不混同）；无实测样本缺省不画（既有报告零变——
+  sim-only 报告逐字不变）。逐档窗为半开区间 [ts_i, ts_{i+1})，末档窗上界
+  取事件 ladder_stop 的 ts（无则 protocol_stop；两者皆无→末档沿文件末并
+  标注 window_end=file_end），停机后的 kpi 行不进任何窗（R175）；既有四列
+  不动、右起增六列（可判帧数/帧数｜发包数｜丢包数｜判据窗 PER｜置信
+  区间｜是否可比）——数字单一出处＝shared judge_cells_from_events
+  （judge_window 事件逐键照抄、不重算），档没有对应格（存量 run）走存量
+  口径（帧级 Wilson 区间、后缀"（帧级）"），不可比档新增各格写"不可比"
+  不出数字（R177）；阶梯口径行按 read_stopped_early 的 stopped_early 如实
+  出（判据触发后继续扫描／存量早停 run——R200），没有协议结果不出；
 - ⑤ EMC 段：result 含 'emc' 键才嵌入，经 render_emc_flow_section 按段内
   'flow' 标签三流程分节（conduction 传导摸底/radiation 辐射摸底/sweep 步进
   扫频；标签缺省按形状回推：readings 列表→传导、spectrum dict→辐射、其余→
@@ -50,6 +59,7 @@ from __future__ import annotations
 
 import csv
 import json
+import math
 import os
 
 from .assemble_frequency_plots import assemble_frequency_plots
@@ -59,6 +69,8 @@ from src.predict_style.predict_style import predict_style
 from src.render_emc_flow_section.render_emc_flow_section import (
     render_emc_flow_section,
 )
+from src.run_power_ladder.run_power_ladder import read_stopped_early
+from src.shared.judge_cells_from_events import judge_cells_from_events
 from src.simulate_link_degradation.apply_cliff_model import apply_cliff_model
 from src.shared.render_failure_section import (
     FAILURE_SECTION_TITLE,
@@ -67,6 +79,7 @@ from src.shared.render_failure_section import (
 )
 from src.shared.resolve_domain_model import resolve_domain_model
 from src.shared.resolve_models_dir import resolve_models_dir
+from src.shared.wilson_interval import wilson_interval
 
 __all__ = ["build_report"]
 
@@ -367,10 +380,15 @@ def _scenario_model_inputs(run_dir: str) -> "tuple[float | None, dict | None]":
 
 
 def _measured_link_md(
-    kpi_rows: "list[dict] | None", events: "list[dict] | None", run_dir: str
+    kpi_rows: "list[dict] | None",
+    events: "list[dict] | None",
+    run_dir: str,
+    *,
+    stopped_early: bool | None = None,
 ) -> "str | None":
     """实测曲线层（R159）：run 含真串口 KPI 样本时紧随失效对比节呈现
-    「实测 PER vs sim 模型 PER」对照表；无实测样本 → None 不画（既有零变）。
+    「实测 PER vs sim 模型 PER」对照表；无实测样本 → None 不画（既有零变——
+    sim-only 报告逐字不变，R177 验收项）。
 
     分层口径：实测列=本 run kpi.csv 真串口样本（link/source 列非 sim 判别）
     按 events.jsonl power_step 档位窗对齐聚合；sim 列=同档位名义悬崖模型
@@ -378,6 +396,41 @@ def _measured_link_md(
     source 不混同。独立 ## 节（失效对比节正文受 R105-B″ 整节重生成逐字比对
     锁死，实测层并入即假红）；档位电平（dBm 单位）逐字取自 events 原文
     （数字纪律：可回查数据文件），PER/样本数为无单位数值不入回查抽取面。
+
+    逐档窗上界（R175）：窗为半开区间 [ts_i, ts_{i+1})（ts＝power_step 事件
+    的 ts）；末档窗上界＝事件里第一条 ts 可解析为有限数的 ladder_stop 的 ts，
+    没有则取第一条 ts 可解析的 protocol_stop 的，两者都没有 → 末档沿文件末
+    （口径行标注 window_end=file_end）。停机后的 kpi 行（ts ≥ 上界）不进
+    任何窗，含首档前基线窗；非末档窗语义零变；stop 不晚于末档 ts 的畸形
+    形态末档即空窗，不特判、不抛。没有 power_step 事件时沿既有——单条
+    「无 power_step 档位事件」行不截断、不标注。
+
+    新增六列（R177）：既有四列（档位｜sim 模型 PER｜实测 PER 均值｜样本数）
+    语义不变（kpi 行口径），右起增 可判帧数/帧数｜发包数｜丢包数｜判据窗
+    PER｜置信区间｜是否可比。数字单一出处＝shared judge_cells_from_events
+    （judge_window 事件逐键照抄、不重算不四舍五入、已按 level_index 升序，
+    基线窗事件不进格）；档↔格按档序号对应（power_step 的 step 标签＝格的
+    level_index），标签撞值或格的 level_index 重复（一对多）时该档不对应格
+    （不猜）、走存量口径：可判帧数＝n（窗内 per 非空的 kpi 行数）、判据窗
+    PER＝实测 PER 均值、置信区间＝wilson_interval(均值×n, n)（帧级等效
+    命中数，均值须是 [0, 1] 内的有限数——浮点误差使等效命中数略大于 n 时
+    夹到 n）并后缀「（帧级）」，帧数/发包数/丢包数/可比性没有事件出处写
+    「—」。「基线（首档前）」行与「无 power_step 档位事件」行的新增六格写
+    「—」；不可比档（comparable 为 False）新增各格写「不可比」不出数字。
+    区间格＝下限四位小数＋en dash＋上限四位小数；报告正文不写带百分号的
+    置信水平（「数值＋%」会被溯源校验器抽成读数）。
+
+    Args:
+        kpi_rows: _read_kpi_rows 的产出（None＝kpi.csv 不存在）。
+        events: _read_events 的产出（None＝events.jsonl 不存在）。
+        run_dir: 运行目录（只读 scenario.yaml 取 sim 模型层推算参数）。
+        stopped_early: 阶梯是否早停（R200），来路见 build_report（read_stopped_early
+            读回协议结果字典）：None＝没有协议结果，不出阶梯口径行；
+            False＝「判据触发后继续扫描到末档（未早停）」；True＝「判据
+            触发即停（存量早停 run）」。该行紧随口径行。
+
+    Returns:
+        节 Markdown（标题＋口径行＋表格）；无真串口行 → None。
     """
     real_rows = [row for row in (kpi_rows or []) if _is_real_serial_row(row)]
     if not real_rows:
@@ -402,8 +455,35 @@ def _measured_link_md(
     steps = [item for item in steps if item["ts"] is not None]
     steps.sort(key=lambda item: item["ts"])
 
-    # 档位窗对齐（[ts_i, ts_{i+1})，末档延伸；首档前样本归基线窗——与
-    # build_link_quality_area.collect_link_quality 同口径，报告侧自持实现）。
+    def _is_finite(value: object) -> bool:
+        """有限实数判别（bool 拒；超出 float 范围的超大 int 同样不合格）。"""
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            return False
+        try:
+            return math.isfinite(value)
+        except OverflowError:
+            return False
+
+    # 末档窗上界（R175）：取事件里第一条 ts 可解析为有限数的 ladder_stop，
+    # 没有则取第一条 ts 可解析的 protocol_stop；两者都没有 → None（末档沿
+    # 文件末，口径行标注 window_end=file_end）。
+    stop_ts: "float | None" = None
+    stop_source: "str | None" = None
+    for stop_kind in ("ladder_stop", "protocol_stop"):
+        for item in events or []:
+            if not isinstance(item, dict) or item.get("type") != stop_kind:
+                continue
+            ts = _opt_float(item.get("ts"))
+            if ts is not None and _is_finite(ts):
+                stop_ts, stop_source = ts, stop_kind
+                break
+        if stop_source is not None:
+            break
+
+    # 档位窗对齐（[ts_i, ts_{i+1})；末档上界＝阶梯停机处，无 stop 事件则延伸
+    # 到文件末——R175；首档前样本归基线窗——窗对齐与 build_link_quality_area.
+    # collect_link_quality 同口径，但报告侧自持实现、不调它：其档位电平只读
+    # target_db，报告侧另有 achieved_db 回退）。
     # B90 补审 I3：聚合按窗身份（事件索引）而非 step 标签——标签撞值（step
     # 重复/序数回退撞显式 step）时旧口径跨窗混合样本+渲染两行同均值幻影重复
     # （对抗实证：两档位行同 per_mean 同 n）；按窗索引=各窗如实分列。
@@ -414,6 +494,8 @@ def _measured_link_md(
         per = row.get("per")
         if ts is None or per is None:
             continue
+        if steps and stop_ts is not None and ts >= stop_ts:
+            continue  # 阶梯停机后的 kpi 行（R175）：不进任何窗，含首档前基线窗
         window: "int | None" = None
         if steps and ts >= steps[0]["ts"]:
             for index, item in enumerate(steps):
@@ -429,37 +511,168 @@ def _measured_link_md(
 
     signal_power_db, model_params = _scenario_model_inputs(run_dir)
 
+    # 逐档格（R177）：数字单一出处＝shared judge_cells_from_events（judge_window
+    # 事件逐键照抄、已按 level_index 升序；基线窗事件不进格）。档↔格按档序号
+    # 对应——power_step 的 step 标签＝格的 level_index；标签撞值或格的
+    # level_index 重复（一对多）时该档不对应格（不猜），走存量口径。
+    cells_by_level: "dict[int, list[dict]]" = {}
+    for cell in judge_cells_from_events(events or [])["cells"]:
+        cells_by_level.setdefault(cell["level_index"], []).append(cell)
+    label_count: "dict[int, int]" = {}
+    for item in steps:
+        if item["step"] is not None:
+            label_count[item["step"]] = label_count.get(item["step"], 0) + 1
+
     lines = [_MEASURED_SECTION_TITLE, ""]
     links = "、".join(sorted({row["link"] for row in real_rows}))
-    lines.append(
+    caliber_line = (
         f"口径：实测层=本 run kpi.csv 真串口样本（link={_sanitize_cell(links)}），"
         "按 events.jsonl 的 power_step 档位窗对齐聚合；sim 模型层=同档位名义"
         "悬崖模型推算（apply_cliff_model，非实测）——两层分列呈现，source 不混同。"
     )
+    # 逐档窗上界说明（R175）：有档位才追加——无档位的单行沿文件、不截断。
+    # 既有句末的句号让位给分号，整句仍以句号收尾（主会话复核时改：直接追加
+    # 会写出“。；”）。
+    if steps and stop_source is not None:
+        caliber_line = (
+            caliber_line.rstrip("。")
+            + f"；末档窗上界＝{stop_source}（停机后的 kpi 行不计入）。"
+        )
+    elif steps:
+        caliber_line = caliber_line.rstrip("。") + (
+            "；window_end=file_end（无 ladder_stop／protocol_stop 事件，末档沿文件末）。"
+        )
+    lines.append(caliber_line)
+    # 阶梯口径行（R200 移交项）：stopped_early 只认 bool——None＝没有协议
+    # 结果，不出这一行。
+    if stopped_early is True:
+        lines.append("阶梯口径：判据触发即停（存量早停 run）")
+    elif stopped_early is False:
+        lines.append("阶梯口径：判据触发后继续扫描到末档（未早停）")
     if steps and signal_power_db is None:
         lines.append(
             "sim 模型层推算口径：run 场景副本未记录 signal_power_db，按绝对电平"
             "口径推算（未做信号电平差换算，如实注记）。"
         )
     lines.append("")
-    lines.append("| 档位 | sim 模型 PER | 实测 PER 均值 | 样本数 |")
-    lines.append("| --- | --- | --- | --- |")
+    lines.append(
+        "| 档位 | sim 模型 PER | 实测 PER 均值 | 样本数 | 可判帧数/帧数 | 发包数 | "
+        "丢包数 | 判据窗 PER | 置信区间 | 是否可比 |"
+    )
+    lines.append("| --- | --- | --- | --- | --- | --- | --- | --- | --- |")
 
     def _fmt_per(value: "float | None") -> str:
         return "—" if value is None else f"{value:.4f}"
 
+    # R177 新增六格的呈现（与链路质量卡片表格同一套写法）。格的取值照抄事件：
+    # 畸形值（非数值/非有限）不猜、不抛——该格如实写「—」。
+    def _fmt_dec(value: object) -> str:
+        """有限实数 → 四位小数；None／非数值 → 「—」。"""
+        return f"{value:.4f}" if _is_finite(value) else "—"
+
+    def _fmt_count(value: object) -> str:
+        """整数计数原样；None → 「—」。"""
+        return "—" if value is None else _sanitize_cell(str(value))
+
+    def _fmt_interval(wilson95: object, legacy: bool) -> str:
+        """下限四位小数＋en dash＋上限四位小数；任一端非有限数 → 「—」；
+        存量口径（legacy）后缀「（帧级）」——区间按帧级等效命中数算。"""
+        low = high = None
+        if isinstance(wilson95, list) and len(wilson95) == 2:
+            low, high = wilson95
+        bounds_text = (
+            f"{low:.4f}–{high:.4f}"
+            if _is_finite(low) and _is_finite(high)
+            else "—"
+        )
+        return f"{bounds_text}（帧级）" if legacy else bounds_text
+
+    def _fmt_comparable(comparable: object, reason: object) -> str:
+        """True → 「可比」；False → 「不可比（原因码）」，原因码缺只写「不可比」；
+        None → 「—」。"""
+        if comparable is True:
+            return "可比"
+        if comparable is False:
+            if reason is None:
+                return "不可比"
+            return f"不可比（{_sanitize_cell(str(reason))}）"
+        return "—"
+
+    def _extra_columns(
+        n_judged: object,
+        n_frames: object,
+        n_sent: object,
+        n_lost: object,
+        per: object,
+        wilson95: object,
+        comparable: object,
+        reason: object,
+        legacy: bool,
+    ) -> "list[str]":
+        """一档的新增六格文本。不可比档（comparable 为 False）前五格一律
+        「不可比」不出数字，是否可比格照常。"""
+        comparable_text = _fmt_comparable(comparable, reason)
+        if comparable is False:
+            return ["不可比"] * 5 + [comparable_text]
+        judged_frames = (
+            "—"
+            if n_judged is None or n_frames is None
+            else f"{_fmt_count(n_judged)}/{_fmt_count(n_frames)}"
+        )
+        return [
+            judged_frames,
+            _fmt_count(n_sent),
+            _fmt_count(n_lost),
+            _fmt_dec(per),
+            _fmt_interval(wilson95, legacy),
+            comparable_text,
+        ]
+
+    def _cell_columns(cell: dict) -> "list[str]":
+        """新 run（档对应到 judge_window 格）：新增字段逐键照抄格，不重算、
+        不四舍五入（区间口径随事件的 ci_basis，不加后缀）。"""
+        return _extra_columns(
+            cell["n_judged"],
+            cell["n_frames"],
+            cell["n_sent"],
+            cell["n_lost"],
+            cell["per_mean"],
+            cell["wilson95"],
+            cell["comparable"],
+            cell["incomparable_reason"],
+            False,
+        )
+
+    def _legacy_columns(per_values: "list[float]") -> "list[str]":
+        """存量口径（档没有对应的 judge_window 格）：可判帧数＝n（窗内 per
+        非空的 kpi 行数）、判据窗 PER＝实测 PER 均值；置信区间＝
+        wilson_interval(均值×n, n)（帧级等效命中数——浮点误差使它略大于 n 时
+        夹到 n；均值不是 [0, 1] 内的有限数则不算，区间如实留空）并后缀
+        「（帧级）」；帧数/发包数/丢包数/可比性没有事件出处 → None。"""
+        n = len(per_values)
+        mean = sum(per_values) / n if n else None
+        wilson95: "list[float | None]" = [None, None]
+        if n and _is_finite(mean) and 0 <= mean <= 1:
+            wilson95 = wilson_interval(min(mean * n, n), n)
+        return _extra_columns(n, None, None, None, mean, wilson95, None, None, True)
+
+    # 基线行与无档位行没有对应的判据窗格——新增六格一律「—」。
+    no_cell_dashes = " | ".join(["—"] * 6)
     baseline_per = baseline_rows
     if baseline_per:
         lines.append(
             f"| 基线（首档前） | — | {_fmt_per(sum(baseline_per) / len(baseline_per))} "
-            f"| {len(baseline_per)} |"
+            f"| {len(baseline_per)} | {no_cell_dashes} |"
         )
     if not steps:
         per_values = [row["per"] for row in real_rows if row["per"] is not None]
         mean_text = _fmt_per(
             sum(per_values) / len(per_values) if per_values else None
         )
-        lines.append(f"| —（无 power_step 档位事件） | — | {mean_text} | {len(per_values)} |")
+        lines.append(
+            f"| —（无 power_step 档位事件） | — | {mean_text} | {len(per_values)} "
+            f"| {no_cell_dashes} |"
+        )
     for index, item in enumerate(steps):
         per_values = per_by_window.get(index, [])
         level_text = (
@@ -481,7 +694,19 @@ def _measured_link_md(
             _fmt_per(sum(per_values) / len(per_values)) if per_values else "无样本"
         )
         n_text = str(len(per_values)) if per_values else "0"
-        lines.append(f"| {level_text} | {sim_per_text} | {mean_text} | {n_text} |")
+        # 档↔格对应（R177）：step 标签唯一且恰有一格同 level_index 才取格；
+        # 否则（无标签/标签撞值/格重复/没有同号格）走存量口径。
+        label = item["step"]
+        matched = cells_by_level.get(label, []) if label is not None else []
+        if label_count.get(label) == 1 and len(matched) == 1:
+            extra_columns = _cell_columns(matched[0])
+        else:
+            extra_columns = _legacy_columns(per_values)
+        lines.append(
+            f"| {level_text} | {sim_per_text} | {mean_text} | {n_text} | "
+            + " | ".join(extra_columns)
+            + " |"
+        )
     return "\n".join(lines)
 
 
@@ -637,7 +862,9 @@ def build_report(run_dir: str, result: dict) -> str:
             缺→「未记录」）、'failure_levels'（失效对比，空→跳段）、'iq_source'
             （识别 IQ，缺则 recordings/ 首个 .sigmf-meta）、'emc'（含键才嵌入
             EMC 段）、'freq_plots'（直传频点图谱位登记）、'simulated_parts'
-            （脚注模拟段清单覆写）。
+            （脚注模拟段清单覆写）、'scenario_result'（协议结果信封：其
+            'result' 是 dict 时经 read_stopped_early 读 stopped_early，出
+            实测对照节的阶梯口径行；缺/形状不对/读不了 → 不出该行，不抛）。
 
     Returns:
         report.md 路径（os.path.join(run_dir, 'report.md')）；报告节由 shared
@@ -700,7 +927,22 @@ def build_report(run_dir: str, result: dict) -> str:
     # R159 实测曲线层：run 含真串口 KPI 样本 → 失效对比节后紧随实测 PER vs
     # sim 模型 PER 对照节（独立 ## 节——失效对比节正文受 R105-B″ 整节重生成
     # 逐字比对锁死）；无实测样本 → None 不画（既有报告逐位零变）。
-    measured_section = _measured_link_md(kpi_rows, events, run_dir)
+    # R200 移交项：阶梯口径取协议结果字典（result.json 的 scenario_result.
+    # result）的 stopped_early——字典在位且是 dict 才读；读不了（畸形结果：
+    # stopped_early 键值非 bool 等）按「没有协议结果」处理，不抛。
+    scenario_result = result.get("scenario_result")
+    protocol_result = (
+        scenario_result.get("result") if isinstance(scenario_result, dict) else None
+    )
+    stopped_early: "bool | None" = None
+    if isinstance(protocol_result, dict):
+        try:
+            stopped_early = read_stopped_early(protocol_result)
+        except (TypeError, ValueError):
+            stopped_early = None
+    measured_section = _measured_link_md(
+        kpi_rows, events, run_dir, stopped_early=stopped_early
+    )
     if measured_section is not None:
         sections.append(measured_section)
     sections.append(_style_md(result, run_dir, missing))
