@@ -1,0 +1,243 @@
+\documentclass[conference]{IEEEtran}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,patterns}
+\usepackage{hyperref}
+
+\title{Pitfalls and Traceable Remedies in Stepped RF Jamming Evaluation of Low-Power 2.4\,GHz UAV Links}
+
+\author{
+\IEEEauthorblockN{[Author Name]}
+\IEEEauthorblockA{[Affiliation] \\
+Email: [author@example.com]}
+}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Stepped-power electromagnetic jamming tests are widely used to characterize wireless link resilience, yet naive testbed orchestration introduces severe measurement artifacts that silently understate link degradation. Drawing on an empirical audit of 432 recorded runs (11773 KPI rows, including 19 hardware serial link runs with 2471 rows) and 198 SigMF v1.2 recordings, we document five coupled failure modes in 2.4\,GHz unmanned aerial vehicle (UAV) link testing: (1)~burst-to-window duty-cycle dilution ($d \approx 0.0898$ for 500.0\,ms bursts and $d = 0.0020$ for 10.0\,ms bursts), compounded by post-protocol tail pooling that diluted a 1/10 (0.1000) single-frame blockage to 0.0141 over 71 frames; (2)~uncovered judge windows (30 of 89 windows missed the RF burst entirely, including 0/15 first windows) and silent dropping of overflowed burst frames (19 \texttt{delta\_overflow} and 1 \texttt{no\_delta} among 59 covered windows); (3)~single-frame baseline checks passing with $n_{\text{judged}}=1$ (12 of 15 passing hardware baselines); (4)~zero-PER cells with $n=10$ frames whose 95\% Wilson upper bound (0.2775) exceeds a 10\% failure criterion; and (5)~envelope-threshold emission gating causing excessive fallback to unsegmented spectra (16 of 40 hardware recordings) and 0\% recall on \texttt{partial\_band} interference under template matching. We present concrete methodological fixes—continuous per-step emission, Wilson interval reporting ($n \ge 35$ for $<10\%$ upper bound at zero errors), an emission-aligned SigMF \texttt{jam:} extension pairing raw IQ with per-step KPIs, hysteresis block-power gating, and an automated TSV verification harness (\texttt{verify\_note\_numbers}) that recomputes every empirical number in this paper directly from frozen repository snapshots.
+\end{abstract}
+
+\begin{IEEEkeywords}
+RF jamming, UAV communications, packet error rate, Wilson interval, SigMF, reproducible measurement.
+\end{IEEEkeywords}
+
+\section{Introduction}
+Low-power 2.4\,GHz links—including proprietary GFSK transceivers (e.g., nRF24L01+) and 802.11 OFDM modules (e.g., ESP32)—remain common in lightweight unmanned aerial vehicle (UAV) control and telemetry prototypes. While civil UAV safety standards such as GB~42590-2023 mandate emergency contingency behavior upon link loss and radiated immunity checks, and ETSI EN~300~328 V2.2.2 specifies a 10\% PER/FER receiver-blocking criterion for out-of-band continuous-wave tones, neither provides a quantitative in-band methodology for stepped-power, waveform-diverse jamming experiments paired with raw RF recordings.
+
+During an end-to-end audit of our SDR-in-the-loop jamming testbed (USRP B210 emitter/monitor against hardware serial links and a simulation backend), we observed that superficially plausible headline outcomes—such as ``clean link until 55\,dB'' or ``9/10 holdout jammer classification''—masked severe orchestration and statistical defects. Across 432 run directories on disk (407 non-empty KPI files), 19 runs captured real serial link telemetry (17 nRF24L01+ and 2 ESP32 baseline-rejected runs), while 198 runs produced SigMF v1.2 recordings (141 with step annotations)~\cite{sigmf}. Crucially, prior to our remediation, \emph{zero} runs simultaneously contained both annotated IQ recordings and hardware serial link KPIs.
+
+This paper synthesizes five methodological lessons and their verifiable remedies:
+\begin{itemize}
+\item \textbf{Stepped Duty-Cycle \& Window Coupling:} Quantifying burst-to-window dilution ($d \approx 0.0898$ and $d = 0.0020$), post-protocol row leakage ($1/71 = 0.0141$ vs.\ $1/10 = 0.1000$), queue-drain coverage loss ($30/89$ windows), and single-frame baselines ($12/15$ passing with $n_{\text{judged}}=1$).
+\item \textbf{Uncertainty-Aware PER Reporting:} Using two-sided 95\% Wilson score intervals~\cite{wilson1927} to expose insufficient sample sizes ($n=10 \Rightarrow \text{upper bound } 0.2775$; $n \ge 35$ required for $<0.10$).
+\item \textbf{Paired Dataset \& SigMF \texttt{jam:} Extension:} Aligning annotations to actual emission intervals $[t_{\text{tx\_start}}, t_{\text{tx\_stop}}]$ rather than post-burst \texttt{power\_step} timestamps, and embedding per-step link KPIs into SigMF metadata for \texttt{uav-link-jamming-paired}.
+\item \textbf{Emission-Segment Gating \& Offline CV:} Diagnosing why envelope thresholding triggers \texttt{fallback\_full} on 16/40 real recordings and how template vs.\ logistic regression arms behave under recording-level and configuration-level cross-validation.
+\item \textbf{Snapshot-Traceable Reporting:} Enforcing machine-verifiable provenance between every reported number and frozen JSON snapshots in \texttt{fn\_docs/results/}.
+\end{itemize}
+
+\section{Duty-Cycle Dilution and Window Artifacts in Stepped Testing}
+
+\subsection{Burst-to-Window Timing Mismatch}
+In the legacy stepped protocol (19 hardware runs flagged as legacy artifacts), each power step emitted a finite IQ buffer of $N_s$ samples at $f_s = 1\,\text{MS/s}$ before advancing to a 10-frame link-KPI judge window (nominally 500\,ms/frame, 5\,s total). Two waveform durations were used:
+\begin{enumerate}
+\item \textbf{Bandlimited noise (BLN, 500\,kHz):} $N_s = 500{,}000$ gives a nominal RF burst of 500.0\,ms, while host stream writes spanned 448--451\,ms per burst (2.246\,s total across 5 steps in run \texttt{20261117-180842}), yielding an effective duty ratio in a 5\,s window of $d \approx 0.0898$.
+\item \textbf{Single-tone (CW):} $N_s = 10{,}000$ gives an RF burst of 10.0\,ms (e.g., run \texttt{20261116-142241}), yielding $d = 0.0020$—45$\times$ lower exposure than BLN, rendering ``zero-PER tone'' runs non-comparable with BLN runs.
+\end{enumerate}
+
+Figure~\ref{fig:timeline} contrasts the legacy short-burst architecture with the remediated continuous-emission architecture, in which jamming persists across the entire dwell and judge window while the recording annotation is anchored directly to $[t_{\text{tx\_start}}, t_{\text{tx\_stop}}]$.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[scale=0.88, every node/.style={font=\scriptsize}]
+  % Legacy row
+  \node[anchor=east] at (0, 1.55) {\textbf{Legacy}};
+  \draw[->] (0.1,1.55) -- (7.7,1.55) node[right] {$t$};
+  \fill[red!55] (0.5,1.35) rectangle (1.15,1.75);
+  \node[above] at (0.82,1.75) {Burst (0.45\,s)};
+  \draw[blue!70!black, thick, fill=blue!12] (1.15,1.35) rectangle (6.15,1.75);
+  \node at (3.65,1.55) {10-frame Judge Window (5.0\,s)};
+  \draw[dashed, gray] (1.65,1.35) -- (1.65,1.75);
+  \node[below, red!70!black] at (1.15,1.30) {Frame 1 only};
+  \fill[gray!25] (6.15,1.35) rectangle (7.4,1.75);
+  \node at (6.78,1.55) {Post-TX};
+
+  % Fixed row
+  \node[anchor=east] at (0, 0.25) {\textbf{Fixed}};
+  \draw[->] (0.1,0.25) -- (7.7,0.25) node[right] {$t$};
+  \fill[red!35] (0.5,0.05) rectangle (6.15,0.45);
+  \draw[blue!70!black, very thick] (1.15,0.05) rectangle (6.15,0.45);
+  \node at (3.65,0.25) {Continuous TX $\cap$ Judge Window ($d=1.0$)};
+  \draw[<->, >=Stealth, thick] (0.5,-0.25) -- (6.15,-0.25) node[midway, below] {Exact Span $[t_{\text{tx\_start}}, t_{\text{tx\_stop}}]$};
+\end{tikzpicture}
+\caption{Comparison of legacy finite-burst stepped testing ($d \approx 0.0898$ for 500.0\,ms BLN, $d = 0.0020$ for 10.0\,ms tone) against continuous per-step emission aligned with the KPI judge window.}
+\label{fig:timeline}
+\end{figure}
+
+\subsection{Single-Frame Failure, Post-Protocol Dilution, and Uncovered Windows}
+Because only the first frame (and occasional spillover into frame~2 in 6 windows) overlapped the burst, a complete link blackout during the burst produced at most one blocked frame out of 10. In nRF24 co-channel run \texttt{20261117-180842} (500\,kHz BLN at 2476\,MHz), step~4 (nominal 55\,dB TX gain) recorded 1 \texttt{blocked} frame out of 10 judged frames ($\text{PER} = 0.1000$, $\text{retries}_{\max}=360$), just touching the 0.10 failure threshold. However, the legacy report generator extended the final step's window to the end of \texttt{kpi.csv}, pooling 61 post-protocol monitoring rows (acquired after TX stopped) with the 10 protocol rows to yield $1/71 = 0.0141$ (1.41\%)—a 7.1$\times$ under-reporting artifact.
+
+Worse, across all 89 judge windows in the 15 legacy ladder runs (Table~\ref{tab:stepped_audit}), 30 windows failed to cover the RF burst at all due to a 500\,ms queue-drain race condition prior to judgment, including 0 of 15 step-0 windows. Consequently, in a replicate run (\texttt{20261117-180012}) with identical RF parameters, step~4 missed the burst and reported $\text{PER}=0.0000$. Furthermore, among the 59 covered windows, 20 burst frames were silently discarded from PER averaging by the window comparator: 19 marked \texttt{delta\_overflow} (retransmission surge caused $\Delta\text{lost} > \Delta\text{sent}$) and 1 marked \texttt{no\_delta}.
+
+\subsection{Single-Frame Baseline Checks}
+The pre-step baseline verifier required 10 frames overall with a non-null mean, without enforcing a minimum judged-frame count. Across 19 hardware serial runs, 15 baselines passed, yet 12 of those 15 passed with $n_{\text{judged}} = 1$ (median $n_{\text{judged}} = 1$ across all 19 runs; only 3 passed with a full 10 judged frames). Enforcing an explicit minimum ($n_{\text{judged}} \ge 8$) prevents single-frame noise from certifying a noisy link as clean.
+
+\begin{table}[t]
+\centering
+\caption{Empirical Audit of Legacy Stepped Hardware Runs (Snapshot \texttt{2026-11-24})}
+\label{tab:stepped_audit}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+\textbf{Audit Metric} & \textbf{Count / Value} & \textbf{Notes} \\
+\midrule
+KPI files on disk / non-empty & 432 / 407 & 11773 total rows \\
+Hardware serial runs (rows) & 19 (2471) & 17 nRF24 + 2 ESP32 \\
+Covered / total judge windows & 59 / 89 & 30 missed burst \\
+Step-0 windows covering burst & 0 / 15 & Queue-drain race \\
+Dropped burst frames (of 59) & 19 + 1 & \texttt{overflow} + \texttt{no\_delta} \\
+Covered windows w/ frame-2 spillover & 6 & Short tail overlap \\
+Passing baselines w/ $n_{\text{judged}}=1$ & 12 / 15 & Only 3 w/ full 10 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Uncertainty Quantification via Wilson Score Intervals}
+Point estimates of PER from small frame counts give false confidence. For $k$ lost units out of $n$ trials, the two-sided $(1-\alpha)$ Wilson score interval~\cite{wilson1927} with $z = \Phi^{-1}(1-\alpha/2)$ is
+\begin{equation}
+\frac{\hat{p} + \frac{z^2}{2n} \pm z\sqrt{\frac{\hat{p}(1-\hat{p})}{n} + \frac{z^2}{4n^2}}}{1 + \frac{z^2}{n}}, \quad \hat{p} = \frac{k}{n}.
+\end{equation}
+Unlike the Wald interval ($\hat{p} \pm z\sqrt{\hat{p}(1-\hat{p})/n}$), which collapses to $[0, 0]$ whenever $k=0$, the Wilson interval remains strictly positive on the upper bound for finite $n$.
+
+Across all 89 legacy nRF24 cells, 79 cells reported $\hat{p} = 0.0000$, yet all 89 cells (89/89) had a 95\% Wilson upper bound $\ge 0.10$. Specifically, a zero-error 10-frame cell ($k=0, n=10$) has a 95\% Wilson upper bound of 0.2775 (half-width 0.1388), meaning it cannot statistically rule out a true PER above the 10\% failure threshold. For step~4 of \texttt{20261117-180842} ($k=1, n=10, \hat{p}=0.1000$), the 95\% Wilson interval spans [0.0179, 0.4042]. Achieving a zero-error upper bound strictly below 0.10 at 95\% confidence requires at least $n = 35$ independent zero-error trials.
+
+\begin{table}[t]
+\centering
+\caption{ESP32 500\,kHz Narrowband vs.\ 20\,MHz Wideband Stepped PER with Implied 95\% Wilson Intervals}
+\label{tab:esp32_wilson}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\textbf{Run / Gain} & \textbf{50\,dB} & \textbf{55\,dB} & \textbf{60\,dB} \\
+\midrule
+500\,kHz Round 1 & 0.0263 & 0.1842 & 0.2821 \\
+\quad 95\% Wilson CI & [0.0047, 0.1349] & [0.0922, 0.3342] & [0.1654, 0.4378] \\
+500\,kHz Round 2 & 0.2162 & 0.5641 & 0.4211 \\
+\quad 95\% Wilson CI & [0.1139, 0.3720] & [0.4098, 0.7070] & [0.2314, 0.6372] \\
+20\,MHz Wideband & 0.0000 & 0.0000 & 0.0000 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:esp32_wilson} illustrates Wilson intervals on continuous-emission (12\,s/step) ESP32 Wi-Fi direct tests under 500\,kHz BLN versus 20\,MHz wideband BLN at 2412\,MHz. Despite visible round-to-round amplitude variance driven by Wi-Fi rate adaptation at low packet rates (2\,pkt/s), the 95\% Wilson intervals confirm reproducible S-curve degradation from 50\,dB upward under 500\,kHz partial-band jamming (40$\times$ higher spectral power density than 20\,MHz wideband, where OFDM interleaving and FEC absorbed the energy with 0.0000 PER). Note that for hardware links where only frame-level ratios are logged without raw packet denominators, Wilson intervals on frame counts provide a conservative cell-level uncertainty bound; logging raw \texttt{n\_sent} and \texttt{n\_lost} counters per window enables exact packet-level intervals.
+
+\section{Paired Dataset Design and the SigMF \texttt{jam:} Extension}
+Public RF drone datasets (e.g., DroneRF~\cite{dronerf}) and indoor jamming IQ archives typically omit synchronized link-layer KPIs, while prior SigMF jamming captures~\cite{rugeles2024} record spectrum without per-step packet loss annotations. In our own baseline inventory of 201 indexed runs (157 simulation, 44 B210 hardware: 41 completed, 3 failed) and 198 SigMF meta files (141 annotated), 41 annotated B210 recordings existed alongside 19 hardware serial KPI runs with \emph{zero} overlap.
+
+Furthermore, legacy SigMF annotations extrapolated sample offsets from \texttt{power\_step} event timestamps recorded \emph{after} finite bursts, producing annotated sample coverage ratios between 0.0871 and 0.2521 across the 41 B210 recordings. To close both gaps in our curated dataset \texttt{uav-link-jamming-paired} (v0.1, CC-BY-4.0, partitioned into \texttt{paired}, \texttt{corpus}, and \texttt{legacy} subsets~\cite{gebru2021}), we introduced two architectural changes:
+\begin{enumerate}
+\item \textbf{Emission-Span Annotation Anchoring:} Recording captures record the host monotonic origin \texttt{jam:window\_start\_ts}, and per-step annotations convert actual $[t_{\text{tx\_start}}, t_{\text{tx\_stop}}]$ intervals to sample spans, verifying active-signal coverage via \texttt{jam:energy\_ratio} and flagging segments $<0.80$ or unconfirmed stops as \texttt{jam:annotation\_quality="low"}.
+\item \textbf{SigMF \texttt{jam:} Namespace Extension:} As summarized in Table~\ref{tab:sigmf_jam}, 20 extension fields across \texttt{global}, \texttt{captures}, and \texttt{annotations} bind waveform parameters, alignment quality, and co-windowed link KPIs directly inside \texttt{.sigmf-meta} while keeping hardware sources (\texttt{nrf24}, \texttt{esp32}) strictly separated from \texttt{sim} runs (which omit numeric KPI fields).
+\end{enumerate}
+
+\begin{table}[t]
+\centering
+\caption{Summary of the Proposed SigMF \texttt{jam:} Namespace (20 Writer Keys)}
+\label{tab:sigmf_jam}
+\begin{tabular}{@{}llp{3.9cm}@{}}
+\toprule
+\textbf{Section} & \textbf{Keys} & \textbf{Role} \\
+\midrule
+\texttt{global} & \texttt{backend}, \texttt{clock\_ref}, \texttt{run\_id}, \texttt{invalid\_samples}, \texttt{annotation\_status} & SDR/sim provenance, clock domain, invalid sample count, global status \\
+\texttt{captures} & \texttt{window\_start\_ts} & Monotonic ms origin for sample span conversion \\
+\texttt{annotations} & \texttt{style}, \texttt{power\_db}, \texttt{params}, \texttt{params\_note} & Per-step waveform truth and serialization note \\
+ & \texttt{annotation\_status}, \texttt{annotation\_clamped}, \texttt{annotation\_quality}, \texttt{energy\_ratio} & Emission-span alignment diagnostics and 80\% energy-ratio quality flag \\
+ & \texttt{kpi\_source}, \texttt{per}, \texttt{n\_judged}, \texttt{n\_frames}, \texttt{n\_sent}, \texttt{n\_lost}, \texttt{comparable} & Level-indexed victim link KPIs (numeric fields omitted for \texttt{sim}) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Emission-Segment Gating and Offline Cross-Validation}
+Waveform classification shares the same emission-boundary problem. The legacy detector defined emission onset relative to $-20\,\text{dB}$ below the peak sample envelope. On bursty or fluctuating waveforms (BLN, partial-band, and pulse), sharp amplitude peaks pushed the threshold above the body of the emission, silently triggering \texttt{fallback\_full} (unsegmented whole-file spectrum) on 9/26 recordings in the training index (\texttt{train26}), 16/40 usable recordings in the full hardware pool (\texttt{real41}; 1 of 41 skipped due to STFT frame limit), and 3/10 in the holdout set (\texttt{heldout10}). Specifically, on \texttt{real41}, fallback occurred in 4/4 BLN, 8/14 \texttt{partial\_band}, and 4/4 \texttt{pulse} recordings (0 for sweep, tone, chirp).
+
+Replacing envelope thresholding with a shared block-power hysteresis gate (256-sample blocks, noise floor at the 10th percentile of log block power, $+4\,\text{dB}$ on / $+2\,\text{dB}$ off, distinguishing \texttt{gated}, \texttt{contiguous}, and explicit \texttt{fallback\_full}) plus fine-scale time-frequency features ($-10\,\text{dB}$ occupied bandwidth and inter-frame spectral correlation) prevents silent spectrum contamination across training, evaluation, and inference.
+
+\begin{table}[t]
+\centering
+\caption{Offline Cross-Validation Baseline Before Gating/Feature Remediation (Snapshot \texttt{2026-11-26})}
+\label{tab:cv_baseline}
+\begin{tabular}{@{}llcccc@{}}
+\toprule
+\textbf{Pool ($n$)} & \textbf{Arm} & \textbf{Rec.\ Acc} & \textbf{Rec.\ 95\% CI} & \textbf{Macro-F1} & \textbf{PB / Pulse} \\
+\midrule
+\texttt{train26} (26) & Template & 0.7692 & [0.6154, 0.9231] & 0.7895 & 0.4444 / 0.6667 \\
+\texttt{train26} (26) & LogReg   & 0.7692 & [0.5769, 0.9231] & 0.7361 & 0.6667 / 0.0000 \\
+\texttt{real41} (40)  & Template & 0.6250 & [0.4750, 0.7750] & 0.6397 & 0.0000 / 0.7500 \\
+\texttt{real41} (40)  & LogReg   & 0.8250 & [0.7000, 0.9250] & 0.7643 & 0.7857 / 0.0000 \\
+\texttt{heldout10} (10) & Template & 1.0000 & [1.0000, 1.0000] & 1.0000 & --- / --- \\
+\texttt{heldout10} (10) & LogReg   & 0.8571 & [0.5714, 1.0000] & 0.8222 & --- / --- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:cv_baseline} reports the reproducible pre-remediation offline CV baseline (\texttt{cv\_realdevice}, 2000 bootstrap resamples) comparing the production template matcher against an L2-regularized multinomial logistic regression arm on identical 131-dimensional features. Three methodological lessons emerge:
+\begin{enumerate}
+\item \textbf{Holdout Inflation:} While \texttt{heldout10} achieved 9/10 in-sample and 1.0000 template LOO accuracy across 7 evaluable folds (3 folds skipped because single-instance classes left empty training classes), full-pool template LOO accuracy fell to 0.6250 (25/40) with 0.0000 \texttt{partial\_band} recall (0/14). On \texttt{train26}, the template matcher achieved 21/26 in-sample hits, and on \texttt{real41} 30/40.
+\item \textbf{Overlapping Intervals \& Class Trade-offs:} On \texttt{real41}, logistic regression improved \texttt{partial\_band} recall from 0.0000 to 0.7857 (overall accuracy 0.8250 vs.\ 0.6250), yet its accuracy bootstrap interval [0.7000, 0.9250] overlapped template's [0.4750, 0.7750], and its \texttt{pulse} recall collapsed to 0.0000 (vs.\ 0.7500 for template).
+\item \textbf{Configuration-Level Collapse:} Grouping folds by unique waveform configuration exposed severe sparsity: 5/9 folds were skipped on \texttt{train26} and 5/13 on \texttt{real41} (leaving only \texttt{partial\_band} evaluable, where LogReg scored 0.7143). Multi-configuration collection across all six classes is therefore mandatory before claiming cross-configuration generalization.
+\end{enumerate}
+Separately, temperature-scaling calibration on the simulation classifier ($n_{\text{cal}}=12$ dedicated pool) reduced ECE from 0.6681 to 0.1013 at $T = 0.0384$, whereas recomputing on the shifted main index shifted $T$ to 0.2859—underscoring that calibration sets must stay isolated and versioned, while the hardware classifier remains uncalibrated.
+
+\section{Known Limitations and Snapshot Traceability}
+Two physical scope limitations bound the platform's measurements:
+\begin{enumerate}
+\item \textbf{Uncalibrated Nominal Steps:} Hardware power steps represent nominal SDR TX gain / attenuator settings rather than calibrated radiated EIRP. While a 513-point self-leakage coupling table exists, link-loss and antenna tables remain uncalibrated, and loopback relative-gain checks across [30, 40, 45, 50, 55, 60]\,dB exhibited AGC compression (+2.39\,dB for the 30$\to$40\,dB step and $-2.39$\,dB for 50$\to$55\,dB). All link thresholds must therefore be interpreted strictly as intra-experiment comparisons.
+\item \textbf{Non-Mainstream Victim Protocols:} Tested links (custom nRF24L01+ ESB and ESP32 UDP/Wi-Fi) serve as controlled testbed proxies rather than certified commercial UAV C2 radios (e.g., ExpressLRS or proprietary FHSS protocols).
+\end{enumerate}
+
+To prevent silent drift between prose and data, every empirical number in this manuscript is bound to a repository snapshot via \texttt{docs/paper/number\_trace.tsv} (Table~\ref{tab:traceability}) and verified automatically by \texttt{python -m src.verify\_note\_numbers}. Each row executes a standalone JSON query against \texttt{fn\_docs/results/*.json} and asserts exact textual equality with exit status~0.
+
+\begin{table}[t]
+\centering
+\caption{Representative Number-to-Snapshot Field Mapping (\texttt{docs/paper/number\_trace.tsv})}
+\label{tab:traceability}
+\begin{tabular}{@{}llp{3.4cm}@{}}
+\toprule
+\textbf{Trace Label} & \textbf{Value} & \textbf{Snapshot JSON Field} \\
+\midrule
+\texttt{inv\_total\_kpi\_files} & 432 & \texttt{2026-11-24} eff.\ snapshot: \texttt{inventory.n\_kpi\_files\_on\_disk} \\
+\texttt{duty\_bln\_host\_ratio} & 0.0898 & \texttt{2026-11-24} eff.: \texttt{per\_level\_tables["20261117-180842"].emission} \\
+\texttt{duty\_tone\_ratio} & 0.0020 & \texttt{2026-11-24} eff.: \texttt{per\_level\_tables["20261116-142241"].emission} \\
+\texttt{nrf\_180842\_step4\_report\_per} & 0.0141 & \texttt{2026-11-24} eff.: \texttt{registered\_style\_recalc[4].per\_mean} \\
+\texttt{ci\_zero\_n10\_hi} & 0.2775 & \texttt{2026-11-24} eff.: \texttt{ci.upper\_bound\_zero\_per\_with\_n10.hi} \\
+\texttt{dataset\_index\_entries} & 201 & \texttt{2026-11-24} oss: \texttt{by\_index.entries\_total} \\
+\texttt{cv\_real41\_rec\_tpl\_acc} & 0.6250 & \texttt{2026-11-26} cv: \texttt{real41.cv.recording.template} \\
+\texttt{sim\_cal\_ece\_after} & 0.1013 & \texttt{2026-11-26} cal: \texttt{in\_repo\_model\_calibration} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Conclusion}
+Reliable RF jamming characterization requires aligning emission duration, KPI judgment windows, and IQ annotation boundaries under a single monotonic clock, reporting finite-sample uncertainty via Wilson intervals, and validating classifier generalization across distinct waveform configurations rather than repeated captures. By publishing the \texttt{jam:} SigMF schema draft, the paired dataset specification, and a machine-checked trace table covering every reported metric, we provide a transparent baseline for reproducible 2.4\,GHz interference resilience research.
+
+\begin{thebibliography}{9}
+\bibitem{sigmf}
+The SigMF Contributors, ``Signal Metadata Format (SigMF) Specification v1.2.6,'' 2025. [Online]. Available: \url{https://sigmf.org/}
+
+\bibitem{wilson1927}
+E.~B. Wilson, ``Probable inference, the law of succession, and statistical inference,'' \emph{Journal of the American Statistical Association}, vol.~22, no.~158, pp.~209--212, 1927.
+
+\bibitem{dronerf}
+M.~S. Allahham, M.~F. Al-Sa'd, A.~Al-Ali, A.~Mohamed, T.~Khattab, and A.~Erbad, ``DroneRF dataset: A dataset of drones for RF-based detection, classification and identification,'' \emph{Data in Brief}, vol.~26, p.~104313, 2019.
+
+\bibitem{rugeles2024}
+J.~Rugeles, S.~Guillen, and L.~Sampaio Cardoso, ``WiFi 2.4 GHz Jamming attack scenario P2 measurements using ADALM Pluto and Maia SDR,'' Zenodo, 2024, doi:10.5281/zenodo.10456777.
+
+\bibitem{gebru2021}
+T.~Gebru, J.~Morgenstern, B.~Vecchione, J.~W. Vaughan, H.~Wallach, H.~Daum\'e~III, and K.~Crawford, ``Datasheets for datasets,'' \emph{Communications of the ACM}, vol.~64, no.~12, pp.~86--92, 2021.
+\end{thebibliography}
+
+\end{document}

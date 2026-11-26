@@ -1,0 +1,58 @@
+{
+  "global": {
+    "core:datatype": "cf32_le",
+    "core:sample_rate": 1000000.0,
+    "core:version": "1.2.0",
+    "core:num_samples": 1000000,
+    "jam:backend": "b210",
+    "jam:clock_ref": "software",
+    "jam:run_id": "20261126-example-01",
+    "jam:invalid_samples": 0
+  },
+  "captures": [
+    {
+      "core:sample_start": 0,
+      "core:frequency": 2476000000.0,
+      "jam:window_start_ts": 1000.0
+    }
+  ],
+  "annotations": [
+    {
+      "core:sample_start": 50000,
+      "core:sample_count": 500000,
+      "jam:style": "bandlimited_noise",
+      "jam:power_db": -10.0,
+      "jam:params": {
+        "bandwidth_hz": 500000.0
+      },
+      "jam:annotation_quality": "good",
+      "jam:energy_ratio": 0.9642,
+      "jam:kpi_source": "nrf24",
+      "jam:per": 0.0,
+      "jam:n_judged": 10,
+      "jam:n_frames": 10,
+      "jam:n_sent": 200,
+      "jam:n_lost": 0,
+      "jam:comparable": true
+    },
+    {
+      "core:sample_start": 550000,
+      "core:sample_count": 450000,
+      "jam:style": "bandlimited_noise",
+      "jam:power_db": -5.0,
+      "jam:params": {
+        "bandwidth_hz": 500000.0
+      },
+      "jam:annotation_clamped": true,
+      "jam:annotation_quality": "good",
+      "jam:energy_ratio": 0.9518,
+      "jam:kpi_source": "nrf24",
+      "jam:per": 0.1,
+      "jam:n_judged": 10,
+      "jam:n_frames": 10,
+      "jam:n_sent": 200,
+      "jam:n_lost": 20,
+      "jam:comparable": true
+    }
+  ]
+}

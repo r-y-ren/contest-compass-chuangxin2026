@@ -1,0 +1,118 @@
+label	command	expected
+inv_total_kpi_files	python3 -c "import json; print(json.load(open('fn_docs/results/2026-11-24-有效性强度读数.json'))['inventory']['n_kpi_files_on_disk'])"	432
+inv_runs_with_kpi	python3 -c "import json; print(json.load(open('fn_docs/results/2026-11-24-有效性强度读数.json'))['inventory']['n_runs_with_kpi_rows'])"	407
+inv_kpi_rows_total	python3 -c "import json; print(json.load(open('fn_docs/results/2026-11-24-有效性强度读数.json'))['inventory']['n_kpi_rows_total'])"	11773
+inv_true_serial_runs	python3 -c "import json; print(json.load(open('fn_docs/results/2026-11-24-有效性强度读数.json'))['inventory']['true_serial_runs_total'])"	19
+inv_true_serial_kpi_rows	python3 -c "import json; print(json.load(open('fn_docs/results/2026-11-24-有效性强度读数.json'))['inventory']['true_serial_kpi_rows'])"	2471
+inv_nrf24_runs	python3 -c "import json; d=json.load(open('fn_docs/results/2026-11-24-有效性强度读数.json'))['inventory']['by_link_source']; print(next(x['n_runs'] for x in d if x['source']=='nrf24'))"	17
+inv_esp32_runs	python3 -c "import json; d=json.load(open('fn_docs/results/2026-11-24-有效性强度读数.json'))['inventory']['by_link_source']; print(next(x['n_runs'] for x in d if x['source']=='esp32'))"	2
+inv_legacy_disk_count	python3 -c "import json; print(json.load(open('fn_docs/results/2026-11-26-旧口径run清单.json'))['disk_verified_count'])"	19
+duty_bln_rf_burst_ms	python3 -c "import json; print(f\"{json.load(open('fn_docs/results/2026-11-24-有效性强度读数.json'))['per_level_tables']['20261117-180842']['emission']['rf_burst_ms']:.1f}\")"	500.0
+duty_bln_host_total_s	python3 -c "import json; print(f\"{json.load(open('fn_docs/results/2026-11-24-有效性强度读数.json'))['per_level_tables']['20261117-180842']['emission']['total_host_stream_span_s']:.3f}\")"	2.246
+duty_bln_host_ratio	python3 -c "import json; e=json.load(open('fn_docs/results/2026-11-24-有效性强度读数.json'))['per_level_tables']['20261117-180842']['emission']; print(f\"{(e['total_host_stream_span_s']*1000/e['n_bursts'])/5000.0:.4f}\")"	0.0898
+duty_tone_rf_burst_ms	python3 -c "import json; print(f\"{json.load(open('fn_docs/results/2026-11-24-有效性强度读数.json'))['per_level_tables']['20261116-142241']['emission']['rf_burst_ms']:.1f}\")"	10.0
+duty_tone_ratio	python3 -c "import json; e=json.load(open('fn_docs/results/2026-11-24-有效性强度读数.json'))['per_level_tables']['20261116-142241']['emission']; print(f\"{e['rf_burst_ms']/5000.0:.4f}\")"	0.0020
+nrf_180842_step4_judge_per	python3 -c "import json; w=json.load(open('fn_docs/results/2026-11-24-有效性强度读数.json'))['per_level_tables']['20261117-180842']['windows_in_protocol'][4]; print(f\"{w['per_mean']:.4f}\")"	0.1000
+nrf_180842_step4_n_judged	python3 -c "import json; print(json.load(open('fn_docs/results/2026-11-24-有效性强度读数.json'))['per_level_tables']['20261117-180842']['windows_in_protocol'][4]['n_judged'])"	10
+nrf_180842_step4_blocked	python3 -c "import json; print(json.load(open('fn_docs/results/2026-11-24-有效性强度读数.json'))['per_level_tables']['20261117-180842']['windows_in_protocol'][4]['per_note_counts']['blocked'])"	1
+nrf_180842_step4_retries_max	python3 -c "import json; print(json.load(open('fn_docs/results/2026-11-24-有效性强度读数.json'))['per_level_tables']['20261117-180842']['windows_in_protocol'][4]['retries_max'])"	360
+nrf_180842_step4_report_per	python3 -c "import json; r=json.load(open('fn_docs/results/2026-11-24-有效性强度读数.json'))['per_level_tables']['20261117-180842']['registered_style_recalc'][4]; print(f\"{r['per_mean']:.4f}\")"	0.0141
+nrf_180842_step4_report_n_frames	python3 -c "import json; print(json.load(open('fn_docs/results/2026-11-24-有效性强度读数.json'))['per_level_tables']['20261117-180842']['registered_style_recalc'][4]['n_frames'])"	71
+nrf_180842_step4_post_protocol	python3 -c "import json; print(json.load(open('fn_docs/results/2026-11-24-有效性强度读数.json'))['per_level_tables']['20261117-180842']['registered_style_recalc'][4]['n_from_post_protocol_rows'])"	61
+nrf_180842_step4_wilson_lo	python3 -c "import json; print(f\"{json.load(open('fn_docs/results/2026-11-24-有效性强度读数.json'))['per_level_tables']['20261117-180842']['windows_in_protocol'][4]['wilson95']['lo']:.4f}\")"	0.0179
+nrf_180842_step4_wilson_hi	python3 -c "import json; print(f\"{json.load(open('fn_docs/results/2026-11-24-有效性强度读数.json'))['per_level_tables']['20261117-180842']['windows_in_protocol'][4]['wilson95']['hi']:.4f}\")"	0.4042
+nrf_180012_step4_per	python3 -c "import json; print(f\"{json.load(open('fn_docs/results/2026-11-24-有效性强度读数.json'))['per_level_tables']['20261117-180012']['windows_in_protocol'][4]['per_mean']:.4f}\")"	0.0000
+ewc_windows_total	python3 -c "import json; print(json.load(open('fn_docs/results/2026-11-24-有效性强度读数.json'))['per_level_tables']['emission_window_coverage']['judge_windows_total'])"	89
+ewc_covered_windows	python3 -c "import json; print(json.load(open('fn_docs/results/2026-11-24-有效性强度读数.json'))['per_level_tables']['emission_window_coverage']['burst_covered_windows'])"	59
+ewc_uncovered_windows	python3 -c "import json; print(json.load(open('fn_docs/results/2026-11-24-有效性强度读数.json'))['per_level_tables']['emission_window_coverage']['burst_uncovered_windows'])"	30
+ewc_first_window_covered	python3 -c "import json; print(json.load(open('fn_docs/results/2026-11-24-有效性强度读数.json'))['per_level_tables']['emission_window_coverage']['first_window_covered_any_run'])"	0
+ewc_delta_overflow	python3 -c "import json; print(json.load(open('fn_docs/results/2026-11-24-有效性强度读数.json'))['per_level_tables']['emission_window_coverage']['burst_row_states_covered_windows']['delta_overflow'])"	19
+ewc_no_delta	python3 -c "import json; print(json.load(open('fn_docs/results/2026-11-24-有效性强度读数.json'))['per_level_tables']['emission_window_coverage']['burst_row_states_covered_windows']['no_delta'])"	1
+ewc_row2_spillover	python3 -c "import json; print(json.load(open('fn_docs/results/2026-11-24-有效性强度读数.json'))['per_level_tables']['emission_window_coverage']['covered_windows_with_row2_spillover'])"	6
+base_n_runs	python3 -c "import json; print(json.load(open('fn_docs/results/2026-11-24-有效性强度读数.json'))['baseline_strength']['n_runs'])"	19
+base_n_passed	python3 -c "import json; print(json.load(open('fn_docs/results/2026-11-24-有效性强度读数.json'))['baseline_strength']['n_passed'])"	15
+base_passed_n_judged_eq1	python3 -c "import json; print(json.load(open('fn_docs/results/2026-11-24-有效性强度读数.json'))['baseline_strength']['n_passed_and_n_judged_eq_1'])"	12
+base_passed_full_10	python3 -c "import json; print(json.load(open('fn_docs/results/2026-11-24-有效性强度读数.json'))['baseline_strength']['n_passed_with_full_10'])"	3
+base_n_judged_median	python3 -c "import json; print(json.load(open('fn_docs/results/2026-11-24-有效性强度读数.json'))['baseline_strength']['n_judged_median'])"	1
+ci_n_cells	python3 -c "import json; print(json.load(open('fn_docs/results/2026-11-24-有效性强度读数.json'))['ci']['n_cells'])"	89
+ci_n_cells_p_zero	python3 -c "import json; print(json.load(open('fn_docs/results/2026-11-24-有效性强度读数.json'))['ci']['n_cells_p_zero'])"	79
+ci_upper_ge_10pct	python3 -c "import json; print(json.load(open('fn_docs/results/2026-11-24-有效性强度读数.json'))['ci']['n_cells_upper_bound_ge_10pct'])"	89
+ci_zero_n10_hi	python3 -c "import json; print(f\"{json.load(open('fn_docs/results/2026-11-24-有效性强度读数.json'))['ci']['upper_bound_zero_per_with_n10']['hi']:.4f}\")"	0.2775
+ci_zero_n10_hw	python3 -c "import json; print(f\"{json.load(open('fn_docs/results/2026-11-24-有效性强度读数.json'))['ci']['upper_bound_zero_per_with_n10']['half_width']:.4f}\")"	0.1388
+ci_min_n_below_10pct	python3 -c "import json; print(json.load(open('fn_docs/results/2026-11-24-有效性强度读数.json'))['ci']['min_n_zero_rows_for_upper_below_10pct'])"	35
+esp32_r1_50_per	python3 -c "import json; c=json.load(open('fn_docs/results/2026-11-24-有效性强度读数.json'))['headline_check']['①_esp32_narrowband_500k']['registered_rounds'][0]['cells'][3]; print(f\"{c['registered_per']:.4f}\")"	0.0263
+esp32_r1_50_ci_lo	python3 -c "import json; w=json.load(open('fn_docs/results/2026-11-24-有效性强度读数.json'))['headline_check']['①_esp32_narrowband_500k']['registered_rounds'][0]['cells'][3]['wilson95_on_implied_n']; print(f\"{w['lo']:.4f}\")"	0.0047
+esp32_r1_50_ci_hi	python3 -c "import json; w=json.load(open('fn_docs/results/2026-11-24-有效性强度读数.json'))['headline_check']['①_esp32_narrowband_500k']['registered_rounds'][0]['cells'][3]['wilson95_on_implied_n']; print(f\"{w['hi']:.4f}\")"	0.1349
+esp32_r1_55_per	python3 -c "import json; c=json.load(open('fn_docs/results/2026-11-24-有效性强度读数.json'))['headline_check']['①_esp32_narrowband_500k']['registered_rounds'][0]['cells'][4]; print(f\"{c['registered_per']:.4f}\")"	0.1842
+esp32_r1_55_ci_lo	python3 -c "import json; w=json.load(open('fn_docs/results/2026-11-24-有效性强度读数.json'))['headline_check']['①_esp32_narrowband_500k']['registered_rounds'][0]['cells'][4]['wilson95_on_implied_n']; print(f\"{w['lo']:.4f}\")"	0.0922
+esp32_r1_55_ci_hi	python3 -c "import json; w=json.load(open('fn_docs/results/2026-11-24-有效性强度读数.json'))['headline_check']['①_esp32_narrowband_500k']['registered_rounds'][0]['cells'][4]['wilson95_on_implied_n']; print(f\"{w['hi']:.4f}\")"	0.3342
+esp32_r1_60_per	python3 -c "import json; c=json.load(open('fn_docs/results/2026-11-24-有效性强度读数.json'))['headline_check']['①_esp32_narrowband_500k']['registered_rounds'][0]['cells'][5]; print(f\"{c['registered_per']:.4f}\")"	0.2821
+esp32_r1_60_ci_lo	python3 -c "import json; w=json.load(open('fn_docs/results/2026-11-24-有效性强度读数.json'))['headline_check']['①_esp32_narrowband_500k']['registered_rounds'][0]['cells'][5]['wilson95_on_implied_n']; print(f\"{w['lo']:.4f}\")"	0.1654
+esp32_r1_60_ci_hi	python3 -c "import json; w=json.load(open('fn_docs/results/2026-11-24-有效性强度读数.json'))['headline_check']['①_esp32_narrowband_500k']['registered_rounds'][0]['cells'][5]['wilson95_on_implied_n']; print(f\"{w['hi']:.4f}\")"	0.4378
+esp32_r2_50_per	python3 -c "import json; c=json.load(open('fn_docs/results/2026-11-24-有效性强度读数.json'))['headline_check']['①_esp32_narrowband_500k']['registered_rounds'][1]['cells'][3]; print(f\"{c['registered_per']:.4f}\")"	0.2162
+esp32_r2_50_ci_lo	python3 -c "import json; w=json.load(open('fn_docs/results/2026-11-24-有效性强度读数.json'))['headline_check']['①_esp32_narrowband_500k']['registered_rounds'][1]['cells'][3]['wilson95_on_implied_n']; print(f\"{w['lo']:.4f}\")"	0.1139
+esp32_r2_50_ci_hi	python3 -c "import json; w=json.load(open('fn_docs/results/2026-11-24-有效性强度读数.json'))['headline_check']['①_esp32_narrowband_500k']['registered_rounds'][1]['cells'][3]['wilson95_on_implied_n']; print(f\"{w['hi']:.4f}\")"	0.3720
+esp32_r2_55_per	python3 -c "import json; c=json.load(open('fn_docs/results/2026-11-24-有效性强度读数.json'))['headline_check']['①_esp32_narrowband_500k']['registered_rounds'][1]['cells'][4]; print(f\"{c['registered_per']:.4f}\")"	0.5641
+esp32_r2_55_ci_lo	python3 -c "import json; w=json.load(open('fn_docs/results/2026-11-24-有效性强度读数.json'))['headline_check']['①_esp32_narrowband_500k']['registered_rounds'][1]['cells'][4]['wilson95_on_implied_n']; print(f\"{w['lo']:.4f}\")"	0.4098
+esp32_r2_55_ci_hi	python3 -c "import json; w=json.load(open('fn_docs/results/2026-11-24-有效性强度读数.json'))['headline_check']['①_esp32_narrowband_500k']['registered_rounds'][1]['cells'][4]['wilson95_on_implied_n']; print(f\"{w['hi']:.4f}\")"	0.7070
+esp32_r2_60_per	python3 -c "import json; c=json.load(open('fn_docs/results/2026-11-24-有效性强度读数.json'))['headline_check']['①_esp32_narrowband_500k']['registered_rounds'][1]['cells'][5]; print(f\"{c['registered_per']:.4f}\")"	0.4211
+esp32_r2_60_ci_lo	python3 -c "import json; w=json.load(open('fn_docs/results/2026-11-24-有效性强度读数.json'))['headline_check']['①_esp32_narrowband_500k']['registered_rounds'][1]['cells'][5]['wilson95_on_implied_n']; print(f\"{w['lo']:.4f}\")"	0.2314
+esp32_r2_60_ci_hi	python3 -c "import json; w=json.load(open('fn_docs/results/2026-11-24-有效性强度读数.json'))['headline_check']['①_esp32_narrowband_500k']['registered_rounds'][1]['cells'][5]['wilson95_on_implied_n']; print(f\"{w['hi']:.4f}\")"	0.6372
+sigmf_meta_total	python3 -c "import json; print(json.load(open('fn_docs/results/2026-11-24-开源就绪与资产盘点.json'))['release_hygiene']['sigmf']['sigmf_meta_total_repo'])"	198
+sigmf_with_annotations	python3 -c "import json; print(json.load(open('fn_docs/results/2026-11-24-开源就绪与资产盘点.json'))['release_hygiene']['sigmf']['annotations']['files_with_annotations'])"	141
+dataset_index_entries	python3 -c "import json; print(json.load(open('fn_docs/results/2026-11-24-开源就绪与资产盘点.json'))['release_hygiene']['sigmf']['by_index']['entries_total'])"	201
+dataset_sim_entries	python3 -c "import json; print(json.load(open('fn_docs/results/2026-11-24-开源就绪与资产盘点.json'))['release_hygiene']['sigmf']['by_index']['sim_domain(SimBackend)']['entries'])"	157
+dataset_b210_entries	python3 -c "import json; print(json.load(open('fn_docs/results/2026-11-24-开源就绪与资产盘点.json'))['release_hygiene']['sigmf']['by_index']['real_domain(B210Backend)']['entries'])"	44
+dataset_b210_done	python3 -c "import json; print(json.load(open('fn_docs/results/2026-11-24-开源就绪与资产盘点.json'))['release_hygiene']['sigmf']['by_index']['real_domain(B210Backend)']['status_done'])"	41
+dataset_b210_failed	python3 -c "import json; print(json.load(open('fn_docs/results/2026-11-24-开源就绪与资产盘点.json'))['release_hygiene']['sigmf']['by_index']['real_domain(B210Backend)']['status_failed'])"	3
+b210_cov_min	python3 -c "import json; cov=json.load(open('fn_docs/results/2026-11-24-开源就绪与资产盘点.json'))['release_hygiene']['sigmf']['detail_from_sigmf_detail']['B210Backend']['annotated sample coverage (sum sample_count / num_samples): n=41 min=0.0871 max=0.2521']; print(f\"{min(float(k) for k in cov):.4f}\")"	0.0871
+b210_cov_max	python3 -c "import json; cov=json.load(open('fn_docs/results/2026-11-24-开源就绪与资产盘点.json'))['release_hygiene']['sigmf']['detail_from_sigmf_detail']['B210Backend']['annotated sample coverage (sum sample_count / num_samples): n=41 min=0.0871 max=0.2521']; print(f\"{max(float(k) for k in cov):.4f}\")"	0.2521
+cv_train26_n_used	python3 -c "import json; print(json.load(open('fn_docs/results/2026-11-26-离线交叉验证快照.json'))['train26']['meta']['n_used'])"	26
+cv_train26_in_sample_hits	python3 -c "import json; print(json.load(open('fn_docs/results/2026-11-26-离线交叉验证快照.json'))['train26']['in_sample']['hits'])"	21
+cv_train26_fallback_sum	python3 -c "import json; print(sum(json.load(open('fn_docs/results/2026-11-26-离线交叉验证快照.json'))['train26']['fallback_full_by_class'].values()))"	9
+cv_train26_rec_tpl_acc	python3 -c "import json; print(f\"{json.load(open('fn_docs/results/2026-11-26-离线交叉验证快照.json'))['train26']['cv']['recording']['template']['accuracy']:.4f}\")"	0.7692
+cv_train26_rec_tpl_f1	python3 -c "import json; print(f\"{json.load(open('fn_docs/results/2026-11-26-离线交叉验证快照.json'))['train26']['cv']['recording']['template']['macro_f1']:.4f}\")"	0.7895
+cv_train26_rec_tpl_pb	python3 -c "import json; print(f\"{json.load(open('fn_docs/results/2026-11-26-离线交叉验证快照.json'))['train26']['cv']['recording']['template']['recall_by_class']['partial_band']:.4f}\")"	0.4444
+cv_train26_rec_tpl_pulse	python3 -c "import json; print(f\"{json.load(open('fn_docs/results/2026-11-26-离线交叉验证快照.json'))['train26']['cv']['recording']['template']['recall_by_class']['pulse']:.4f}\")"	0.6667
+cv_train26_rec_lr_acc	python3 -c "import json; print(f\"{json.load(open('fn_docs/results/2026-11-26-离线交叉验证快照.json'))['train26']['cv']['recording']['logreg']['accuracy']:.4f}\")"	0.7692
+cv_train26_rec_lr_f1	python3 -c "import json; print(f\"{json.load(open('fn_docs/results/2026-11-26-离线交叉验证快照.json'))['train26']['cv']['recording']['logreg']['macro_f1']:.4f}\")"	0.7361
+cv_train26_rec_lr_pb	python3 -c "import json; print(f\"{json.load(open('fn_docs/results/2026-11-26-离线交叉验证快照.json'))['train26']['cv']['recording']['logreg']['recall_by_class']['partial_band']:.4f}\")"	0.6667
+cv_train26_rec_lr_pulse	python3 -c "import json; print(f\"{json.load(open('fn_docs/results/2026-11-26-离线交叉验证快照.json'))['train26']['cv']['recording']['logreg']['recall_by_class']['pulse']:.4f}\")"	0.0000
+cv_train26_cfg_folds	python3 -c "import json; print(json.load(open('fn_docs/results/2026-11-26-离线交叉验证快照.json'))['train26']['cv']['config']['template']['folds'])"	9
+cv_train26_cfg_skipped	python3 -c "import json; print(json.load(open('fn_docs/results/2026-11-26-离线交叉验证快照.json'))['train26']['cv']['config']['template']['skipped_folds'])"	5
+cv_real41_n_rec	python3 -c "import json; print(json.load(open('fn_docs/results/2026-11-26-离线交叉验证快照.json'))['real41']['meta']['n_recordings'])"	41
+cv_real41_n_used	python3 -c "import json; print(json.load(open('fn_docs/results/2026-11-26-离线交叉验证快照.json'))['real41']['meta']['n_used'])"	40
+cv_real41_in_sample_hits	python3 -c "import json; print(json.load(open('fn_docs/results/2026-11-26-离线交叉验证快照.json'))['real41']['in_sample']['hits'])"	30
+cv_real41_fallback_sum	python3 -c "import json; print(sum(json.load(open('fn_docs/results/2026-11-26-离线交叉验证快照.json'))['real41']['fallback_full_by_class'].values()))"	16
+cv_real41_fallback_pb	python3 -c "import json; print(json.load(open('fn_docs/results/2026-11-26-离线交叉验证快照.json'))['real41']['fallback_full_by_class']['partial_band'])"	8
+cv_real41_fallback_bln	python3 -c "import json; print(json.load(open('fn_docs/results/2026-11-26-离线交叉验证快照.json'))['real41']['fallback_full_by_class']['bandlimited_noise'])"	4
+cv_real41_fallback_pulse	python3 -c "import json; print(json.load(open('fn_docs/results/2026-11-26-离线交叉验证快照.json'))['real41']['fallback_full_by_class']['pulse'])"	4
+cv_real41_rec_tpl_acc	python3 -c "import json; print(f\"{json.load(open('fn_docs/results/2026-11-26-离线交叉验证快照.json'))['real41']['cv']['recording']['template']['accuracy']:.4f}\")"	0.6250
+cv_real41_rec_tpl_ci_lo	python3 -c "import json; print(f\"{json.load(open('fn_docs/results/2026-11-26-离线交叉验证快照.json'))['real41']['cv']['recording']['template']['accuracy_ci95'][0]:.4f}\")"	0.4750
+cv_real41_rec_tpl_ci_hi	python3 -c "import json; print(f\"{json.load(open('fn_docs/results/2026-11-26-离线交叉验证快照.json'))['real41']['cv']['recording']['template']['accuracy_ci95'][1]:.4f}\")"	0.7750
+cv_real41_rec_tpl_f1	python3 -c "import json; print(f\"{json.load(open('fn_docs/results/2026-11-26-离线交叉验证快照.json'))['real41']['cv']['recording']['template']['macro_f1']:.4f}\")"	0.6397
+cv_real41_rec_tpl_pb	python3 -c "import json; print(f\"{json.load(open('fn_docs/results/2026-11-26-离线交叉验证快照.json'))['real41']['cv']['recording']['template']['recall_by_class']['partial_band']:.4f}\")"	0.0000
+cv_real41_rec_tpl_pulse	python3 -c "import json; print(f\"{json.load(open('fn_docs/results/2026-11-26-离线交叉验证快照.json'))['real41']['cv']['recording']['template']['recall_by_class']['pulse']:.4f}\")"	0.7500
+cv_real41_rec_lr_acc	python3 -c "import json; print(f\"{json.load(open('fn_docs/results/2026-11-26-离线交叉验证快照.json'))['real41']['cv']['recording']['logreg']['accuracy']:.4f}\")"	0.8250
+cv_real41_rec_lr_ci_lo	python3 -c "import json; print(f\"{json.load(open('fn_docs/results/2026-11-26-离线交叉验证快照.json'))['real41']['cv']['recording']['logreg']['accuracy_ci95'][0]:.4f}\")"	0.7000
+cv_real41_rec_lr_ci_hi	python3 -c "import json; print(f\"{json.load(open('fn_docs/results/2026-11-26-离线交叉验证快照.json'))['real41']['cv']['recording']['logreg']['accuracy_ci95'][1]:.4f}\")"	0.9250
+cv_real41_rec_lr_f1	python3 -c "import json; print(f\"{json.load(open('fn_docs/results/2026-11-26-离线交叉验证快照.json'))['real41']['cv']['recording']['logreg']['macro_f1']:.4f}\")"	0.7643
+cv_real41_rec_lr_pb	python3 -c "import json; print(f\"{json.load(open('fn_docs/results/2026-11-26-离线交叉验证快照.json'))['real41']['cv']['recording']['logreg']['recall_by_class']['partial_band']:.4f}\")"	0.7857
+cv_real41_rec_lr_pulse	python3 -c "import json; print(f\"{json.load(open('fn_docs/results/2026-11-26-离线交叉验证快照.json'))['real41']['cv']['recording']['logreg']['recall_by_class']['pulse']:.4f}\")"	0.0000
+cv_real41_cfg_folds	python3 -c "import json; print(json.load(open('fn_docs/results/2026-11-26-离线交叉验证快照.json'))['real41']['cv']['config']['template']['folds'])"	13
+cv_real41_cfg_skipped	python3 -c "import json; print(json.load(open('fn_docs/results/2026-11-26-离线交叉验证快照.json'))['real41']['cv']['config']['template']['skipped_folds'])"	5
+cv_real41_cfg_lr_acc	python3 -c "import json; print(f\"{json.load(open('fn_docs/results/2026-11-26-离线交叉验证快照.json'))['real41']['cv']['config']['logreg']['accuracy']:.4f}\")"	0.7143
+cv_heldout10_n_used	python3 -c "import json; print(json.load(open('fn_docs/results/2026-11-26-离线交叉验证快照.json'))['heldout10']['meta']['n_used'])"	10
+cv_heldout10_in_sample_hits	python3 -c "import json; print(json.load(open('fn_docs/results/2026-11-26-离线交叉验证快照.json'))['heldout10']['in_sample']['hits'])"	9
+cv_heldout10_fallback_sum	python3 -c "import json; print(sum(json.load(open('fn_docs/results/2026-11-26-离线交叉验证快照.json'))['heldout10']['fallback_full_by_class'].values()))"	3
+cv_heldout10_rec_skipped	python3 -c "import json; print(json.load(open('fn_docs/results/2026-11-26-离线交叉验证快照.json'))['heldout10']['cv']['recording']['template']['skipped_folds'])"	3
+cv_heldout10_rec_tpl_acc	python3 -c "import json; print(f\"{json.load(open('fn_docs/results/2026-11-26-离线交叉验证快照.json'))['heldout10']['cv']['recording']['template']['accuracy']:.4f}\")"	1.0000
+cv_heldout10_rec_lr_acc	python3 -c "import json; print(f\"{json.load(open('fn_docs/results/2026-11-26-离线交叉验证快照.json'))['heldout10']['cv']['recording']['logreg']['accuracy']:.4f}\")"	0.8571
+sim_cal_T	python3 -c "import json; print(f\"{json.load(open('fn_docs/results/2026-11-26-sim校准双索引读数.json'))['in_repo_model_calibration']['T']:.4f}\")"	0.0384
+sim_cal_ece_before	python3 -c "import json; print(f\"{json.load(open('fn_docs/results/2026-11-26-sim校准双索引读数.json'))['in_repo_model_calibration']['ece_before']:.4f}\")"	0.6681
+sim_cal_ece_after	python3 -c "import json; print(f\"{json.load(open('fn_docs/results/2026-11-26-sim校准双索引读数.json'))['in_repo_model_calibration']['ece_after']:.4f}\")"	0.1013
+sim_cal_n_cal	python3 -c "import json; print(json.load(open('fn_docs/results/2026-11-26-sim校准双索引读数.json'))['in_repo_model_calibration']['n_cal'])"	12
+sim_cal_main_T	python3 -c "import json; print(f\"{json.load(open('fn_docs/results/2026-11-26-sim校准双索引读数.json'))['main_pool_index_json']['T']:.4f}\")"	0.2859
+leakage_points	python3 -c "import json, re; s=json.load(open('fn_docs/results/2026-11-22-有效性证据盘点.json'))['items']['04_自漏标定表']['读数']; print(re.search(r'points=(\d+)', s).group(1))"	513
+relgain_delta_30_40	python3 -c "import json, re; s=json.load(open('fn_docs/results/2026-11-22-有效性证据盘点.json'))['items']['02_R166六档差值']['读数']; print(f\"{float(re.search(r'30→40 \+([0-9.]+)', s).group(1)):.2f}\")"	2.39
+relgain_delta_50_55	python3 -c "import json, re; s=json.load(open('fn_docs/results/2026-11-22-有效性证据盘点.json'))['items']['02_R166六档差值']['读数']; print(f\"{float(re.search(r'50→55 (-[0-9.]+)', s).group(1)):.2f}\")"	-2.39
