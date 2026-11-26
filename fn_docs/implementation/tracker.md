@@ -3897,35 +3897,39 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 ## B103 — 失效电平表逐格增列与溯源：failure_section_body（shared 改造）+_failure_md+build_report+_failure_entries_from_events+verify_report_traceability（改造 4）（域四十一·演进轮⑭）
 - Ruling: 开工对账与口径（2026-11-26；HEAD 9ecf57d；▶ 自 B102 批收口起指向本批；B102 的批间门并行待跑——X2 门不停人；一名子代理在独立工作树 /tmp/fnanalyze-1124/b103/wt 上分两段实现：第一段共享渲染器＋报告侧，第二段验证器）。①failure_section_body 签名微调 (entries, cells=None)：cells 缺省 None 时输出与现在逐字相同（sim-only 报告零变）；cells 为列表（可为空）时对比表右起增六列——列名与写法照 B102（可判帧数/帧数、发包数、丢包数、判据窗 PER、置信区间、是否可比）；该行样式在本报告的条目恰一条且其档序号有同号格时按格填，否则六格全写“—”；条目↔格只认档序号，对应逻辑做成模块内私有助手（两个调用方共用）。②报告侧：run 的 kpi.csv 有真串口行（与实测对照节同一判别）才取 judge_cells_from_events 的 cells，否则 None；_failure_md 签名微调增 cells。③验证器：_failure_entries_from_events 签名微调增仅关键字入参 cells——给每条目附 judge_cell；失效节仍整节重生成逐字比对，重生成用与报告侧同一个判别取 cells。④R174 移交项：cells 非空且没有一格 comparable 为 True → 节体末尾追加“> 无可比档：整轮没有任何可比的判据窗（不判通过也不判失效）”。⑤B102 移交项①的落地：实测对照节也纳入整节重生成比对——报告侧把该节的输入怎么来收成模块内私有助手，build_report 与验证器同调；R177 验收句“篡改任一区间数字→fail 并点名行号”对两张表都成立。⑥表头沿 B102 写“置信区间”（不写 95%——溯源校验器把“数值＋%”抽成读数）；B102 移交的②③④项（表头置信水平写法的处理、原因码含数字的下划线规则、实测对照节两个样本数口径并排）不在本批扩，登记保留 — 原因=B102 移交五项与责任块 — 代价=sim-only 报告零变、真串口 run 的失效表多六列 — 落点=本行＋batches.md 变更记录＋responsibility 两块开工回写
 ### failure_section_body（改造 shared：失效节节体逐格增列（模块 render_failure_section）——节体仍单一来源）
-- [ ] failure_section_body · implemented — 证据: （待执行）
-- [ ] failure_section_body · tested — 证据: （待执行）
-- [ ] failure_section_body · wired — 证据: （待执行）
-- [ ] failure_section_body · 清单进位 — 证据: （待执行）
-- [ ] failure_section_body · commit — 证据: （待执行）
+- [x] failure_section_body · implemented — 证据: bash -c grep -qF 'def failure_section_body(' fn_work/src/shared/render_failure_section.py && grep -qF 'cells: "list | None" = None' fn_work/src/shared/render_failure_section.py && grep -qF 'def _failure_cell_table(' fn_work/src/shared/render_failure_section.py && grep -qF 'def _judge_cell_for_step(' fn_work/src/shared/render_failure_section.py && echo IMPL_OK_三态入参与失效档判据窗表 → IMPL_OK_三态入参与失效档判据窗表 (11-26)
+- [x] failure_section_body · tested — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/shared/test_render_failure_section.py -q -p no:cacheprovider | tail -1 | grep -qF '34 passed' && echo TESTED_OK_34例 → TESTED_OK_34例 (11-26)
+- [x] failure_section_body · wired — 证据: bash -c test $(grep -rnF 'failure_section_body(' fn_work/src --include=*.py | grep -vF 'def failure_section_body(' | wc -l) -eq 2 && echo WIRED_OK_报告侧与验证器同一渲染器 → WIRED_OK_报告侧与验证器同一渲染器 (11-26)
+- [x] failure_section_body · 清单进位 — 证据: bash -c grep -qF '| failure_section_body | B103 | wired 11-26' fn_docs/implementation/functions.md && echo LIST_OK_B103行在盘 → LIST_OK_B103行在盘 (11-26)
+- [x] failure_section_body · commit — 证据: bash -c git log --oneline --grep='fn(B103)' -1 | grep -q wired && echo COMMIT_OK_B103_7e0fa2e → COMMIT_OK_B103_7e0fa2e (11-26)
 ### _failure_md（改造：格数据经 judge_cells_from_events 同源——既有子函数首次入树）
-- [ ] _failure_md · implemented — 证据: （待执行）
-- [ ] _failure_md · tested — 证据: （待执行）
-- [ ] _failure_md · wired — 证据: （待执行）
-- [ ] _failure_md · 清单进位 — 证据: （待执行）
-- [ ] _failure_md · commit — 证据: （待执行）
+- [x] _failure_md · implemented — 证据: bash -c grep -qF 'def _failure_md(' fn_work/src/build_report/build_report.py && grep -qF 'failure_levels: list, missing: list[str], cells:' fn_work/src/build_report/build_report.py && grep -qF 'failure_section_body(failure_levels, cells' fn_work/src/build_report/build_report.py && echo IMPL_OK_格经共享渲染器 → IMPL_OK_格经共享渲染器 (11-26)
+- [x] _failure_md · tested — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/build_report/test_r177_failure_table_cells.py -q -p no:cacheprovider | tail -1 | grep -qF '19 passed' && echo TESTED_OK_19例 → TESTED_OK_19例 (11-26)
+- [x] _failure_md · wired — 证据: bash -c test $(grep -cF '_failure_md(' fn_work/src/build_report/build_report.py) -eq 2 && echo WIRED_OK_build_report调用 → WIRED_OK_build_report调用 (11-26)
+- [x] _failure_md · 清单进位 — 证据: bash -c grep -qF '| _failure_md | B103 | wired 11-26' fn_docs/implementation/functions.md && echo LIST_OK_B103行在盘 → LIST_OK_B103行在盘 (11-26)
+- [x] _failure_md · commit — 证据: bash -c git log --oneline --grep='fn(B103)' -1 | grep -q wired && echo COMMIT_OK_B103_7e0fa2e → COMMIT_OK_B103_7e0fa2e (11-26)
 ### build_report（改造承载：失效电平表逐格增列）
-- [ ] build_report · implemented〔R177 失效节〕 — 证据: （待执行）
-- [ ] build_report · tested〔R177 失效节〕 — 证据: （待执行）
-- [ ] build_report · wired〔R177 失效节〕 — 证据: （待执行）
-- [ ] build_report · 清单进位〔R177 失效节〕 — 证据: （待执行）
-- [ ] build_report · commit〔R177 失效节〕 — 证据: （待执行）
+- [x] build_report · implemented〔R177 失效节〕 — 证据: bash -c grep -qF 'def _has_real_serial_rows(' fn_work/src/build_report/build_report.py && grep -qF 'def _measured_section(' fn_work/src/build_report/build_report.py && grep -qF 'cells = judge_cells_from_events(events or [])["cells"] if real_serial else None' fn_work/src/build_report/build_report.py && echo IMPL_OK_取格判别与实测节收口 → IMPL_OK_取格判别与实测节收口 (11-26)
+- [x] build_report · tested〔R177 失效节〕 — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/build_report -q -p no:cacheprovider | tail -1 | grep -qF '134 passed' && echo TESTED_OK_134 → TESTED_OK_134 (11-26)
+- [x] build_report · wired〔R177 失效节〕 — 证据: bash -c grep -qF 'payload["scenario_result"] = run_out' fn_work/src/run_demo/run_demo.py && test $(grep -cF '_measured_section(' fn_work/src/build_report/build_report.py) -ge 2 && echo WIRED_OK_主流程报告带协议结果 → WIRED_OK_主流程报告带协议结果 (11-26)
+- [x] build_report · 清单进位〔R177 失效节〕 — 证据: bash -c grep -qF '| build_report | B103 | wired 11-26' fn_docs/implementation/functions.md && echo LIST_OK_B103行在盘 → LIST_OK_B103行在盘 (11-26)
+- [x] build_report · commit〔R177 失效节〕 — 证据: bash -c git log --oneline --grep='fn(B103)' -1 | grep -q wired && echo COMMIT_OK_B103_7e0fa2e → COMMIT_OK_B103_7e0fa2e (11-26)
 ### _failure_entries_from_events（改造：经 judge_cells_from_events 取格）
-- [ ] _failure_entries_from_events · implemented — 证据: （待执行）
-- [ ] _failure_entries_from_events · tested — 证据: （待执行）
-- [ ] _failure_entries_from_events · wired — 证据: （待执行）
-- [ ] _failure_entries_from_events · 清单进位 — 证据: （待执行）
-- [ ] _failure_entries_from_events · commit — 证据: （待执行）
+- [x] _failure_entries_from_events · implemented — 证据: bash -c grep -qF 'def _failure_entries_from_events(' fn_work/src/verify_report_traceability/verify_report_traceability.py && grep -qF 'events: list[dict], *, cells: "list | None" = None' fn_work/src/verify_report_traceability/verify_report_traceability.py && grep -qF 'judge_cell' fn_work/src/verify_report_traceability/verify_report_traceability.py && echo IMPL_OK_条目附judge_cell → IMPL_OK_条目附judge_cell (11-26)
+- [x] _failure_entries_from_events · tested — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/verify_report_traceability -q -p no:cacheprovider | tail -1 | grep -qF '216 passed' && echo TESTED_OK_216 → TESTED_OK_216 (11-26)
+- [x] _failure_entries_from_events · wired — 证据: bash -c test $(grep -cF '_failure_entries_from_events(' fn_work/src/verify_report_traceability/verify_report_traceability.py) -eq 2 && echo WIRED_OK_验证器失效节重生成调用 → WIRED_OK_验证器失效节重生成调用 (11-26)
+- [x] _failure_entries_from_events · 清单进位 — 证据: bash -c grep -qF '| _failure_entries_from_events | B103 | wired 11-26' fn_docs/implementation/functions.md && echo LIST_OK_B103行在盘 → LIST_OK_B103行在盘 (11-26)
+- [x] _failure_entries_from_events · commit — 证据: bash -c git log --oneline --grep='fn(B103)' -1 | grep -q wired && echo COMMIT_OK_B103_7e0fa2e → COMMIT_OK_B103_7e0fa2e (11-26)
 ### verify_report_traceability（改造承载：失效节重生成同步新列；区间数字可由 events/kpi 复算）
-- [ ] verify_report_traceability · implemented — 证据: （待执行）
-- [ ] verify_report_traceability · tested — 证据: （待执行）
-- [ ] verify_report_traceability · wired — 证据: （待执行）
-- [ ] verify_report_traceability · 清单进位 — 证据: （待执行）
-- [ ] verify_report_traceability · commit — 证据: （待执行）
+- [x] verify_report_traceability · implemented — 证据: bash -c grep -qF 'def _compare_measured_section(' fn_work/src/verify_report_traceability/verify_report_traceability.py && grep -qF 'def _verify_measured_section(' fn_work/src/verify_report_traceability/verify_report_traceability.py && grep -qF 'def _read_result_json(' fn_work/src/verify_report_traceability/verify_report_traceability.py && echo IMPL_OK_实测节整节比对 → IMPL_OK_实测节整节比对 (11-26)
+- [x] verify_report_traceability · tested — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/verify_report_traceability tests/serve_run_artifacts -q -p no:cacheprovider | tail -1 | grep -qF '319 passed' && echo TESTED_OK_溯源216加端点103 → TESTED_OK_溯源216加端点103 (11-26)
+- [x] verify_report_traceability · wired — 证据: bash -c test $(grep -rnF 'verify_report_traceability(' fn_work/src --include=*.py | grep -vF 'def verify_report_traceability(' | wc -l) -eq 2 && echo WIRED_OK_run_demo与reverify端点沿用 → WIRED_OK_run_demo与reverify端点沿用 (11-26)
+- [x] verify_report_traceability · 清单进位 — 证据: bash -c grep -qF '| verify_report_traceability | B103 | wired 11-26' fn_docs/implementation/functions.md && echo LIST_OK_B103行在盘 → LIST_OK_B103行在盘 (11-26)
+- [x] verify_report_traceability · commit — 证据: bash -c git log --oneline --grep='fn(B103)' -1 | grep -q wired && echo COMMIT_OK_B103_7e0fa2e → COMMIT_OK_B103_7e0fa2e (11-26)
+- Ruling: 实现期口径两条（2026-11-26，主会话定）——①**失效档判据窗表**：子代理按任务书只给跨样式对比表增了六列，而生产 run 的失效节几乎都是单样式结论行、没有对比表——六列在生产报告上看不到，R177“失效电平表逐格增列”落空；主会话在合入时补一张表（cells 给了就出，每个失效条目一行：样式、档序号、失效电平、六格；格按档序号对应），仍由共享渲染器出、验证器整节重生成比对；代价＝真串口 run 的失效节多一张表（存量 run 为全“—”的一行）。②run_demo._report_payload 把协议结果放进报告 payload：子代理调研发现主流程的报告 payload 不带 scenario_result，build_report 取不到协议结果、主流程报告的实测节不出阶梯口径行（B102 的 R200 移交项在生产路径未生效，70e299d 已记）；属树外一行改动（run_demo 不在本批函数清单），门口代批、待用户否决；验证器的协议结果来源取 run 目录 result.json（与报告侧同源） — 原因=子代理报备＋主会话核实 — 代价=如上 — 落点=本行＋batches.md 变更记录＋responsibility 回写
+- 注: B103 批内收尾读数（2026-11-26；提交 7e0fa2e）——子代理实现（独立工作树 /tmp/fnanalyze-1124/b103/wt，两段两份补丁；中途因使用上限中断一次、续接后完成变异体自查）：tests/shared 633、tests/build_report 131、tests/verify_report_traceability 216、tests/run_demo 166、guard 82、audit 6 passed；21 个变异体逐个必红；sim-only 零变对拍（渲染器 cells 缺省 11 组夹具、sim-only 合成报告三份、冒烟场景与 --demo 各一份改前改后 cmp 逐字节相同）；存量真串口 run 拷贝三个：旧报告重验 fail（四列版实测节，预期）、重生成后 passed。主会话三方合入（B102 门处置 ee59296 改了 build_report.py 与同一份测试文件——无冲突标记）、补失效档判据窗表与区间后缀对齐并复核：tests/shared 634、tests/build_report 134、tests/verify_report_traceability 216、tests/run_demo 166、serve_run_artifacts 103、localize_console_assets 121 passed；主会话抽查四个变异体必红；sim 冒烟两场景报告与合入前逐字节相同；存量 run 报告（目录路径归一后）逐字节相同；全量 6691 passed／0 failed／0 skipped（502.38s；含 B102 门处置） — 落点=本行
+- 注: 验收对拍（主会话，2026-11-26）——①R177“带 judge_window 的 run 报告含上述列且逐格等于事件值”：真串口零发射 run 20261126-104647（真 kpi 行＋真 judge_window 事件）的拷贝上追加一条合成的 failure_level 条目（档 2；字段取真实 power_step），按主流程报告 payload 的形状重生成报告——失效档判据窗表一行 `| tone | 2 | -5.0 dB | 10/10 | 250 | 0 | 0.0000 | 0.0000–0.0151 | 可比 |`，逐格等于该档 judge_window 事件值（n_judged 10、n_frames 10、n_sent 250、n_lost 0、per_mean 0.0、wilson95 [0.0, 0.0151…]、comparable True、ci_basis packets）；实测对照节六档同前；溯源 passed。②R177“verify_report_traceability 对新报告 passed=True，篡改任一区间数字→fail 并点名行号”：篡改失效档表发包数→fail、记录点名第 28 行；篡改实测对照节区间上限→fail、点名第 44 行。③sim-only 报告逐字不变：冒烟两场景与合入前逐字节相同。④存量 run 20261117-180842（真串口、无 judge_window 事件）重生成：报告与合入前逐字节相同（该 run 的 failure_levels 在生产 payload 里才有；直调 result.json 时为“无失效数据”）。合成失效条目那一项不是真机失效——真机失效 run 目前没有零发射来源 — 落点=本行
+- 登记: 如实留档三条（不改）——①生产 run 的跨样式对比表几乎不出现，R177 字面的“对比表增六列”只在同一 run 的失效条目含两种以上样式时才可见，逐格数字主要由失效档判据窗表承载；②kpi.csv 非法 UTF-8 时验证器由“吞掉”变为抛 UnicodeDecodeError（run_demo 与 reverify 端点的既有兜底接得住）；③库里存量真串口 run 的四列版报告重新校验会 fail、需重生成报告 — 落点=本行
 ## B103 批间门
 - [ ] B103 · 评审三轴 — 证据: （待执行）
 - [ ] B103 · 对抗审查 — 证据: （待执行）

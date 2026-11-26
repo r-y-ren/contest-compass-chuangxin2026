@@ -3515,7 +3515,7 @@
 （存量事实：逐档窗只以 power_step 的时间戳为界，末档 window_end 为空，因此延伸到文件末（build_report.py 第 420–421 行）；全仓没有代码拿 ladder_stop 或 protocol_stop 作窗上界。需求 R175"内容"所引 recompute_failure_aggregates 已于 B54 删除。失效电平对比节的节体由 shared render_failure_section 单一生成，报告与溯源校验同源，新列也走这条线。）
 
 - **build_report** [L0|改造]
-  - 职责（改造后目标态）：报告生成，增三处：①逐档统计窗（实测链路质量对照节）的窗上界取事件 `ladder_stop` 的时间戳，无则 `protocol_stop`，两者皆无则沿文件末并标注 `window_end=file_end`，停机后的 kpi 行不计入；②失效电平对比节每格增列（可判帧数与帧数、发包数、丢包数、PER、95% 区间、是否可比），格数据经 shared judge_cells_from_events 取自 `judge_window` 事件，节体交 shared render_failure_section 渲染；不可比档写"不可比"不出数字，没有 judge_window 事件的存量档新列写"—"不回算。sim-only 运行的报告逐字不变。〔B102 批间门处置回写：③实测对照节在口径行之后出“阶梯口径：…”行——按 read_stopped_early 的结果：新 run 写“判据触发后继续扫描到末档（未早停）”、存量早停 run 写“判据触发即停（存量早停 run）”、没有协议结果不出；协议结果取 result[scenario_result][result]。生产路径尚不出该行——run_demo._report_payload 的 payload 不带 scenario_result，输入补线随 B103（门口代批）〕
+  - 职责（改造后目标态）：报告生成，增三处：①逐档统计窗（实测链路质量对照节）的窗上界取事件 `ladder_stop` 的时间戳，无则 `protocol_stop`，两者皆无则沿文件末并标注 `window_end=file_end`，停机后的 kpi 行不计入；②失效电平对比节每格增列（可判帧数与帧数、发包数、丢包数、PER、置信区间、是否可比），格数据经 shared judge_cells_from_events 取自 `judge_window` 事件，节体交 shared render_failure_section 渲染；不可比档写"不可比"不出数字，没有 judge_window 事件的存量档新列写"—"不回算。sim-only 运行的报告逐字不变。〔B102 批间门处置回写：③实测对照节在口径行之后出“阶梯口径：…”行——按 read_stopped_early 的结果：新 run 写“判据触发后继续扫描到末档（未早停）”、存量早停 run 写“判据触发即停（存量早停 run）”、没有协议结果不出；协议结果取 result[scenario_result][result]。生产路径尚不出该行——run_demo._report_payload 的 payload 不带 scenario_result，输入补线随 B103（门口代批）〕〔2026-11-26 B103 实现回写：②的格只在 run 的 kpi.csv 有真串口行时才取（_has_real_serial_rows，与实测对照节同一判别），否则 cells=None、渲染器输出与改前逐字相同；生产 run 的失效节几乎都是单样式结论行、没有跨样式对比表——逐格数字在“失效档判据窗表”上出（每个失效条目一行，主会话批内补的口径）；实测对照节的输入经 _measured_section 收口（新增私有助手），build_report 与验证器同调；调用方 run_demo._report_payload 自本批起把协议结果放进报告 payload（此前不带——③的阶梯口径行在生产路径因此不生效）〕
   - 签名意图：沿既有。
   - 调用方：run_demo._execute_stage（沿既有）
   - tested 策略：自有单测
@@ -3529,13 +3529,13 @@
     - 核验命令：上游覆盖: build_report（继承 R175 pytest"末档后追加 N 行停机帧，重算末档 n 不含追加行；无 stop 事件形态带 window_end=file_end"）
   - **_failure_md** [L1|改造]（既有子函数首次入树）
     - 职责（现状→目标态）：现状：失效电平对比节的 Markdown 生成。改造：格数据经 shared judge_cells_from_events 自 events 取得，节体交 shared render_failure_section 渲染，与 verify_report_traceability 的重生成同一出处。
-    - 签名意图：沿既有。
+    - 签名意图：签名微调 _failure_md(failure_levels, missing, cells=None)——cells＝judge_cells_from_events 的格列表，缺省 None（不增列）〔2026-11-26 B103 实现回写〕
     - 调用方：build_report
     - tested 策略：上游覆盖: build_report
     - 核验命令：上游覆盖: build_report（继承 R177）
   - **failure_section_body** [L1|改造]（shared；模块 render_failure_section——旧 shared 条目以模块名登记，沿册不改）
-    - 职责（改造后目标态）：失效电平对比节节体渲染（单一来源，build_report 与 verify_report_traceability 共用）：表格每格增列可判帧数与帧数、发包数、丢包数、PER、95% 区间、是否可比；不可比档与无事件档的呈现按 build_report 所述。
-    - 签名意图：输入: 逐档格单元列表（judge_cells_from_events 的输出）/ 输出: 节体 Markdown / 错误: 无。
+    - 职责（改造后目标态）：失效电平对比节节体渲染（单一来源，build_report 与 verify_report_traceability 共用）：对比表每行增列可判帧数/帧数、发包数、丢包数、判据窗 PER、置信区间、是否可比（该样式条目恰一条且其档序号有同号格时按格填，否则“—”）；另有失效档判据窗表——每个失效条目一行（B103 批内补，主会话口径：生产 run 的失效节几乎都是单样式结论行、没有对比表）；cells 非空且没有一格可比时节体末尾追加“无可比档”注（R174 移交项）；不可比档与无事件档的呈现按 build_report 所述；条目↔格只认档序号（_judge_cell_for_step 是唯一一份对应逻辑）。
+    - 签名意图：签名微调 failure_section_body(entries, cells=None)——cells＝judge_cells_from_events 的格列表（可为空列表），缺省 None 时输出与改前逐字相同 / 输出: 节体行列表（Markdown） / 错误: entries 非 list 或元素非 dict→ValueError（沿既有）；格的畸形值不猜不抛、如实写“—”〔2026-11-26 B103 实现回写〕
     - 调用方：build_report._failure_md；verify_report_traceability（failure_section_body）
     - tested 策略：上游覆盖: build_report
     - 核验命令：上游覆盖: build_report（继承 R177）
@@ -3573,14 +3573,14 @@
 ## 功能块 verify_report_traceability（改造承载）← R177
 
 - **verify_report_traceability** [L0|改造]
-  - 职责（改造后目标态）：报告数字回查：失效电平对比节仍"整节重生成逐字比对"，重生成的格数据经 shared judge_cells_from_events 取自 events（与 build_report 同源），新增列因此同受逐字比对保护；其余回查零变。
+  - 职责（改造后目标态）：报告数字回查：失效电平对比节仍"整节重生成逐字比对"，重生成的格数据经 shared judge_cells_from_events 取自 events（与 build_report 同源），新增列因此同受逐字比对保护；其余回查零变。〔2026-11-26 B103 实现回写：实测对照节也纳入整节重生成比对（B102 移交项①）——协议结果取 run 目录 result.json 的 scenario_result（dict 才用），经报告侧同一助手 _measured_section 重生成；该节数字不再回流普通回查；run 有真串口行而报告里没有实测节→fail；取格判别导入报告侧的 _read_kpi_rows 与 _has_real_serial_rows（同源）。行为变化如实：kpi.csv 不是合法 UTF-8 时验证器现在会抛 UnicodeDecodeError（改前吞掉），run_demo 与 reverify 端点的既有兜底接得住（结果为 unverifiable）；存量四列版实测节的旧报告重验会 fail、需重生成报告〕
   - 签名意图：沿既有。
   - 调用方：run_demo._verify_traceability；probe_b54_corpus（沿既有）
   - tested 策略：自有单测
   - 核验命令：测试: verify_report_traceability（继承 R177"对新报告 passed=True，篡改任一区间数字→fail 并点名行号"）
   - **_failure_entries_from_events** [L1|改造]
     - 职责（改造后目标态）：由 events 生成失效节条目：经 judge_cells_from_events 增 judge_window 各字段（可判帧数、发包数、丢包数、区间、是否可比）。
-    - 签名意图：沿既有（条目增字段）。
+    - 签名意图：签名微调 _failure_entries_from_events(events, *, cells=None)——给了 cells 时每条目附 judge_cell（同号格，经渲染器的 _judge_cell_for_step；没有则 None）〔2026-11-26 B103 实现回写〕
     - 调用方：verify_report_traceability
     - tested 策略：上游覆盖: verify_report_traceability
     - 核验命令：上游覆盖: verify_report_traceability
