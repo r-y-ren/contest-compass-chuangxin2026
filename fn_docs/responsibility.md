@@ -3945,7 +3945,7 @@
 
 - **export_release** [L0|新增]（脚本入口：src/export_release/＋__main__.py，`python -m src.export_release`〔2026-11-24 门口勘正：原括注 scripts/export_release.py〕）
   - 职责：精简发布仓导出编排：按白名单收集文件→敏感信息机扫→写 dist/release/ 与 MANIFEST.txt（文件清单、白名单外文件数、敏感命中数）。白名单：fn_work/src、firmware、scenarios、tests、requirements.txt、pytest.ini、artifacts、README.en.md、两份许可、样例数据；不含 fn_docs、runs、.venv、.v2c。
-  - 签名意图：输入: 输出目录（缺省 dist/release）/ 输出: 发布目录与 MANIFEST / 错误: 白名单外文件非零或敏感命中非零→非零退出（仍写 MANIFEST 供排查）。
+  - 签名意图：输入: 输出目录（缺省 dist/release）/ 输出: 发布目录与 MANIFEST / 错误: 白名单外文件非零或敏感命中非零→非零退出（仍写 MANIFEST 供排查）；输出目录与白名单源路径重叠、或已存在非空且非上一份发布（缺 MANIFEST.txt）→ValueError（拒绝清空，X3 终审对抗 Critical 收口）。
   - 调用方：用户命令行
   - tested 策略：自有单测（临时仓）
   - 核验命令：测试: export_release（继承 R196"导出、复制到 /tmp 全新目录、建 venv、按 README.en.md 三步回放 exit 0"）
@@ -3978,7 +3978,7 @@
   - 核验命令：测试: build_dataset_release（继承 R197"本地校验脚本通过"，由 validate_dataset_release 承载）
   - **trim_to_annotations** [L1|新增]
     - 职责：把一条录音裁成只含标注窗的 SigMF 对（每条标注前后各留 0.1 秒余量），保留原标注与 global 字段，样本序号相应平移。
-    - 签名意图：输入: 源 SigMF 对 / 输出: 裁后 SigMF 对 / 错误: 标注越界→夹取并计数（不抛）。
+    - 签名意图：输入: 源 SigMF 对 / 输出: 裁后 SigMF 对 / 错误: 标注越界→夹取并计数（不抛）；dst 与 src 同路径→ValueError（拒绝就地截断，X3 终审对抗 Critical 收口）。
     - 调用方：build_dataset_release
     - tested 策略：自有单测
     - 核验命令：测试: trim_to_annotations

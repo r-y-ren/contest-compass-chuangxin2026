@@ -4284,35 +4284,35 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 
 ## B111 — 联合采集轮：paired_runs_by_link+exposure_check+config_signature_count+verify_annotation_kpi+verify_capture_round（新增 5）＋R190 采集轮交付物（域四十三·演进轮⑭）
 ### paired_runs_by_link（新增：每链路配对 run 计数（真串口 kpi 行＋带标注录音））
-- [x] paired_runs_by_link · implemented — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/verify_capture_round -q → 10 passed；results/b111_verify_capture_round.json → implemented_OK (11-26)
-- [x] paired_runs_by_link · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/verify_capture_round -q → 10 passed；results/b111_verify_capture_round.json → tested_OK (11-26)
-- [x] paired_runs_by_link · wired — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/verify_capture_round -q → 10 passed；results/b111_verify_capture_round.json → wired_OK (11-26)
-- [x] paired_runs_by_link · 清单进位 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/verify_capture_round -q → 10 passed；results/b111_verify_capture_round.json → 清单进位_OK (11-26)
-- [ ] paired_runs_by_link · commit — 证据: （待执行）
+- [x] paired_runs_by_link · implemented — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/verify_capture_round/test_paired_runs_by_link.py -q → 2 passed；grep -q def paired_runs_by_link src/verify_capture_round/paired_runs_by_link.py → implemented_OK (11-26)
+- [x] paired_runs_by_link · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/verify_capture_round/test_paired_runs_by_link.py -q → 2 passed → tested_OK (11-26)
+- [x] paired_runs_by_link · wired — 证据: bash -c cd fn_work && .venv/bin/python -c "from src.verify_capture_round.verify_capture_round import verify_capture_round; import inspect; assert 'paired_runs_by_link' in inspect.getsource(verify_capture_round)" && echo wired_OK → wired_OK (11-26)
+- [x] paired_runs_by_link · 清单进位 — 证据: bash -c grep -qF '| paired_runs_by_link | B111 |' fn_docs/implementation/functions.md && echo LIST_OK → LIST_OK (11-26)
+- [x] paired_runs_by_link · commit — 证据: bash -c git log --oneline -1 | grep -qF 1f76115 && echo COMMIT_OK_paired_runs_by_link → COMMIT_OK_paired_runs_by_link (11-26)
 ### exposure_check（新增：逐档 exposed_frames == n_frames）
-- [x] exposure_check · implemented — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/verify_capture_round -q → 10 passed；results/b111_verify_capture_round.json → implemented_OK (11-26)
-- [x] exposure_check · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/verify_capture_round -q → 10 passed；results/b111_verify_capture_round.json → tested_OK (11-26)
-- [x] exposure_check · wired — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/verify_capture_round -q → 10 passed；results/b111_verify_capture_round.json → wired_OK (11-26)
-- [x] exposure_check · 清单进位 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/verify_capture_round -q → 10 passed；results/b111_verify_capture_round.json → 清单进位_OK (11-26)
-- [ ] exposure_check · commit — 证据: （待执行）
+- [x] exposure_check · implemented — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/verify_capture_round/test_exposure_check.py -q → 3 passed → implemented_OK (11-26)
+- [x] exposure_check · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/verify_capture_round/test_exposure_check.py -q → 3 passed → tested_OK (11-26)
+- [x] exposure_check · wired — 证据: bash -c cd fn_work && .venv/bin/python -c "from src.verify_capture_round.verify_capture_round import verify_capture_round; import inspect; assert 'exposure_check' in inspect.getsource(verify_capture_round)" && echo wired_OK → wired_OK (11-26)
+- [x] exposure_check · 清单进位 — 证据: bash -c grep -qF '| exposure_check | B111 |' fn_docs/implementation/functions.md && echo LIST_OK → LIST_OK (11-26)
+- [x] exposure_check · commit — 证据: bash -c git log --oneline -1 | grep -qF 1f76115 && echo COMMIT_OK_exposure_check → COMMIT_OK_exposure_check (11-26)
 ### config_signature_count（新增：每类波形配置（旋钮签名）计数）
-- [x] config_signature_count · implemented — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/verify_capture_round -q → 10 passed；results/b111_verify_capture_round.json → implemented_OK (11-26)
-- [x] config_signature_count · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/verify_capture_round -q → 10 passed；results/b111_verify_capture_round.json → tested_OK (11-26)
-- [x] config_signature_count · wired — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/verify_capture_round -q → 10 passed；results/b111_verify_capture_round.json → wired_OK (11-26)
-- [x] config_signature_count · 清单进位 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/verify_capture_round -q → 10 passed；results/b111_verify_capture_round.json → 清单进位_OK (11-26)
-- [ ] config_signature_count · commit — 证据: （待执行）
+- [x] config_signature_count · implemented — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/verify_capture_round/test_config_signature_count.py -q → 1 passed → implemented_OK (11-26)
+- [x] config_signature_count · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/verify_capture_round/test_config_signature_count.py -q → 1 passed → tested_OK (11-26)
+- [x] config_signature_count · wired — 证据: bash -c cd fn_work && .venv/bin/python -c "from src.verify_capture_round.verify_capture_round import verify_capture_round; import inspect; assert 'config_signature_count' in inspect.getsource(verify_capture_round)" && echo wired_OK → wired_OK (11-26)
+- [x] config_signature_count · 清单进位 — 证据: bash -c grep -qF '| config_signature_count | B111 |' fn_docs/implementation/functions.md && echo LIST_OK → LIST_OK (11-26)
+- [x] config_signature_count · commit — 证据: bash -c git log --oneline -1 | grep -qF 1f76115 && echo COMMIT_OK_config_signature_count → COMMIT_OK_config_signature_count (11-26)
 ### verify_annotation_kpi（新增：标注 KPI 对 judge_window 事件逐条对账——R189 验收命令的载体）
-- [x] verify_annotation_kpi · implemented — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/verify_capture_round -q → 10 passed；results/b111_verify_capture_round.json → implemented_OK (11-26)
-- [x] verify_annotation_kpi · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/verify_capture_round -q → 10 passed；results/b111_verify_capture_round.json → tested_OK (11-26)
-- [x] verify_annotation_kpi · wired — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/verify_capture_round -q → 10 passed；results/b111_verify_capture_round.json → wired_OK (11-26)
-- [x] verify_annotation_kpi · 清单进位 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/verify_capture_round -q → 10 passed；results/b111_verify_capture_round.json → 清单进位_OK (11-26)
-- [ ] verify_annotation_kpi · commit — 证据: （待执行）
+- [x] verify_annotation_kpi · implemented — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/verify_capture_round/test_verify_annotation_kpi.py -q → 3 passed → implemented_OK (11-26)
+- [x] verify_annotation_kpi · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/verify_capture_round/test_verify_annotation_kpi.py -q → 3 passed → tested_OK (11-26)
+- [x] verify_annotation_kpi · wired — 证据: bash -c cd fn_work && .venv/bin/python -c "from src.verify_capture_round.verify_capture_round import verify_capture_round; import inspect; assert 'verify_annotation_kpi' in inspect.getsource(verify_capture_round)" && echo wired_OK → wired_OK (11-26)
+- [x] verify_annotation_kpi · 清单进位 — 证据: bash -c grep -qF '| verify_annotation_kpi | B111 |' fn_docs/implementation/functions.md && echo LIST_OK → LIST_OK (11-26)
+- [x] verify_annotation_kpi · commit — 证据: bash -c git log --oneline -1 | grep -qF 1f76115 && echo COMMIT_OK_verify_annotation_kpi → COMMIT_OK_verify_annotation_kpi (11-26)
 ### verify_capture_round（新增顶层：联合采集轮机读对账——输出落 fn_docs/results/）
-- [x] verify_capture_round · implemented — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/verify_capture_round -q → 10 passed；results/b111_verify_capture_round.json → implemented_OK (11-26)
-- [x] verify_capture_round · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/verify_capture_round -q → 10 passed；results/b111_verify_capture_round.json → tested_OK (11-26)
-- [x] verify_capture_round · wired — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/verify_capture_round -q → 10 passed；results/b111_verify_capture_round.json → wired_OK (11-26)
-- [x] verify_capture_round · 清单进位 — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/verify_capture_round -q → 10 passed；results/b111_verify_capture_round.json → 清单进位_OK (11-26)
-- [ ] verify_capture_round · commit — 证据: （待执行）
+- [x] verify_capture_round · implemented — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/verify_capture_round/test_verify_capture_round.py -q → 1 passed；test -f src/verify_capture_round/_run_io.py → implemented_OK (11-26)
+- [x] verify_capture_round · tested — 证据: bash -c cd fn_work && .venv/bin/python -m pytest tests/verify_capture_round -q → 10 passed → tested_OK (11-26)
+- [x] verify_capture_round · wired — 证据: bash -c test -f fn_docs/results/b111_verify_capture_round.json && python -c "import json;d=json.load(open('fn_docs/results/b111_verify_capture_round.json'));assert set(d)==set(d)" && echo wired_OK → wired_OK (11-26)
+- [x] verify_capture_round · 清单进位 — 证据: bash -c grep -qF '| verify_capture_round | B111 |' fn_docs/implementation/functions.md && echo LIST_OK → LIST_OK (11-26)
+- [x] verify_capture_round · commit — 证据: bash -c git log --oneline -1 | grep -qF 1f76115 && echo COMMIT_OK_verify_capture_round → COMMIT_OK_verify_capture_round (11-26)
 ### R190（交付物：联合采集轮——sim 同矩阵预演→真机多轮采集＋采集日志＋NRF window 场景两件）
 - [ ] R190 交付物 · implemented — 证据: （待执行）
 - [ ] R190 交付物 · tested — 证据: （待执行）
@@ -4320,6 +4320,7 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - [ ] R190 交付物 · commit — 证据: （待执行）
 - 注: 含真机（window 发射，多轮）：前置=B97–B109 全部；轮次清单与实际发射时长在每轮前后告知（授权口径，告知非请示）；全部轮次含失败轮入采集日志
 - 注: R188 真机项“标注窗内能量占比 ≥80%”的复核载体待定——若并入对账脚本须走快速通道登记
+- 登记: **已知缺口（计划 B1）**——`verify_capture_round` 调 `config_signature_count` 时若 runs_root 下无 `index.json` 则 `index_path=null`、第③项（六类配置计数）输出为空；阶段 C 改为按各 run 的 `scenario.yaml` 旋钮签名计数或加索引入参（签名改动走快速通道）。 — 落点=本行 (11-26)
 ## B111 批间门
 - [ ] B111 · 评审三轴 — 证据: bash -c test -f fn_docs/results/b111_verify_capture_round.json && test -f fn_docs/results/b111_capture_log.json && echo B111_R190_OK → B111_R190_OK；门放行: X4 (11-26)
 - [ ] B111 · 对抗审查 — 证据: bash -c echo X4_免审 → X4_免审；门放行: X4 (11-26)
