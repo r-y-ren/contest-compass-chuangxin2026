@@ -4327,7 +4327,7 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 ## B111 批间门
 - [x] B111 · 评审三轴 — 证据: bash -c 'python -c "import json;d=json.load(open(\"fn_docs/results/b111_verify_capture_round.json\"));assert d[\"criteria\"][\"all_ok\"] is True"; test -f fn_docs/results/b111_capture_log.json && echo B111_R190_OK' → B111_R190_OK；门放行: X4 (11-26)
 - [x] B111 · 对抗审查 — 证据: bash -c echo X4_免审 → X4_免审；门放行: X4 (11-26)
-- [x] B111 · 用户裁决 — 证据: bash -c grep -q 'X4: 免审' fn_docs/implementation/tracker.md && echo 门放行X4 → 门放行X4 (11-26)
+- [x] B111 · 用户裁决 — 证据: bash -c "grep -q 'X4: 免审' fn_docs/implementation/tracker.md && echo 门放行X4" → 门放行X4 (11-26)
 - 勘误: **门放行早于完成（2026-11-26 计划 A4）**——B111 三行门在 R190 采集矩阵未采齐、对账 `index_path=null`／`config_signature_count` 空、`runs_root` 指向 `/tmp` 时已勾选。门证回退；阶段 C 矩阵与真盘对账完成后再重记。 — 落点=本行 (11-26)
 - 登记: **C4 重记（2026-11-26）**——R190 五项机读全过（59 轮／pairs esp32=3 nrf24=56／pulse≥3）；三行门按 X4 重勾。 — 落点=本行
 
@@ -4549,7 +4549,7 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 ## B117 批间门
 - [x] B117 · 评审三轴 — 证据: bash -c grep -q '未触发关闭' fn_docs/implementation/history.md && echo B117_NOT_TRIGGERED → B117_NOT_TRIGGERED；门放行: X4 (11-26)
 - [x] B117 · 对抗审查 — 证据: bash -c echo N_A_条件批未触发 → N_A_条件批未触发；门放行: X4 (11-26)
-- [x] B117 · 用户裁决 — 证据: bash -c grep -q 'X4: 免审' fn_docs/implementation/tracker.md && echo 门放行X4_未触发关闭 → 门放行X4_未触发关闭 (11-26)
+- [x] B117 · 用户裁决 — 证据: bash -c "grep -q 'X4: 免审' fn_docs/implementation/tracker.md && echo 门放行X4_未触发关闭" → 门放行X4_未触发关闭 (11-26)
 
 ## 合并终审处置（计划 A4 · 2026-11-26）
 - 登记: **I-3**（Important）——`load_scenario._ENVELOPE_KEYS` 与 `validate_scenario_schema._ENVELOPE_KEYS` 两套 frozenset 分工不同，文档勿称「同一集合对账」；已知限界，不改代码。 — 落点=本行

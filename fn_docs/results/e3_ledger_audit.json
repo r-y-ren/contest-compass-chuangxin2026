@@ -1,0 +1,170 @@
+{
+  "unchecked": [
+    [
+      2369,
+      "- [x] R124 · 杂务 — 证据: bash -c 'n=$(grep -F -- \"- [ ] \" fn_docs/implementation/tracker.md | grep -Fvc \"预告: \"); echo 历史未勾非预告=$n; test $n -eq 0 && echo HIST_UNCHECKED_ZERO' → HIST_UNC"
+    ],
+    [
+      3996,
+      "- [ ] R182 交付物 · commit — 证据: （账本／场景口名／听窗 JSON 与终审补丁待本地提交；用户未点名提交前不落）"
+    ],
+    [
+      4124,
+      "- [ ] B107 · 对抗审查 — 证据: bash -c test -f /tmp/fnanalyze-1124/final-gate/adversarial_report.md && grep -qF 'Critical 已清零' /tmp/fnanalyze-1124/final-gate/adversarial_report.md && echo"
+    ],
+    [
+      4182,
+      "- [ ] B108 · 对抗审查 — 证据: bash -c test -f /tmp/fnanalyze-1124/final-gate/adversarial_report.md && grep -qF 'Critical 已清零' /tmp/fnanalyze-1124/final-gate/adversarial_report.md && echo"
+    ],
+    [
+      4368,
+      "- [ ] B112 · 对抗审查 — 证据: bash -c test -f /tmp/fnanalyze-1124/final-gate/adversarial_report.md && grep -qF 'Critical 已清零' /tmp/fnanalyze-1124/final-gate/adversarial_report.md && echo"
+    ],
+    [
+      4389,
+      "- [ ] B113 · 对抗审查 — 证据: bash -c test -f /tmp/fnanalyze-1124/final-gate/adversarial_report.md && grep -qF 'Critical 已清零' /tmp/fnanalyze-1124/final-gate/adversarial_report.md && echo"
+    ],
+    [
+      4431,
+      "- [ ] B114 · 对抗审查 — 证据: bash -c test -f /tmp/fnanalyze-1124/final-gate/adversarial_report.md && grep -qF 'Critical 已清零' /tmp/fnanalyze-1124/final-gate/adversarial_report.md && echo"
+    ],
+    [
+      4492,
+      "- [ ] B115 · 对抗审查 — 证据: bash -c test -f /tmp/fnanalyze-1124/final-gate/adversarial_report.md && grep -qF 'Critical 已清零' /tmp/fnanalyze-1124/final-gate/adversarial_report.md && echo"
+    ],
+    [
+      4517,
+      "- [ ] B116 · 对抗审查 — 证据: bash -c test -f /tmp/fnanalyze-1124/final-gate/adversarial_report.md && grep -qF 'Critical 已清零' /tmp/fnanalyze-1124/final-gate/adversarial_report.md && echo"
+    ],
+    [
+      4524,
+      "- [ ] stream_level_emission · implemented — 证据: （待执行）"
+    ],
+    [
+      4525,
+      "- [ ] stream_level_emission · tested — 证据: （待执行）"
+    ],
+    [
+      4526,
+      "- [ ] stream_level_emission · wired — 证据: （待执行）"
+    ],
+    [
+      4527,
+      "- [ ] stream_level_emission · 清单进位 — 证据: （待执行）"
+    ],
+    [
+      4528,
+      "- [ ] stream_level_emission · commit — 证据: （待执行）"
+    ],
+    [
+      4530,
+      "- [ ] collect_level_kpi · implemented — 证据: （待执行）"
+    ],
+    [
+      4531,
+      "- [ ] collect_level_kpi · tested — 证据: （待执行）"
+    ],
+    [
+      4532,
+      "- [ ] collect_level_kpi · wired — 证据: （待执行）"
+    ],
+    [
+      4533,
+      "- [ ] collect_level_kpi · 清单进位 — 证据: （待执行）"
+    ],
+    [
+      4534,
+      "- [ ] collect_level_kpi · commit — 证据: （待执行）"
+    ],
+    [
+      4536,
+      "- [ ] write_probe_run_dir · implemented — 证据: （待执行）"
+    ],
+    [
+      4537,
+      "- [ ] write_probe_run_dir · tested — 证据: （待执行）"
+    ],
+    [
+      4538,
+      "- [ ] write_probe_run_dir · wired — 证据: （待执行）"
+    ],
+    [
+      4539,
+      "- [ ] write_probe_run_dir · 清单进位 — 证据: （待执行）"
+    ],
+    [
+      4540,
+      "- [ ] write_probe_run_dir · commit — 证据: （待执行）"
+    ],
+    [
+      4542,
+      "- [ ] esp32_leg_direct · implemented — 证据: （待执行）"
+    ],
+    [
+      4543,
+      "- [ ] esp32_leg_direct · tested — 证据: （待执行）"
+    ],
+    [
+      4544,
+      "- [ ] esp32_leg_direct · wired — 证据: （待执行）"
+    ],
+    [
+      4545,
+      "- [ ] esp32_leg_direct · 清单进位 — 证据: （待执行）"
+    ],
+    [
+      4546,
+      "- [ ] esp32_leg_direct · commit — 证据: （待执行）"
+    ]
+  ],
+  "gate_quick_ok": 11,
+  "gate_quick_fail": [
+    {
+      "line": 4330,
+      "cmd": "bash -c grep -q 'X4: 免审' fn_docs/implementation/tracker.md && echo 门放行X4",
+      "err": "用法：grep [选项]... 模式 [文件]...\n请尝试执行 \"grep --help\" 来获取更多信息。\n"
+    },
+    {
+      "line": 4491,
+      "cmd": "bash -c test -f /tmp/fnanalyze-1124/final-gate/three_axes_report.md && grep -qF 'R197' /tmp/fnanalyze-1124/final-gate/three_axes_report.md && echo 门放行_X3合并三轴_PA",
+      "err": ""
+    },
+    {
+      "line": 4493,
+      "cmd": "bash -c grep 'B115' fn_docs/implementation/history.md | grep -qF '门放行: X3' && echo 门放行_X3_轨G入history",
+      "err": "用法：grep [选项]... 模式 [文件]...\n请尝试执行 \"grep --help\" 来获取更多信息。\n"
+    }
+  ],
+  "hash_found": 272,
+  "hash_missing": [
+    "20261016",
+    "20261101",
+    "20261117",
+    "20261126"
+  ],
+  "summary": {
+    "unchecked_explained": {
+      "stale_adversarial_rows_with_rerecord": [
+        "B107",
+        "B108",
+        "B112",
+        "B113",
+        "B114",
+        "B115",
+        "B116"
+      ],
+      "b117_conditional_not_triggered": true,
+      "r182_commit_pending_user_named_commit": true,
+      "false_positive_in_checked_evidence_string": 1
+    },
+    "x_status": {
+      "X2": "consumed",
+      "X3": "consumed",
+      "X4": "consumed"
+    },
+    "batches_empty": true,
+    "history_has_e1_e2_c4": true,
+    "gate_quote_fix": "B111/B117 用户裁决 bash -c 已加双引号",
+    "hash_false_positives": "dates like 20261126 matched by hex regex; ignored"
+  }
+}
