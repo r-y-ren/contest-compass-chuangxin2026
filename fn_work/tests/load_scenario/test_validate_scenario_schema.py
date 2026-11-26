@@ -459,12 +459,13 @@ def test_r158_dut_freq_hz_absent_zero_behavior_change():
     """缺省零变：无 dut_freq_hz 键 → 错误清单与既有完全一致（空），键集
     len(_KNOWN_KEYS)==67（66→67 对账针，R109 先例注记）。
     （2026-11-24 R173：emission_span 执行信封键入册——_ENVELOPE_KEYS 增键随
-    并集进 _KNOWN_KEYS，对账针 68→69。）"""
+    并集进 _KNOWN_KEYS，对账针 68→69；2026-11-26 R193 B112：sigmf_path/speed
+    入册 _ENVELOPE_KEYS，对账针 69→71。）"""
     from src.load_scenario.validate_scenario_schema import _KNOWN_KEYS
 
     raw = _legal_scenario("tone")
     assert validate_scenario_schema(raw) == []
-    assert len(_KNOWN_KEYS) == 69
+    assert len(_KNOWN_KEYS) == 71
     assert "dut_freq_hz" in _KNOWN_KEYS
 
 
@@ -948,3 +949,96 @@ def test_r180_dut_link_ready_timeout_s_twenty_passes_via_public_entry(ok):
     raw = _legal_scenario("tone")
     raw["dut"] = {"source": "esp32", "link_ready_timeout_s": ok}
     assert validate_scenario_schema(raw) == [], ok
+
+
+# ---- R193（演进轮⑭ 2026-11-26 B112）：sigmf_path / speed 命令行回放信封键 ----
+
+
+def test_r193_replay_envelope_keys_registered_and_unknown_still_rejected():
+    """R193 入册：sigmf_path 与 speed 进 _ENVELOPE_KEYS（随并集进 _KNOWN_KEYS 与
+    ENVELOPE_KEY_WHITELIST）；近形未知键仍按未知键拒。"""
+    from src.load_scenario.validate_scenario_schema import (
+        _ENVELOPE_KEYS,
+        _KNOWN_KEYS,
+        ENVELOPE_KEY_WHITELIST,
+    )
+
+    for key in ("sigmf_path", "speed"):
+        assert key in _ENVELOPE_KEYS
+        assert key in ENVELOPE_KEY_WHITELIST
+        assert key in _KNOWN_KEYS
+
+    raw = _legal_scenario("tone")
+    raw.update({"sigmf_path": "recordings/rec.sigmf-meta", "speed": 2.0})
+    assert validate_scenario_schema(raw) == []
+    raw_bad = _legal_scenario("tone")
+    raw_bad["sigmf_paths"] = "recordings/rec.sigmf-meta"
+    assert validate_scenario_schema(raw_bad) == ["未知键: sigmf_paths"]
+
+
+@pytest.mark.parametrize("ok", ["rec.sigmf-meta", " recordings/a.sigmf-meta "])
+def test_r193_sigmf_path_non_empty_str_passes(ok):
+    """R193：sigmf_path 非空 str 通过校验（文件存在性归 open_replay_backend）。"""
+    assert _envelope_errors({"sigmf_path": ok}) == []
+    raw = _legal_scenario("tone")
+    raw["sigmf_path"] = ok
+    assert validate_scenario_schema(raw) == []
+
+
+@pytest.mark.parametrize("bad", ["", "   ", None, 123, True, ["a.sigmf-meta"], {}])
+def test_r193_sigmf_path_invalid_rejected(bad):
+    """R193：sigmf_path 空串/空白/非 str → 恰一条错误，点名 sigmf_path 与实际值。"""
+    errors = _envelope_errors({"sigmf_path": bad})
+    assert len(errors) == 1, errors
+    assert "sigmf_path" in errors[0]
+    assert repr(bad) in errors[0]
+
+    raw = _legal_scenario("tone")
+    raw["sigmf_path"] = bad
+    pub_errors = validate_scenario_schema(raw)
+    assert len(pub_errors) == 1, pub_errors
+    assert "sigmf_path" in pub_errors[0]
+
+
+@pytest.mark.parametrize("ok", [1, 1.0, 2.5, 0.1, 0.01, "2.0", " 1.5 ", "2e0"])
+def test_r193_speed_positive_finite_passes(ok):
+    """R193：speed 正有限数通过（含数字 str 宽容；≥0.1 域校验归 open_replay_backend）。"""
+    assert _envelope_errors({"speed": ok}) == []
+    raw = _legal_scenario("tone")
+    raw["speed"] = ok
+    assert validate_scenario_schema(raw) == []
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        0,
+        0.0,
+        -1,
+        -0.5,
+        True,
+        False,
+        None,
+        "abc",
+        "",
+        "nan",
+        "inf",
+        "-inf",
+        float("nan"),
+        float("inf"),
+        [2.0],
+        {"v": 2.0},
+        10**400,
+    ],
+)
+def test_r193_speed_non_positive_or_non_finite_rejected(bad):
+    """R193：speed 非正/bool/NaN/inf/非数字/超大 int → 恰一条错误且不抛 OverflowError。"""
+    errors = _envelope_errors({"speed": bad})
+    assert len(errors) == 1, errors
+    assert "speed" in errors[0]
+
+    raw = _legal_scenario("tone")
+    raw["speed"] = bad
+    pub_errors = validate_scenario_schema(raw)
+    assert len(pub_errors) == 1, pub_errors
+    assert "speed" in pub_errors[0]

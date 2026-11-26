@@ -91,6 +91,12 @@ _ENVELOPE_KEYS = frozenset(
         # 归一（strip().lower()）归消费方；缺省无键零行为变；键数对账针
         # len(_KNOWN_KEYS) 68→69（沿 R109/R158 先例注记）。
         "emission_span",
+        # R193 演进轮⑭（2026-11-26）：命令行回放键入信封——sigmf_path（非空
+        # str，.sigmf-meta 路径）与 speed（正有限数，≥0.1 域校验归
+        # open_replay_backend）；形状检查在 _check_envelope_keys；键数对账针
+        # len(_KNOWN_KEYS) 69→71。
+        "sigmf_path",
+        "speed",
     }
 )
 
@@ -294,6 +300,9 @@ def _check_envelope_keys(raw: dict, errors: list) -> None:
       map_distance_to_loss）；
     - model_params/ladder/ladder_params: dict（内部键形状归各消费方）；
     - record: bool；sim_events: list（元素形状归 simulate_link_degradation）；
+    - sigmf_path（R193）: 非空 str（.sigmf-meta 路径，文件存在/格式校验归
+      open_replay_backend）；
+    - speed（R193）: 正有限数（数字 str 宽容，≥0.1 域校验归 open_replay_backend）；
     - dut.link_ready_timeout_s（R180）: dut 为 dict 且含该键时须为正有限数
       （数字 str 宽容；缺省归协议侧，dut 容器与其余子键形状归各消费方）。
     """
@@ -417,6 +426,18 @@ def _check_envelope_keys(raw: dict, errors: list) -> None:
                 f"dut.link_ready_timeout_s 须为正有限数（秒；bool/NaN/inf/非正/非数字拒，"
                 f"数字 str 如 '20' 可宽容），实际值 {dut['link_ready_timeout_s']!r}"
             )
+    # R193（演进轮⑭ 2026-11-26）：命令行回放信封键——sigmf_path（非空 str）与
+    # speed（正有限数；≥0.1 域校验归 open_replay_backend，本层不重复判域）。
+    if "sigmf_path" in raw:
+        sigmf_path = raw["sigmf_path"]
+        if not isinstance(sigmf_path, str) or not sigmf_path.strip():
+            errors.append(
+                f"sigmf_path 应为非空 str（.sigmf-meta 路径），实际值 {sigmf_path!r}"
+            )
+    if "speed" in raw:
+        speed = _number_field(raw, "speed", errors)
+        if speed is not None and speed <= 0:
+            errors.append(f"speed 须为正有限数（回放倍速），实际值 {speed!r}")
 
 
 def validate_scenario_schema(raw: dict) -> list:
@@ -455,7 +476,8 @@ def validate_scenario_schema(raw: dict) -> list:
         dwell_shorter_than_window）、judge_min_samples/baseline_samples
         （正 int）、dwell_s（数值 ≥0）、ledger_entry（^[A-L]\\d{1,2}$）、
         distances（list 逐元素数值>0）、model_params/ladder/ladder_params
-        （dict）、record（bool）、sim_events（list）；
+        （dict）、record（bool）、sim_events（list）、sigmf_path（R193：非空 str）、
+        speed（R193：正有限数，≥0.1 域校验归 open_replay_backend）；
       - dut.link_ready_timeout_s（R180，可选子键）：dut 为 dict 且含该键时须为
         正有限数（缺省归协议侧；dut 容器与其余子键形状归各消费方）；
       - components: composite 必填且为非空 list，元素须为 dict 并递归按

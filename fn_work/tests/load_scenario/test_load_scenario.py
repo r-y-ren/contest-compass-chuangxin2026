@@ -294,3 +294,42 @@ def test_r173_window_scenario_loads_and_emission_span_lands_top_level(tmp_path):
     variant = text.replace("emission_span: window\n", 'emission_span: " Window "\n')
     loaded = load_scenario(_write(tmp_path, variant, "window_variant.yaml"))
     assert loaded["emission_span"] == " Window "
+
+
+# ---- R193（演进轮⑭ 2026-11-26 B112）：sigmf_path / speed 文件装载与透传 ----
+
+
+def test_r193_load_scenario_preserves_sigmf_path_and_speed(tmp_path, monkeypatch):
+    """R193：场景文件携 sigmf_path 与 speed（无论 backend 是否为 replay）→
+    _ENVELOPE_KEYS 接纳并在 PyYAML 与手写回退两路径下透传到返回场景顶层。"""
+    assert {"sigmf_path", "speed"} <= load_mod._ENVELOPE_KEYS
+    text = VALID_YAML + "sigmf_path: recordings/sample.sigmf-meta\nspeed: 2e0\n"
+    res = load_scenario(_write(tmp_path, text, "replay.yaml"))
+    assert res["sigmf_path"] == "recordings/sample.sigmf-meta"
+    assert res["speed"] == 2.0 and isinstance(res["speed"], float)
+    assert res["backend"] == "sim"
+
+    monkeypatch.setattr(load_mod, "_yaml", None)
+    fallback_res = load_scenario(_write(tmp_path, text, "replay_fb.yaml"))
+    assert fallback_res["sigmf_path"] == "recordings/sample.sigmf-meta"
+    assert fallback_res["speed"] == 2.0 and isinstance(fallback_res["speed"], float)
+
+
+@pytest.mark.parametrize(
+    "extra,needle",
+    [
+        ("sigmf_path: ''\n", "sigmf_path"),
+        ("sigmf_path: 123\n", "sigmf_path"),
+        ("speed: 0\n", "speed"),
+        ("speed: -1.5\n", "speed"),
+        ("speed: bad\n", "speed"),
+        ("speed: true\n", "speed"),
+    ],
+)
+def test_r193_load_scenario_invalid_replay_envelope_rejected(tmp_path, extra, needle):
+    """R193：文件装载期校验 sigmf_path（非空 str）与 speed（正有限数）形状，
+    非法即抛 ScenarioError（exit 2 口径）。"""
+    text = VALID_YAML + extra
+    with pytest.raises(ScenarioError) as ei:
+        load_scenario(_write(tmp_path, text, "bad_replay.yaml"))
+    assert needle in str(ei.value)

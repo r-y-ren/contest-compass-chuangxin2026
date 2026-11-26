@@ -66,7 +66,10 @@ from src.load_scenario.load_scenario import _ENVELOPE_KEYS
 from src.load_scenario.load_scenario import load_scenario
 from src.load_scenario.load_scenario import ScenarioError as LoadScenarioError
 from src.load_scenario.normalize_scenario import DEFAULT_POWER_DBM, normalize_scenario
-from src.load_scenario.validate_scenario_schema import validate_scenario_schema
+from src.load_scenario.validate_scenario_schema import (
+    _check_envelope_keys,
+    validate_scenario_schema,
+)
 from src.manage_backend_registry.lookup_backend import BackendError
 from src.manage_run.manage_run import RunDirError, manage_run
 from src.resolve_clock_reference.resolve_clock_reference import resolve_clock_reference
@@ -335,11 +338,12 @@ _EMC_PARAM_KEYS = (
 )
 
 
-def _backend_params(scenario: dict) -> dict:
+def _backend_params(scenario: dict, *, backend: str | None = None) -> dict:
     """后端打开参数：按 backend 类型透传（R64 快速通道+R95 增益白名单，向后兼容）。
 
     - freq_hz 为正有限实数时透传（sim/b210 口径不变，域校验归后端工厂）；
-    - backend='replay'（strip().lower()）时另透传 replay 专用键：
+    - effective backend='replay'（显式 backend 覆盖 > 场景 'backend' 键，
+      strip().lower()）时另透传 replay 专用键：
       sigmf_path 须为非空 str（缺失→ValueError 早拒——replay 后端无 SigMF
       无从打开，错误消息早暴露）；speed 在场且非 None 即透传（有限实数
       ≥0.1 的域校验归 open_replay_backend，与 freq_hz 同口径）；
@@ -373,7 +377,11 @@ def _backend_params(scenario: dict) -> dict:
         params["freq_hz"] = float(freq)
     declared = scenario.get("backend")
     backend_name = declared.strip().lower() if isinstance(declared, str) else None
-    if backend_name == "replay":
+    effective_raw = backend if backend is not None else declared
+    effective_name = (
+        effective_raw.strip().lower() if isinstance(effective_raw, str) else None
+    )
+    if effective_name == "replay":
         sigmf_path = scenario.get("sigmf_path")
         if not isinstance(sigmf_path, str) or not sigmf_path.strip():
             raise ValueError(
@@ -907,21 +915,13 @@ def _normalize_scenario_object(scenario: dict) -> dict:
         raise LoadScenarioError(
             f"场景必须为 dict（完整场景对象），实际 {type(scenario).__name__}: {scenario!r}"
         )
-    # R64 快速通道配套（登记于 R64 块引言改造点）：backend='replay' 的场景携
-    # sigmf_path/speed 两个 replay 专用键——schema 不在册，按信封键口径摘出
-    # （schema 不校验），校验/规范化后原样落位顶层（_backend_params 消费）。
-    # 非 replay 场景不摘——仍按未知键拒绝，既有拒绝行为向后兼容不放松。
-    declared_backend = scenario.get("backend")
-    replay_params = (
-        {
-            key: scenario[key]
-            for key in _REPLAY_PARAM_KEYS
-            if key in scenario
-        }
-        if isinstance(declared_backend, str)
-        and declared_backend.strip().lower() == "replay"
-        else {}
-    )
+    # R193（演进轮⑭ 2026-11-26）：sigmf_path/speed 已入册信封键集合（不再仅限
+    # backend='replay' 摘出），无论场景声明何种后端均随信封摘出、经
+    # _check_envelope_keys 做形状校验后原样落位顶层（使 CLI `--backend replay`
+    # 或 `run_scenario(..., backend='replay')` 可复用缺省/auto/sim 场景文件）。
+    replay_params = {
+        key: scenario[key] for key in _REPLAY_PARAM_KEYS if key in scenario
+    }
     # 走查环 F1：EMC 场景专用信封键摘出（scenario_type='emc' 才摘，值域归下游
     # ——与 replay 专用键同款口径；demo_emc_flows 构造的完整 EMC 场景经操控台
     # 缺省 runner → run_scenario → 本函数，emc_flow 等键经此通路到分派器）。
@@ -947,6 +947,8 @@ def _normalize_scenario_object(scenario: dict) -> dict:
     }
 
     errors = validate_scenario_schema(scenario_fields)
+    if replay_params:
+        _check_envelope_keys(replay_params, errors)
     if errors:
         numbered = "\n".join(f"  {i}. {e}" for i, e in enumerate(errors, start=1))
         raise LoadScenarioError(f"场景字段校验未通过（{len(errors)} 处）:\n{numbered}")
@@ -976,7 +978,15 @@ def _normalize_scenario_object(scenario: dict) -> dict:
     # 无 dut_freq_hz 键场景注记 None 不落键（零变）。
     if verdict.get("channel_note") is not None:
         normalized["channel_note"] = verdict["channel_note"]
-    normalized.update(replay_params)  # R64：replay 专用键信封式落位（schema 不在册）
+    if "sigmf_path" in replay_params:
+        normalized["sigmf_path"] = replay_params["sigmf_path"]
+    if "speed" in replay_params:
+        raw_speed = replay_params["speed"]
+        normalized["speed"] = (
+            float(raw_speed.strip())
+            if isinstance(raw_speed, str)
+            else raw_speed
+        )
     normalized.update(emc_params)  # 走查环 F1：EMC 专用键信封式落位（schema 不在册）
     return normalized
 
@@ -1009,8 +1019,13 @@ def _execute_pipeline(
     EmergencyStopRequested（协作中止，run_scenario 捕获归一 stopped））——
     失败语义归调用方：CLI 转 exit 1 摘要行，run_scenario 转 failed 返回 dict。
     """
+    explicit = _explicit_backend_name(backend, scenario)
+    if isinstance(explicit, str) and explicit.strip().lower() == "replay":
+        # R193：replay 后端延迟注册——命令行 / run_scenario 指定 replay 时显式
+        # 导入 open_replay_backend 完成自注册，不再依赖 launch_replay_run 副作用。
+        import src.open_replay_backend.open_replay_backend  # noqa: F401 - 注册副作用
     backend_obj, selection = autodetect_backend(
-        _explicit_backend_name(backend, scenario), _backend_params(scenario)
+        explicit, _backend_params(scenario, backend=explicit)
     )
     if stop is not None:
         # 后端句柄注册（B24 C1）：写回共享停容器——急停方经 stop['backend']

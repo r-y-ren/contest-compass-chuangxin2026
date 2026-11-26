@@ -16,7 +16,11 @@ import os
 from src.guard_compliance.guard_compliance import guard_compliance
 
 from .normalize_scenario import DEFAULT_POWER_DBM, normalize_scenario
-from .validate_scenario_schema import ScenarioError, validate_scenario_schema
+from .validate_scenario_schema import (
+    ScenarioError,
+    _check_envelope_keys,
+    validate_scenario_schema,
+)
 
 __all__ = ["load_scenario"]
 
@@ -35,8 +39,18 @@ _YAML_INSTALL_HINT = "复杂结构须安装 PyYAML（pip install pyyaml）后重
 #: channel_note（R158 事件注明收口）：守卫第四条款注记的落位键——装载后随
 #: 场景顶层携带（仅含 dut_freq_hz 且注记非 None 时）；入册信封是为幂等：装载
 #: 输出再经 run_scenario dict 入口回灌时按信封摘出重算，不落未知键拒绝。
+#: sigmf_path/speed（R193 命令行回放）：回放录音路径与倍速随信封摘出（经
+#: _check_envelope_keys 做形状校验后原样落位到规范化输出的顶层供运行入口消费）。
 _ENVELOPE_KEYS = frozenset(
-    {"bands", "shielded_box", "dut_scope", "declarations", "channel_note"}
+    {
+        "bands",
+        "shielded_box",
+        "dut_scope",
+        "declarations",
+        "channel_note",
+        "sigmf_path",
+        "speed",
+    }
 )
 
 
@@ -208,6 +222,11 @@ def load_scenario(path: str) -> dict:
 
     # ---- schema 校验（形状与取值域；错误清单透传） ----
     errors = validate_scenario_schema(scenario_fields)
+    if isinstance(raw, dict) and ("sigmf_path" in raw or "speed" in raw):
+        replay_envelope = {
+            k: raw[k] for k in ("sigmf_path", "speed") if k in raw
+        }
+        _check_envelope_keys(replay_envelope, errors)
     if errors:
         numbered = "\n".join(f"  {i}. {e}" for i, e in enumerate(errors, start=1))
         raise ScenarioError(
@@ -247,4 +266,14 @@ def load_scenario(path: str) -> dict:
     # events.jsonl）；无 dut_freq_hz 键场景注记为 None 不落键（零变）。
     if verdict.get("channel_note") is not None:
         scenario["channel_note"] = verdict["channel_note"]
+    if isinstance(raw, dict):
+        if "sigmf_path" in raw:
+            scenario["sigmf_path"] = raw["sigmf_path"]
+        if "speed" in raw:
+            raw_speed = raw["speed"]
+            scenario["speed"] = (
+                float(raw_speed.strip())
+                if isinstance(raw_speed, str)
+                else raw_speed
+            )
     return scenario
