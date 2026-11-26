@@ -64,7 +64,6 @@ from src.build_report.build_report import (
 from src.shared.judge_cells_from_events import judge_cells_from_events
 from src.shared.render_failure_section import (
     FAILURE_SECTION_TITLE,
-    _judge_cell_for_step,
     failure_section_body,
 )
 from src.verify_report_traceability.extract_report_numbers import (
@@ -324,29 +323,18 @@ def _parse_jsonl_events(text: str) -> "tuple[list[dict], bool]":
     return events, had_bad_line
 
 
-def _failure_entries_from_events(
-    events: list[dict], *, cells: "list | None" = None
-) -> list[dict]:
+def _failure_entries_from_events(events: list[dict]) -> list[dict]:
     """events → 失效对比条目（``type=failure_level`` 去掉 type 键，其余原样）。
 
     与 build_report 消费的 ``result['failure_levels']`` 同形（同一批
     record_failure_level 条目由协议同时写入两处）——期望节因此可与报告节逐字
     比对，而非只比数字。
-
-    cells（judge_cells_from_events 的 ``["cells"]``，R177 后半——B103）给了时给
-    每条目附一键 ``judge_cell``＝该条目档序号的同号格（经 shared
-    render_failure_section._judge_cell_for_step——与渲染器同一份对应逻辑；
-    没有则 None）。缺省 None 不附键，条目形状与此前相同。
     """
-    entries = [
+    return [
         {key: value for key, value in item.items() if key != "type"}
         for item in events
         if item.get("type") == "failure_level"
     ]
-    if cells is not None:
-        for entry in entries:
-            entry["judge_cell"] = _judge_cell_for_step(entry.get("step"), cells)
-    return entries
 
 
 def _has_non_finite_failure_level(entries: list[dict]) -> bool:
@@ -375,6 +363,9 @@ _FAILURE_LEVEL_MARKERS = (
     "失効電平",
     "失効",
 )
+#: 「失效档判据窗」表表头的档序号列（R177 后半，B103——与失效电平标签同现即
+#: 该表表头；简体/繁体）。
+_FAILURE_STEP_MARKERS = ("档序号", "檔序號")
 _FAILURE_COUNT_MARKERS = (
     "有效条目",
     "有效條目",
@@ -672,13 +663,24 @@ def _has_count_marker(text: str) -> bool:
     return any(marker in text for marker in _FAILURE_COUNT_MARKERS)
 
 
+def _has_failure_table_header(text: str) -> bool:
+    """文本像失效表的表头：失效电平标签＋（有效条目数标签｜档序号标签）同现——
+    覆盖跨样式对比表（旧表头）与「失效档判据窗」表（R177 后半，B103）两种。"""
+    return _has_level_marker(text) and (
+        _has_count_marker(text)
+        or any(marker in text for marker in _FAILURE_STEP_MARKERS)
+    )
+
+
 def _failure_structure_anomalies(
     lines: list[str], ignored: list[bool], section: "tuple[int, int] | None"
 ) -> list[int]:
     """失效节外的失效表表头/结论行（伪造表或搬移节的结构性证据）。
 
     表头判定先做可见形态归一（NFKC/去 Cf/HTML 实体/去 ``>``、``|`` 前缀），
-    因此 plain Markdown 表、``>|``、全角括号、拆行标记都能识别；结论行按
+    因此 plain Markdown 表、``>|``、全角括号、拆行标记都能识别；表头认两种
+    （_has_failure_table_header：跨样式对比表、失效档判据窗表——后者是 R177
+    后半新增的表，只认旧表头时节外伪造一张同表头的表不设防）；结论行按
     ``结论`` + 失效聚合标签识别。
     """
     anomalies: list[int] = []
@@ -693,7 +695,7 @@ def _failure_structure_anomalies(
         if compact.startswith("|"):
             compact = compact.lstrip("|")
         outside.append((idx, compact))
-        if _has_level_marker(compact) and _has_count_marker(compact):
+        if _has_failure_table_header(compact):
             anomalies.append(idx)
         elif text.startswith(("结论", "結論")) and any(
             marker in text for marker in _CONCLUSION_MARKERS
@@ -724,7 +726,7 @@ def _failure_structure_anomalies(
             if window[-1][0] - window[0][0] > width + 1:
                 continue
             joined = "".join(text for _, text in window)
-            if not (_has_level_marker(joined) and _has_count_marker(joined)):
+            if not _has_failure_table_header(joined):
                 continue
             if any(
                 text.startswith(("|", ">", "样式", "樣式", "有效", "有効"))
@@ -1169,7 +1171,7 @@ def verify_report_traceability(report_path: str, run_dir: str) -> dict:
                     "失效节尾部空行数异常（构建器只留一个节间空行）",
                 )
             )
-        failure_entries = _failure_entries_from_events(events, cells=failure_cells)
+        failure_entries = _failure_entries_from_events(events)
         if not events_available:
             # 事件源缺失：无从重生成期望节——unverifiable（不把「无法验证」当通过）。
             unverifiable = True

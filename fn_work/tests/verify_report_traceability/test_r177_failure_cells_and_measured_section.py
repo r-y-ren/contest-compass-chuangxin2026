@@ -431,28 +431,106 @@ def test_sim_only_report_passes_with_unchanged_readings(tmp_path, monkeypatch):
     assert verdict["n_numbers"] == verdict["n_traced"] == 13
 
 
-def test_failure_entries_from_events_attach_judge_cell(tmp_path):
-    """_failure_entries_from_events：cells 缺省不附键（形状与此前相同）；cells 给了每条目附
-    judge_cell＝同号格对象（没有则 None；空列表时每条都是 None）。"""
+def test_failure_entries_from_events_attaches_nothing():
+    """_failure_entries_from_events：只去掉 type 键，不附任何别的键——与 build_report 消费的
+    result['failure_levels'] 同形（B103 批间门处置：此前给条目附的 judge_cell 是没有读取方的
+    死键，已删；条目↔格的对应只在共享渲染器 _judge_cell_for_step 一处）。"""
     events = [{"type": "failure_level", **entry} for entry in _FAILURES] + [
         {"type": "power_step", "ts": 1, "step": 1}
     ]
-    cells = judge_cells_from_events(_level_events())["cells"]
 
-    plain = _failure_entries_from_events(events)
-    assert all("judge_cell" not in entry for entry in plain)
-    assert [entry["style"] for entry in plain] == ["tone", "pulse", "bln"]
-    assert all("type" not in entry for entry in plain)
+    entries = _failure_entries_from_events(events)
 
-    attached = _failure_entries_from_events(events, cells=cells)
-    assert [id(entry["judge_cell"]) for entry in attached] == [id(cell) for cell in cells]
-    orphan = _failure_entries_from_events(
-        [{"type": "failure_level", "step": 9, "style": "x", "failure_level_db": -1.0}], cells=cells
-    )
-    assert orphan[0]["judge_cell"] is None
-    assert _failure_entries_from_events(events, cells=[]) == [
-        {**entry, "judge_cell": None} for entry in plain
+    assert entries == [
+        {key: value for key, value in item.items() if key != "type"}
+        for item in events
+        if item["type"] == "failure_level"
     ]
+    assert all("judge_cell" not in entry and "type" not in entry for entry in entries)
+
+
+#: 节外伪造「失效档判据窗」表用的表头与数据行（数字全部取自本 run 的数据文件——单靠数字回查拦不住）。
+_FORGED_CELL_HEADER = (
+    "样式 | 档序号 | 失效电平 (dB) | 可判帧数/帧数 | 发包数 | 丢包数 | 判据窗 PER | 置信区间 | 是否可比 |"
+)
+_FORGED_CELL_ROW = "tone | 1 | -15.0 dB | 10/10 | 40 | 2 | 0.2000 | 0.0505–0.4754 | 可比"
+
+
+@pytest.mark.parametrize("prefix", ["> | ", "| "], ids=["quoted", "plain"])
+@pytest.mark.parametrize("split_header", [False, True], ids=["one-line", "split-header"])
+def test_forged_failure_cell_table_outside_section_fails(tmp_path, prefix, split_header):
+    """B103 批间门·对抗 F-01：失效节之外伪造一张「失效档判据窗」表（表头与真表相同、数字取自本
+    run 数据文件、档序号改掉）→ 结构 mismatch 点名表头行。引用块里的表、plain 表、表头拆到相邻
+    两行都认（此前结构防伪只认跨样式对比表的表头，这一张不设防）。"""
+    run_dir = tmp_path / "run"
+    report = _write_run(
+        run_dir,
+        kpi_lines=_SIM_KPI,
+        events=_STEPS + [{"type": "failure_level", **entry} for entry in _FAILURES],
+        scenario_result=_NOT_EARLY,
+    )
+    assert verify_report_traceability(str(report), str(run_dir))["passed"] is True
+
+    if split_header:
+        header_lines = [
+            prefix + "样式 | 档序号 |",
+            prefix + "失效电平 (dB) | 可判帧数/帧数 | 发包数 | 丢包数 | 判据窗 PER | 置信区间 | 是否可比 |",
+        ]
+    else:
+        header_lines = [prefix + _FORGED_CELL_HEADER]
+    forged = [
+        *header_lines,
+        prefix + " | ".join(["---"] * 9) + " |",
+        prefix + _FORGED_CELL_ROW,
+    ]
+    text = report.read_text(encoding="utf-8")
+    report.write_text(
+        text.rstrip("\n") + "\n\n## 其他\n\n" + "\n".join(forged) + "\n",
+        encoding="utf-8",
+    )
+    # 原文 N 行之后依次是：空行、「## 其他」、空行、伪造的各行（表头在最后一条表头行上被点名；
+    # 拆行表头的窗口判据还会点名其后的分隔行与数据行——与跨样式对比表的既有判据同口径）。
+    block_first = len(text.rstrip("\n").split("\n")) + 4
+    flagged_line_no = block_first + len(header_lines) - 1
+    assert len(forged) >= 3
+
+    verdict = verify_report_traceability(str(report), str(run_dir))
+
+    assert verdict["passed"] is False
+    structural = [item for item in verdict["mismatches"] if "结构可疑" in item["context"]]
+    assert structural[0]["line_no"] == flagged_line_no
+    assert structural[0]["context"] == "失效节外出现失效表表头/结论行（结构可疑：伪造表或搬移节）"
+    # 拆行表头的窗口判据点名的是窗口末行（表头之后至多 3 行）——与跨样式对比表的既有判据
+    # 同口径；点名不越过表头之前，也不隔很远。
+    assert structural[-1]["line_no"] <= flagged_line_no + 3
+
+
+def test_failure_cell_table_inside_section_still_passes(tmp_path):
+    """对照：真表留在失效节里照常 passed（F-01 的结构判据不误伤节内的失效档判据窗表）。"""
+    run_dir = tmp_path / "run"
+    report = _new_real_run(run_dir)
+
+    lines = report.read_text(encoding="utf-8").split("\n")
+
+    assert "> | 样式 | 档序号 | 失效电平 (dB) | 可判帧数/帧数 | 发包数 | 丢包数 | 判据窗 PER | 置信区间 | 是否可比 |" in lines
+    verdict = verify_report_traceability(str(report), str(run_dir))
+    assert verdict["passed"] is True and verdict["mismatches"] == []
+
+
+def test_verify_non_utf8_kpi_csv_raises_unicode_decode_error(tmp_path):
+    """kpi.csv 不是 UTF-8：验证器不吞、不猜——抛 UnicodeDecodeError（ValueError 子类；B103 起验证器
+    要读 kpi.csv 判真串口形态，改前不读这个文件）。调用方的兜底各有用例：run_demo
+    test_demo_pipeline_traceability_mismatch_not_fatal、端点
+    test_reverify_non_utf8_kpi_csv_keeps_six_key_unverifiable。"""
+    run_dir = tmp_path / "run"
+    report = _write_run(run_dir, kpi_lines=_SIM_KPI, events=[], failure_levels=[])
+    assert verify_report_traceability(str(report), str(run_dir))["passed"] is True
+    (run_dir / "kpi.csv").write_bytes(
+        b"timestamp_ms,link,source,per\n150,sim,sim,\xff\xfe\n"
+    )
+
+    with pytest.raises(UnicodeDecodeError):
+        verify_report_traceability(str(report), str(run_dir))
 
 
 # ------------------------------ 实测对照节：整节重生成比对 ------------------------------

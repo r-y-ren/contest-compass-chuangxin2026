@@ -17,6 +17,7 @@ from src.shared.render_failure_section import (
     NO_FAILURE_NOTE,
     _judge_cell_for_step,
     failure_section_body,
+    judge_columns,
 )
 from src.shared.wilson_interval import wilson_interval
 
@@ -425,8 +426,8 @@ def test_single_style_gets_failure_cell_table_not_comparison():
 
 def test_failure_cell_table_rows_follow_entries_by_step():
     """失效档判据窗表的行序与条目序相同、格只认档序号：条目乱序给、格乱序给，每行仍取与
-    自己同号的格；档序号不合格（str）或没有同号格的条目六格全「—」；失效电平是数值时带
-    dB，其余取值（如 'unknown'）原样。"""
+    自己同号的格；档序号不合格（str）的条目档序号格写「—」、六格全「—」，没有同号格的
+    条目六格全「—」；失效电平是数值时带 dB，'unknown' 照写。"""
     entries = [
         {"step": 2, "style": "pulse", "failure_level_db": -10.0},
         {"step": "1", "style": "noise", "failure_level_db": -15.0},
@@ -440,15 +441,15 @@ def test_failure_cell_table_rows_follow_entries_by_step():
 
     assert [_cells_of(line) for line in lines[table_at + 2: table_at + 6]] == [
         ["pulse", "2", "-10.0 dB", "10/10", "200", "20", "0.2000", _ci_text(_CI_2_OF_40), "可比"],
-        ["noise", "1", "-15.0 dB", *_DASHES],
+        ["noise", "—", "-15.0 dB", *_DASHES],
         ["tone", "1", "unknown", "10/10", "100", "10", "0.2000", _ci_text(_CI_2_OF_40), "可比"],
         ["bln", "7", "-5.0 dB", *_DASHES],
     ]
 
 
 def test_malformed_cell_values_print_dashes_without_raising():
-    """格值照抄事件：畸形值（区间非二元列表／非有限数、PER 非数值、计数缺键）不猜不抛——
-    该格如实写「—」。"""
+    """格值照抄事件：畸形值（区间非二元列表／非有限数、PER 非数值、计数缺键或不是非负 int）
+    不猜不抛——该格如实写「—」。"""
     cells = [
         _cell(1, wilson95=[0.1], per_mean="x", n_sent=None),
         _cell(2, wilson95=[0.1, float("inf")], n_lost="7"),
@@ -459,8 +460,130 @@ def test_malformed_cell_values_print_dashes_without_raising():
 
     assert [_cells_of(line)[5:] for line in lines[2:5]] == [
         ["10/10", "—", "2", "—", "—", "可比"],
-        ["10/10", "40", "7", "0.2000", "—", "可比"],
+        ["10/10", "40", "—", "0.2000", "—", "可比"],
         ["—", "40", "2", "—", "—", "—"],
+    ]
+
+
+@pytest.mark.parametrize(
+    "value, expected",
+    [
+        (40, "40"),
+        (0, "0"),
+        (None, "—"),
+        ("40", "—"),
+        ("abc", "—"),
+        (40.0, "—"),
+        (1.5, "—"),
+        (True, "—"),
+        (False, "—"),
+        (-3, "—"),
+        (float("nan"), "—"),
+        (float("inf"), "—"),
+        (10**400, "—"),
+    ],
+    ids=["int", "zero", "none", "int-str", "abc", "float", "fraction", "true", "false", "negative", "nan", "inf", "huge"],
+)
+def test_judge_columns_count_cells_accept_only_nonnegative_int(value, expected):
+    """B103 批间门·对抗 F-03：计数格（可判帧数/帧数、发包数、丢包数）只认非 bool 的非负 int，
+    其余（None、字符串、小数、bool、负数、非有限数、超出 float 范围的整数）一律写「—」——
+    不把 Python 字面量写进报告；可判帧数/帧数任一侧不合格整格写「—」。"""
+    columns = judge_columns(10, value, value, value, 0.0, None, True, None, False)
+
+    assert columns == [
+        expected if expected == "—" else f"10/{expected}",
+        expected,
+        expected,
+        "0.0000",
+        "—",
+        "可比",
+    ]
+    assert judge_columns(value, 10, 40, 2, 0.0, None, True, None, False)[0] == (
+        "—" if expected == "—" else f"{expected}/10"
+    )
+
+
+def test_judge_columns_empty_interval_keeps_frame_level_suffix():
+    """B103 批间门·对抗 F-06：区间留空（None／非二元列表／端点非有限数）时，帧级口径仍写
+    「—（帧级）」——与实测对照节存量空窗行的写法相同（六格文本只有 judge_columns 一份实现，
+    此前失效节写「—」、实测节写「—（帧级）」）；包级口径写「—」。"""
+    empty = [None, [0.1], [0.1, float("inf")], [None, None]]
+
+    assert [judge_columns(10, 10, 40, 2, 0.2, bounds, True, None, True)[4] for bounds in empty] == [
+        "—（帧级）"
+    ] * 4
+    assert [judge_columns(10, 10, 40, 2, 0.2, bounds, True, None, False)[4] for bounds in empty] == [
+        "—"
+    ] * 4
+    # 存量口径（帧级等效区间）：可判帧数有、帧数没有事件出处 → 首格「—」，区间照写并带后缀。
+    assert judge_columns(4, None, None, None, 0.5, [0.25, 0.75], None, None, True) == [
+        "—", "—", "—", "0.5000", "0.2500–0.7500（帧级）", "—",
+    ]
+
+
+def test_judge_columns_comparable_and_decimal_cells():
+    """不可比档前五格「不可比」、是否可比格带原因码；PER 四位小数呈现（事件值不改写——0.12345678
+    呈现为 0.1235，0.00005 呈现为 0.0001），非有限数写「—」。"""
+    assert judge_columns(6, 10, 36, 12, 0.3, [0.1, 0.6], False, "insufficient_judged_frames", False) == [
+        "不可比", "不可比", "不可比", "不可比", "不可比", "不可比（insufficient_judged_frames）",
+    ]
+    assert judge_columns(10, 10, 40, 2, 0.12345678, [0.123456, 0.987654], True, None, False)[3:5] == [
+        "0.1235", "0.1235–0.9877",
+    ]
+    assert judge_columns(10, 10, 40, 2, 0.00005, None, True, None, False)[3] == "0.0001"
+    assert judge_columns(10, 10, 40, 2, True, None, True, None, False)[3] == "—"
+    assert judge_columns(10, 10, 40, 2, 0.2, None, None, None, False)[5] == "—"
+
+
+@pytest.mark.parametrize(
+    "level, expected",
+    [
+        (-5.0, "-5.0 dB"),
+        (-7, "-7 dB"),
+        (0, "0 dB"),
+        ("unknown", "unknown"),
+        ("UNKNOWN", "unknown"),
+        (None, "—"),
+        (True, "—"),
+        ("-5", "—"),
+        (float("nan"), "—"),
+        (float("inf"), "—"),
+        ("", "—"),
+        ("n/a", "—"),
+    ],
+    ids=["float", "int", "zero", "unknown", "UNKNOWN", "none", "true", "numeric-str", "nan", "inf", "empty", "n/a"],
+)
+def test_failure_cell_table_level_cell(level, expected):
+    """B103 批间门·对抗 F-07：失效档判据窗表的失效电平格——有限实数带 dB；'unknown'（生产里两路
+    电平都缺时的取值）照写；None／bool／数字字符串／非有限数／其他字符串写「—」，不写裸 Python
+    字面量。"""
+    lines = failure_section_body(
+        [{"step": 1, "style": "tone", "failure_level_db": level}], []
+    )
+
+    assert _cells_of(lines[lines.index(_FAILURE_CELL_HEADER) + 2]) == [
+        "tone", "1", expected, *_DASHES
+    ]
+
+
+@pytest.mark.parametrize(
+    "step, expected",
+    [(2, "2"), (0, "0"), (None, "—"), (True, "—"), (2.0, "—"), ("2", "—"), (-1, "—")],
+    ids=["int", "zero", "none", "true", "float", "str", "negative"],
+)
+def test_failure_cell_table_step_cell(step, expected):
+    """B103 批间门·对抗 F-07：档序号格——非负 int 写十进制，其余写「—」（六格同时全「—」）。"""
+    lines = failure_section_body(
+        [{"step": step, "style": "tone", "failure_level_db": -5.0}], [_cell(2)]
+    )
+
+    assert _cells_of(lines[lines.index(_FAILURE_CELL_HEADER) + 2]) == [
+        "tone", expected, "-5.0 dB",
+        *(
+            ["10/10", "40", "2", "0.2000", _ci_text(_CI_2_OF_40), "可比"]
+            if type(step) is int and step == 2
+            else _DASHES
+        ),
     ]
 
 

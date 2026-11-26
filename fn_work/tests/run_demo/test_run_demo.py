@@ -509,6 +509,20 @@ def test_demo_pipeline_traceability_mismatch_not_fatal(tmp_path, monkeypatch, ca
         "error",
     }
     assert payload["traceability"]["status"] == "unverifiable"
+    # c) kpi.csv 非 UTF-8（B103 起验证器读它判真串口形态，读不了抛 UnicodeDecodeError——
+    # ValueError 子类）：同样不反杀运行，error 带异常类名。
+    wire(
+        monkeypatch,
+        tmp_path,
+        verify=UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid start byte"),
+    )
+    assert run_demo([str(tmp_path / "scene.yaml")]) == 0
+    assert _summary_of(capsys)["trace"] == "failed"
+    payload = json.loads(
+        (tmp_path / "run-0001" / "result.json").read_text(encoding="utf-8")
+    )
+    assert payload["traceability"]["status"] == "unverifiable"
+    assert payload["traceability"]["error"].startswith("UnicodeDecodeError:")
 
 
 def test_demo_pipeline_scenario_failed_status_exit1(tmp_path, monkeypatch, capsys):

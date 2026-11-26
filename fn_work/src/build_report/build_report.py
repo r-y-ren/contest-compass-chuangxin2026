@@ -14,9 +14,13 @@
   「无失效数据」注）；整段以 '> ' 引用块嵌入，正文由 shared
   render_failure_section 单一实现产出——验证器（R105-B″）用同一函数从
   events 的 failure_level 事件重建期望节并逐字比对。R177 后半（B103）：run 是
-  真串口形态（kpi.csv 有真串口行）时对比表右起增六列（可判帧数/帧数｜发包数｜
-  丢包数｜判据窗 PER｜置信区间｜是否可比——写法与实测对照节同一套），格数据
-  取 shared judge_cells_from_events（judge_window 事件）、条目↔格只认档序号；
+  真串口形态（kpi.csv 有真串口行——_has_real_serial_rows，与实测对照节同一
+  判别）时对比表右起增六列（可判帧数/帧数｜发包数｜丢包数｜判据窗 PER｜置信
+  区间｜是否可比），并另出一张「失效档判据窗」表（每个失效条目一行：样式、档
+  序号、失效电平取自条目，六格取同号 judge_window 格——生产 run 的失效节几乎
+  都是单样式结论行、没有对比表，逐格数字在这张表上才看得到）；六格文本与实测
+  对照节是同一份实现（shared judge_columns）；格数据取 shared
+  judge_cells_from_events（judge_window 事件）、条目↔格只认档序号；
   没有可比的判据窗时节末写明「无可比档」（R174）；sim-only 报告逐字不变；
 - ④ 样式识别：先查 run_dir/models/style_classifier.json，缺失再查全局
   域模型文件（R107 回退→B84·域三十五 R152 接线：文件名经 shared
@@ -79,6 +83,8 @@ from src.simulate_link_degradation.apply_cliff_model import apply_cliff_model
 from src.shared.render_failure_section import (
     FAILURE_SECTION_TITLE,
     failure_section_body,
+    judge_cell_columns,
+    judge_columns,
     sanitize_cell as _sanitize_cell,
 )
 from src.shared.resolve_domain_model import resolve_domain_model
@@ -197,6 +203,8 @@ def _has_real_serial_rows(kpi_rows: "list[dict] | None") -> bool:
     R177 后半（B103）：失效电平对比节的逐格增列、验证器的实测对照节整节重生成
     比对都以它为准——有真串口行才取 judge_cells_from_events 的格、才期望报告里
     有实测对照节；没有（sim-only、kpi.csv 不存在）两者都不做，报告逐字不变。
+    verify_report_traceability 跨模块导入这个私有名（与本模块、_measured_section
+    同一个判别、同一份读回函数——两侧不各写一份）。
     """
     return any(_is_real_serial_row(row) for row in (kpi_rows or []))
 
@@ -431,10 +439,11 @@ def _measured_link_md(
     新增六列（R177）：既有四列（档位｜sim 模型 PER｜实测 PER 均值｜样本数）
     语义不变（kpi 行口径），右起增 可判帧数/帧数｜发包数｜丢包数｜判据窗
     PER｜置信区间｜是否可比。数字单一出处＝shared judge_cells_from_events
-    （judge_window 事件逐键照抄、不重算不四舍五入、已按 level_index 升序，
-    基线窗事件不进格）；档↔格按档序号对应（power_step 的 step 标签＝格的
-    level_index），标签撞值或格的 level_index 重复（一对多）时该档不对应格
-    （不猜）、走存量口径：“可判帧数/帧数”整格写「—」（帧数没有事件出处；
+    （judge_window 事件值、不重算——PER 与区间端点按四位小数呈现；已按
+    level_index 升序，基线窗事件不进格）；六格文本调 shared
+    render_failure_section.judge_columns（与失效电平对比节同一份实现）；档↔格
+    按档序号对应（power_step 的 step 标签＝格的 level_index），标签撞值或格的
+    level_index 重复（一对多）时该档不对应格（不猜）、走存量口径：“可判帧数/帧数”整格写「—」（帧数没有事件出处；
     n_judged＝窗内 per 非空的 kpi 行数）、判据窗 PER＝实测 PER 均值、置信
     区间＝wilson_interval(均值×n, n)（帧级等效命中数，均值须是 [0, 1] 内的
     有限数——浮点误差使等效命中数略大于 n 时夹到 n；越界则区间留空）并后缀
@@ -450,8 +459,10 @@ def _measured_link_md(
         run_dir: 运行目录（只读 scenario.yaml 取 sim 模型层推算参数）。
         stopped_early: 阶梯是否早停（R200），来路见 build_report（read_stopped_early
             读回协议结果字典）：None＝没有协议结果，不出阶梯口径行；
-            False＝「判据触发后继续扫描到末档（未早停）」；True＝「判据
-            触发即停（存量早停 run）」。该行紧随口径行。
+            True＝「判据触发即停（存量早停 run）」；False＝未早停，再按事件分
+            两种——有 ladder_stop 事件（run_power_ladder 只在走完计划后才落
+            它）写「判据触发后继续扫描到末档（未早停）」，没有写「阶梯中途中止
+            （已执行 k 档，未走完计划；未早停）」。该行紧随口径行。
 
     Returns:
         节 Markdown（标题＋口径行＋表格）；无真串口行 → None。
@@ -601,86 +612,9 @@ def _measured_link_md(
     def _fmt_per(value: "float | None") -> str:
         return "—" if value is None else f"{value:.4f}"
 
-    # R177 新增六格的呈现（与链路质量卡片表格同一套写法）。格的取值照抄事件：
-    # 畸形值（非数值/非有限）不猜、不抛——该格如实写「—」。
-    def _fmt_dec(value: object) -> str:
-        """有限实数 → 四位小数；None／非数值 → 「—」。"""
-        return f"{value:.4f}" if _is_finite(value) else "—"
-
-    def _fmt_count(value: object) -> str:
-        """整数计数原样；None → 「—」。"""
-        return "—" if value is None else _sanitize_cell(str(value))
-
-    def _fmt_interval(wilson95: object, legacy: bool) -> str:
-        """下限四位小数＋en dash＋上限四位小数；任一端非有限数 → 「—」；
-        帧级口径（legacy：存量口径，或事件的 ci_basis 为 frames）后缀「（帧级）」
-        ——区间按帧级等效命中数算（与链路质量卡片同一判据：看 ci_basis）。"""
-        low = high = None
-        if isinstance(wilson95, list) and len(wilson95) == 2:
-            low, high = wilson95
-        bounds_text = (
-            f"{low:.4f}–{high:.4f}"
-            if _is_finite(low) and _is_finite(high)
-            else "—"
-        )
-        return f"{bounds_text}（帧级）" if legacy else bounds_text
-
-    def _fmt_comparable(comparable: object, reason: object) -> str:
-        """True → 「可比」；False → 「不可比（原因码）」，原因码缺只写「不可比」；
-        None → 「—」。"""
-        if comparable is True:
-            return "可比"
-        if comparable is False:
-            if reason is None:
-                return "不可比"
-            return f"不可比（{_sanitize_cell(str(reason))}）"
-        return "—"
-
-    def _extra_columns(
-        n_judged: object,
-        n_frames: object,
-        n_sent: object,
-        n_lost: object,
-        per: object,
-        wilson95: object,
-        comparable: object,
-        reason: object,
-        legacy: bool,
-    ) -> "list[str]":
-        """一档的新增六格文本。不可比档（comparable 为 False）前五格一律
-        「不可比」不出数字，是否可比格照常。"""
-        comparable_text = _fmt_comparable(comparable, reason)
-        if comparable is False:
-            return ["不可比"] * 5 + [comparable_text]
-        judged_frames = (
-            "—"
-            if n_judged is None or n_frames is None
-            else f"{_fmt_count(n_judged)}/{_fmt_count(n_frames)}"
-        )
-        return [
-            judged_frames,
-            _fmt_count(n_sent),
-            _fmt_count(n_lost),
-            _fmt_dec(per),
-            _fmt_interval(wilson95, legacy),
-            comparable_text,
-        ]
-
-    def _cell_columns(cell: dict) -> "list[str]":
-        """新 run（档对应到 judge_window 格）：新增字段逐键照抄格，不重算、
-        不四舍五入；区间格的后缀看事件的 ci_basis——为 frames 时加「（帧级）」
-        （B102 批间门处置：与卡片侧同一判据；此前恒不加，和卡片对同一格显示不同）。"""
-        return _extra_columns(
-            cell["n_judged"],
-            cell["n_frames"],
-            cell["n_sent"],
-            cell["n_lost"],
-            cell["per_mean"],
-            cell["wilson95"],
-            cell["comparable"],
-            cell["incomparable_reason"],
-            cell["ci_basis"] == "frames",
-        )
+    # R177 新增六格的呈现：调 shared render_failure_section.judge_columns——与
+    # 失效电平对比表、失效档判据窗表同一份实现（B103 批间门处置：此前这里自持
+    # 一份复制品，与失效节在「区间留空＋帧级口径」上写法不一致）。
 
     def _legacy_columns(per_values: "list[float]") -> "list[str]":
         """存量口径（档没有对应的 judge_window 格）：“可判帧数/帧数”整格写
@@ -693,7 +627,7 @@ def _measured_link_md(
         wilson95: "list[float | None]" = [None, None]
         if n and _is_finite(mean) and 0 <= mean <= 1:
             wilson95 = wilson_interval(min(mean * n, n), n)
-        return _extra_columns(n, None, None, None, mean, wilson95, None, None, True)
+        return judge_columns(n, None, None, None, mean, wilson95, None, None, True)
 
     # 基线行与无档位行没有对应的判据窗格——新增六格一律「—」。
     no_cell_dashes = " | ".join(["—"] * 6)
@@ -738,7 +672,7 @@ def _measured_link_md(
         label = item["step"]
         matched = cells_by_level.get(label, []) if label is not None else []
         if label_count.get(label) == 1 and len(matched) == 1:
-            extra_columns = _cell_columns(matched[0])
+            extra_columns = judge_cell_columns(matched[0])
         else:
             extra_columns = _legacy_columns(per_values)
         lines.append(
@@ -937,7 +871,10 @@ def build_report(run_dir: str, result: dict) -> str:
         run_dir: 运行目录（kpi.csv/events.jsonl/monitor.csv/plots/ 读回与
             report.md 落盘点；不存在则自动创建——全部段如实标缺项）。
         result: 本 run 结果对象——'run_id'/'backend'/'clock_ref'（脚注与概要，
-            缺→「未记录」）、'failure_levels'（失效对比，空→跳段）、'iq_source'
+            缺→「未记录」）、'failure_levels'（失效对比，空→跳段；run 是真串口
+            形态——kpi.csv 有真串口行，_has_real_serial_rows——时节内出逐格六列
+            与「失效档判据窗」表，格取 judge_cells_from_events；否则五列表或
+            结论行，逐字不变）、'iq_source'
             （识别 IQ，缺则 recordings/ 首个 .sigmf-meta）、'emc'（含键才嵌入
             EMC 段）、'freq_plots'（直传频点图谱位登记）、'simulated_parts'
             （脚注模拟段清单覆写）、'scenario_result'（协议结果信封：其

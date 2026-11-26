@@ -342,6 +342,80 @@ def test_real_serial_failure_table_cells_equal_events(tmp_path, monkeypatch):
     assert NO_COMPARABLE_NOTE not in text
 
 
+def _cells(line: str) -> list[str]:
+    return [cell.strip() for cell in line.strip().lstrip("> ").strip().strip("|").split("|")]
+
+
+def test_failure_cell_table_and_measured_section_share_six_column_format(tmp_path, monkeypatch):
+    """B103 批间门·三轴 M7：同一个 judge_window 格在失效档判据窗表与实测对照节上的六格逐字相同
+    （可比档、不可比档、帧级口径档各一）——两处调的是 shared judge_columns 同一份实现；格里的畸形
+    计数（字符串／bool）两处都写「—」，不把 Python 字面量写进报告（对抗 F-03）。"""
+    _no_global_model(monkeypatch, tmp_path)
+    judge_events = [
+        _judge_window(level_index=1),
+        _judge_window(
+            level_index=2,
+            level_db=-10.0,
+            n_judged=6,
+            comparable=False,
+            incomparable_reason="insufficient_judged_frames",
+        ),
+        _judge_window(
+            level_index=3,
+            level_db=-5.0,
+            n_frames=4,
+            n_judged=4,
+            n_sent=None,
+            n_lost=None,
+            per_mean=0.1111111111111111,
+            wilson95=list(wilson_interval(0.1111111111111111 * 4, 4)),
+            ci_basis="frames",
+        ),
+    ]
+
+    def _six_columns(run_dir: Path) -> tuple[list[list[str]], list[list[str]]]:
+        _write_run(
+            run_dir,
+            kpi_lines=_REAL_KPI,
+            events=_STEPS
+            + [{"type": "failure_level", **entry} for entry in _FAILURES]
+            + judge_events
+            + [_ladder_stop(4000)],
+        )
+        text = Path(build_report(str(run_dir), _result())).read_text(encoding="utf-8")
+        lines = text.split("\n")
+        body = _failure_body(text)
+        header_at = body.index(
+            "> | 样式 | 档序号 | 失效电平 (dB) | 可判帧数/帧数 | 发包数 | 丢包数 | 判据窗 PER | 置信区间 | 是否可比 |"
+        )
+        failure_rows = [_cells(line) for line in body[header_at + 2 : header_at + 5]]
+        measured_at = lines.index(_MEASURED_TITLE)
+        measured_rows = [
+            _cells(line)
+            for line in lines[measured_at:]
+            if line.startswith("| ") and line.split("|")[1].strip().endswith("dBm")
+        ]
+        return [row[3:] for row in failure_rows], [row[4:] for row in measured_rows]
+
+    failure_six, measured_six = _six_columns(tmp_path / "run")
+
+    assert failure_six == measured_six == [
+        ["10/10", "40", "2", "0.2000", _ci_text(_CI_2_OF_40), "可比"],
+        ["不可比"] * 5 + ["不可比（insufficient_judged_frames）"],
+        [
+            "4/4", "—", "—", "0.1111",
+            _ci_text(wilson_interval(0.1111111111111111 * 4, 4)) + "（帧级）", "可比",
+        ],
+    ]
+
+    # 畸形计数：格的 n_sent 是字符串、n_lost 是 bool——两处都写「—」。
+    judge_events[0] = _judge_window(level_index=1, n_sent="abc", n_lost=True)
+    failure_six, measured_six = _six_columns(tmp_path / "malformed")
+
+    assert failure_six == measured_six
+    assert failure_six[0] == ["10/10", "—", "—", "0.2000", _ci_text(_CI_2_OF_40), "可比"]
+
+
 def test_real_serial_run_without_cells_prints_dashes(tmp_path, monkeypatch):
     """真串口形态但条目对应不到格（档序号没有同号格、格只有别的档）：表头仍增六列、六格全「—」；
     只有一行真串口 kpi 也算真串口形态。"""

@@ -162,6 +162,29 @@ def test_reverify_shape_error_keeps_six_key_unverifiable(tmp_path, monkeypatch):
     }
 
 
+def test_reverify_non_utf8_kpi_csv_keeps_six_key_unverifiable(tmp_path):
+    """kpi.csv 不是 UTF-8（B103 起验证器读它判真串口形态，读不了抛 UnicodeDecodeError——
+    ValueError 子类，被端点的 except ValueError 接住）：如实 unverifiable、六键形状保持、
+    error 带异常类名，不 500 不反杀端点。"""
+    run_dir = _make_verifiable_run(tmp_path)
+    (run_dir / "kpi.csv").write_bytes(b"timestamp_ms,link,source,per\n150,sim,sim,\xff\n")
+
+    out = _reverify_report(str(run_dir))
+
+    assert out["passed"] is False
+    assert out["status"] == "unverifiable"
+    assert out["error"].startswith("UnicodeDecodeError:")
+    assert set(out) == {
+        "n_numbers",
+        "n_traced",
+        "n_contextual",
+        "mismatches",
+        "passed",
+        "status",
+        "error",
+    }
+
+
 # ---- wired：POST /api/runs/{run_id}/reverify 路由合约 ----
 
 
