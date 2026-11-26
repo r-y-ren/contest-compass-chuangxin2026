@@ -236,8 +236,16 @@ def load_scenario(path: str) -> dict:
     # ---- 红线总闸（不可跳：缺节即该节违例，bands/声明须显式携带） ----
     # R158 事件注明收口：freq_hz/dut_freq_hz 透传守卫（第四条款频差注记输入；
     # 场景无 dut_freq_hz 键时透传 None——guard 无键语义零变，三条款拒绝零扰）。
+    power_section: dict = {
+        "power_dbm": scenario_fields.get("power_dbm", DEFAULT_POWER_DBM),
+    }
+    # R52 审计豁免：场景顶层 power_waiver:{id,reason,approved_by} 透传守卫——
+    # 超 0dBm 时须有效豁免才放行；不关 guard_compliance。
+    power_waiver = scenario_fields.get("power_waiver")
+    if isinstance(power_waiver, dict):
+        power_section["waiver"] = power_waiver
     guard_config = {
-        "power": {"power_dbm": scenario_fields.get("power_dbm", DEFAULT_POWER_DBM)},
+        "power": power_section,
         "bands": bands,
         "declarations": {"shielded_box": shielded_box, "dut_scope": dut_scope},
         "freq_hz": scenario_fields.get("freq_hz"),

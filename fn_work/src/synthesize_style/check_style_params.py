@@ -10,10 +10,12 @@ STYLE_WHITELIST = frozenset(
 )
 BANDWIDTH_REQUIRED_STYLES = frozenset({"bandlimited_noise", "partial_band", "pulse"})
 
-# 取值域常量：带宽上限 56MHz；功率域 [-100, 0] dBm（0 dBm 为红线，等号通过）。
+# 取值域常量：带宽上限 56MHz；功率域 [-100, +10] dBm。
+# 平台操作红线仍是 ≤0 dBm（R52 guard_compliance）；合成器硬顶放宽到 +10，
+# 以便 D2 审计豁免抬顶场景能合成 IQ——超 0 必须已过守卫豁免，本层不再重复拒。
 BANDWIDTH_HZ_MAX = 56e6
 POWER_DBM_MIN = -100.0
-POWER_DBM_MAX = 0.0
+POWER_DBM_MAX = 10.0
 
 # 已知数值键（sample_rate_hz 供 |freq|≤fs/2 提示级判定）；其余键按未知键提示不拒。
 _NUMERIC_KEYS = (
@@ -68,7 +70,7 @@ def check_style_params(params: dict) -> dict:
         仅记 warning 不入 errors（复信号可超 Nyquist，提示级不拒）；
       - bandwidth_hz: >0 且 ≤56e6 Hz；带限类（bandlimited_noise/partial_band/
         pulse 载波类）必填，缺失即 error；
-      - power_dbm: 须满足 -100 ≤ power_dbm ≤ 0.0 dBm（0 dBm 为合规红线，等号通过）；
+      - power_dbm: 须满足 -100 ≤ power_dbm ≤ 10.0 dBm（合成器硬顶；操作红线 0 dBm 归 guard）；
       - duration_s: >0；duty_cycle: 严格落于开区间 (0,1)（pulse 占空比）；
       - repeats: 正 int（拒 bool 与 float）；
       - sample_rate_hz: >0（供 |freq|≤fs/2 提示级判定）；
@@ -111,7 +113,7 @@ def check_style_params(params: dict) -> dict:
     if power_dbm is not None and not POWER_DBM_MIN <= power_dbm <= POWER_DBM_MAX:
         errors.append(
             f"power_dbm 须满足 {POWER_DBM_MIN} ≤ power_dbm ≤ {POWER_DBM_MAX} dBm"
-            f"（0 dBm 为合规红线，等号通过），实际值 {power_dbm!r}"
+            f"（合成器硬顶；操作红线 0 dBm 归 guard_compliance），实际值 {power_dbm!r}"
         )
 
     duration_s = _real_field(params, "duration_s", errors)

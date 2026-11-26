@@ -174,3 +174,14 @@ def test_rung_note_marks_custom_mode():
     result = plan_ladder_steps(-10.0, {"start_db": -20.0, "step_db": 10.0, "stop_db": -5.0})
     assert all(rung["note"] == "custom" for rung in result["steps"])
     assert result["note"] == "custom"
+
+
+def test_redline_db_override_allows_plus_five():
+    """D2／R52 豁免抬顶：redline_db=5 时阶梯可含 +5 dBm 档。"""
+    result = plan_ladder_steps(-20.0, {"redline_db": 5.0})
+    targets = [s["target_db"] for s in result["steps"]]
+    assert targets[0] == -25.0
+    assert targets[-1] == 5.0
+    assert 0.0 in targets
+    assert result["redline_hit"] is True
+    assert result["truncated_at"] == 7

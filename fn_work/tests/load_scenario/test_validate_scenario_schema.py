@@ -465,7 +465,7 @@ def test_r158_dut_freq_hz_absent_zero_behavior_change():
 
     raw = _legal_scenario("tone")
     assert validate_scenario_schema(raw) == []
-    assert len(_KNOWN_KEYS) == 71
+    assert len(_KNOWN_KEYS) == 72
     assert "dut_freq_hz" in _KNOWN_KEYS
 
 

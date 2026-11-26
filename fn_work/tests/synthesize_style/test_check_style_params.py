@@ -75,12 +75,13 @@ def test_bandwidth_non_positive_rejected(bandwidth_hz):
     )
 
 
-# ---- power_dbm 红线域：+0.5 拒 / 0.0 过 / -100 过 / -100.1 拒 ----
+# ---- power_dbm 合成器硬顶：+10.5 拒 / +5 过 / 0.0 过 / -100 过 / -100.1 拒 ----
+# （操作红线 0 dBm 归 guard_compliance；D2 豁免可抬至 +5）
 
 
 @pytest.mark.parametrize(
     "power_dbm, rejected",
-    [(0.5, True), (0.0, False), (-100.0, False), (-100.1, True)],
+    [(10.5, True), (5.0, False), (0.0, False), (-100.0, False), (-100.1, True)],
 )
 def test_power_redline_domain(power_dbm, rejected):
     result = check_style_params({**_legal_params("tone"), "power_dbm": power_dbm})
@@ -215,11 +216,11 @@ def test_non_positive_domains_rejected(key, value):
 
 def test_error_messages_carry_key_and_value():
     result = check_style_params(
-        {**_legal_params("tone"), "power_dbm": 0.5, "duration_s": -2.0}
+        {**_legal_params("tone"), "power_dbm": 10.5, "duration_s": -2.0}
     )
     assert len(result["errors"]) == 2
     joined = "\n".join(result["errors"])
-    assert "power_dbm" in joined and "0.5" in joined
+    assert "power_dbm" in joined and "10.5" in joined
     assert "duration_s" in joined and "-2.0" in joined
 
 

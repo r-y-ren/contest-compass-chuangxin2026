@@ -171,3 +171,5 @@
 | /dev/ttyUSB0 | esp32_wifi · tx | 烧录 `pio run -e tx -t upload --upload-port /dev/ttyUSB0`；状态行 `[tx] seq=… fail=… reconnects=… rssi=…` |
 
 > **固件现状（2026-11-26 计划 C2）**：两口已改烧 `esp32_wifi`（rx→USB1、tx→USB0）。听窗未过（rx recv=0 / tx UDP errno 118），C2 停报；待关联恢复后重做听窗与三轮 `esp32_2412_bln_20m`。
+>
+> **固件现状（2026-11-26 计划 D2）**：为取可展示 NRF 失效电平，已回烧 `nrf24_link`——reporter→USB1、peer→USB0。同信道 0 dBm 轮 `20261126-231845` 失效电平 0 dBm、PER≈74.3%。`+5 dBm` 豁免阶梯已接线，但正目标档衰减映射把增益算低（与 −5 dBm 同增益），抬顶轮暂不可用，待修映射。

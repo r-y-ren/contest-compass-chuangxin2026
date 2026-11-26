@@ -9,7 +9,7 @@ __all__ = ["PlanError", "plan_ladder_steps"]
 _GB_START_OFFSET_DB = -5.0  # GB 缺省起始：相对被测链路发射功率 −5dB
 _GB_STEP_DB = 5.0  # GB 缺省步长 5dB
 _DEFAULT_MAX_STEPS = 30  # 防失控档数上限
-_REDLINE_DB = 0.0  # 计划红线：任何档位不得超过 0dBm
+_DEFAULT_REDLINE_DB = 0.0  # 缺省计划红线：任何档位不得超过 0dBm（可用 params['redline_db'] 覆盖——R52 审计豁免抬顶时）
 _EPS = 1e-9  # 红线/网格命中的浮点容差
 
 
@@ -48,22 +48,23 @@ def plan_ladder_steps(link_power_db: float, params: dict | None = None) -> dict:
     ``start_db``/``step_db``/``stop_db`` 任一键即切换自定义模式（``note='custom'``，
     未给的键仍取 GB 缺省；仅给 ``max_steps`` 不触发自定义，仍为 GB 口径）。
 
-    红线（计划不越 0dBm）：任何档位 ``target_db > 0.0`` → 自该档起截断，返回
-    ``truncated_at``（被丢弃档的索引）与 ``redline_hit=True``；``target_db == 0.0``
-    恰过红线不截。起始档位本身高于 0 → PlanError；GB 缺省口径下被测链路功率
-    ``link_power_db > 0`` 本身即异常（含起始 = link−5 > 0 的情形）→ 同样 PlanError。
+    红线（缺省不越 0dBm；可用 ``params['redline_db']`` 覆盖——审计豁免抬顶时与
+    场景 ``power_dbm`` 对齐）：任何档位 ``target_db > redline`` → 自该档起截断，返回
+    ``truncated_at``（被丢弃档的索引）与 ``redline_hit=True``；``target_db == redline``
+    恰过红线不截。起始档位本身高于红线 → PlanError；GB 缺省口径下被测链路功率
+    ``link_power_db > redline`` 本身即异常（含起始 = link−5 > redline 的情形）→ 同样 PlanError。
 
     ``stop_db`` 口径：网格命中 stop → 该档恰为 stop 并终止；未命中步进网格 → 补
-    最后一档钳位至 stop（最后档恰为 stop、不越 stop）；``stop_db > 0`` 时红线优先
-    （截断在 0 红线，不输出越线档）。``max_steps`` 用尽且未触红线视为完整计划
+    最后一档钳位至 stop（最后档恰为 stop、不越 stop）；``stop_db > redline`` 时红线优先
+    （截断在红线，不输出越线档）。``max_steps`` 用尽且未触红线视为完整计划
     （``truncated_at=None``、``redline_hit=False``）。
 
     :param link_power_db: 被测链路发射功率（dBm），有限实数（bool/NaN/±inf 拒绝）
-    :param params: 可选覆盖 ``start_db``/``step_db``/``stop_db``/``max_steps``
+    :param params: 可选覆盖 ``start_db``/``step_db``/``stop_db``/``max_steps``/``redline_db``
     :return: ``{'steps': [{'step', 'target_db', 'relative_db', 'note'}, ...],
         'truncated_at': int|None, 'redline_hit': bool, 'note': 'gb42590'|'custom'}``
-    :raises PlanError: 起始档位 > 0；GB 口径下 link_power_db > 0（链路功率本身高异常）
-    :raises ValueError: link/step/start/stop 为 bool/非实数/NaN/±inf；step_db ≤ 0；
+    :raises PlanError: 起始档位 > 红线；GB 口径下 link_power_db > 红线（链路功率本身高异常）
+    :raises ValueError: link/step/start/stop/redline 为 bool/非实数/NaN/±inf；step_db ≤ 0；
         stop_db < start_db（无法构成上行阶梯）；max_steps 非正 int（bool 拒）
     """
     if params is None:
@@ -72,6 +73,11 @@ def plan_ladder_steps(link_power_db: float, params: dict | None = None) -> dict:
         raise ValueError(f"params 必须为 dict 或 None：{params!r}")
 
     link = _finite_float("link_power_db", link_power_db)
+    redline = (
+        _finite_float("redline_db", params["redline_db"])
+        if "redline_db" in params
+        else _DEFAULT_REDLINE_DB
+    )
 
     custom = any(key in params for key in ("start_db", "step_db", "stop_db"))
     note = "custom" if custom else "gb42590"
@@ -91,11 +97,11 @@ def plan_ladder_steps(link_power_db: float, params: dict | None = None) -> dict:
     if isinstance(max_steps, bool) or not isinstance(max_steps, int) or max_steps <= 0:
         raise ValueError(f"max_steps 必须为正 int（bool/非 int/≤0 拒绝）：{max_steps!r}")
 
-    if start > _REDLINE_DB + _EPS:
-        raise PlanError(f"起始档位 {start:g}dBm 高于 0dBm 红线，拒绝出计划")
-    if not custom and link > _REDLINE_DB + _EPS:
+    if start > redline + _EPS:
+        raise PlanError(f"起始档位 {start:g}dBm 高于 {redline:g}dBm 红线，拒绝出计划")
+    if not custom and link > redline + _EPS:
         raise PlanError(
-            f"被测链路功率 {link:g}dBm 本身高于 0dBm 红线（链路功率高异常），拒绝出计划"
+            f"被测链路功率 {link:g}dBm 本身高于 {redline:g}dBm 红线（链路功率高异常），拒绝出计划"
         )
     if stop is not None and stop < start - _EPS:
         raise ValueError(f"stop_db({stop:g}) 低于 start_db({start:g})，无法构成上行阶梯")
@@ -106,13 +112,13 @@ def plan_ladder_steps(link_power_db: float, params: dict | None = None) -> dict:
 
     for index in range(max_steps):
         target = start + index * step
-        if target > _REDLINE_DB + _EPS:  # 红线优先于 stop：0.0 恰过不截
+        if target > redline + _EPS:  # 红线优先于 stop：恰过红线不截
             truncated_at = index
             redline_hit = True
             break
         if stop is not None and target >= stop - _EPS:
             final = float(stop)  # 命中/越界统一取 stop：最后档恰为 stop、不越 stop
-            if final > _REDLINE_DB + _EPS:  # stop 本身越红线（如 stop_db>0）
+            if final > redline + _EPS:  # stop 本身越红线
                 truncated_at = index
                 redline_hit = True
                 break

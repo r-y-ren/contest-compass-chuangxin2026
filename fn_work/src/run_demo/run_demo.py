@@ -953,8 +953,14 @@ def _normalize_scenario_object(scenario: dict) -> dict:
         numbered = "\n".join(f"  {i}. {e}" for i, e in enumerate(errors, start=1))
         raise LoadScenarioError(f"场景字段校验未通过（{len(errors)} 处）:\n{numbered}")
 
+    power_section: dict = {
+        "power_dbm": scenario_fields.get("power_dbm", DEFAULT_POWER_DBM),
+    }
+    power_waiver = scenario_fields.get("power_waiver")
+    if isinstance(power_waiver, dict):
+        power_section["waiver"] = power_waiver
     guard_config = {
-        "power": {"power_dbm": scenario_fields.get("power_dbm", DEFAULT_POWER_DBM)},
+        "power": power_section,
         "bands": bands,
         "declarations": {"shielded_box": shielded_box, "dut_scope": dut_scope},
         # R158 事件注明收口：freq_hz/dut_freq_hz 透传守卫（第四条款频差注记

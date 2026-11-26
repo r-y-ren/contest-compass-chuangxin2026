@@ -2,7 +2,7 @@
   "batch": "B111",
   "requirement": "R190",
   "written_at": "2026-11-26T19:42:05+08:00",
-  "n_rounds": 50,
+  "n_rounds": 53,
   "by_link": {
     "esp32": 3,
     "nrf24": 47
@@ -1011,6 +1011,42 @@
       ],
       "tx_step_max": 5.999,
       "note": "corpus_rep=2"
+    },
+    {
+      "run_id": "20261126-231525",
+      "scenario": "r190_nrf_cochannel_bln_waiver5_window.yaml",
+      "link": "nrf24",
+      "style": "bandlimited_noise",
+      "status": "done",
+      "tx_seconds": 35.041,
+      "n_failures": 0,
+      "failure_level_db": null,
+      "per_at_failure": null,
+      "note": "d2_waiver5_ladder_bug_note"
+    },
+    {
+      "run_id": "20261126-231732",
+      "scenario": "r190_nrf_cochannel_bln_window.yaml",
+      "link": "nrf24",
+      "style": "bandlimited_noise",
+      "status": "done",
+      "tx_seconds": 30.992,
+      "n_failures": 0,
+      "failure_level_db": null,
+      "per_at_failure": null,
+      "note": "d2_retry_0dbm"
+    },
+    {
+      "run_id": "20261126-231845",
+      "scenario": "r190_nrf_cochannel_bln_window.yaml",
+      "link": "nrf24",
+      "style": "bandlimited_noise",
+      "status": "done",
+      "tx_seconds": 29.993,
+      "n_failures": 1,
+      "failure_level_db": -0.0,
+      "per_at_failure": 0.7427790346907994,
+      "note": "d2_retry_0dbm"
     }
   ],
   "note": "失败轮 193517 保留。对账五函数实现并行中（仍为 stub 时本日志为采集真值）。",

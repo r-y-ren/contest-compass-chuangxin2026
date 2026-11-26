@@ -60,7 +60,7 @@ def test_responsibility_alignment_real_doc_all_registered():
     # 2026-11-26 R193（B112）：_ENVELOPE_KEYS 增执行信封键 sigmf_path 与 speed → 69→71。
     from src.load_scenario.validate_scenario_schema import _KNOWN_KEYS
 
-    assert anchors["known_keys_len"] == len(_KNOWN_KEYS) == 71
+    assert anchors["known_keys_len"] == len(_KNOWN_KEYS) == 72
     assert anchors["whitelist_keys_needle"] == f"{len(_KNOWN_KEYS)} 键"
     assert anchors["run_scenario_exported"] is True
     assert "run_scenario" in anchors["run_demo___all__"]
@@ -97,13 +97,14 @@ def test_responsibility_alignment_whitelist_count_drift_detected(tmp_path):
     """③ 键数漂移：副本把「66 键」改口「999 键」（模拟代码键数演进后文档
     静态数失配）→ scenario_whitelist_keys 检出；键数锚仍报代码真值 66。
     （2026-10-17 R95：tx_gain_db 顶层键入册 _KNOWN_KEYS，代码真值 63→64；
-    2026-10-20 R109：atten_db 顶层键入册，64→65；2026-10-29 R130 方案① B71：record_max_blocks 顶层键入册，65→66；2026-11-15 R158：dut_freq_hz 顶层键入册（DUT 工作频率，白名单带内域校验），66→67；2026-11-16 B91 现场快通道：rx_channel 顶层键入册（监测信道选择 0/1），67→68；2026-11-24 R173：emission_span 执行信封键入册 _ENVELOPE_KEYS（随并集进 _KNOWN_KEYS），68→69；2026-11-26 R193（B112）：sigmf_path/speed 入册 _ENVELOPE_KEYS，69→71——漂移针与锚同步更新。）"""
-    doc = _copy_doc(tmp_path, lambda lines: [line.replace("71 键", "999 键") for line in lines])
+    2026-10-20 R109：atten_db 顶层键入册，64→65；2026-10-29 R130 方案① B71：record_max_blocks 顶层键入册，65→66；2026-11-15 R158：dut_freq_hz 顶层键入册（DUT 工作频率，白名单带内域校验），66→67；2026-11-16 B91 现场快通道：rx_channel 顶层键入册（监测信道选择 0/1），67→68；2026-11-24 R173：emission_span 执行信封键入册 _ENVELOPE_KEYS（随并集进 _KNOWN_KEYS），68→69；    2026-11-26 R193（B112）：sigmf_path/speed 入册 _ENVELOPE_KEYS，69→71；
+    2026-11-26 D2／R52：power_waiver 顶层键入册，71→72——漂移针与锚同步更新。）"""
+    doc = _copy_doc(tmp_path, lambda lines: [line.replace("72 键", "999 键") for line in lines])
     result = audit_responsibility_alignment(doc, str(_REAL_CODE_ROOT))
     assert result["ok"] is False
     assert any("scenario_whitelist_keys" in item for item in result["missing"])
-    assert result["code_anchors"]["whitelist_keys_needle"] == "71 键"
-    assert result["code_anchors"]["known_keys_len"] == 71
+    assert result["code_anchors"]["whitelist_keys_needle"] == "72 键"
+    assert result["code_anchors"]["known_keys_len"] == 72
 
 
 def test_responsibility_alignment_domain_gap_and_assets_detected(tmp_path):

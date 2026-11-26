@@ -110,6 +110,9 @@ _KNOWN_KEYS = frozenset(
         "freq_hz",
         "bandwidth_hz",
         "power_dbm",
+        # R52 审计豁免凭证（D2 2026-11-26）：{id,reason,approved_by} 三键 str；
+        # 形状在下方轻检，有效性归 guard_compliance.check_power_cap。
+        "power_waiver",
         "duration_s",
         "duty_cycle",
         "repeats",
@@ -575,6 +578,22 @@ def validate_scenario_schema(raw: dict) -> list:
 
     # power_dbm 只查数值形状；[-100,0] 功率红线归 guard_compliance。
     _number_field(raw, "power_dbm", errors)
+
+    # power_waiver：可选 dict，须含 id/reason/approved_by 三键且值为非空 str；
+    # 有效性与超限放行归 guard_compliance（本层只挡形状垃圾）。
+    if "power_waiver" in raw:
+        waiver = raw["power_waiver"]
+        if not isinstance(waiver, dict):
+            errors.append(
+                f"power_waiver 须为 dict（R52 审计豁免），实际 {type(waiver).__name__}"
+            )
+        else:
+            for key in ("id", "reason", "approved_by"):
+                value = waiver.get(key)
+                if not isinstance(value, str) or not value.strip():
+                    errors.append(
+                        f"power_waiver[{key!r}] 须为非空 str，实际 {value!r}"
+                    )
 
     # tx_gain_db 只查数值形状（R95 改造点①，与 power_dbm 同款先例——NaN/inf/
     # bool/非数值拒、数字 str 宽容）；域宽 0–89.75 归后端工厂（open_b210_backend，
