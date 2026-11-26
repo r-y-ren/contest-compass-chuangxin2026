@@ -3,9 +3,12 @@
 R189（演进轮⑭ 2026-11-25，B109）：run 同时有录音与链路 KPI 时，把逐档 KPI 写进该档的
 录音标注——数据资产才配得上对（此前"既有真机录音又有真实丢包记录"的 run 为 0）。格数据
 取 judge_cells_from_events（与失效电平表、链路质量卡片同源：四处逐格数字单一出处）。
-对齐只认档序号：第 k 条标注对 cells[k]（cells 已按 level_index 升序），不靠逐帧时间
-戳；标注与格谁多谁少都对到较短者，多出的标注原样保留。kpi_source 由调用方从 facts 传
-入（事件流里没有被测源信息——protocol_start／baseline／judge_window 都不带）：
+对齐只认档序号：第 k 条标注只接 level_index == k 的格，不靠逐帧时间戳，也不按位置配对
+——格是压实列表（只收有 judge_window 事件的档，按 level_index 升序），中间某档缺事件
+时后面各格前移，按下标配对会让 KPI 错挂到上一档的标注上。没有同号格的标注不写任何
+KPI 键，level_index 超出标注条数的格不接；各档都有格时结果与按位置配对相同。
+kpi_source 由调用方从 facts 传入（事件流里没有被测源信息——protocol_start／baseline／
+judge_window 都不带）：
 - "nrf24"／"esp32"（真串口链路源）：写 jam:kpi_source 与六个数值键；
 - "sim"：只写 jam:kpi_source="sim"，不写数值（实测与 sim 分层，不混同）；
 - None 或不认识的取值：一个键都不写、计数 0——来源不明就不猜（猜成 sim 会把来源
@@ -43,12 +46,13 @@ def attach_kpi_to_annotations(
         judge_cells_from_events 的入参——只有带档序号的 judge_window 事件进格）、kpi_source
         （仅关键字：被测源 "nrf24"／"esp32"／"sim"，缺省 None） /
     输出: (新的标注列表, 写入了 kpi_source 的条数)——kpi_source 为 "nrf24"／"esp32" 时第 k
-        条标注对 cells[k]，新写七个键 jam:kpi_source、jam:per（＝格的 per_mean，照抄不四舍
-        五入）、jam:n_judged、jam:n_frames、jam:n_sent、jam:n_lost、jam:comparable（后五个
-        照抄格数据，None 也照写）；"sim" 时只写 jam:kpi_source="sim"；None 或不认识的取值
-        不写任何键、计数 0。只对到标注与格的较短者，其余标注原样保留；条目不是 dict 的
-        标注原样保留、不计数（下标照占位——它之后的标注仍按自己的下标对格）。入参不改动
-        （返回的列表与 dict 都是新的） /
+        条标注只接 level_index == k 的格，接上的新写七个键 jam:kpi_source、jam:per（＝格的
+        per_mean，照抄不四舍五入）、jam:n_judged、jam:n_frames、jam:n_sent、jam:n_lost、
+        jam:comparable（后五个照抄格数据，None 也照写）；"sim" 时只写 jam:kpi_source="sim"；
+        None 或不认识的取值不写任何键、计数 0。没有同号格的标注不写任何 KPI 键、原样
+        保留、不计数；level_index 超出标注条数的格不接；条目不是 dict 的标注原样保留、不
+        计数（下标照占位——它之后的标注仍按自己的下标对格）。入参不改动（返回的列表与
+        dict 都是新的） /
     错误: annotations／events 非 list → TypeError（消息点名参数与收到的类型）；其余一律
         不抛。
     """
@@ -69,8 +73,14 @@ def attach_kpi_to_annotations(
     cells = judge_cells_from_events(events)["cells"]
     writes_numbers = kpi_source in _HARDWARE_SOURCES
     written = 0
-    for annotation, cell in zip(merged, cells):
-        if not isinstance(annotation, dict):
+    # 只认档序号：格是压实列表（中间某档没有 judge_window 事件时后面各格前移），所以不按
+    # 位置配对——第 k 条标注只接 level_index == k 的格；没有同号格的标注不动，档序号超出
+    # 标注条数的格没有标注可接。
+    for level_index, annotation in enumerate(merged):
+        cell = next(
+            (cell for cell in cells if cell["level_index"] == level_index), None
+        )
+        if cell is None or not isinstance(annotation, dict):
             continue
         annotation["jam:kpi_source"] = kpi_source
         if writes_numbers:

@@ -12,17 +12,23 @@ sim 事件流——不碰串口驱动）。打桩 write_sigmf_recording 截获�
 - 调用方在 ctx 里自带 facts 的既有路径不动（不替它写窗口、不替它补键）；
 - facts 另带 emission_spans／judge_windows（取自 events.jsonl 里带档序号的 judge_window
   事件）与 kpi_source（场景 dut.source；场景没声明时回填本函数校验过的
-  ctx['dut']['source']——被测源经 ctx 直给的 run 才带得上正确来源）。
+  ctx['dut']['source']——被测源经 ctx 直给的 run 才带得上正确来源）；
+- 跨两路贯通：预写的事件（形状照真实 sim 运行落盘的 power_step／judge_window）经真实的
+  record_run_streams 落到 .sigmf-meta 的 annotations——第 k 条的跨度＝发射区间×fs（相对
+  首块到达时刻）、质量与占比来自落盘的 IQ、KPI 七键＝事件值；同一份事件另经
+  build_recording_facts 直接喂 write_sigmf_recording，两式相同。
 """
 from __future__ import annotations
 
 import json
 import time
 
+import numpy as np
 import pytest
 
 import src.record_run_streams.record_run_streams as rrs
 from src.record_run_streams.record_run_streams import record_run_streams
+from src.shared.build_recording_facts import build_recording_facts
 from src.write_sigmf_recording.annotate_truth_labels import annotate_truth_labels
 from src.write_sigmf_recording.write_sigmf_recording import write_sigmf_recording
 
@@ -365,3 +371,236 @@ def test_r189_scenario_declared_kpi_source_not_overridden(tmp_path, recorder_cal
     record_run_streams(ctx)  # ctx['dut']['source'] 为 "sim"
 
     assert recorder_calls[0]["facts"]["kpi_source"] == "esp32"
+
+
+# ---------------------------------------------------------------------------
+# ⑥ 跨两路贯通（R188＋R189）：预写的事件 → facts → 落盘的 annotations
+# ---------------------------------------------------------------------------
+#: 首块到达时刻（主机单调毫秒——真实 run 的 ts 是开机以来的大数，带小数毫秒）。
+_ARRIVAL_T0 = 268_635_102.335
+_RUN_FS = 1e6
+_RUN_BLOCK_SAMPLES = 20_000  # 每块 20 ms，三块共 60 ms
+_RUN_STRONG = 100.0 * 2 ** 0.5  # 强信号：噪声每样本功率约 2，高出 40 dB
+_WALL = "2026-11-26T09:58:31.375"
+
+#: 两档的发射区间（相对首块到达时刻的毫秒——带小数，跨度的起点与长度都要经 fs 取整）
+#: 与 nrf24 的包级读数 (起始, 终止, n_sent, n_lost)；per_mean＝n_lost／n_sent（2/30、7/60，
+#: 循环小数——四舍五入到任何有限位都会变，用来钉"照抄不四舍五入"）。
+_RUN_LEVELS = [
+    (5.2347, 15.4321, 30, 2),
+    (25.1003, 35.9876, 60, 7),
+]
+
+#: KPI 七键（并入标注时的写入顺序）。
+_KPI_KEYS = [
+    "jam:kpi_source",
+    "jam:per",
+    "jam:n_judged",
+    "jam:n_frames",
+    "jam:n_sent",
+    "jam:n_lost",
+    "jam:comparable",
+]
+
+
+def _run_events(t0: float) -> list[dict]:
+    """合成一次两档运行的事件流，形状照真实 sim 运行（b71_rec_tone，--backend sim）落盘的
+    power_step（15 键）与 judge_window（14 键＋盖戳两键 ts／wallclock）：盖戳 ts 是主机单调
+    毫秒的 int，发射起止与块 ts 同属一把钟。数值合成（nrf24 的包级读数）。"""
+    events = [
+        {
+            "type": "protocol_start",
+            "style": "noise",
+            "victim_bw_hz": None,
+            "jam_bw_hz": None,
+            "link_power_db": -20.0,
+            "n_samples": 500000,
+            "ts": int(t0),
+            "wallclock": _WALL,
+        }
+    ]
+    for index, (start_ms, stop_ms, n_sent, n_lost) in enumerate(_RUN_LEVELS):
+        level_db = -10.0 + 5.0 * index
+        attenuation = 20.0 - 5.0 * index
+        n_frames = 12 - 2 * index
+        events.append(
+            {
+                "type": "power_step",
+                "step": index,
+                "dwell_s": 0.5,
+                "coarse": "bypass",
+                "coarse_db": 0.0,
+                "fine_step_db": attenuation,
+                "fine_actual_db": attenuation,
+                "achieved_db": attenuation,
+                "residual_db": 0.0,
+                "fine_from": "nominal",
+                "fixed_atten_db": 0.0,
+                "target_db": level_db,
+                "applied": "unknown_gain",
+                "applied_via": "set_tx_gain",
+                "ts": int(t0 + start_ms),
+                "wallclock": _WALL,
+            }
+        )
+        events.append(
+            {
+                "type": "judge_window",
+                "level_index": index,
+                "level_db": level_db,
+                "n_frames": n_frames,
+                "n_judged": 12 - 3 * index,
+                "n_sent": n_sent,
+                "n_lost": n_lost,
+                "per_mean": n_lost / n_sent,
+                "wilson95": [0.0, 0.1],
+                "ci_basis": "packets",
+                "comparable": True,
+                "incomparable_reason": None,
+                "tx_start_ts": t0 + start_ms,
+                "tx_stop_ts": t0 + stop_ms,
+                "exposed_frames": n_frames,
+                "ts": int(t0 + stop_ms) + 1,
+                "wallclock": _WALL,
+            }
+        )
+    events.append(
+        {
+            "type": "ladder_stop",
+            "reason": "truncated",
+            "stopped_at": None,
+            "steps_executed": len(_RUN_LEVELS),
+            "stop_status": "stopped",
+            "ts": int(t0 + 40),
+            "wallclock": _WALL,
+        }
+    )
+    return events
+
+
+def _run_blocks(signal_levels=()) -> list[dict]:
+    """三块假采集 IQ（各 20 ms，块 ts＝到达时刻 _ARRIVAL_T0＋20i ms）：复高斯噪声；
+    signal_levels 里各档的发射区间对应的样本写成强信号。"""
+    rng = np.random.default_rng(2026)
+    iq = (
+        rng.standard_normal(3 * _RUN_BLOCK_SAMPLES)
+        + 1j * rng.standard_normal(3 * _RUN_BLOCK_SAMPLES)
+    ).astype(np.complex64)
+    for index, (start_ms, stop_ms, _n_sent, _n_lost) in enumerate(_RUN_LEVELS):
+        if index in signal_levels:
+            iq[round(start_ms * _RUN_FS / 1000):round(stop_ms * _RUN_FS / 1000)] = _RUN_STRONG
+    return [
+        {
+            "samples": iq[k * _RUN_BLOCK_SAMPLES:(k + 1) * _RUN_BLOCK_SAMPLES],
+            "ts": _ARRIVAL_T0 + 20.0 * k,
+        }
+        for k in range(3)
+    ]
+
+
+def _run_ctx(run_dir, blocks) -> dict:
+    """录制用 ctx：selection 声明 b210（走发射区间）、场景声明 dut.source=nrf24（写 KPI 数值）；
+    DUT 路仍是 sim 事件流（2 事件 × 1 样本）——不碰串口驱动。"""
+    ctx = _ctx(run_dir, _FakeMonitorBackend(blocks), _B210)
+    ctx["scenario"]["dut"] = {"source": "nrf24"}
+    return ctx
+
+
+def _assert_spans_and_kpi_follow_the_events(annotations: list, events: list, first_ts: float) -> None:
+    """落盘的第 k 条标注：core:sample_start＝round((tx_start_ts − 首块到达时刻)×fs/1000)、
+    core:sample_count＝round((tx_stop_ts − tx_start_ts)×fs/1000)；功率＝同号 power_step 的
+    target_db；KPI 七键逐键等于同号 judge_window 事件的值（照抄不四舍五入），接在标注尾部。"""
+    windows = {e["level_index"]: e for e in events if e["type"] == "judge_window"}
+    steps = {e["step"]: e for e in events if e["type"] == "power_step"}
+    assert sorted(windows) == sorted(steps) == list(range(len(annotations))) != []
+    for level_index, window in windows.items():
+        annotation = annotations[level_index]
+        assert annotation["core:sample_start"] == round(
+            (window["tx_start_ts"] - first_ts) * _RUN_FS / 1000
+        )
+        assert annotation["core:sample_count"] == round(
+            (window["tx_stop_ts"] - window["tx_start_ts"]) * _RUN_FS / 1000
+        )
+        assert annotation["jam:power_db"] == steps[level_index]["target_db"]
+        assert {key: annotation[key] for key in _KPI_KEYS} == {
+            "jam:kpi_source": "nrf24",
+            "jam:per": window["per_mean"],
+            "jam:n_judged": window["n_judged"],
+            "jam:n_frames": window["n_frames"],
+            "jam:n_sent": window["n_sent"],
+            "jam:n_lost": window["n_lost"],
+            "jam:comparable": window["comparable"],
+        }
+        assert list(annotation)[-len(_KPI_KEYS):] == _KPI_KEYS
+
+
+#: 手抄的跨度字面量（fs=1e6）：5.2347 ms→5235、10.1974 ms→10197；25.1003 ms→25100、
+#: 10.8873 ms→10887。旧法由 power_step 的 ts 外推会得到 (4665, …)／(24665, …)——不同。
+_HAND_SPANS = [(5235, 10197), (25100, 10887)]
+
+
+def test_r188_r189_record_run_streams_writes_emission_spans_and_kpi(tmp_path, recorder_calls):
+    """跨两路贯通（经真实的 record_run_streams，假采集三块、各带到达时刻）：调用前预写带档
+    序号的 judge_window 与 power_step 事件，落盘的 annotations 第 k 条的跨度＝发射区间×fs
+    （相对首块到达时刻——另与手抄字面量对照），KPI 七键＝事件值；质量与占比来自落盘的数据
+    ——档 0 的跨度里有信号时 good／1.0、档 1 是噪声 low／0.0，全换成噪声后两档都是 low／0.0
+    （跨度不变：跨度取自事件，占比量的是数据）。"""
+    expected_quality = {
+        (0,): [("good", 1.0), ("low", 0.0)],  # 只有档 0 的跨度里是强信号
+        (): [("low", 0.0), ("low", 0.0)],  # 全噪声
+    }
+    events = _run_events(_ARRIVAL_T0)
+    for label, signal_levels in (("signal", (0,)), ("noise", ())):
+        run_dir = tmp_path / label
+        run_dir.mkdir()
+        _write_events(run_dir, events)
+        blocks = _run_blocks(signal_levels)
+
+        result = record_run_streams(_run_ctx(run_dir, blocks))
+
+        assert result["recording"]["num_samples"] == 3 * _RUN_BLOCK_SAMPLES
+        assert result["monitor_blocks"] == 3  # 录制分叉没有抢占监测路
+        facts = recorder_calls[-1]["facts"]
+        assert facts["backend"] == "b210" and facts["kpi_source"] == "nrf24"
+        assert facts["emission_spans"] == {
+            index: {"tx_start_ts": _ARRIVAL_T0 + start_ms, "tx_stop_ts": _ARRIVAL_T0 + stop_ms}
+            for index, (start_ms, stop_ms, _n_sent, _n_lost) in enumerate(_RUN_LEVELS)
+        }
+        annotations = _load_meta(result)["annotations"]
+
+        assert len(annotations) == len(_RUN_LEVELS)
+        _assert_spans_and_kpi_follow_the_events(annotations, events, blocks[0]["ts"])
+        assert [(a["core:sample_start"], a["core:sample_count"]) for a in annotations] == _HAND_SPANS
+        assert [
+            (a["jam:annotation_quality"], a["jam:energy_ratio"]) for a in annotations
+        ] == expected_quality[signal_levels]
+        assert all("jam:annotation_status" not in a for a in annotations)
+        # 逐值点验 KPI（per 是全长有效数字的 n_lost／n_sent）。
+        assert [a["jam:per"] for a in annotations] == [0.06666666666666667, 0.11666666666666667]
+        assert [(a["jam:n_sent"], a["jam:n_lost"]) for a in annotations] == [(30, 2), (60, 7)]
+
+
+def test_r188_r189_facts_from_real_shape_events_feed_the_writer_directly(tmp_path):
+    """轻量贯通（不经 record_run_streams）：同一份真实形状的事件 → build_recording_facts →
+    直接喂 write_sigmf_recording，落盘 annotations 的两式与 KPI 七键同上（此时 facts 没有
+    window——换算原点仍取首块到达时刻）。"""
+    events = _run_events(_ARRIVAL_T0)
+    blocks = _run_blocks((0, 1))
+    facts = build_recording_facts(
+        {"style": "noise", "freq_hz": 2.42e9, "fs": _RUN_FS, "dut": {"source": "nrf24"}},
+        _B210,
+        "software",
+        events,
+    )
+
+    result = write_sigmf_recording(iter(blocks), {"run_dir": str(tmp_path), "facts": facts})
+    annotations = _read_json(result["meta_path"])["annotations"]
+
+    assert facts["window"] is None and facts["kpi_source"] == "nrf24"
+    assert len(annotations) == len(_RUN_LEVELS)
+    _assert_spans_and_kpi_follow_the_events(annotations, events, blocks[0]["ts"])
+    assert [(a["core:sample_start"], a["core:sample_count"]) for a in annotations] == _HAND_SPANS
+    assert [(a["jam:annotation_quality"], a["jam:energy_ratio"]) for a in annotations] == [
+        ("good", 1.0),
+        ("good", 1.0),
+    ]

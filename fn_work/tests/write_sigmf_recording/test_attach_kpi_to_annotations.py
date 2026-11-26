@@ -1,7 +1,7 @@
 """attach_kpi_to_annotations 单测（R189，演进轮⑭ B109）：nrf24／esp32 逐条新写七个键且取值逐键等于事件／sim 只写
-jam:kpi_source／None 与不认识的取值不写键、计数 0／标注多于格、格多于标注只对到较短者／按档序号对齐
-（事件乱序、标注条目非 dict 时下标照占位）／入参不被改动／既有 KPI 键被覆盖／无 judge_window 事件不写／
-入参非 list 拒收。
+jam:kpi_source／None 与不认识的取值不写键、计数 0／标注多于格、格多于标注只对同号者／按档序号对齐
+（事件乱序、标注条目非 dict 时下标照占位）／稀疏档——只认档序号不按位置：中间档缺格、首档缺格时各档只接
+同号格、缺格的档不写任何 KPI 键／入参不被改动／既有 KPI 键被覆盖／无 judge_window 事件不写／入参非 list 拒收。
 
 纯函数直测，事件全部合成（judge_window 事件体的形状同 summarize_judge_window 的 14 键，另带 type 与
 盖戳键）；per_mean 取双精度全长有效数字的值——四舍五入到任何有限位都会变，用来钉"照抄不四舍五入"。
@@ -14,6 +14,7 @@ import json
 
 import pytest
 
+from src.shared.judge_cells_from_events import judge_cells_from_events
 from src.write_sigmf_recording.attach_kpi_to_annotations import attach_kpi_to_annotations
 
 #: 七个 KPI 键与写入顺序。
@@ -179,6 +180,186 @@ def test_more_cells_than_annotations_pairs_to_shorter():
     assert written == 2
     assert merged == [
         {**annotation, **_expected_kpi(index, "esp32")}
+        for index, annotation in enumerate(annotations)
+    ]
+
+
+# ---------------------------------------------------------------------------
+# 稀疏档：格是压实列表——只认档序号，不按位置配对
+# ---------------------------------------------------------------------------
+#: 稀疏夹具四档各自的读数（下标＝档序号）：(level_db, n_frames, n_judged, n_sent, n_lost, per_mean, comparable)。
+#: 发包数与 per 逐档不同——错位一格即红。
+_SPARSE_READINGS = [
+    (-25.0, 14, 14, 80, 0, 0.0, True),
+    (-20.0, 12, 12, 50, 1, 0.02, True),
+    (-15.0, 10, 10, 40, 4, 0.1, True),
+    (-10.0, 8, 8, 20, 7, 0.35, True),
+]
+
+
+def _sparse_judge_window(level_index: int, reading_index: int | None = None) -> dict:
+    """合成档序号为 level_index 的 judge_window 事件（形状同 _judge_window）：读数取
+    _SPARSE_READINGS[reading_index]（缺省与档序号同号——档序号超出读数表时另指）。"""
+    if reading_index is None:
+        reading_index = level_index
+    reading = _SPARSE_READINGS[reading_index]
+    return _judge_window(
+        0,  # 只借事件形状；读数键在下面全部换成 reading 的
+        level_index=level_index,
+        level_db=reading[0],
+        n_frames=reading[1],
+        n_judged=reading[2],
+        n_sent=reading[3],
+        n_lost=reading[4],
+        per_mean=reading[5],
+        comparable=reading[6],
+    )
+
+
+def _sparse_expected(level_index: int, kpi_source: str) -> dict:
+    """档序号 level_index 应有的 KPI 键值（按 _SPARSE_READINGS 手写映射）。"""
+    _, n_frames, n_judged, n_sent, n_lost, per_mean, comparable = _SPARSE_READINGS[level_index]
+    return {
+        "jam:kpi_source": kpi_source,
+        "jam:per": per_mean,
+        "jam:n_judged": n_judged,
+        "jam:n_frames": n_frames,
+        "jam:n_sent": n_sent,
+        "jam:n_lost": n_lost,
+        "jam:comparable": comparable,
+    }
+
+
+def _assert_no_kpi_keys(annotation: dict, original: dict) -> None:
+    """这条标注没有并入任何 KPI：七个键一个都不在，且与原标注逐键相等（不多不少别的键）。"""
+    assert all(key not in annotation for key in _KPI_KEYS)
+    assert annotation == original
+
+
+def test_gap_in_the_middle_each_level_gets_its_own_cell():
+    """中间档缺格：档 0／1／3 有格、档 2 没有（事件乱序给，格是压实的三条）。各档只接
+    同号格——档 0／1／3 的 jam:per／jam:n_sent／jam:n_lost 等逐键等于各自事件的值（按位置
+    配对会把档 3 的格前移挂到档 2 的标注上）；档 2 一个 KPI 键都不写；条数＝3。"""
+    annotations = _annotations(4)
+    events = [_sparse_judge_window(3), _sparse_judge_window(1), _sparse_judge_window(0)]
+
+    merged, written = attach_kpi_to_annotations(annotations, events, kpi_source="nrf24")
+
+    assert written == 3
+    for level_index in (0, 1, 3):
+        assert merged[level_index] == {
+            **annotations[level_index],
+            **_sparse_expected(level_index, "nrf24"),
+        }
+        assert list(merged[level_index]) == list(annotations[level_index]) + _KPI_KEYS
+    _assert_no_kpi_keys(merged[2], annotations[2])
+    # 逐值点验：缺格档两侧的档各自拿到自己的数，没有谁接到别人的格。
+    assert [merged[i]["jam:n_sent"] for i in (0, 1, 3)] == [80, 50, 20]
+    assert [merged[i]["jam:per"] for i in (0, 1, 3)] == [0.0, 0.02, 0.35]
+
+
+def test_gap_at_the_first_level_leaves_it_without_kpi():
+    """首档缺格：档 1／2／3 有格、四条标注。档 0 没有同号格——不写任何 KPI 键；档 1／2／3
+    各接同号格（按位置配对会把三格整体前移一格，档 0 拿到档 1 的数）；条数＝3。"""
+    annotations = _annotations(4)
+    events = [_sparse_judge_window(3), _sparse_judge_window(1), _sparse_judge_window(2)]
+
+    merged, written = attach_kpi_to_annotations(annotations, events, kpi_source="esp32")
+
+    assert written == 3
+    _assert_no_kpi_keys(merged[0], annotations[0])
+    for level_index in (1, 2, 3):
+        assert merged[level_index] == {
+            **annotations[level_index],
+            **_sparse_expected(level_index, "esp32"),
+        }
+    assert [merged[i]["jam:n_lost"] for i in (1, 2, 3)] == [1, 4, 7]
+
+
+def test_gaps_on_both_sides_of_the_cells():
+    """只有档 1、3 有格（档 0、2 缺格）：两条缺格的标注都不写键；档 1、3 各接同号格；条数＝2。"""
+    annotations = _annotations(4)
+    events = [_sparse_judge_window(3), _sparse_judge_window(1)]
+
+    merged, written = attach_kpi_to_annotations(annotations, events, kpi_source="nrf24")
+
+    assert written == 2
+    _assert_no_kpi_keys(merged[0], annotations[0])
+    _assert_no_kpi_keys(merged[2], annotations[2])
+    assert merged[1] == {**annotations[1], **_sparse_expected(1, "nrf24")}
+    assert merged[3] == {**annotations[3], **_sparse_expected(3, "nrf24")}
+
+
+@pytest.mark.parametrize("kpi_source", ["nrf24", "esp32", "sim"])
+def test_cells_beyond_the_annotations_are_not_attached(kpi_source):
+    """末档之外多出的格：三条标注、格的档序号 0／1／2／7——档 7 超出标注条数，不接也不抛
+    （不是 IndexError）；档 0／1／2 各接同号格（nrf24／esp32 写数值，sim 只写来源）；条数＝3。"""
+    events = [_sparse_judge_window(7, reading_index=3)]
+    events += [_sparse_judge_window(i) for i in (2, 0, 1)]
+    annotations = _annotations(3)
+
+    merged, written = attach_kpi_to_annotations(annotations, events, kpi_source=kpi_source)
+
+    assert written == 3
+    for level_index in range(3):
+        expected_kpi = (
+            {"jam:kpi_source": "sim"}
+            if kpi_source == "sim"
+            else _sparse_expected(level_index, kpi_source)
+        )
+        assert merged[level_index] == {**annotations[level_index], **expected_kpi}
+    assert len(merged) == 3  # 越界的格不会多出一条标注
+
+
+def test_only_cells_beyond_the_annotations_write_nothing():
+    """格全在末档之外（两条标注、格的档序号 2 与 5）：没有标注可接——不写键、条数 0，不抛。"""
+    annotations = _annotations(2)
+    events = [_sparse_judge_window(2), _sparse_judge_window(5, reading_index=3)]
+
+    for kpi_source in ("nrf24", "esp32", "sim"):
+        merged, written = attach_kpi_to_annotations(annotations, events, kpi_source=kpi_source)
+
+        assert written == 0
+        assert merged == annotations
+
+
+def test_sparse_cells_with_sim_source_mark_only_levels_with_a_cell():
+    """sim 源遇到稀疏格同理：有同号格的档（0／1／3）只多一个 jam:kpi_source="sim"、不写数值；
+    缺格的档 2 不写；条数＝3。"""
+    annotations = _annotations(4)
+    events = [_sparse_judge_window(3), _sparse_judge_window(0), _sparse_judge_window(1)]
+
+    merged, written = attach_kpi_to_annotations(annotations, events, kpi_source="sim")
+
+    assert written == 3
+    _assert_no_kpi_keys(merged[2], annotations[2])
+    assert merged == [
+        annotation if index == 2 else {**annotation, "jam:kpi_source": "sim"}
+        for index, annotation in enumerate(annotations)
+    ]
+
+
+def test_contiguous_cells_give_the_same_result_as_pairing_by_position():
+    """各档都有格（档 0 至 3 连续）时只认档序号与按位置配对结果相同：第 k 条标注对
+    cells[k]——"第 k 条标注对 cells[k]"的口径在连续档下不变。"""
+    annotations = _annotations(4)
+    events = [
+        _sparse_judge_window(3),
+        _sparse_judge_window(0),
+        _sparse_judge_window(2),
+        _sparse_judge_window(1),
+    ]
+    cells = judge_cells_from_events(events)["cells"]
+
+    merged, written = attach_kpi_to_annotations(annotations, events, kpi_source="nrf24")
+
+    assert [cell["level_index"] for cell in cells] == [0, 1, 2, 3]
+    assert written == 4
+    for annotation, cell in zip(merged, cells):
+        assert annotation["jam:per"] == cell["per_mean"]
+        assert annotation["jam:n_sent"] == cell["n_sent"]
+    assert merged == [
+        {**annotation, **_sparse_expected(index, "nrf24")}
         for index, annotation in enumerate(annotations)
     ]
 

@@ -2,8 +2,10 @@
 emission_spans／judge_windows／kpi_source／window）→ 标注跨度＝发射区间×fs（相对首块 ts）、带质量与占比（跨度内是
 强信号→good 且占比 1.0；是噪声→low 且占比 0.0）、带七个 KPI 键、captures 的 window_start_ts 非 None；发射未确认
 停止→low＋tx_stop_unconfirmed；量不到占比（数据文件映射失败、读数抛 OSError／ValueError）→ 占比 null、质量 low、
-不加状态键；跨度越出实录仍由既有夹取处理；发射区间形状坏→ValueError 且不留孤儿；facts 不带新键或 backend 为 sim
-→ meta 与改前逐字相同（同一夹具几种 facts 对比＋手抄字面量）。
+不加状态键；跨度越出实录仍由既有夹取处理；发射区间形状坏→ValueError 且不留孤儿；judge_windows 形状坏（非 list
+的真值）→TypeError 原样上抛且不留孤儿（假值→没有格可并、照常落盘）；facts 不带新键或 backend 为 sim→ meta 与改前
+逐字相同（同一夹具几种 facts 对比＋手抄字面量）；采样率接线——facts.sample_rate 原样交给能量占比函数（fs 取
+不整除块长的 1_234_567，跨度内约 60% 的毫秒块有信号→占比落在与该采样率相符的区间、质量 low）。
 
 录音是合成的假采集：100 块×10 ms、fs=1e6（1 毫秒＝能量占比的一个块），复高斯噪声取固定种子，发射区间对应的样本
 写成强信号（幅度比噪声均方根高 40 dB）。期望值是手算的「毫秒差 × 每毫秒样本数」抄进来的。不碰硬件。
@@ -12,6 +14,7 @@ from __future__ import annotations
 
 import copy
 import json
+import os
 from pathlib import Path
 
 import numpy as np
@@ -387,6 +390,96 @@ def test_energy_ratio_fn_reads_back_the_written_data_file(tmp_path):
     ) is None
 
 
+# ---------------------------------------------------------------------------
+# 采样率接线：facts.sample_rate 必须原样交给能量占比函数（占比的 1 毫秒块长由它定）
+# ---------------------------------------------------------------------------
+#: 不整除块长的采样率：每毫秒 1234.567 样本——占比的块长 round(1234.567)＝1235、跨度的
+#: 起点与长度都要取整，采样率一旦接错，块长跟着变。
+_ODD_FS = 1_234_567
+_ODD_MS_BLOCKS = 500  # 录音 500 个 1 毫秒块＝617500 样本，切成 10 个采集块（各 50 毫秒块）
+_ODD_EMISSION = {
+    0: {"tx_start_ts": 1200.0, "tx_stop_ts": 1300.0},  # 相对首块 200→300 ms
+    1: {"tx_start_ts": 1350.0, "tx_stop_ts": 1450.0},  # 相对首块 350→450 ms
+}
+
+
+def _odd_facts() -> dict:
+    """fs＝_ODD_FS 的真机 facts：两档，发射区间见 _ODD_EMISSION（judge_window 事件带同一份区间）。"""
+    windows = [
+        {
+            **_judge_window(index),
+            **_ODD_EMISSION[index],
+            "ts": int(_ODD_EMISSION[index]["tx_stop_ts"]) + 5,
+        }
+        for index in (0, 1)
+    ]
+    return _facts(
+        sample_rate=_ODD_FS,
+        power_steps=[
+            {"step": 0, "target_db": -10.0, "ts": 1310.0},
+            {"step": 1, "target_db": -5.0, "ts": 1451.0},
+        ],
+        emission_spans=copy.deepcopy(_ODD_EMISSION),
+        judge_windows=windows,
+    )
+
+
+def _odd_iq() -> np.ndarray:
+    """500 毫秒合成录音（按 _ODD_FS 的 1 毫秒块切，块长 1235）：复高斯噪声；档 0 的跨度块里
+    块序号 mod 5 ∈ {0,1,2} 的块（每 5 毫秒有 3 毫秒，约 60%）写成强信号、其余留噪声（干扰
+    断续出现的样式）；档 1 的跨度块整块强信号（对照）。跨度之外纯噪声——噪声底取自它们。"""
+    block_len = max(1, round(_ODD_FS * 0.001))
+    rng = np.random.default_rng(2026)
+    iq = (
+        rng.standard_normal(_ODD_MS_BLOCKS * block_len)
+        + 1j * rng.standard_normal(_ODD_MS_BLOCKS * block_len)
+    ).astype(np.complex64)
+    for index, (start_ms, stop_ms) in enumerate(((200, 300), (350, 450))):
+        first = round(start_ms * _ODD_FS / 1000) // block_len
+        last = (round(stop_ms * _ODD_FS / 1000) - 1) // block_len
+        for block in range(first, last + 1):
+            if index == 1 or block % 5 in (0, 1, 2):
+                iq[block * block_len:(block + 1) * block_len] = _STRONG
+    return iq
+
+
+def _odd_blocks(iq: np.ndarray) -> list[dict]:
+    """整段录音切成 10 个采集块（各 50 个毫秒块）；块 ts＝到达时刻（首块 1000.0 ms）。"""
+    per_block = iq.size // 10
+    return [
+        {
+            "samples": iq[index * per_block:(index + 1) * per_block],
+            "ts": _T0 + index * per_block / _ODD_FS * 1000.0,
+        }
+        for index in range(10)
+    ]
+
+
+def test_energy_ratio_block_length_follows_the_facts_sample_rate(tmp_path):
+    """采样率接线：facts.sample_rate＝1_234_567 原样交给能量占比函数。档 0 跨度内约 60% 的
+    1 毫秒块有信号——写盘 jam:energy_ratio 落在与该采样率相符的区间、质量 low；档 1 跨度
+    整块是信号——占比 1.0、good（同一采样率下两档不同，占比量的确实是落盘的数据）。
+
+    手算（块长 round(1234.567)＝1235）：档 0 跨度 round(200×1234.567)＝246913 起、
+    round(100×1234.567)＝123457 长，落在块 199..299 共 101 块；其中块序号 mod 5 ∈ {0,1,2}
+    的有 60 块（199 mod 5＝4 无信号）→ 60/101＝0.5941。容差的依据：两端各有一个只与跨度
+    部分相交的边界块，判有无信号至多再差 1 块 → [59, 61]/101。采样率接错块长就变——×4
+    （块长 4938，4 毫秒一块）时每块都含信号毫秒，占比 0.96、质量 good；÷4 时 0.65；
+    换成 1e6 时 0.74——都在区间外。"""
+    result, meta = _write(tmp_path, _odd_facts(), _odd_iq())
+
+    assert meta["global"]["core:sample_rate"] == _ODD_FS
+    assert result["num_samples"] == 617_500
+    # 跨度同样由这个采样率换算（发射区间 × fs／1000，四舍五入）。
+    assert _spans(meta) == [(246_913, 123_457), (round(350 * _ODD_FS / 1000), 123_457)]
+    ratio, quality = meta["annotations"][0]["jam:energy_ratio"], meta["annotations"][0]["jam:annotation_quality"]
+    assert 59 / 101 - 1e-4 <= ratio <= 61 / 101 + 1e-4
+    assert ratio == 0.5941  # 夹具确定：恰为手算的 60/101 保留 4 位小数
+    assert quality == "low"
+    assert (meta["annotations"][1]["jam:energy_ratio"], meta["annotations"][1]["jam:annotation_quality"]) == (1.0, "good")
+    assert all("jam:annotation_status" not in a for a in meta["annotations"])
+
+
 def _raising(exc: BaseException):
     """一调用就抛 exc 的占比函数（模拟映射建立后读页失败）。"""
 
@@ -445,6 +538,81 @@ def test_malformed_emission_spans_raise_and_leave_no_orphan(tmp_path):
 
     assert not (tmp_path / "recordings").exists()
     assert list(tmp_path.iterdir()) == []
+
+
+#: 形状坏的 judge_windows：非 list 的真值（调用方自带 facts 时才会出现）。
+_BAD_JUDGE_WINDOWS = [
+    {"level_index": 0, "per_mean": 0.5},
+    "nrf24",
+    42,
+    ({"type": "judge_window", "level_index": 0},),
+    {"0": {"tx_start_ts": 1.0, "tx_stop_ts": 2.0}},
+]
+
+
+@pytest.mark.parametrize("judge_windows", _BAD_JUDGE_WINDOWS, ids=["dict", "str", "int", "tuple", "level_map"])
+def test_malformed_judge_windows_raise_and_leave_no_orphan(tmp_path, judge_windows):
+    """KPI 并入抛错（调用方自带 facts、judge_windows 是非 list 的真值）→ TypeError 点名
+    events、原样上抛（不包装成 StorageError）；数据此时已经落盘，并入处与回填处一样清理
+    半截录制对——recordings/ 连同里面的 .sigmf-data 一并不留。"""
+    facts = _facts(judge_windows=judge_windows)
+    blocks = _blocks(_iq([(210, 500), (600, 900)]))
+    n_samples = sum(block["samples"].size for block in blocks)
+
+    with pytest.raises(TypeError, match="events"):
+        write_sigmf_recording(blocks, {"run_dir": str(tmp_path), "facts": facts})
+
+    assert n_samples == 1_000_000  # 数据确实写完了才走到并入
+    assert not (tmp_path / "recordings").exists()
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize("judge_windows", [None, [], 0, "", {}, False], ids=["None", "empty", "zero", "str", "dict", "False"])
+def test_falsy_judge_windows_write_no_kpi_and_keep_the_pair(tmp_path, judge_windows):
+    """对照：judge_windows 为假值（含非 list 的假值）→ 没有格可并，不写 KPI 键；录音照常
+    落盘，成对文件都在（并入处的清理保护只跟异常走，不动正常产物）。"""
+    facts = _facts(judge_windows=judge_windows)
+
+    result, meta = _write(tmp_path, facts, _iq([(210, 500), (600, 900)]))
+
+    assert os.path.isfile(result["data_path"]) and os.path.isfile(result["meta_path"])
+    assert _spans(meta) == [(210_000, 290_000), (600_000, 300_000)]
+    assert [a["jam:annotation_quality"] for a in meta["annotations"]] == ["good", "good"]
+    assert all(
+        key not in annotation
+        for annotation in meta["annotations"]
+        for key in ("jam:kpi_source", "jam:per", "jam:n_sent")
+    )
+
+
+@pytest.mark.parametrize("emission_spans", [[], (), 0, "", False], ids=["list", "tuple", "zero", "str", "False"])
+def test_falsy_non_dict_emission_spans_at_call_site_raise_and_leave_no_orphan(tmp_path, emission_spans):
+    """调用处的门按“不是 None”放行（主会话复核时改：原写 if emission_spans，假值非 dict 在这里
+    被静默当成“没有发射区间”走旧法）：假值非 dict 传进回填函数 → ValueError 点名参数、原样
+    上抛；数据已落盘则清理半截录制对，不留孤儿。"""
+    facts = _facts(emission_spans=emission_spans)
+
+    with pytest.raises(ValueError, match="emission_spans"):
+        write_sigmf_recording(_blocks(_iq([(210, 500), (600, 900)])), {"run_dir": str(tmp_path), "facts": facts})
+
+    assert not (tmp_path / "recordings").exists()
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_empty_dict_emission_spans_at_call_site_take_the_old_path(tmp_path):
+    """emission_spans 是空 dict：门放行、回填函数按“不给”走旧法——标注整段与不给时逐字相同
+    （两档都落了标注），且与新法（带发射区间）的标注不同。"""
+    for name in ("none", "empty", "new"):
+        (tmp_path / name).mkdir()
+    iq = _iq([(210, 500), (600, 900)])
+
+    _, meta_none = _write(tmp_path / "none", _facts(emission_spans=None), iq)
+    _, meta_empty = _write(tmp_path / "empty", _facts(emission_spans={}), iq)
+    _, meta_new = _write(tmp_path / "new", _facts(), iq)
+
+    assert len(meta_empty["annotations"]) == 2
+    assert meta_empty["annotations"] == meta_none["annotations"]
+    assert _spans(meta_new) != _spans(meta_none)
 
 
 def test_inputs_not_modified(tmp_path):

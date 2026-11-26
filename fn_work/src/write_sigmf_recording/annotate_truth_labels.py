@@ -332,10 +332,11 @@ def _backfill_annotation_spans(
     jam:annotation_status="no_overlap"（沿旧法词汇，消费方认得）；零跨度与"发射未
     确认停止"同时成立（起点已到窗口终点）时记 no_overlap——它的优先级在前，质量仍是
     low。跳过不改的档：档序号为负或超出标注条数、tx_start_ts 为 None（沿旧法）。
-    emission_spans 缺省/空 → 旧法结果原样返回（直接 API 调用与 sim／replay 录音逐字
-    不变）；emission_spans 非 dict、键不是 int、条目不是 dict、发射起止或 sample_rate
-    不合格 → ValueError（不静默造标注）。本层不夹取到录音长度——越出实录样本域仍归
-    write_sigmf_recording 的既有夹取逻辑。
+    emission_spans 为 None 或空 dict → 旧法结果原样返回（直接 API 调用与 sim／replay 录音
+    逐字不变）；其余非 dict（list、str、数值、False 等，不论真假）→ ValueError，与"键不是
+    int、条目不是 dict、发射起止或 sample_rate 不合格"同列（都不静默造标注）。这项判定
+    只在有功率档、有样本、窗口有效时才做——上面几支提前返回 [] 的情形读不到它。本层不
+    夹取到录音长度——越出实录样本域仍归 write_sigmf_recording 的既有夹取逻辑。
     """
     if power_steps is None:
         return []
@@ -431,13 +432,17 @@ def _backfill_annotation_spans(
         annotations.append(annotation)
 
     # R188（B109）：facts 带各档发射区间（emission_spans 非空）→ 按**档序号**逐档覆盖上面
-    # 旧法算出的跨度；缺省／空 → 旧法结果原样返回（直接 API 调用、sim／replay 录音逐字不变）。
-    if not emission_spans:
+    # 旧法算出的跨度；None 或空 dict → 旧法结果原样返回（直接 API 调用、sim／replay 录音逐字
+    # 不变）。其余非 dict 不论真假一律拒：docstring 写的是"非 dict → ValueError（不静默）"，
+    # 只判真假会让 []、0、''、False 这类调用方形状错静默走旧法、造出一副看似正常的标注。
+    if emission_spans is None:
         return annotations
     if not isinstance(emission_spans, dict):
         raise ValueError(
             f"emission_spans 必须为 dict（档序号→发射区间），实际为 {type(emission_spans).__name__}"
         )
+    if not emission_spans:
+        return annotations
 
     for level_index, span in emission_spans.items():
         if isinstance(level_index, bool) or not isinstance(level_index, int):

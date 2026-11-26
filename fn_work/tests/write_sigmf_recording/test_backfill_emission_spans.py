@@ -4,7 +4,8 @@
 None → 终点取窗口终点＋low＋tx_stop_unconfirmed／发射起点已到窗口终点（终点已登记或未确认）→ 零跨度＋
 no_overlap（优先于 tx_stop_unconfirmed）／发射在录制起点之前与跨录制起点／过期状态键不残留（线性口径与块
 到达序口径各一）／档序号越界或没有发射起点的档沿旧法／形状坏、发射区间不合格、缺采样率、占比越界 →
-ValueError／入参不被改动。
+ValueError／入参不被改动；emission_spans 只认 None 与空 dict 为"不给"（走旧法），其余非 dict——
+含 []、0、''、False 这类假值——一律 ValueError。
 
 纯函数直测，数值全部合成：时间戳为主机单调毫秒、fs=1000（每毫秒 1 样本），期望值是手算的「毫秒差 × 每毫秒
 样本数」抄进来的。不碰硬件、不落盘。
@@ -453,6 +454,32 @@ def test_missing_sample_rate_rejected():
     """给了发射区间却没给采样率 → ValueError，消息点名 sample_rate。"""
     with pytest.raises(ValueError, match="sample_rate"):
         _backfill_annotation_spans(_STEPS, _NUM, dict(_WINDOW), emission_spans=_EMISSION)
+
+
+@pytest.mark.parametrize(
+    "falsy_non_dict",
+    [[], (), 0, 0.0, "", False],
+    ids=["empty_list", "empty_tuple", "zero", "zero_float", "empty_str", "False"],
+)
+def test_falsy_non_dict_emission_spans_rejected(falsy_non_dict):
+    """假值非 dict 同样拒收：[]、()、0、''、False 虽为假值，仍 ValueError 点名 emission_spans
+    ——不静默走旧法（只判真假时，这类调用方形状错会悄悄得到一副看似正常的旧法标注）。"""
+    assert not falsy_non_dict  # 前提：这些取值都是假值
+
+    with pytest.raises(ValueError, match="emission_spans"):
+        _with_emission(falsy_non_dict)
+
+
+@pytest.mark.parametrize("empty", [None, {}], ids=["None", "empty_dict"])
+def test_none_and_empty_dict_mean_no_emission_spans(empty):
+    """与上一条对照：只有 None 与空 dict 等同"不给"——旧法结果原样返回（等于手抄的旧法
+    字面量，逐字相同，连键序都相同）。"""
+    annotations = _with_emission(empty, energy_ratio_fn=_stub(0.9))
+
+    assert annotations == _OLD_EXPECTED
+    assert [list(a) for a in annotations] == [
+        ["core:sample_start", "core:sample_count", "jam:style", "jam:power_db", "jam:params"]
+    ] * 3
 
 
 @pytest.mark.parametrize("ratio", [1.5, -0.1, float("nan")], ids=["above_one", "negative", "nan"])

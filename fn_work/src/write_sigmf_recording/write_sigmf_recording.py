@@ -12,7 +12,9 @@
 - 孤儿清理：数据写/完整性校验/meta 写任一环节失败（ValueError/StorageError
   异常路径）→ 尽力 os.remove 半截 .sigmf-data 与 .sigmf-meta（remove 失败
   仅吞不掩盖原异常）——异常返回统一不留孤儿录制对（正常返回的成对文件是
-  产物非孤儿）；
+  产物非孤儿）；数据落盘之后的两个收尾环节同样在保护内——标注回填遇到
+  发射区间形状坏（ValueError）、逐档 KPI 并入遇到 judge_windows 形状坏
+  （TypeError）都先清理再原样上抛；
 - 数据写：run_dir 下 recordings/ 目录落 <run_id 消毒串>.sigmf-data，
   cf32_le 编码（每样本 8 字节 = float32 实部/虚部交错小端；numpy
   ascontiguousarray→view('<f4')→tobytes 转字节），块迭代逐块 flush；
@@ -38,7 +40,8 @@
   annotation_energy_ratio；读不回来量不到 → jam:energy_ratio=null、质量 low）；
   sim／replay 录音与没有发射区间的情形沿旧法；
 - 逐档 KPI 入标注（R189，B109）：夹取之后把各档 judge_window 的逐格数字按档序号
-  并入第 k 条标注（attach_kpi_to_annotations；来源取 facts.kpi_source）；
+  并入第 k 条标注（attach_kpi_to_annotations；来源取 facts.kpi_source）——第 k 条
+  标注只接档序号为 k 的格，没有同号格的标注不写 KPI 键；
 - 完整性：数据写毕核对「write 返回的实际写入字节计数」与「盘上文件
   大小」均等于 num_samples×8，任一不符 → StorageError（截断/超长双向，
   附路径与两数）；
@@ -305,7 +308,8 @@ def write_sigmf_recording(iq_stream, ctx: dict) -> dict:
     盘上大小任一不符，截断/超长双向）→ StorageError（附路径与原因；停发射是
     调用方责任）。异常返回统一清理半截 data/meta（不留孤儿录制对）；annotations
     超实录域自动夹取并附 jam:annotation_clamped。facts['emission_spans'] 形状坏
-    同样 ValueError（数据已落盘，回填处清理半截 data）。
+    同样 ValueError（数据已落盘，回填处清理半截 data）；facts['judge_windows'] 为非
+    list 的真值 → TypeError 原样上抛（并入处同样清理半截录制对）。
     """
     if not isinstance(ctx, dict):
         raise ValueError(f"ctx 必须为 dict，实际为 {type(ctx).__name__}")
@@ -484,7 +488,10 @@ def write_sigmf_recording(iq_stream, ctx: dict) -> dict:
                 facts.get("emission_spans") if facts.get("backend") == "b210" else None
             )
             emission_kwargs = {}
-            if emission_spans:
+            # 门按“不是 None”放行（B109 批间门处置·主会话复核时改：原写 if emission_spans——
+            # 假值非 dict 在这里会被静默当成“没有发射区间”走旧法）：空 dict 传进去仍走旧法，
+            # 其余非 dict 由 _backfill_annotation_spans 拒收（ValueError），不留静默分支。
+            if emission_spans is not None:
                 emission_kwargs = {
                     "emission_spans": emission_spans,
                     "sample_rate": facts["sample_rate"],
@@ -508,11 +515,17 @@ def write_sigmf_recording(iq_stream, ctx: dict) -> dict:
     # R189（B109 接线波）：逐档 KPI 并入标注——按档序号把各档 judge_window 的逐格数字挂到
     # 第 k 条标注（夹取之后、写 meta 之前）；来源取 facts.kpi_source：nrf24／esp32 写数值，
     # sim 只写 jam:kpi_source=sim，None 或不认识的取值不写。只动 annotations，不加 global 键。
-    meta["annotations"], _ = attach_kpi_to_annotations(
-        meta["annotations"],
-        ctx["facts"].get("judge_windows") or [],
-        kpi_source=ctx["facts"].get("kpi_source"),
-    )
+    try:
+        meta["annotations"], _ = attach_kpi_to_annotations(
+            meta["annotations"],
+            ctx["facts"].get("judge_windows") or [],
+            kpi_source=ctx["facts"].get("kpi_source"),
+        )
+    except TypeError:
+        # 并入抛错（调用方自带 facts、judge_windows 是非 list 的真值）：数据已落盘，与上面
+        # 回填处同样清理半截录制对——不留只有 .sigmf-data 的孤儿。
+        _cleanup_partial(data_path, meta_path, recordings_dir)
+        raise
     try:
         with open(meta_path, "w", encoding="utf-8") as meta_file:
             json.dump(meta, meta_file, ensure_ascii=False, indent=2)
