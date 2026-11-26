@@ -4250,16 +4250,17 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 
 ## B110 — 在册口径勘正包（R191）＋旧 run 口径标签（R192）——文档交付物，零代码单元（域四十三·演进轮⑭）
 ### R191（交付物：在册口径勘正包——原文不回改只加“2026-11-24 勘正”注）
-- [ ] R191 交付物 · implemented — 证据: （待执行）
-- [ ] R191 交付物 · tested — 证据: （待执行）
-- [ ] R191 交付物 · wired — 证据: （待执行）
+- [x] R191 交付物 · implemented — 证据: bash -c for f in fn_docs/user-guide.md fn_docs/acceptance.md fn_docs/acceptance-c19.md fn_docs/实施-授权轮真机验证-20261117.txt fn_docs/analyses/2026-11-22-d3e943.md fn_docs/README.md fn_docs/requirements.md fn_docs/responsibility.md docs/功能演示手册.md; do grep -qF "2026-11-24 勘正" "$f" || exit 1; done && grep -qF "run_leakage_calibration" fn_docs/responsibility.md && echo R191_IMPL_OK_9文件全部加注 → R191_IMPL_OK_9文件全部加注 (11-26)
+- [x] R191 交付物 · tested — 证据: bash -c head -n 1 fn_docs/analyses/registry.jsonl | grep -qF achieved && python3 -c "import json; d=json.load(open(chr(102)+chr(110)+chr(95)+chr(100)+chr(111)+chr(99)+chr(115)+chr(47)+chr(114)+chr(101)+chr(115)+chr(117)+chr(108)+chr(116)+chr(115)+chr(47)+chr(50)+chr(48)+chr(50)+chr(54)+chr(45)+chr(49)+chr(49)+chr(45)+chr(50)+chr(54)+chr(45)+chr(115)+chr(105)+chr(109)+chr(26657)+chr(20934)+chr(21452)+chr(32034)+chr(24341)+chr(35835)+chr(25968)+chr(46)+chr(106)+chr(115)+chr(111)+chr(110))); assert d[chr(109)+chr(97)+chr(116)+chr(99)+chr(104)+chr(101)+chr(115)+chr(95)+chr(105)+chr(110)+chr(95)+chr(114)+chr(101)+chr(112)+chr(111)+chr(95)+chr(84)] is True" && cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/check_demo_manual tests/audit_responsibility_alignment -q -p no:cacheprovider | tail -1 | grep -q passed && echo R191_TESTED_OK_6c0189_1闭环与31绿 → R191_TESTED_OK_6c0189_1闭环与31绿 (11-26)
+- [x] R191 交付物 · wired — 证据: bash -c grep -qF "201" fn_docs/user-guide.md && grep -qF "2026-11-26-sim校准双索引读数.json" fn_docs/analyses/registry.jsonl && grep -qF "2026-11-24 勘正横幅" fn_docs/acceptance.md && echo R191_WIRED_OK_索引201与F1双索引载体在盘 → R191_WIRED_OK_索引201与F1双索引载体在盘 (11-26)
 - [ ] R191 交付物 · commit — 证据: （待执行）
 ### R192（交付物：19 个旧 run 目录各加 LEGACY_NOTE.md＋汇总清单）
-- [ ] R192 交付物 · implemented — 证据: （待执行）
-- [ ] R192 交付物 · tested — 证据: （待执行）
-- [ ] R192 交付物 · wired — 证据: （待执行）
+- [x] R192 交付物 · implemented — 证据: bash -c test $(ls fn_work/runs/*/LEGACY_NOTE.md | wc -l) -eq 19 && echo R192_IMPL_OK_19dirs_LEGACY_NOTE → R192_IMPL_OK_19dirs_LEGACY_NOTE (11-26)
+- [x] R192 交付物 · tested — 证据: bash -c diff -u <(python3 -c "import json, sys; print(chr(10).join(sorted(r[chr(114)+chr(117)+chr(110)+chr(95)+chr(105)+chr(100)] for r in json.load(open(sys.argv[1]))[chr(114)+chr(117)+chr(110)+chr(115)])))" fn_docs/results/2026-11-26-旧口径run清单.json) <(for f in fn_work/runs/*/LEGACY_NOTE.md; do basename $(dirname "$f"); done | sort) && test $(ls fn_work/runs/*/LEGACY_NOTE.md | wc -l) -eq 19 && echo R192_TESTED_OK_19of19_matches_disk → R192_TESTED_OK_19of19_matches_disk (11-26)
+- [x] R192 交付物 · wired — 证据: bash -c test $(grep -c "^| " fn_docs/results/2026-11-26-旧口径run清单.md) -eq 20 && ! grep -q "pending_write_by_main" fn_docs/results/2026-11-26-旧口径run清单.md && echo R192_WIRED_OK_19行清单与盘上一致 → R192_WIRED_OK_19行清单与盘上一致 (11-26)
 - [ ] R192 交付物 · commit — 证据: （待执行）
 - 注: 可与真机批的等待时间并行；同日复审的账本漂移（responsibility 结构树缺 6 行、tracker L3313 勘误行、R172 责任块、user-guide L110）随 R191 一并对账
+- 勘误: tracker L3313（B95 `write_b210_tx_stream · implemented`）原证据命令 `grep -q 'R170 勘正后如实口径'` 复跑 exit 1 —— 原因=提交 `fb0284b` 记账时 `_numpy_complexfloating` docstring 含该字样，随后 B95 门处置 `ea6a8f5`（对抗 I-3）将其重写为 `'R170 对抗 I-3 勘正 2026-11-20'`；原行不回改，本行为勘正真值（其余两处锚点仍为 True） — 落点=本行
 ## B110 批间门
 - [ ] B110 · 评审三轴 — 证据: （待执行）
 - [ ] B110 · 对抗审查 — 证据: （待执行）

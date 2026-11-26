@@ -1119,7 +1119,7 @@
 - 参考映射：本轮事实⑤（NRF24=2476MHz 固件常量）+guard_compliance 既有三条款前缀形态。
 
 **R159 阶梯档×实测 PER 关联呈现 [P0]**
-- 内容：三层——①kpi.csv/events 既有列直载核对（真串口源 per/judge_per/link/source 落列形状）；②仪表页新"链路质量"卡片（实测 PER 时间线+按 power_step 档位分段的档位-PER 曲线，与注入档位事件对齐）；③报告失效对比节增实测曲线（实测 PER vs sim 模型 PER 对照线，无实测数据时如实缺省不画）。输入=kpi 样本流+events power_step；输出=卡片渲染+报告节；错误=无真串口数据→卡片如实空态（不冒充）。
+- 内容：三层——①kpi.csv/events 既有列直载核对（真串口源 per/judge_per/link/source 落列形状）；②仪表页新"链路质量"卡片（实测 PER 时间线+按 power_step 档位分段的档位-PER 曲线，与注入档位事件对齐）；③报告失效对比节增实测曲线（实测 PER vs sim 模型 PER 对照线，无实测数据时如实缺省不画）。输入=kpi 样本流+events power_step；输出=卡片渲染+报告节；错误=无真串口数据→卡片如实空态（不冒充）。〔2026-11-24 勘正（对账补注，原文不回改）：据 `tracker.md` B90 Ruling（L3273、L3278），报告“失效电平对比”节受 R105-B 整节重生成逐字比对锁约束，故报告侧以紧随其后的独立 `## 实测链路质量对照` 节**表格**承载（以表代线），网页仪表页卡片侧已绘 SVG 档位-PER 曲线。〕
 - 验收方式：①pytest+e2e：合成帧流轮（sim 注入+合成串口 KPI 流）卡片与报告节断言；②真机轮（R160）实跑读数。
 - 参考映射：仪表页既有卡片先例+build_report 失效对比节既有。
 
@@ -1148,7 +1148,7 @@
 - 参考映射：B87 对抗 I-3（同轴口径降格）+B88 采集机制。
 
 **R164 识别置信度校准 [P0]**
-- 内容：temperature scaling——从现有 novel 语料拆独立校准集（与训练/考卷三方零交，抽签纪律沿 B86）；校准集上最小化 NLL 求温度 T；识别链输出增校准后 conf（cal_conf=softmax(logits/T)，原 conf 保留并注）；校准集读数（校准前/后 ECE 或可靠性简表）落档；user-guide 限界②"未校准"句收口为"已校准（T=x，校准集 y 条）"。输入=模型 logits+校准集；输出=T 值+cal_conf 口径+读数档案；错误=校准集不足→如实拒（沿门槛）。
+- 内容：temperature scaling——从现有 novel 语料拆独立校准集（与训练/考卷三方零交，抽签纪律沿 B86）；校准集上最小化 NLL 求温度 T；识别链输出增校准后 conf（cal_conf=softmax(logits/T)，原 conf 保留并注）；校准集读数（校准前/后 ECE 或可靠性简表）落档；user-guide 限界②"未校准"句收口为"已校准（T=x，校准集 y 条）"。输入=模型 logits+校准集；输出=T 值+cal_conf 口径+读数档案；错误=校准集不足→如实拒（沿门槛）。〔2026-11-24 勘正（原文不回改）：R164 `calibrate_confidence.py` 实际实现调用 `numpy` 与 `scipy.optimize.minimize_scalar`（而非外部依赖表所记“纯 numpy”），详见外部依赖节“新增依赖（演进轮⑫）”行勘正注。〕
 - 验收方式：①pytest：cal_conf 单测（T=1 退化锚+重归一性质）；②校准读数落 txt。
 - 参考映射：演进轮④"校准留远期"在册行的兑现。
 
@@ -1431,7 +1431,7 @@
 | 现场硬件在位确认（B 组，2026-10-29 用户确认） | 备齐且已安装：B210 serial 31B92DD+30dB 衰减器、双 CP210x→/dev/ttyUSB0|ttyUSB1（归属未定=正是 R128 要定的）、ESP32 链路板、NRF24L01×2、便携屏蔽盒；R128–R130 逐项使用，不在位如实登记不硬过 |
 | 新增依赖（演进轮⑥） | **零新增**——instrumentation 用标准库+既有 append_run_log/json 通道；实施中若确需新增，先报清单再定 |
 | 新增依赖（演进轮⑪） | **零新增**——域分离部署为纯逻辑（backend 读取+按域选文件+joint 特征训练沿用既有 numpy/标准库）；实施中若确需新增，先报清单再定 |
-| 新增依赖（演进轮⑫） | **零新增**——pyserial 在位（R156 读线程用）；段间调谐用既有 UHD set_rx_freq；temperature scaling 纯 numpy；实施中若确需新增，先报清单再定 |
+| 新增依赖（演进轮⑫） | **零新增**——pyserial 在位（R156 读线程用）；段间调谐用既有 UHD set_rx_freq；temperature scaling 纯 numpy〔2026-11-24 勘正（原文不回改）：R164 `calibrate_confidence.py` 实际同时使用 `numpy` 与 `scipy.optimize.minimize_scalar`（有界凸优化求温度 T，见 `calibrate_confidence.py` L40/L360；`scipy` 为演进轮④起已在册的 `requirements.txt` 既有依赖，非纯 numpy 实现，仍属零新增依赖）〕；实施中若确需新增，先报清单再定 |
 | 结果数据源·有效性证据盘点（fn-analyze，2026-11-22 登记） | 仓内只读抽取，无外部拉取命令——来源=fn_docs/acceptance.md+c1–c20、fn_docs/user-guide.md、fn_docs/实施-*.txt 与 .json（grep 定位）、dataset/index.json（len(entries) 实查）、fn_work/calibrations/relative_gain.json（机读）、fn_work/models/ 在库模型（sha 实查）；抓取日期 2026-11-22；用途=12 项功能有效性检验读数快照与改进提案；快照存 fn_docs/results/2026-11-22-有效性证据盘点.json |
 | 结果数据源·有效性强度读数（fn-analyze，2026-11-24 登记） | 仓内只读抽取——fn_work/runs/<run_id>/kpi.csv（列 timestamp_ms,link,source,per,judge_per,rssi_dbm,retries,per_note）+events.jsonl（baseline/power_step 等事件）+result.json+scenario.yaml；真串口 run 以 kpi.csv 的 source∈{nrf24,esp32} 判定，文档读数 run_id 取自 fn_docs/实施-授权轮*.json 与实施-复现轮读数 JSON；工具=duckdb 跨 run 聚合+python -I；抓取日期 2026-11-24；用途=各档位可判样本数、PER 均值与区间、轮间方差、基线 n_judged 分布；快照存 fn_docs/results/2026-11-24-有效性强度读数.json |
 | 结果数据源·识别增强可行性探针（fn-analyze，2026-11-24 登记） | 仓内只读抽取+派生读数——真机域录音池 fn_work/dataset/index_b82_train.json（83 条）及其 recordings/*.sigmf-data 与 .sigmf-meta（cf32_le，仅读 annotations 窗口）与各 run 的 scenario.yaml；留出清单 fn_docs/实施-B81-heldout清单-20261106.json；探针脚本与全部产物只落 /tmp/fnanalyze-1124/probe/，**不写 fn_work/models 与 fn_work/dataset**；抓取日期 2026-11-24；用途=全池分组交叉验证的区间收窄量、时频结构特征对 pb/bln/pulse 的可分性（可行性探针，非经验证模型）；快照存 fn_docs/results/2026-11-24-识别增强可行性探针.json |
@@ -1502,8 +1502,8 @@
 - NRF24 帧 RSSI（演进轮⑫：硬件无载波 RSSI 读数——rpd 1bit 门限位沿册；干扰强度关联经注入侧电平与 PER 对齐推断，如实口径）
 - ESP32 tx 节点 KPI 化（演进轮⑫：tx 只吐 5s 人读状态行——KPI 统计在 rx 节点已承载，tx 侧改造无增量价值不做）
 - 历史轮错误轴数据改写（用户"不迁移"裁决沿册——R167 重采为新增非改旧）
-- pb victim 带宽维度根因验证（演进轮⑬用户裁决范围外留登记：200k+ 试采需授权发射窗口——R162"移交下一轮裁决"沿册；触发=用户下次授权，现场项非代码演进面）
-- ESP rx 板换线/换供电口/单独供电复测（演进轮⑬用户裁决范围外留登记：复现轮 brownout 判据在册（开串口/关联电流扰动，静置 3 分钟零横幅）——触发=硬件处置后现场轮；复测判据=关联状态下 3 分钟听窗零横幅）
+- pb victim 带宽维度根因验证（演进轮⑬用户裁决范围外留登记：200k+ 试采需授权发射窗口——R162"移交下一轮裁决"沿册；触发=用户下次授权，现场项非代码演进面）〔2026-11-24 勘正·回注闭环（原文不回改）：已于 2026-11-21 授权执行遗留①兑现轮（`fn_docs/实施-遗留①兑现轮-20261121.txt`/`.json`，`r163_pb_v200k/400k × f0.5/0.7` 4 轮），`held-out` 复判维持 9/10（`criterion_met=false`）、4 条新样均判 `bln`，证伪“仅扩 `victim` 带宽即可翻正”假设，30 条重训模型已回滚；已由演进轮⑭ R184–R187（门控与特征口径修正＋离线评测）承接闭环。〕
+- ESP rx 板换线/换供电口/单独供电复测（演进轮⑬用户裁决范围外留登记：复现轮 brownout 判据在册（开串口/关联电流扰动，静置 3 分钟零横幅）——触发=硬件处置后现场轮；复测判据=关联状态下 3 分钟听窗零横幅）〔2026-11-24 勘正·回注闭环（原文不回改）：已于 2026-11-21 硬件重插处置后完成关联状态 200 s 听窗复测（`fn_docs/实施-遗留②复测-20261121.txt`），稳定期 180 s 窗零新增 boot 横幅、link `seq` 1→391（`reconnects=0`），判定过线闭环。〕
 - 跳频或自适应抗干扰的被测链路（演进轮⑭：OpenIPC 已有 B210＋跳频链路＋跟随干扰机的更完整台架，不作本项目创新点；固件侧零支撑属全新开发）
 - 六种样式各过完整阶梯的采集（演进轮⑭：只做四条链路 bln 加 NRF24 tone 对照）
 - 旧 NRF24 阶梯 run 的回算或删除（演进轮⑭：只加口径标签，R192）
