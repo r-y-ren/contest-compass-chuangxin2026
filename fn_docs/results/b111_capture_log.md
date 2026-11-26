@@ -1,15 +1,56 @@
 # B111 采集日志
 
 - 判据：失效 PER 阈值 0.1；dwell_s=5.0；单档发射上限监控 25s
-- 已有轮合计发射秒数：304.083（单档最大 6.001s）
+- 已有轮合计发射秒数：1517.791（单档最大 6.047s）
+- n_rounds=50
 
-- `20261126-190719` esp32 bandlimited_noise f=2412000000.0 P=0.0 status=done tx_s=30.994
-- `20261126-192841` esp32 bandlimited_noise f=2412000000.0 P=0.0 status=done tx_s=29.992
-- `20261126-193001` esp32 bandlimited_noise f=2412000000.0 P=0.0 status=done tx_s=30.997
-- `20261126-193236` nrf24 bandlimited_noise f=2476000000.0 P=0.0 status=done tx_s=30.044
-- `20261126-193405` nrf24 bandlimited_noise f=2476000000.0 P=0.0 status=done tx_s=30.036
-- `20261126-193517` nrf24 bandlimited_noise f=2476000000.0 P=0.0 status=done tx_s=29.994
-- `20261126-193630` nrf24 bandlimited_noise f=2450000000.0 P=0.0 status=done tx_s=29.998
-- `20261126-193740` nrf24 tone f=2476000000.0 P=0.0 status=done tx_s=31.99
-- `20261126-193935` nrf24 tone f=2476000000.0 P=-10.0 status=done tx_s=29.991
-- `20261126-194046` nrf24 tone f=2450000000.0 P=0.0 status=done tx_s=30.048
+- `20261126-190719` esp32 bandlimited_noise f=2412000000.0 P=0.0 status=done tx_s=30.994 scenario=
+- `20261126-192841` esp32 bandlimited_noise f=2412000000.0 P=0.0 status=done tx_s=29.992 scenario=
+- `20261126-193001` esp32 bandlimited_noise f=2412000000.0 P=0.0 status=done tx_s=30.997 scenario=
+- `20261126-193236` nrf24 bandlimited_noise f=2476000000.0 P=0.0 status=done tx_s=30.044 scenario=
+- `20261126-193405` nrf24 bandlimited_noise f=2476000000.0 P=0.0 status=done tx_s=30.036 scenario=
+- `20261126-193517` nrf24 bandlimited_noise f=2476000000.0 P=0.0 status=done tx_s=29.994 scenario=
+- `20261126-193630` nrf24 bandlimited_noise f=2450000000.0 P=0.0 status=done tx_s=29.998 scenario=
+- `20261126-193740` nrf24 tone f=2476000000.0 P=0.0 status=done tx_s=31.99 scenario=
+- `20261126-193935` nrf24 tone f=2476000000.0 P=-10.0 status=done tx_s=29.991 scenario=
+- `20261126-194046` nrf24 tone f=2450000000.0 P=0.0 status=done tx_s=30.048 scenario=
+- `20261126-211926` nrf24 bandlimited_noise f=2450000000.0 P=0.0 status=done tx_s=30.036 scenario=r190_nrf_adjacent_bln_bw200_window.yaml
+- `20261126-212037` nrf24 bandlimited_noise f=2450000000.0 P=0.0 status=done tx_s=30.043 scenario=r190_nrf_adjacent_bln_duty02_window.yaml
+- `20261126-212148` nrf24 tone f=2476000000.0 P=0.0 status=done tx_s=30.049 scenario=r190_nrf_cochannel_tone_ofs50k_window.yaml
+- `20261126-212259` nrf24 tone f=2476000000.0 P=0.0 status=done tx_s=30.036 scenario=r190_nrf_cochannel_tone_ofs200k_window.yaml
+- `20261126-212526` nrf24 bandlimited_noise f=2476000000.0 P=-15.0 status=done tx_s=29.998 scenario=r190_nrf_corpus_bandlimited_noise_A.yaml
+- `20261126-212638` nrf24 bandlimited_noise f=2476000000.0 P=-15.0 status=done tx_s=31.015 scenario=r190_nrf_corpus_bandlimited_noise_B.yaml
+- `20261126-212750` nrf24 bandlimited_noise f=2476000000.0 P=-15.0 status=done tx_s=30.04 scenario=r190_nrf_corpus_bandlimited_noise_C.yaml
+- `20261126-212901` nrf24 chirp f=2476000000.0 P=-15.0 status=done tx_s=29.998 scenario=r190_nrf_corpus_chirp_A.yaml
+- `20261126-213013` nrf24 chirp f=2476000000.0 P=-15.0 status=done tx_s=30.031 scenario=r190_nrf_corpus_chirp_B.yaml
+- `20261126-213124` nrf24 chirp f=2476000000.0 P=-15.0 status=done tx_s=31.036 scenario=r190_nrf_corpus_chirp_C.yaml
+- `20261126-213236` nrf24 partial_band f=2476000000.0 P=-15.0 status=fail_rc_1 tx_s=29.993 scenario=r190_nrf_corpus_partial_band_A.yaml
+- `20261126-213347` nrf24 partial_band f=2476000000.0 P=-15.0 status=fail_rc_1 tx_s=30.007 scenario=r190_nrf_corpus_partial_band_B.yaml
+- `20261126-213458` nrf24 partial_band f=2476000000.0 P=-15.0 status=fail_rc_1 tx_s=29.997 scenario=r190_nrf_corpus_partial_band_C.yaml
+- `20261126-213611` nrf24 pulse f=2476000000.0 P=-15.0 status=done tx_s=30.043 scenario=r190_nrf_corpus_pulse_A.yaml
+- `20261126-213723` nrf24 pulse f=2476000000.0 P=-15.0 status=done tx_s=30.002 scenario=r190_nrf_corpus_pulse_B.yaml
+- `20261126-213834` nrf24 pulse f=2476000000.0 P=-15.0 status=done tx_s=29.995 scenario=r190_nrf_corpus_pulse_C.yaml
+- `20261126-213946` nrf24 sweep f=2476000000.0 P=-15.0 status=done tx_s=29.991 scenario=r190_nrf_corpus_sweep_A.yaml
+- `20261126-214057` nrf24 sweep f=2476000000.0 P=-15.0 status=done tx_s=31.006 scenario=r190_nrf_corpus_sweep_B.yaml
+- `20261126-214209` nrf24 sweep f=2476000000.0 P=-15.0 status=done tx_s=32.049 scenario=r190_nrf_corpus_sweep_C.yaml
+- `20261126-214322` nrf24 tone f=2476000000.0 P=-15.0 status=done tx_s=29.986 scenario=r190_nrf_corpus_tone_A.yaml
+- `20261126-214434` nrf24 tone f=2476000000.0 P=-15.0 status=done tx_s=30.039 scenario=r190_nrf_corpus_tone_B.yaml
+- `20261126-214545` nrf24 tone f=2476000000.0 P=-15.0 status=fail_rc_1 tx_s=30.003 scenario=r190_nrf_corpus_tone_C.yaml
+- `20261126-214656` nrf24 bandlimited_noise f=2476000000.0 P=-15.0 status=done tx_s=30.042 scenario=r190_nrf_corpus_bandlimited_noise_A.yaml
+- `20261126-214807` nrf24 bandlimited_noise f=2476000000.0 P=-15.0 status=done tx_s=31.014 scenario=r190_nrf_corpus_bandlimited_noise_B.yaml
+- `20261126-214920` nrf24 bandlimited_noise f=2476000000.0 P=-15.0 status=done tx_s=30.007 scenario=r190_nrf_corpus_bandlimited_noise_C.yaml
+- `20261126-215031` nrf24 chirp f=2476000000.0 P=-15.0 status=done tx_s=31.049 scenario=r190_nrf_corpus_chirp_A.yaml
+- `20261126-215143` nrf24 chirp f=2476000000.0 P=-15.0 status=done tx_s=30.01 scenario=r190_nrf_corpus_chirp_B.yaml
+- `20261126-215254` nrf24 chirp f=2476000000.0 P=-15.0 status=done tx_s=32.044 scenario=r190_nrf_corpus_chirp_C.yaml
+- `20261126-215407` nrf24 partial_band f=2476000000.0 P=-15.0 status=fail_rc_1 tx_s=30.048 scenario=r190_nrf_corpus_partial_band_A.yaml
+- `20261126-215518` nrf24 partial_band f=2476000000.0 P=-15.0 status=fail_rc_1 tx_s=30.006 scenario=r190_nrf_corpus_partial_band_B.yaml
+- `20261126-215629` nrf24 partial_band f=2476000000.0 P=-15.0 status=fail_rc_1 tx_s=30.001 scenario=r190_nrf_corpus_partial_band_C.yaml
+- `20261126-215740` nrf24 pulse f=2476000000.0 P=-15.0 status=done tx_s=29.998 scenario=r190_nrf_corpus_pulse_A.yaml
+- `20261126-215852` nrf24 pulse f=2476000000.0 P=-15.0 status=done tx_s=31.006 scenario=r190_nrf_corpus_pulse_B.yaml
+- `20261126-220005` nrf24 pulse f=2476000000.0 P=-15.0 status=done tx_s=29.989 scenario=r190_nrf_corpus_pulse_C.yaml
+- `20261126-220117` nrf24 sweep f=2476000000.0 P=-15.0 status=done tx_s=29.993 scenario=r190_nrf_corpus_sweep_A.yaml
+- `20261126-220228` nrf24 sweep f=2476000000.0 P=-15.0 status=done tx_s=30.032 scenario=r190_nrf_corpus_sweep_B.yaml
+- `20261126-220339` nrf24 sweep f=2476000000.0 P=-15.0 status=done tx_s=29.987 scenario=r190_nrf_corpus_sweep_C.yaml
+- `20261126-220450` nrf24 tone f=2476000000.0 P=-15.0 status=fail_rc_1 tx_s=30.036 scenario=r190_nrf_corpus_tone_A.yaml
+- `20261126-220602` nrf24 tone f=2476000000.0 P=-15.0 status=done tx_s=32.001 scenario=r190_nrf_corpus_tone_B.yaml
+- `20261126-220715` nrf24 tone f=2476000000.0 P=-15.0 status=done tx_s=31.051 scenario=r190_nrf_corpus_tone_C.yaml

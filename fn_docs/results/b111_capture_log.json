@@ -2,10 +2,10 @@
   "batch": "B111",
   "requirement": "R190",
   "written_at": "2026-11-26T19:42:05+08:00",
-  "n_rounds": 10,
+  "n_rounds": 50,
   "by_link": {
     "esp32": 3,
-    "nrf24": 7
+    "nrf24": 47
   },
   "rounds": [
     {
@@ -207,11 +207,815 @@
         4.949,
         5.049
       ]
+    },
+    {
+      "run_id": "20261126-211926",
+      "link": "nrf24",
+      "style": "bandlimited_noise",
+      "freq_hz": 2450000000.0,
+      "power_dbm": 0.0,
+      "status": "done",
+      "scenario": "r190_nrf_adjacent_bln_bw200_window.yaml",
+      "tx_seconds": 30.036,
+      "tx_step_seconds": [
+        4.991,
+        5.046,
+        4.951,
+        4.999,
+        4.999,
+        5.049
+      ],
+      "tx_step_max": 5.049,
+      "note": "",
+      "result_status": "done"
+    },
+    {
+      "run_id": "20261126-212037",
+      "link": "nrf24",
+      "style": "bandlimited_noise",
+      "freq_hz": 2450000000.0,
+      "power_dbm": 0.0,
+      "status": "done",
+      "scenario": "r190_nrf_adjacent_bln_duty02_window.yaml",
+      "tx_seconds": 30.043,
+      "tx_step_seconds": [
+        5.047,
+        4.949,
+        4.999,
+        5.006,
+        4.992,
+        5.049
+      ],
+      "tx_step_max": 5.049,
+      "note": "",
+      "result_status": "done"
+    },
+    {
+      "run_id": "20261126-212148",
+      "link": "nrf24",
+      "style": "tone",
+      "freq_hz": 2476000000.0,
+      "power_dbm": 0.0,
+      "status": "done",
+      "scenario": "r190_nrf_cochannel_tone_ofs50k_window.yaml",
+      "tx_seconds": 30.049,
+      "tx_step_seconds": [
+        5.052,
+        4.949,
+        5.025,
+        5.019,
+        5.005,
+        4.998
+      ],
+      "tx_step_max": 5.052,
+      "note": "",
+      "result_status": "done"
+    },
+    {
+      "run_id": "20261126-212259",
+      "link": "nrf24",
+      "style": "tone",
+      "freq_hz": 2476000000.0,
+      "power_dbm": 0.0,
+      "status": "done",
+      "scenario": "r190_nrf_cochannel_tone_ofs200k_window.yaml",
+      "tx_seconds": 30.036,
+      "tx_step_seconds": [
+        4.992,
+        5.047,
+        4.949,
+        5.01,
+        5.044,
+        4.994
+      ],
+      "tx_step_max": 5.047,
+      "note": "",
+      "result_status": "done"
+    },
+    {
+      "run_id": "20261126-212526",
+      "link": "nrf24",
+      "style": "bandlimited_noise",
+      "freq_hz": 2476000000.0,
+      "power_dbm": -15.0,
+      "status": "done",
+      "scenario": "r190_nrf_corpus_bandlimited_noise_A.yaml",
+      "tx_seconds": 29.998,
+      "tx_step_seconds": [
+        5.001,
+        5.0,
+        5.0,
+        5.005,
+        4.992,
+        4.999
+      ],
+      "tx_step_max": 5.005,
+      "note": "corpus_rep=1"
+    },
+    {
+      "run_id": "20261126-212638",
+      "link": "nrf24",
+      "style": "bandlimited_noise",
+      "freq_hz": 2476000000.0,
+      "power_dbm": -15.0,
+      "status": "done",
+      "scenario": "r190_nrf_corpus_bandlimited_noise_B.yaml",
+      "tx_seconds": 31.015,
+      "tx_step_seconds": [
+        5.011,
+        5.999,
+        5.039,
+        4.959,
+        4.999,
+        5.007
+      ],
+      "tx_step_max": 5.999,
+      "note": "corpus_rep=1"
+    },
+    {
+      "run_id": "20261126-212750",
+      "link": "nrf24",
+      "style": "bandlimited_noise",
+      "freq_hz": 2476000000.0,
+      "power_dbm": -15.0,
+      "status": "done",
+      "scenario": "r190_nrf_corpus_bandlimited_noise_C.yaml",
+      "tx_seconds": 30.04,
+      "tx_step_seconds": [
+        4.993,
+        4.999,
+        5.003,
+        5.004,
+        4.99,
+        5.051
+      ],
+      "tx_step_max": 5.051,
+      "note": "corpus_rep=1"
+    },
+    {
+      "run_id": "20261126-212901",
+      "link": "nrf24",
+      "style": "chirp",
+      "freq_hz": 2476000000.0,
+      "power_dbm": -15.0,
+      "status": "done",
+      "scenario": "r190_nrf_corpus_chirp_A.yaml",
+      "tx_seconds": 29.998,
+      "tx_step_seconds": [
+        5.052,
+        4.949,
+        4.999,
+        5.006,
+        4.993,
+        4.999
+      ],
+      "tx_step_max": 5.052,
+      "note": "corpus_rep=1"
+    },
+    {
+      "run_id": "20261126-213013",
+      "link": "nrf24",
+      "style": "chirp",
+      "freq_hz": 2476000000.0,
+      "power_dbm": -15.0,
+      "status": "done",
+      "scenario": "r190_nrf_corpus_chirp_B.yaml",
+      "tx_seconds": 30.031,
+      "tx_step_seconds": [
+        5.05,
+        4.999,
+        4.959,
+        5.039,
+        4.96,
+        5.023
+      ],
+      "tx_step_max": 5.05,
+      "note": "corpus_rep=1"
+    },
+    {
+      "run_id": "20261126-213124",
+      "link": "nrf24",
+      "style": "chirp",
+      "freq_hz": 2476000000.0,
+      "power_dbm": -15.0,
+      "status": "done",
+      "scenario": "r190_nrf_corpus_chirp_C.yaml",
+      "tx_seconds": 31.036,
+      "tx_step_seconds": [
+        5.991,
+        5.047,
+        4.951,
+        4.999,
+        4.999,
+        5.047
+      ],
+      "tx_step_max": 5.991,
+      "note": "corpus_rep=1"
+    },
+    {
+      "run_id": "20261126-213236",
+      "link": "nrf24",
+      "style": "partial_band",
+      "freq_hz": 2476000000.0,
+      "power_dbm": -15.0,
+      "status": "fail_rc_1",
+      "scenario": "r190_nrf_corpus_partial_band_A.yaml",
+      "tx_seconds": 29.993,
+      "tx_step_seconds": [
+        5.047,
+        4.949,
+        5.0,
+        5.003,
+        4.995,
+        4.999
+      ],
+      "tx_step_max": 5.047,
+      "note": "corpus_rep=1"
+    },
+    {
+      "run_id": "20261126-213347",
+      "link": "nrf24",
+      "style": "partial_band",
+      "freq_hz": 2476000000.0,
+      "power_dbm": -15.0,
+      "status": "fail_rc_1",
+      "scenario": "r190_nrf_corpus_partial_band_B.yaml",
+      "tx_seconds": 30.007,
+      "tx_step_seconds": [
+        5.011,
+        5.039,
+        4.959,
+        4.999,
+        5.044,
+        4.954
+      ],
+      "tx_step_max": 5.044,
+      "note": "corpus_rep=1"
+    },
+    {
+      "run_id": "20261126-213458",
+      "link": "nrf24",
+      "style": "partial_band",
+      "freq_hz": 2476000000.0,
+      "power_dbm": -15.0,
+      "status": "fail_rc_1",
+      "scenario": "r190_nrf_corpus_partial_band_C.yaml",
+      "tx_seconds": 29.997,
+      "tx_step_seconds": [
+        5.056,
+        4.948,
+        4.99,
+        5.051,
+        5.003,
+        4.948
+      ],
+      "tx_step_max": 5.056,
+      "note": "corpus_rep=1"
+    },
+    {
+      "run_id": "20261126-213611",
+      "link": "nrf24",
+      "style": "pulse",
+      "freq_hz": 2476000000.0,
+      "power_dbm": -15.0,
+      "status": "done",
+      "scenario": "r190_nrf_corpus_pulse_A.yaml",
+      "tx_seconds": 30.043,
+      "tx_step_seconds": [
+        4.992,
+        4.995,
+        4.999,
+        5.013,
+        4.996,
+        5.049
+      ],
+      "tx_step_max": 5.049,
+      "note": "corpus_rep=1"
+    },
+    {
+      "run_id": "20261126-213723",
+      "link": "nrf24",
+      "style": "pulse",
+      "freq_hz": 2476000000.0,
+      "power_dbm": -15.0,
+      "status": "done",
+      "scenario": "r190_nrf_corpus_pulse_B.yaml",
+      "tx_seconds": 30.002,
+      "tx_step_seconds": [
+        5.005,
+        5.013,
+        4.985,
+        5.039,
+        4.959,
+        5.0
+      ],
+      "tx_step_max": 5.039,
+      "note": "corpus_rep=1"
+    },
+    {
+      "run_id": "20261126-213834",
+      "link": "nrf24",
+      "style": "pulse",
+      "freq_hz": 2476000000.0,
+      "power_dbm": -15.0,
+      "status": "done",
+      "scenario": "r190_nrf_corpus_pulse_C.yaml",
+      "tx_seconds": 29.995,
+      "tx_step_seconds": [
+        5.052,
+        4.996,
+        4.95,
+        5.009,
+        4.997,
+        4.991
+      ],
+      "tx_step_max": 5.052,
+      "note": "corpus_rep=1"
+    },
+    {
+      "run_id": "20261126-213946",
+      "link": "nrf24",
+      "style": "sweep",
+      "freq_hz": 2476000000.0,
+      "power_dbm": -15.0,
+      "status": "done",
+      "scenario": "r190_nrf_corpus_sweep_A.yaml",
+      "tx_seconds": 29.991,
+      "tx_step_seconds": [
+        4.992,
+        5.002,
+        4.999,
+        5.006,
+        4.993,
+        4.999
+      ],
+      "tx_step_max": 5.006,
+      "note": "corpus_rep=1"
+    },
+    {
+      "run_id": "20261126-214057",
+      "link": "nrf24",
+      "style": "sweep",
+      "freq_hz": 2476000000.0,
+      "power_dbm": -15.0,
+      "status": "done",
+      "scenario": "r190_nrf_corpus_sweep_B.yaml",
+      "tx_seconds": 31.006,
+      "tx_step_seconds": [
+        4.993,
+        5.012,
+        4.999,
+        6.043,
+        4.955,
+        5.004
+      ],
+      "tx_step_max": 6.043,
+      "note": "corpus_rep=1"
+    },
+    {
+      "run_id": "20261126-214209",
+      "link": "nrf24",
+      "style": "sweep",
+      "freq_hz": 2476000000.0,
+      "power_dbm": -15.0,
+      "status": "done",
+      "scenario": "r190_nrf_corpus_sweep_C.yaml",
+      "tx_seconds": 32.049,
+      "tx_step_seconds": [
+        5.053,
+        4.999,
+        4.952,
+        5.998,
+        4.999,
+        6.047
+      ],
+      "tx_step_max": 6.047,
+      "note": "corpus_rep=1"
+    },
+    {
+      "run_id": "20261126-214322",
+      "link": "nrf24",
+      "style": "tone",
+      "freq_hz": 2476000000.0,
+      "power_dbm": -15.0,
+      "status": "done",
+      "scenario": "r190_nrf_corpus_tone_A.yaml",
+      "tx_seconds": 29.986,
+      "tx_step_seconds": [
+        5.04,
+        4.949,
+        4.999,
+        4.999,
+        4.999,
+        4.999
+      ],
+      "tx_step_max": 5.04,
+      "note": "corpus_rep=1"
+    },
+    {
+      "run_id": "20261126-214434",
+      "link": "nrf24",
+      "style": "tone",
+      "freq_hz": 2476000000.0,
+      "power_dbm": -15.0,
+      "status": "done",
+      "scenario": "r190_nrf_corpus_tone_B.yaml",
+      "tx_seconds": 30.039,
+      "tx_step_seconds": [
+        5.042,
+        4.959,
+        4.999,
+        4.999,
+        4.999,
+        5.039
+      ],
+      "tx_step_max": 5.042,
+      "note": "corpus_rep=1"
+    },
+    {
+      "run_id": "20261126-214545",
+      "link": "nrf24",
+      "style": "tone",
+      "freq_hz": 2476000000.0,
+      "power_dbm": -15.0,
+      "status": "fail_rc_1",
+      "scenario": "r190_nrf_corpus_tone_C.yaml",
+      "tx_seconds": 30.003,
+      "tx_step_seconds": [
+        5.047,
+        5.003,
+        4.943,
+        5.01,
+        4.997,
+        5.003
+      ],
+      "tx_step_max": 5.047,
+      "note": "corpus_rep=1"
+    },
+    {
+      "run_id": "20261126-214656",
+      "link": "nrf24",
+      "style": "bandlimited_noise",
+      "freq_hz": 2476000000.0,
+      "power_dbm": -15.0,
+      "status": "done",
+      "scenario": "r190_nrf_corpus_bandlimited_noise_A.yaml",
+      "tx_seconds": 30.042,
+      "tx_step_seconds": [
+        4.992,
+        5.054,
+        4.949,
+        5.003,
+        4.995,
+        5.049
+      ],
+      "tx_step_max": 5.054,
+      "note": "corpus_rep=2"
+    },
+    {
+      "run_id": "20261126-214807",
+      "link": "nrf24",
+      "style": "bandlimited_noise",
+      "freq_hz": 2476000000.0,
+      "power_dbm": -15.0,
+      "status": "done",
+      "scenario": "r190_nrf_corpus_bandlimited_noise_B.yaml",
+      "tx_seconds": 31.014,
+      "tx_step_seconds": [
+        5.052,
+        4.958,
+        5.999,
+        4.999,
+        4.999,
+        5.007
+      ],
+      "tx_step_max": 5.999,
+      "note": "corpus_rep=2"
+    },
+    {
+      "run_id": "20261126-214920",
+      "link": "nrf24",
+      "style": "bandlimited_noise",
+      "freq_hz": 2476000000.0,
+      "power_dbm": -15.0,
+      "status": "done",
+      "scenario": "r190_nrf_corpus_bandlimited_noise_C.yaml",
+      "tx_seconds": 30.007,
+      "tx_step_seconds": [
+        5.05,
+        4.955,
+        5.003,
+        5.039,
+        4.955,
+        5.003
+      ],
+      "tx_step_max": 5.05,
+      "note": "corpus_rep=2"
+    },
+    {
+      "run_id": "20261126-215031",
+      "link": "nrf24",
+      "style": "chirp",
+      "freq_hz": 2476000000.0,
+      "power_dbm": -15.0,
+      "status": "done",
+      "scenario": "r190_nrf_corpus_chirp_A.yaml",
+      "tx_seconds": 31.049,
+      "tx_step_seconds": [
+        6.003,
+        5.049,
+        4.957,
+        4.992,
+        5.049,
+        4.999
+      ],
+      "tx_step_max": 6.003,
+      "note": "corpus_rep=2"
+    },
+    {
+      "run_id": "20261126-215143",
+      "link": "nrf24",
+      "style": "chirp",
+      "freq_hz": 2476000000.0,
+      "power_dbm": -15.0,
+      "status": "done",
+      "scenario": "r190_nrf_corpus_chirp_B.yaml",
+      "tx_seconds": 30.01,
+      "tx_step_seconds": [
+        5.011,
+        4.999,
+        4.999,
+        5.039,
+        5.002,
+        4.958
+      ],
+      "tx_step_max": 5.039,
+      "note": "corpus_rep=2"
+    },
+    {
+      "run_id": "20261126-215254",
+      "link": "nrf24",
+      "style": "chirp",
+      "freq_hz": 2476000000.0,
+      "power_dbm": -15.0,
+      "status": "done",
+      "scenario": "r190_nrf_corpus_chirp_C.yaml",
+      "tx_seconds": 32.044,
+      "tx_step_seconds": [
+        5.048,
+        4.951,
+        6.005,
+        4.993,
+        5.999,
+        5.047
+      ],
+      "tx_step_max": 6.005,
+      "note": "corpus_rep=2"
+    },
+    {
+      "run_id": "20261126-215407",
+      "link": "nrf24",
+      "style": "partial_band",
+      "freq_hz": 2476000000.0,
+      "power_dbm": -15.0,
+      "status": "fail_rc_1",
+      "scenario": "r190_nrf_corpus_partial_band_A.yaml",
+      "tx_seconds": 30.048,
+      "tx_step_seconds": [
+        5.052,
+        4.949,
+        5.0,
+        5.006,
+        4.991,
+        5.049
+      ],
+      "tx_step_max": 5.052,
+      "note": "corpus_rep=2"
+    },
+    {
+      "run_id": "20261126-215518",
+      "link": "nrf24",
+      "style": "partial_band",
+      "freq_hz": 2476000000.0,
+      "power_dbm": -15.0,
+      "status": "fail_rc_1",
+      "scenario": "r190_nrf_corpus_partial_band_B.yaml",
+      "tx_seconds": 30.006,
+      "tx_step_seconds": [
+        5.051,
+        4.959,
+        4.999,
+        4.999,
+        4.999,
+        4.999
+      ],
+      "tx_step_max": 5.051,
+      "note": "corpus_rep=2"
+    },
+    {
+      "run_id": "20261126-215629",
+      "link": "nrf24",
+      "style": "partial_band",
+      "freq_hz": 2476000000.0,
+      "power_dbm": -15.0,
+      "status": "fail_rc_1",
+      "scenario": "r190_nrf_corpus_partial_band_C.yaml",
+      "tx_seconds": 30.001,
+      "tx_step_seconds": [
+        4.997,
+        5.003,
+        4.991,
+        5.01,
+        5.045,
+        4.955
+      ],
+      "tx_step_max": 5.045,
+      "note": "corpus_rep=2"
+    },
+    {
+      "run_id": "20261126-215740",
+      "link": "nrf24",
+      "style": "pulse",
+      "freq_hz": 2476000000.0,
+      "power_dbm": -15.0,
+      "status": "done",
+      "scenario": "r190_nrf_corpus_pulse_A.yaml",
+      "tx_seconds": 29.998,
+      "tx_step_seconds": [
+        5.0,
+        5.046,
+        4.954,
+        5.049,
+        4.949,
+        4.999
+      ],
+      "tx_step_max": 5.049,
+      "note": "corpus_rep=2"
+    },
+    {
+      "run_id": "20261126-215852",
+      "link": "nrf24",
+      "style": "pulse",
+      "freq_hz": 2476000000.0,
+      "power_dbm": -15.0,
+      "status": "done",
+      "scenario": "r190_nrf_corpus_pulse_B.yaml",
+      "tx_seconds": 31.006,
+      "tx_step_seconds": [
+        6.045,
+        4.959,
+        5.039,
+        5.003,
+        4.956,
+        5.004
+      ],
+      "tx_step_max": 6.045,
+      "note": "corpus_rep=2"
+    },
+    {
+      "run_id": "20261126-220005",
+      "link": "nrf24",
+      "style": "pulse",
+      "freq_hz": 2476000000.0,
+      "power_dbm": -15.0,
+      "status": "done",
+      "scenario": "r190_nrf_corpus_pulse_C.yaml",
+      "tx_seconds": 29.989,
+      "tx_step_seconds": [
+        5.045,
+        4.994,
+        4.953,
+        5.007,
+        5.0,
+        4.99
+      ],
+      "tx_step_max": 5.045,
+      "note": "corpus_rep=2"
+    },
+    {
+      "run_id": "20261126-220117",
+      "link": "nrf24",
+      "style": "sweep",
+      "freq_hz": 2476000000.0,
+      "power_dbm": -15.0,
+      "status": "done",
+      "scenario": "r190_nrf_corpus_sweep_A.yaml",
+      "tx_seconds": 29.993,
+      "tx_step_seconds": [
+        4.995,
+        5.001,
+        4.999,
+        5.006,
+        5.044,
+        4.948
+      ],
+      "tx_step_max": 5.044,
+      "note": "corpus_rep=2"
+    },
+    {
+      "run_id": "20261126-220228",
+      "link": "nrf24",
+      "style": "sweep",
+      "freq_hz": 2476000000.0,
+      "power_dbm": -15.0,
+      "status": "done",
+      "scenario": "r190_nrf_corpus_sweep_B.yaml",
+      "tx_seconds": 30.032,
+      "tx_step_seconds": [
+        5.051,
+        4.999,
+        4.959,
+        5.039,
+        5.003,
+        4.98
+      ],
+      "tx_step_max": 5.051,
+      "note": "corpus_rep=2"
+    },
+    {
+      "run_id": "20261126-220339",
+      "link": "nrf24",
+      "style": "sweep",
+      "freq_hz": 2476000000.0,
+      "power_dbm": -15.0,
+      "status": "done",
+      "scenario": "r190_nrf_corpus_sweep_C.yaml",
+      "tx_seconds": 29.987,
+      "tx_step_seconds": [
+        5.046,
+        4.943,
+        4.999,
+        4.999,
+        4.999,
+        4.999
+      ],
+      "tx_step_max": 5.046,
+      "note": "corpus_rep=2"
+    },
+    {
+      "run_id": "20261126-220450",
+      "link": "nrf24",
+      "style": "tone",
+      "freq_hz": 2476000000.0,
+      "power_dbm": -15.0,
+      "status": "fail_rc_1",
+      "scenario": "r190_nrf_corpus_tone_A.yaml",
+      "tx_seconds": 30.036,
+      "tx_step_seconds": [
+        4.991,
+        4.998,
+        4.999,
+        4.999,
+        5.054,
+        4.995
+      ],
+      "tx_step_max": 5.054,
+      "note": "corpus_rep=2"
+    },
+    {
+      "run_id": "20261126-220602",
+      "link": "nrf24",
+      "style": "tone",
+      "freq_hz": 2476000000.0,
+      "power_dbm": -15.0,
+      "status": "done",
+      "scenario": "r190_nrf_corpus_tone_B.yaml",
+      "tx_seconds": 32.001,
+      "tx_step_seconds": [
+        6.005,
+        5.039,
+        6.006,
+        4.952,
+        5.006,
+        4.992
+      ],
+      "tx_step_max": 6.006,
+      "note": "corpus_rep=2"
+    },
+    {
+      "run_id": "20261126-220715",
+      "link": "nrf24",
+      "style": "tone",
+      "freq_hz": 2476000000.0,
+      "power_dbm": -15.0,
+      "status": "done",
+      "scenario": "r190_nrf_corpus_tone_C.yaml",
+      "tx_seconds": 31.051,
+      "tx_step_seconds": [
+        5.002,
+        5.003,
+        4.991,
+        5.999,
+        5.003,
+        5.051
+      ],
+      "tx_step_max": 5.999,
+      "note": "corpus_rep=2"
     }
   ],
   "note": "失败轮 193517 保留。对账五函数实现并行中（仍为 stub 时本日志为采集真值）。",
-  "tx_seconds_total": 304.083,
-  "tx_step_max_seconds": 6.001,
+  "tx_seconds_total": 1517.791,
+  "tx_step_max_seconds": 6.047,
   "criteria": {
     "failure_per_threshold": 0.1,
     "judge_per_threshold": 0.1,
