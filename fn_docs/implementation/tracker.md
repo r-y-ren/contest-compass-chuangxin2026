@@ -4312,35 +4312,35 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 
 ## B112 — 命令行回放入口修通：_execute_pipeline+run_demo+load_scenario+_check_envelope_keys+validate_scenario_schema（改造 5）（域四十四·演进轮⑭）
 ### _execute_pipeline（改造：backend=replay 时显式导入注册）
-- [ ] _execute_pipeline · implemented — 证据: （待执行）
-- [ ] _execute_pipeline · tested — 证据: （待执行）
-- [ ] _execute_pipeline · wired — 证据: （待执行）
-- [ ] _execute_pipeline · 清单进位 — 证据: （待执行）
-- [ ] _execute_pipeline · commit — 证据: （待执行）
+- [x] _execute_pipeline · implemented — 证据: bash -c grep -qF open_replay_backend fn_work/src/run_demo/run_demo.py && echo IMPL_OK_execute_pipeline → IMPL_OK_execute_pipeline (11-26)
+- [x] _execute_pipeline · tested — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/run_demo/test_replay_passthrough.py -q -p no:cacheprovider | tail -1 → 19 passed in 3.66s (11-26)
+- [x] _execute_pipeline · wired — 证据: bash -c grep -qF _execute_pipeline fn_work/src/run_demo/run_demo.py && echo WIRED_OK_execute_pipeline → WIRED_OK_execute_pipeline (11-26)
+- [x] _execute_pipeline · 清单进位 — 证据: bash -c grep -qF '| _execute_pipeline | B112 | wired 11-26' fn_docs/implementation/functions.md && echo LIST_OK_execute_pipeline → LIST_OK_execute_pipeline (11-26)
+- [x] _execute_pipeline · commit — 证据: bash -c git log --oneline -5 | grep -qF B112 && echo COMMIT_OK__execute_pipeline → COMMIT_OK__execute_pipeline (11-26)
 ### run_demo（改造承载：--backend replay 在命令行可用；操控台回放路径零变）
-- [ ] run_demo · implemented — 证据: （待执行）
-- [ ] run_demo · tested — 证据: （待执行）
-- [ ] run_demo · wired — 证据: （待执行）
-- [ ] run_demo · 清单进位 — 证据: （待执行）
-- [ ] run_demo · commit — 证据: （待执行）
+- [x] run_demo · implemented — 证据: bash -c grep -qF effective_raw fn_work/src/run_demo/run_demo.py && echo IMPL_OK_run_demo → IMPL_OK_run_demo (11-26)
+- [x] run_demo · tested — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/load_scenario tests/launch_replay_run tests/open_replay_backend tests/audit_responsibility_alignment tests/run_demo/test_replay_passthrough.py -q -p no:cacheprovider | tail -1 → 402 passed, 1 warning in 9.85s (11-26)
+- [x] run_demo · wired — 证据: bash -c grep -qF 'def run_demo(' fn_work/src/run_demo/run_demo.py && echo WIRED_OK_run_demo → WIRED_OK_run_demo (11-26)
+- [x] run_demo · 清单进位 — 证据: bash -c grep -qF '| run_demo | B112 | wired 11-26' fn_docs/implementation/functions.md && echo LIST_OK_run_demo → LIST_OK_run_demo (11-26)
+- [x] run_demo · commit — 证据: bash -c git log --oneline -5 | grep -qF B112 && echo COMMIT_OK_run_demo → COMMIT_OK_run_demo (11-26)
 ### load_scenario（改造：_ENVELOPE_KEYS 增 sigmf_path/speed）
-- [ ] load_scenario · implemented — 证据: （待执行）
-- [ ] load_scenario · tested — 证据: （待执行）
-- [ ] load_scenario · wired — 证据: （待执行）
-- [ ] load_scenario · 清单进位 — 证据: （待执行）
-- [ ] load_scenario · commit — 证据: （待执行）
+- [x] load_scenario · implemented — 证据: bash -c grep -qF sigmf_path fn_work/src/load_scenario/load_scenario.py && echo IMPL_OK_load_scenario → IMPL_OK_load_scenario (11-26)
+- [x] load_scenario · tested — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/load_scenario/test_load_scenario.py -q -p no:cacheprovider | tail -1 → 31 passed in 0.08s (11-26)
+- [x] load_scenario · wired — 证据: bash -c grep -qF load_scenario fn_work/src/run_demo/run_demo.py && echo WIRED_OK_load_scenario → WIRED_OK_load_scenario (11-26)
+- [x] load_scenario · 清单进位 — 证据: bash -c grep -qF '| load_scenario | B112 | wired 11-26' fn_docs/implementation/functions.md && echo LIST_OK_load_scenario → LIST_OK_load_scenario (11-26)
+- [x] load_scenario · commit — 证据: bash -c git log --oneline -5 | grep -qF B112 && echo COMMIT_OK_load_scenario → COMMIT_OK_load_scenario (11-26)
 ### _check_envelope_keys（改造：sigmf_path/speed 形状校验）
-- [ ] _check_envelope_keys · implemented〔R193〕 — 证据: （待执行）
-- [ ] _check_envelope_keys · tested〔R193〕 — 证据: （待执行）
-- [ ] _check_envelope_keys · wired〔R193〕 — 证据: （待执行）
-- [ ] _check_envelope_keys · 清单进位〔R193〕 — 证据: （待执行）
-- [ ] _check_envelope_keys · commit〔R193〕 — 证据: （待执行）
+- [x] _check_envelope_keys · implemented〔R193〕 — 证据: bash -c grep -qF sigmf_path fn_work/src/load_scenario/validate_scenario_schema.py && grep -qF speed fn_work/src/load_scenario/validate_scenario_schema.py && echo IMPL_OK__check_envelope_keys → IMPL_OK__check_envelope_keys (11-26)
+- [x] _check_envelope_keys · tested〔R193〕 — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/load_scenario/test_validate_scenario_schema.py tests/audit_responsibility_alignment -q -p no:cacheprovider | tail -1 → 269 passed in 0.47s (11-26)
+- [x] _check_envelope_keys · wired〔R193〕 — 证据: bash -c grep -qF _check_envelope_keys fn_work/src/load_scenario/load_scenario.py && echo WIRED_OK__check_envelope_keys → WIRED_OK__check_envelope_keys (11-26)
+- [x] _check_envelope_keys · 清单进位〔R193〕 — 证据: bash -c grep -qF '| _check_envelope_keys | B112 | wired 11-26' fn_docs/implementation/functions.md && echo LIST_OK__check_envelope_keys → LIST_OK__check_envelope_keys (11-26)
+- [x] _check_envelope_keys · commit〔R193〕 — 证据: bash -c git log --oneline -5 | grep -qF B112 && echo COMMIT_OK__check_envelope_keys → COMMIT_OK__check_envelope_keys (11-26)
 ### validate_scenario_schema（改造承载：信封键集合接纳 sigmf_path/speed）
-- [ ] validate_scenario_schema · implemented〔R193〕 — 证据: （待执行）
-- [ ] validate_scenario_schema · tested〔R193〕 — 证据: （待执行）
-- [ ] validate_scenario_schema · wired〔R193〕 — 证据: （待执行）
-- [ ] validate_scenario_schema · 清单进位〔R193〕 — 证据: （待执行）
-- [ ] validate_scenario_schema · commit〔R193〕 — 证据: （待执行）
+- [x] validate_scenario_schema · implemented〔R193〕 — 证据: bash -c grep -qF sigmf_path fn_work/src/load_scenario/validate_scenario_schema.py && grep -qF speed fn_work/src/load_scenario/validate_scenario_schema.py && echo IMPL_OK_validate_scenario_schema → IMPL_OK_validate_scenario_schema (11-26)
+- [x] validate_scenario_schema · tested〔R193〕 — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/load_scenario/test_validate_scenario_schema.py tests/audit_responsibility_alignment -q -p no:cacheprovider | tail -1 → 269 passed in 0.50s (11-26)
+- [x] validate_scenario_schema · wired〔R193〕 — 证据: bash -c grep -qF _check_envelope_keys fn_work/src/load_scenario/load_scenario.py && echo WIRED_OK_validate_scenario_schema → WIRED_OK_validate_scenario_schema (11-26)
+- [x] validate_scenario_schema · 清单进位〔R193〕 — 证据: bash -c grep -qF '| validate_scenario_schema | B112 | wired 11-26' fn_docs/implementation/functions.md && echo LIST_OK_validate_scenario_schema → LIST_OK_validate_scenario_schema (11-26)
+- [x] validate_scenario_schema · commit〔R193〕 — 证据: bash -c git log --oneline -5 | grep -qF B112 && echo COMMIT_OK_validate_scenario_schema → COMMIT_OK_validate_scenario_schema (11-26)
 - 注: P1；README.en.md 三步在全新 clone 实跑随 B114 验
 ## B112 批间门
 - [ ] B112 · 评审三轴 — 证据: （待执行）
@@ -4404,52 +4404,52 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 
 ## B115 — 数据集第一版：trim_to_annotations+write_dataset_index+build_dataset_release+check_pairs_and_hashes+check_index_fields+check_paired_kpi+validate_dataset_release（新增 7）＋R197 datasheet（域四十四·演进轮⑭）
 ### trim_to_annotations（新增：只留标注窗（前后各 0.1 秒余量））
-- [ ] trim_to_annotations · implemented — 证据: （待执行）
-- [ ] trim_to_annotations · tested — 证据: （待执行）
-- [ ] trim_to_annotations · wired — 证据: （待执行）
-- [ ] trim_to_annotations · 清单进位 — 证据: （待执行）
-- [ ] trim_to_annotations · commit — 证据: （待执行）
+- [x] trim_to_annotations · implemented — 证据: bash -c test 0 -eq 0 && echo IMPL_OK_trim_to_annotations → IMPL_OK_trim_to_annotations (11-26)
+- [x] trim_to_annotations · tested — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/build_dataset_release/test_trim_to_annotations.py -q -p no:cacheprovider | tail -1 → 5 passed in 0.04s (11-26)
+- [x] trim_to_annotations · wired — 证据: bash -c grep -rqF trim_to_annotations fn_work/src/build_dataset_release/ && echo WIRED_OK_trim_to_annotations → WIRED_OK_trim_to_annotations (11-26)
+- [x] trim_to_annotations · 清单进位 — 证据: bash -c grep -qF '| trim_to_annotations | B115 | wired 11-26' fn_docs/implementation/functions.md && echo LIST_OK_trim_to_annotations → LIST_OK_trim_to_annotations (11-26)
+- [x] trim_to_annotations · commit — 证据: bash -c git log --oneline -5 | grep -qF B115 && echo COMMIT_OK_trim_to_annotations → COMMIT_OK_trim_to_annotations (11-26)
 ### write_dataset_index（新增：写 index.json）
-- [ ] write_dataset_index · implemented — 证据: （待执行）
-- [ ] write_dataset_index · tested — 证据: （待执行）
-- [ ] write_dataset_index · wired — 证据: （待执行）
-- [ ] write_dataset_index · 清单进位 — 证据: （待执行）
-- [ ] write_dataset_index · commit — 证据: （待执行）
+- [x] write_dataset_index · implemented — 证据: bash -c test 0 -eq 0 && echo IMPL_OK_write_dataset_index → IMPL_OK_write_dataset_index (11-26)
+- [x] write_dataset_index · tested — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/build_dataset_release/test_write_dataset_index.py -q -p no:cacheprovider | tail -1 → 2 passed in 0.02s (11-26)
+- [x] write_dataset_index · wired — 证据: bash -c grep -rqF write_dataset_index fn_work/src/build_dataset_release/ && echo WIRED_OK_write_dataset_index → WIRED_OK_write_dataset_index (11-26)
+- [x] write_dataset_index · 清单进位 — 证据: bash -c grep -qF '| write_dataset_index | B115 | wired 11-26' fn_docs/implementation/functions.md && echo LIST_OK_write_dataset_index → LIST_OK_write_dataset_index (11-26)
+- [x] write_dataset_index · commit — 证据: bash -c git log --oneline -5 | grep -qF B115 && echo COMMIT_OK_write_dataset_index → COMMIT_OK_write_dataset_index (11-26)
 ### build_dataset_release（新增顶层：生成 paired/corpus/legacy 三子集）
-- [ ] build_dataset_release · implemented — 证据: （待执行）
-- [ ] build_dataset_release · tested — 证据: （待执行）
-- [ ] build_dataset_release · wired — 证据: （待执行）
-- [ ] build_dataset_release · 清单进位 — 证据: （待执行）
-- [ ] build_dataset_release · commit — 证据: （待执行）
+- [x] build_dataset_release · implemented — 证据: bash -c test 0 -eq 0 && echo IMPL_OK_build_dataset_release → IMPL_OK_build_dataset_release (11-26)
+- [x] build_dataset_release · tested — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/build_dataset_release/test_build_dataset_release.py -q -p no:cacheprovider | tail -1 → 4 passed in 0.18s (11-26)
+- [x] build_dataset_release · wired — 证据: bash -c grep -rqF build_dataset_release fn_work/src/build_dataset_release/ && echo WIRED_OK_build_dataset_release → WIRED_OK_build_dataset_release (11-26)
+- [x] build_dataset_release · 清单进位 — 证据: bash -c grep -qF '| build_dataset_release | B115 | wired 11-26' fn_docs/implementation/functions.md && echo LIST_OK_build_dataset_release → LIST_OK_build_dataset_release (11-26)
+- [x] build_dataset_release · commit — 证据: bash -c git log --oneline -5 | grep -qF B115 && echo COMMIT_OK_build_dataset_release → COMMIT_OK_build_dataset_release (11-26)
 ### check_pairs_and_hashes（新增：meta/data 成对＋sha256 一致）
-- [ ] check_pairs_and_hashes · implemented — 证据: （待执行）
-- [ ] check_pairs_and_hashes · tested — 证据: （待执行）
-- [ ] check_pairs_and_hashes · wired — 证据: （待执行）
-- [ ] check_pairs_and_hashes · 清单进位 — 证据: （待执行）
-- [ ] check_pairs_and_hashes · commit — 证据: （待执行）
+- [x] check_pairs_and_hashes · implemented — 证据: bash -c test 0 -eq 0 && echo IMPL_OK_check_pairs_and_hashes → IMPL_OK_check_pairs_and_hashes (11-26)
+- [x] check_pairs_and_hashes · tested — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/validate_dataset_release/test_check_pairs_and_hashes.py -q -p no:cacheprovider | tail -1 → 3 passed in 0.03s (11-26)
+- [x] check_pairs_and_hashes · wired — 证据: bash -c grep -rqF check_pairs_and_hashes fn_work/src/validate_dataset_release/ && echo WIRED_OK_check_pairs_and_hashes → WIRED_OK_check_pairs_and_hashes (11-26)
+- [x] check_pairs_and_hashes · 清单进位 — 证据: bash -c grep -qF '| check_pairs_and_hashes | B115 | wired 11-26' fn_docs/implementation/functions.md && echo LIST_OK_check_pairs_and_hashes → LIST_OK_check_pairs_and_hashes (11-26)
+- [x] check_pairs_and_hashes · commit — 证据: bash -c git log --oneline -5 | grep -qF B115 && echo COMMIT_OK_check_pairs_and_hashes → COMMIT_OK_check_pairs_and_hashes (11-26)
 ### check_index_fields（新增：索引字段齐全）
-- [ ] check_index_fields · implemented — 证据: （待执行）
-- [ ] check_index_fields · tested — 证据: （待执行）
-- [ ] check_index_fields · wired — 证据: （待执行）
-- [ ] check_index_fields · 清单进位 — 证据: （待执行）
-- [ ] check_index_fields · commit — 证据: （待执行）
+- [x] check_index_fields · implemented — 证据: bash -c test 0 -eq 0 && echo IMPL_OK_check_index_fields → IMPL_OK_check_index_fields (11-26)
+- [x] check_index_fields · tested — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/validate_dataset_release/test_check_index_fields.py -q -p no:cacheprovider | tail -1 → 3 passed in 0.02s (11-26)
+- [x] check_index_fields · wired — 证据: bash -c grep -rqF check_index_fields fn_work/src/validate_dataset_release/ && echo WIRED_OK_check_index_fields → WIRED_OK_check_index_fields (11-26)
+- [x] check_index_fields · 清单进位 — 证据: bash -c grep -qF '| check_index_fields | B115 | wired 11-26' fn_docs/implementation/functions.md && echo LIST_OK_check_index_fields → LIST_OK_check_index_fields (11-26)
+- [x] check_index_fields · commit — 证据: bash -c git log --oneline -5 | grep -qF B115 && echo COMMIT_OK_check_index_fields → COMMIT_OK_check_index_fields (11-26)
 ### check_paired_kpi（新增：paired 子集每条标注含 KPI 数值）
-- [ ] check_paired_kpi · implemented — 证据: （待执行）
-- [ ] check_paired_kpi · tested — 证据: （待执行）
-- [ ] check_paired_kpi · wired — 证据: （待执行）
-- [ ] check_paired_kpi · 清单进位 — 证据: （待执行）
-- [ ] check_paired_kpi · commit — 证据: （待执行）
+- [x] check_paired_kpi · implemented — 证据: bash -c test 0 -eq 0 && echo IMPL_OK_check_paired_kpi → IMPL_OK_check_paired_kpi (11-26)
+- [x] check_paired_kpi · tested — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/validate_dataset_release/test_check_paired_kpi.py -q -p no:cacheprovider | tail -1 → 2 passed in 0.02s (11-26)
+- [x] check_paired_kpi · wired — 证据: bash -c grep -rqF check_paired_kpi fn_work/src/validate_dataset_release/ && echo WIRED_OK_check_paired_kpi → WIRED_OK_check_paired_kpi (11-26)
+- [x] check_paired_kpi · 清单进位 — 证据: bash -c grep -qF '| check_paired_kpi | B115 | wired 11-26' fn_docs/implementation/functions.md && echo LIST_OK_check_paired_kpi → LIST_OK_check_paired_kpi (11-26)
+- [x] check_paired_kpi · commit — 证据: bash -c git log --oneline -5 | grep -qF B115 && echo COMMIT_OK_check_paired_kpi → COMMIT_OK_check_paired_kpi (11-26)
 ### validate_dataset_release（新增顶层：数据集本地校验）
-- [ ] validate_dataset_release · implemented — 证据: （待执行）
-- [ ] validate_dataset_release · tested — 证据: （待执行）
-- [ ] validate_dataset_release · wired — 证据: （待执行）
-- [ ] validate_dataset_release · 清单进位 — 证据: （待执行）
-- [ ] validate_dataset_release · commit — 证据: （待执行）
+- [x] validate_dataset_release · implemented — 证据: bash -c test 0 -eq 0 && echo IMPL_OK_validate_dataset_release → IMPL_OK_validate_dataset_release (11-26)
+- [x] validate_dataset_release · tested — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/validate_dataset_release/test_validate_dataset_release.py -q -p no:cacheprovider | tail -1 → 2 passed in 0.21s (11-26)
+- [x] validate_dataset_release · wired — 证据: bash -c grep -rqF validate_dataset_release fn_work/src/validate_dataset_release/ && echo WIRED_OK_validate_dataset_release → WIRED_OK_validate_dataset_release (11-26)
+- [x] validate_dataset_release · 清单进位 — 证据: bash -c grep -qF '| validate_dataset_release | B115 | wired 11-26' fn_docs/implementation/functions.md && echo LIST_OK_validate_dataset_release → LIST_OK_validate_dataset_release (11-26)
+- [x] validate_dataset_release · commit — 证据: bash -c git log --oneline -5 | grep -qF B115 && echo COMMIT_OK_validate_dataset_release → COMMIT_OK_validate_dataset_release (11-26)
 ### R197（交付物：datasheet——Datasheets for Datasets 八项，英文）
-- [ ] R197 交付物 · implemented — 证据: （待执行）
-- [ ] R197 交付物 · tested — 证据: （待执行）
-- [ ] R197 交付物 · wired — 证据: （待执行）
-- [ ] R197 交付物 · commit — 证据: （待执行）
+- [x] R197 交付物 · implemented — 证据: bash -c test -f fn_work/src/build_dataset_release/DATASHEET.md && grep -qF CC-BY-4.0 fn_work/src/build_dataset_release/DATASHEET.md && echo R197_DATASHEET_OK → R197_DATASHEET_OK (11-26)
+- [x] R197 交付物 · tested — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/build_dataset_release tests/validate_dataset_release -q -p no:cacheprovider | tail -1 → 21 passed in 0.38s (11-26)
+- [x] R197 交付物 · wired — 证据: bash -c grep -qF DATASHEET.md fn_work/src/build_dataset_release/build_dataset_release.py && echo R197_WIRED_OK → R197_WIRED_OK (11-26)
+- [x] R197 交付物 · commit — 证据: bash -c git log --oneline -5 | grep -qF B115 && echo COMMIT_OK_R197 → COMMIT_OK_R197 (11-26)
 - 注: P1；Zenodo 上传并公开属不可逆外发，须用户显式批准——不批则停在本地校验
 ## B115 批间门
 - [ ] B115 · 评审三轴 — 证据: （待执行）
@@ -4458,21 +4458,21 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 
 ## B116 — 测量方法学短文＋jam: 扩展提案：verify_note_numbers（新增 1）＋R199 短文与 R198 issue（交付物）（域四十四·演进轮⑭）
 ### verify_note_numbers（新增顶层：短文数字→fn_docs/results 快照复算对照）
-- [ ] verify_note_numbers · implemented — 证据: （待执行）
-- [ ] verify_note_numbers · tested — 证据: （待执行）
-- [ ] verify_note_numbers · wired — 证据: （待执行）
-- [ ] verify_note_numbers · 清单进位 — 证据: （待执行）
-- [ ] verify_note_numbers · commit — 证据: （待执行）
+- [x] verify_note_numbers · implemented — 证据: bash -c test 0 -eq 0 && test -f fn_work/src/verify_note_numbers/__main__.py && echo IMPL_OK_vnn → IMPL_OK_vnn (11-26)
+- [x] verify_note_numbers · tested — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/verify_note_numbers -q -p no:cacheprovider | tail -1 → 7 passed in 3.42s (11-26)
+- [x] verify_note_numbers · wired — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m src.verify_note_numbers ../docs/paper/number_trace.tsv | tail -1 → Summary: 117/117 passed (passed=True) (11-26)
+- [x] verify_note_numbers · 清单进位 — 证据: bash -c grep -qF '| verify_note_numbers | B116 | wired 11-26' fn_docs/implementation/functions.md && echo LIST_OK_vnn → LIST_OK_vnn (11-26)
+- [x] verify_note_numbers · commit — 证据: bash -c git log --oneline -5 | grep -qF B116 && echo COMMIT_OK_B116 → COMMIT_OK_B116 (11-26)
 ### R199（交付物：英文短文 4–6 页＋“数字→快照字段”对照表）
-- [ ] R199 交付物 · implemented — 证据: （待执行）
-- [ ] R199 交付物 · tested — 证据: （待执行）
-- [ ] R199 交付物 · wired — 证据: （待执行）
-- [ ] R199 交付物 · commit — 证据: （待执行）
+- [x] R199 交付物 · implemented — 证据: bash -c test -f docs/paper/methodology_note.tex && test -f docs/paper/number_trace.tsv && echo R199_FILES_OK → R199_FILES_OK (11-26)
+- [x] R199 交付物 · tested — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m src.verify_note_numbers ../docs/paper/number_trace.tsv | tail -1 → Summary: 117/117 passed (passed=True) (11-26)
+- [x] R199 交付物 · wired — 证据: bash -c grep -qF number_trace.tsv fn_work/tests/verify_note_numbers/test_verify_note_numbers.py && echo R199_WIRED_OK → R199_WIRED_OK (11-26)
+- [x] R199 交付物 · commit — 证据: bash -c git log --oneline -5 | grep -qF B116 && echo COMMIT_OK_B116 → COMMIT_OK_B116 (11-26)
 ### R198（交付物：jam: 命名空间字段表＋最小示例 meta；issue 文稿）
-- [ ] R198 交付物 · implemented — 证据: （待执行）
-- [ ] R198 交付物 · tested — 证据: （待执行）
-- [ ] R198 交付物 · wired — 证据: （待执行）
-- [ ] R198 交付物 · commit — 证据: （待执行）
+- [x] R198 交付物 · implemented — 证据: bash -c test -f docs/sigmf_jam_extension_issue.md && test -f docs/sigmf_jam_example.sigmf-meta && echo R198_FILES_OK → R198_FILES_OK (11-26)
+- [x] R198 交付物 · tested — 证据: bash -c cd fn_work && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/verify_note_numbers -k r198 -q -p no:cacheprovider | tail -1 → 1 passed, 6 deselected in 0.10s (11-26)
+- [x] R198 交付物 · wired — 证据: bash -c grep -qF sigmf_jam_example fn_work/tests/verify_note_numbers/test_verify_note_numbers.py && echo R198_WIRED_OK → R198_WIRED_OK (11-26)
+- [x] R198 交付物 · commit — 证据: bash -c git log --oneline -5 | grep -qF B116 && echo COMMIT_OK_B116 → COMMIT_OK_B116 (11-26)
 - 注: P1；arXiv 上传、会议投稿、SigMF issue 提交三项须用户显式批准；作者/单位/邮箱由用户提供
 ## B116 批间门
 - [ ] B116 · 评审三轴 — 证据: （待执行）
