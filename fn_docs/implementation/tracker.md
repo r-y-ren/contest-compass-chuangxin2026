@@ -4049,6 +4049,7 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 
 ## B107 — 发射段门控改块功率加滞回：_block_power_gate（新增）+_signal_features+_extract_gate_segments+_predict_one+predict_style（改造 4）（域四十二·演进轮⑭）
 - 注: **B106 移交的回看点**——gate_fallback_counts 的 _fallback_full 判法依赖平台私有状态（predict_style 结果行里的 gate 回退标记）；本批改 _signal_features／_extract_gate_segments 的门控之后要回看它：门控改块功率加滞回后哪些样式不再回退、_fallback_full 的判法是否仍然成立（代码 docstring 里有提示；此前只记在 B106 节的注里，对抗审查 M-12 指出本节没带） — 落点=本行
+- Ruling: 开工对账与口径（2026-11-26；轨 I，B106 门放行后；HEAD dfe3a37；一名子代理在独立工作树 /tmp/fnanalyze-1124/b107/wt 上实现五个函数）。①_block_power_gate(iq, block_size=256, open_db=4.0, close_db=2.0, floor_quantile=0.10)→{mask, floor_db, open_db, close_db, dynamic_range_db}——块对数功率的 10 分位为底噪、滞回扫描；初值按 R184 原文，**校准由主会话在存量 41 条真机录音上回放后决定**（工作树里没有真数据），不得为逐条凑读数调参。②_extract_gate_segments 签名微调 (mask, dynamic_range_db, nfft=256)→{state, segments, duty, reason}——contiguous（开样本占比 ≥0.9 或动态范围 <6 dB）／fallback_full（最长开段不足 3×nfft）／gated（合并短间隙与短开段后出段表）；所有调用点随批改成新签名，不保留两种返回类型并存的入口。③_signal_features 透出 gate_state／gate_duty／gate_segments 三键，gate 改为块掩码展开；_predict_one 结果行增 gate 与 gate_duty，fallback_full 不得静默；规则路的判据与公式不动；R185 的特征版本部分属 B108。④B106 移交的回看点落地：gate_fallback_counts._fallback_full 改读显式三态（允许改动仅此一个函数——B106 的文件，按移交处理）。⑤验收②的存量回放（真机域 41 条逐条取特征、fallback_full 计数=0）与门限校准记录由主会话在主工作区做 — 原因=R184 与责任块 — 代价=无 — 落点=本行＋batches.md 变更记录
 ### _block_power_gate（新增：块对数功率＋分位底噪＋滞回开合掩码）
 - [ ] _block_power_gate · implemented — 证据: （待执行）
 - [ ] _block_power_gate · tested — 证据: （待执行）
