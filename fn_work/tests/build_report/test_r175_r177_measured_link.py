@@ -72,7 +72,6 @@ _STEPS = [
 _THIRD_STEP = {"type": "power_step", "ts": 3000, "step": 3, "target_db": -5.0}
 #: 阶梯走完计划的 ladder_stop 事件（新 run 的阶梯口径行据此区分“走完计划”与“中途中止”）。
 _LADDER_STOP_DONE = {"type": "ladder_stop", "ts": 4000, "reason": "truncated", "steps_executed": 2}
-_LADDER_STOP_ERROR = {"type": "ladder_stop", "ts": 4000, "reason": "error", "steps_executed": 2}
 
 #: kpi 行：基线 1 帧（首档前）、首档窗 2 帧（均值 0.2）、末档窗 1 帧（0.5）。
 _BASE_KPI = [
@@ -865,7 +864,11 @@ def test_r177_sim_only_report_is_byte_identical_to_pre_change(
 
 def test_r177_header_has_no_percent_and_traceability_stays_green(tmp_path, monkeypatch):
     """新增列表头写「置信区间」——报告全文没有带百分号的置信水平写法；带 judge_window
-    （含不可比档）与 ladder_stop 的新 run 报告过 verify_report_traceability 全绿。"""
+    （含不可比档）与 ladder_stop 的新 run 报告过 verify_report_traceability 全绿。
+
+    B103 起实测对照节整节重生成比对：校验器的协议结果取自 run 目录的 result.json
+    （主流程里它与传给 build_report 的是同一个对象），夹具因此把同一份
+    scenario_result 也落盘——两边同源。"""
     from src.verify_report_traceability.verify_report_traceability import (
         verify_report_traceability,
     )
@@ -887,13 +890,18 @@ def test_r177_header_has_no_percent_and_traceability_stays_green(tmp_path, monke
             ),
         ],
     )
+    scenario_result = {"status": "failed", "result": {"stopped_early": False}}
+    (run_dir / "result.json").write_text(
+        json.dumps({"scenario_result": scenario_result}, ensure_ascii=False),
+        encoding="utf-8",
+    )
     report_path = build_report(
         str(run_dir),
         {
             "run_id": "RUN-NEW",
             "backend": "sim",
             "failure_levels": [],
-            "scenario_result": {"status": "failed", "result": {"stopped_early": False}},
+            "scenario_result": scenario_result,
         },
     )
     report = Path(report_path).read_text(encoding="utf-8")
@@ -966,12 +974,15 @@ def test_r200_new_run_says_scan_continues_to_last_level(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize(
-    "stop_events", [[] , [_LADDER_STOP_ERROR]], ids=["no-ladder-stop", "reason-error"]
+    "stop_events",
+    [[], [_LADDER_STOP_DONE], [{"type": "ladder_stop", "ts": 4000, "reason": "max_steps"}]],
+    ids=["no-ladder-stop", "reason-truncated", "reason-max-steps"],
 )
 def test_r200_aborted_run_says_aborted_not_completed(tmp_path, stop_events):
-    """阶梯中途中止的 run（新 run 的 stopped_early 恒 false，但没走完计划——没有
-    ladder_stop 事件，或 reason 不是 failure／truncated）：阶梯口径行写“中途中止”，
-    不写“继续扫描到末档”（B102 批间门处置：对抗审查 A10）。"""
+    """阶梯中途中止的 run（新 run 的 stopped_early 恒 false，但阶梯段抛错中止、没有
+    ladder_stop 事件）：阶梯口径行写“中途中止”，不写“继续扫描到末档”（B102 批间门
+    处置：对抗审查 A10）；对照——带 ladder_stop 事件（走完计划，reason 是
+    truncated／max_steps 等）的 run 仍写“继续扫描到末档”。"""
     run_dir = tmp_path / "run"
     _write_run(run_dir, kpi_lines=_BASE_KPI, events=_STEPS + stop_events)
     kpi_rows = _read_kpi_rows(str(run_dir / "kpi.csv"))
@@ -981,8 +992,9 @@ def test_r200_aborted_run_says_aborted_not_completed(tmp_path, stop_events):
 
     aborted = "阶梯口径：阶梯中途中止（已执行 2 档，未走完计划；未早停）"
     ladder_lines = [line for line in lines if line.startswith(_LADDER_LINE_PREFIX)]
-    assert ladder_lines == [aborted]
-    assert _NOT_EARLY_LINE not in lines
+    expected = [_NOT_EARLY_LINE] if stop_events else [aborted]
+    assert ladder_lines == expected
+    assert (aborted in lines) is (not stop_events)
 
 
 def test_r200_legacy_early_stop_run_says_stopped_early(tmp_path, monkeypatch):

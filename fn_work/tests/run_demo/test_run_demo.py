@@ -1008,3 +1008,105 @@ def test_run_scenario_r158_channel_note_in_events(tmp_path, monkeypatch):
     plain = run_scenario(headless_scenario(), out_root=str(tmp_path / "runs2"))
     assert plain["status"] == "completed"
     assert not [e for e in _events(plain["run_dir"]) if e.get("type") == "channel_guard"]
+
+
+# ---------- B103（R177 后半／R200 移交项接线）：报告 payload 携带协议结果 ----------
+
+_KPI_HEADER_B103 = "timestamp_ms,link,source,per,judge_per,rssi_dbm,retries,per_note"
+_MEASURED_TITLE_B103 = "## 实测链路质量对照（实测 PER vs sim 模型 PER）"
+_LADDER_LINE_B103 = "阶梯口径：判据触发后继续扫描到末档（未早停）"
+
+
+def test_demo_pipeline_report_payload_carries_protocol_result(tmp_path, monkeypatch):
+    """传给 build_report 的报告 payload 带 'scenario_result'，且与收尾后写进 result.json 的
+    scenario_result 是同一个对象——实测对照节的阶梯口径行据此出；溯源校验器从 result.json
+    读回重生成，两侧因此同源（B103 补 B102④ 在生产路径没接上的缺口）。"""
+    protocol = {
+        "status": "completed",
+        "result": {"stopped_early": False, "stopped_at": None, "steps_executed": 2},
+    }
+    caps = wire(monkeypatch, tmp_path, execute_result=protocol)
+
+    assert run_demo([str(tmp_path / "scene.yaml")]) == 0
+
+    payload = caps["build"][0]
+    assert payload["scenario_result"] is protocol
+    # 既有键不受影响（报告结果对象的其余部分照旧）。
+    assert payload["backend"] == "sim" and payload["clock_ref"] == "software"
+    result_json = json.loads(
+        (tmp_path / "run-0001" / "result.json").read_text(encoding="utf-8")
+    )
+    assert result_json["scenario_result"] == protocol
+
+
+def test_demo_pipeline_real_serial_report_has_ladder_line(tmp_path, monkeypatch):
+    """主流程真串口形态的 run（协议执行回调换成假件——不碰硬件；假件往 run 目录写真串口
+    kpi 行与带 power_step／ladder_stop 的 events）：报告的实测对照节出阶梯口径行；result.json
+    的协议结果与报告 payload 的是同一个对象；真跑 build_report 与 verify_report_traceability
+    且溯源通过。"""
+    import src.build_report.build_report as build_report_module
+    from src.build_report.build_report import build_report as real_build_report
+    from src.verify_report_traceability.verify_report_traceability import (
+        verify_report_traceability,
+    )
+
+    global_models = tmp_path / "global-models"
+    global_models.mkdir()
+    monkeypatch.setattr(
+        build_report_module,
+        "resolve_models_dir",
+        lambda repo_root=None: global_models,
+    )
+    protocol = {
+        "status": "completed",
+        "result": {
+            "stopped_early": False,
+            "stopped_at": None,
+            "steps_executed": 2,
+            "failure_levels": [],
+        },
+    }
+
+    def fake_execute_with_real_serial_files(ctx, scen=None):
+        run_dir = Path(ctx["run_dir"])
+        (run_dir / "kpi.csv").write_text(
+            _KPI_HEADER_B103
+            + "\n900,nrf24,nrf24,0.00,0.00,,2,\n1100,nrf24,nrf24,0.10,0.10,,2,\n"
+            "1200,nrf24,nrf24,0.30,0.30,,3,\n2500,nrf24,nrf24,0.50,0.50,,4,\n",
+            encoding="utf-8",
+        )
+        events = [
+            {"type": "power_step", "ts": 1000, "step": 1, "target_db": -15.0},
+            {"type": "power_step", "ts": 2000, "step": 2, "target_db": -10.0},
+            {
+                "type": "ladder_stop", "reason": "completed", "stopped_at": None,
+                "steps_executed": 2, "ts": 2555,
+            },
+        ]
+        (run_dir / "events.jsonl").write_text(
+            "\n".join(json.dumps(event) for event in events) + "\n",
+            encoding="utf-8",
+        )
+        return protocol
+
+    seen: dict = {}
+    caps = wire(
+        monkeypatch,
+        tmp_path,
+        build=lambda run_dir, payload: real_build_report(run_dir, payload),
+        verify=lambda report_path, run_dir: seen.setdefault(
+            "trace", verify_report_traceability(report_path, run_dir)
+        ),
+    )
+    monkeypatch.setattr(rd, "execute_scenario", fake_execute_with_real_serial_files)
+
+    assert run_demo([str(tmp_path / "scene.yaml")]) == 0
+
+    run_dir = tmp_path / "run-0001"
+    report = (run_dir / "report.md").read_text(encoding="utf-8")
+    assert _MEASURED_TITLE_B103 in report
+    assert _LADDER_LINE_B103 in report.split("\n")
+    assert caps["build"][0]["scenario_result"] is protocol
+    result_json = json.loads((run_dir / "result.json").read_text(encoding="utf-8"))
+    assert result_json["scenario_result"] == protocol
+    assert seen["trace"]["passed"] is True, seen["trace"]

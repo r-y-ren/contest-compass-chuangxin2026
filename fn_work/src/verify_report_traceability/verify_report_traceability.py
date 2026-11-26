@@ -18,6 +18,18 @@
    blockquote 标题）→ 结构性 mismatch；失效节外出现失效表表头或
    ``> 结论：…失效电平中位数…`` → 同样 mismatch。行边界只按 ``\n`` 切
    （U+2028/U+2029/NEL 等不得充当校验行界——与 Markdown 渲染口径不一致）。
+   新增六列（R177 后半，B103）：run 是真串口形态（kpi.csv 有真串口行——与
+   build_report 同一个判别）时，重生成期望节带上 judge_cells_from_events 的格
+   （可判帧数/帧数、发包数、丢包数、判据窗 PER、置信区间、是否可比；没有可比的
+   判据窗时节末多一行无可比档注），表头与每格同受逐字比对保护。
+
+1b. **实测链路质量对照节（整节重生成比对，R177 后半——B102 移交项①）**：run 的
+   kpi.csv 有真串口行时，用报告侧同一助手 build_report._measured_section 由 run
+   数据（kpi.csv／events.jsonl／scenario.yaml／result.json 的协议结果）重生成期望
+   节，与报告中 ``## 实测链路质量对照（…）`` 标题到下一 ``## `` 之前的正文逐行
+   逐字比对；不一致/缺节/重复节/标题伪装 → 差异记录并点名行号，``passed=False``；
+   该节的数字不回流普通回查。sim-only 报告（无真串口行）没有这一节、不做这项
+   比对。
 
 2. **普通回查（含 EMC 段）**：失效节外、非精确静态整句的所有数字，一律在
    数据文件原文（kpi.csv/events.jsonl/monitor.csv/result.json，存在才读）中按
@@ -42,8 +54,17 @@ import math
 import os
 import re
 
+from src.build_report.build_report import (
+    _MEASURED_SECTION_TITLE,
+    _has_real_serial_rows,
+    _measured_section,
+    _read_events,
+    _read_kpi_rows,
+)
+from src.shared.judge_cells_from_events import judge_cells_from_events
 from src.shared.render_failure_section import (
     FAILURE_SECTION_TITLE,
+    _judge_cell_for_step,
     failure_section_body,
 )
 from src.verify_report_traceability.extract_report_numbers import (
@@ -303,18 +324,29 @@ def _parse_jsonl_events(text: str) -> "tuple[list[dict], bool]":
     return events, had_bad_line
 
 
-def _failure_entries_from_events(events: list[dict]) -> list[dict]:
+def _failure_entries_from_events(
+    events: list[dict], *, cells: "list | None" = None
+) -> list[dict]:
     """events → 失效对比条目（``type=failure_level`` 去掉 type 键，其余原样）。
 
     与 build_report 消费的 ``result['failure_levels']`` 同形（同一批
     record_failure_level 条目由协议同时写入两处）——期望节因此可与报告节逐字
     比对，而非只比数字。
+
+    cells（judge_cells_from_events 的 ``["cells"]``，R177 后半——B103）给了时给
+    每条目附一键 ``judge_cell``＝该条目档序号的同号格（经 shared
+    render_failure_section._judge_cell_for_step——与渲染器同一份对应逻辑；
+    没有则 None）。缺省 None 不附键，条目形状与此前相同。
     """
-    return [
+    entries = [
         {key: value for key, value in item.items() if key != "type"}
         for item in events
         if item.get("type") == "failure_level"
     ]
+    if cells is not None:
+        for entry in entries:
+            entry["judge_cell"] = _judge_cell_for_step(entry.get("step"), cells)
+    return entries
 
 
 def _has_non_finite_failure_level(entries: list[dict]) -> bool:
@@ -806,6 +838,181 @@ def _compare_section(
     return mismatches, traced_lines
 
 
+def _read_result_json(path: str) -> dict:
+    """result.json 读回为 dict（协议结果的唯一落盘来源——报告侧写进报告的
+    scenario_result 与它同源）。不存在／不可读／非法 UTF-8／不可解析／非 dict
+    → ``{}``（按「没有协议结果」重生成，不抛）。"""
+    try:
+        with open(path, encoding="utf-8") as handle:
+            payload = json.load(handle)
+    except (OSError, UnicodeDecodeError, ValueError):
+        return {}
+    return payload if isinstance(payload, dict) else {}
+
+
+def _named_section_bounds(
+    lines: list[str], ignored: list[bool], title: str
+) -> "list[tuple[int, int]]":
+    """以 ``title`` 为唯一定义形标题的节的全部出现：``[(标题行号, 正文结束行号)]``
+    （半开；行号 0 起）。定义形＝行文 rstrip 后逐字等于标题（不允许前导缩进）；
+    正文止于下一条顶层 ``##`` 标题或文末——代码/注释/缩进内的行不算标题。"""
+    found: "list[tuple[int, int]]" = []
+    for idx, line in enumerate(lines):
+        if ignored[idx] or line.rstrip(" \t") != title:
+            continue
+        body_end = len(lines)
+        for cursor in range(idx + 1, len(lines)):
+            if ignored[cursor]:
+                continue
+            if _is_top_section_heading(lines[cursor]):
+                body_end = cursor
+                break
+        found.append((idx, body_end))
+    return found
+
+
+def _measured_disguised_headings(
+    lines: list[str], ignored: list[bool]
+) -> list[int]:
+    """可见标题行里像实测对照节标题但非唯一定义形的行号（``###`` 层级／后缀
+    修订／零宽字符／引用块里的标题）——与失效节同款的结构防伪口径。"""
+    suspicious: list[int] = []
+    for idx, line in enumerate(lines):
+        if ignored[idx] or line.rstrip(" \t") == _MEASURED_SECTION_TITLE:
+            continue
+        text = _visible_heading_text(line)
+        if text.startswith("#") and "实测链路质量对照" in text:
+            suspicious.append(idx)
+    return suspicious
+
+
+def _compare_measured_section(
+    items: list[tuple[int, str]],
+    expected: list[str],
+    entries_by_line: dict[int, list[dict]],
+    fallback_line_no: int,
+) -> "tuple[list[dict], list[int]]":
+    """实测对照节逐字比对（口径同 :func:`_compare_section`）：返回 (差异记录,
+    逐字一致行号)。差异行有点名数字则逐数字记 mismatch；纯文字/结构差异（无
+    数字）记一条 value=None 记录——绝不静默。"""
+    mismatches: list[dict] = []
+    traced_lines: list[int] = []
+    limit = max(len(items), len(expected))
+    for index in range(limit):
+        actual = items[index] if index < len(items) else None
+        expected_text = expected[index] if index < len(expected) else None
+        if actual is not None and expected_text is not None and actual[1] == expected_text:
+            traced_lines.append(actual[0])
+            continue
+        line_no = (
+            actual[0]
+            if actual is not None
+            else (items[-1][0] if items else fallback_line_no)
+        )
+        actual_text = actual[1] if actual is not None else ""
+        line_entries = entries_by_line.get(line_no, ())
+        if line_entries:
+            for entry in line_entries:
+                mismatches.append(
+                    {
+                        "value": entry["value"],
+                        "unit": entry["unit"],
+                        "line_no": line_no,
+                        "context": entry["context"],
+                    }
+                )
+        else:
+            mismatches.append(
+                _mismatch_record(
+                    None,
+                    "",
+                    line_no,
+                    f"实测对照节与 run 数据重生成不一致（期望 {expected_text!r}，实际 {actual_text!r}）",
+                )
+            )
+    return mismatches, traced_lines
+
+
+def _verify_measured_section(
+    lines: list[str],
+    ignored: list[bool],
+    entries_by_line: dict[int, list[dict]],
+    expected_md: "str | None",
+) -> "tuple[list[dict], set[int], list[int], bool]":
+    """实测链路质量对照节的整节重生成比对（R177 后半——B102 移交项①）。
+
+    ``expected_md`` 是报告侧同一助手（build_report._measured_section）由 run 数据
+    重生成的节 Markdown（含标题行）；None＝重生成不了（判不可验证，不诬告）。
+    报告里该节从标题行到下一条二级标题之前逐行逐字比对（仅容忍行尾空白）。
+    返回 ``(差异记录, 该节行号集合——1 起、含标题与节内空行、其数字不回流普通
+    回查, 逐字一致行号, 是否不可验证)``。标题伪装/变体、重复节、缺节、尾部
+    空行数异常、任一行不一致 → 差异记录并点名行号。
+    """
+    mismatches: list[dict] = []
+    for idx in _measured_disguised_headings(lines, ignored):
+        mismatches.append(
+            _mismatch_record(
+                None,
+                "",
+                idx + 1,
+                "实测对照节标题伪装/变体（规范化后像定义形但非唯一合法标题）",
+            )
+        )
+    bounds = _named_section_bounds(lines, ignored, _MEASURED_SECTION_TITLE)
+    if not bounds:
+        mismatches.append(
+            _mismatch_record(
+                None,
+                "",
+                len(lines) or 1,
+                "报告缺少实测链路质量对照节（run 有真串口 kpi 行，数据重生成期望该节）",
+            )
+        )
+        return mismatches, set(), [], False
+    for title_idx, _body_end in bounds[1:]:
+        mismatches.append(
+            _mismatch_record(
+                None,
+                "",
+                title_idx + 1,
+                "报告存在重复实测链路质量对照节（无法唯一判定哪一节为准）",
+            )
+        )
+    title_idx, body_end = bounds[0]
+    section_line_nos = set(range(title_idx + 1, body_end + 1))
+    if expected_md is None:
+        return mismatches, section_line_nos, [], True
+    trailing_blanks = 0
+    for raw_line in reversed(lines[title_idx + 1 : body_end]):
+        if raw_line.strip():
+            break
+        trailing_blanks += 1
+    if trailing_blanks > 1:
+        mismatches.append(
+            _mismatch_record(
+                None,
+                "",
+                body_end,
+                "实测对照节尾部空行数异常（构建器只留一个节间空行）",
+            )
+        )
+    # 标题行＋正文（去标题后空行与尾部空行、逐行 rstrip）；期望节同口径归一。
+    actual = [(title_idx + 1, lines[title_idx].rstrip())]
+    actual.extend(_section_items(lines, (title_idx, title_idx + 1, body_end)))
+    expected = expected_md.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    expected_body = expected[1:]
+    if expected_body and not expected_body[0].strip():
+        expected_body = expected_body[1:]
+    while expected_body and not expected_body[-1].strip():
+        expected_body.pop()
+    expected = [expected[0].rstrip()] + [line.rstrip() for line in expected_body]
+    section_mismatches, traced_lines = _compare_measured_section(
+        actual, expected, entries_by_line, title_idx + 1
+    )
+    mismatches.extend(section_mismatches)
+    return mismatches, section_line_nos, traced_lines, False
+
+
 def _ordinary_hit(
     entry: dict, data_tokens: "tuple[frozenset[str], frozenset[float]]"
 ) -> bool:
@@ -822,6 +1029,9 @@ def _ordinary_hit(
 
 def verify_report_traceability(report_path: str, run_dir: str) -> dict:
     """报告数字溯源校验（R105-B″）：失效节整节重生成逐字比对 + 普通回查。
+
+    R177 后半（B103）：失效节重生成带 judge_window 格（真串口形态的 run）；实测
+    链路质量对照节同样整节重生成逐字比对（同一助手、协议结果取 result.json）。
 
     Args:
         report_path: report.md 路径（不存在或不是普通文件 → ValueError）。
@@ -879,6 +1089,13 @@ def verify_report_traceability(report_path: str, run_dir: str) -> dict:
     events_corrupted = False
     if events_text is not None:
         events, events_corrupted = _parse_jsonl_events(events_text)
+
+    # R177 后半（B103）：run 是真串口形态（kpi.csv 有真串口行——与报告侧
+    # build_report 同一个判别、同一读回函数）才取 judge_cells_from_events 的格，
+    # 失效节重生成期望节因此带不带新增六列与报告一致；sim-only 报告逐字不变。
+    kpi_rows = _read_kpi_rows(os.path.join(run_dir, "kpi.csv"))
+    real_serial = _has_real_serial_rows(kpi_rows)
+    failure_cells = judge_cells_from_events(events)["cells"] if real_serial else None
 
     n_traced = 0
     n_contextual = 0
@@ -952,7 +1169,7 @@ def verify_report_traceability(report_path: str, run_dir: str) -> dict:
                     "失效节尾部空行数异常（构建器只留一个节间空行）",
                 )
             )
-        failure_entries = _failure_entries_from_events(events)
+        failure_entries = _failure_entries_from_events(events, cells=failure_cells)
         if not events_available:
             # 事件源缺失：无从重生成期望节——unverifiable（不把「无法验证」当通过）。
             unverifiable = True
@@ -960,7 +1177,8 @@ def verify_report_traceability(report_path: str, run_dir: str) -> dict:
             expected = None
             try:
                 expected = [
-                    line.rstrip() for line in failure_section_body(failure_entries)
+                    line.rstrip()
+                    for line in failure_section_body(failure_entries, failure_cells)
                 ]
             except (ValueError, TypeError, OverflowError):
                 # 条目形状不可渲染（如 style 为 dict）——不崩溃，判不可验证。
@@ -998,12 +1216,46 @@ def verify_report_traceability(report_path: str, run_dir: str) -> dict:
         else:
             unverifiable = True
 
+    # 实测链路质量对照节（R177 后半——B102 移交项①）：run 是真串口形态才做——用
+    # 报告侧同一助手（build_report._measured_section）由 run 数据重生成期望节（协议
+    # 结果取 result.json 的 scenario_result，与报告侧写进报告的同源），整节逐字比对；
+    # 该节的数字不回流普通回查。sim-only 报告没有这一节、不做这项比对（行为与
+    # 此前相同）。
+    measured_line_nos: set[int] = set()
+    if real_serial:
+        measured_expected: "str | None" = None
+        try:
+            measured_expected = _measured_section(
+                run_dir,
+                kpi_rows,
+                _read_events(os.path.join(run_dir, "events.jsonl")),
+                _read_result_json(os.path.join(run_dir, "result.json")),
+            )
+        except (ValueError, TypeError, OverflowError, OSError):
+            unverifiable = True  # 重生成不了（数据文件读不了等）——不诬告也不放行
+        (
+            measured_mismatches,
+            measured_line_nos,
+            measured_traced,
+            measured_unverifiable,
+        ) = _verify_measured_section(
+            lines, ignored, entries_by_line, measured_expected
+        )
+        mismatches.extend(measured_mismatches)
+        unverifiable = unverifiable or measured_unverifiable
+        for line_no in measured_traced:
+            n_traced += len(entries_by_line.get(line_no, ()))
+
     for line_no, full_line in enumerate(lines, start=1):
         line_entries = entries_by_line.get(line_no, ())
         stripped_line = full_line.strip()
 
         # ① 失效节（含标题）整节由重生成比对处理，数字不回流普通回查。
         if line_no in section_line_nos:
+            continue
+
+        # ①b 实测对照节（含标题）同理——整节重生成比对负责，数字不回流普通回查。
+        if line_no in measured_line_nos:
             continue
 
         # ② 固定整句精确相等 → 静态（固定句本身无数字；有数字变体不命中）。

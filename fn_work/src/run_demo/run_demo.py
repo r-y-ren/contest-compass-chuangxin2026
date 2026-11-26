@@ -495,7 +495,10 @@ def _report_payload(
     （spectrum/cleanliness/补偿注记直传）；含 points→sweep（保留既有
     readings←points 适配）——判定序 readings 先于 points（conduction 原生
     readings 与 sweep points 互斥，判定序稳）；三形状皆无不设 'emc' 键（如实
-    不虚构））、sim 后端附 simulated_parts（脚注模拟段声明）。"""
+    不虚构））、sim 后端附 simulated_parts（脚注模拟段声明）；协议结果信封
+    'scenario_result'＝execute_scenario 的返回对象原样（B103：实测对照节的
+    阶梯口径行据此取 stopped_early，与收尾后写进 result.json 的是同一个
+    对象）。"""
     inner = run_out.get("result") if isinstance(run_out.get("result"), dict) else {}
     payload = {
         "run_id": os.path.basename(run_dir.rstrip(os.sep)) or run_dir,
@@ -521,6 +524,12 @@ def _report_payload(
             payload["emc"] = {**inner, "readings": inner.get("points"), "flow": "sweep"}
     if isinstance(selection, dict) and selection.get("backend") == "sim":
         payload["simulated_parts"] = ["sim 后端全流程（模拟链路演示）"]
+    # R200 移交项在生产路径的接线（B103 补 B102 的缺口）：协议结果随报告 payload
+    # 传给 build_report——实测对照节的阶梯口径行取 result['scenario_result']
+    # ['result']。这里的 run_out 就是收尾后 _attach_scenario_result 写进
+    # result.json 的同一个对象（state['execute_result']），报告与溯源校验器
+    # （从 result.json 读回）因此同源。
+    payload["scenario_result"] = run_out
     return payload
 
 

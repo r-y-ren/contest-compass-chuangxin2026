@@ -13,7 +13,11 @@
 - ③ 失效电平对比：result['failure_levels'] 非空才渲染对比表+结论（空→固定
   「无失效数据」注）；整段以 '> ' 引用块嵌入，正文由 shared
   render_failure_section 单一实现产出——验证器（R105-B″）用同一函数从
-  events 的 failure_level 事件重建期望节并逐字比对；
+  events 的 failure_level 事件重建期望节并逐字比对。R177 后半（B103）：run 是
+  真串口形态（kpi.csv 有真串口行）时对比表右起增六列（可判帧数/帧数｜发包数｜
+  丢包数｜判据窗 PER｜置信区间｜是否可比——写法与实测对照节同一套），格数据
+  取 shared judge_cells_from_events（judge_window 事件）、条目↔格只认档序号；
+  没有可比的判据窗时节末写明「无可比档」（R174）；sim-only 报告逐字不变；
 - ④ 样式识别：先查 run_dir/models/style_classifier.json，缺失再查全局
   域模型文件（R107 回退→B84·域三十五 R152 接线：文件名经 shared
   resolve_domain_model 域解析单一真值——报告链无 backend 推域语境，undetermined
@@ -186,6 +190,17 @@ def _is_real_serial_row(row: dict) -> bool:
     return not (source and str(source).lower() == "sim")
 
 
+def _has_real_serial_rows(kpi_rows: "list[dict] | None") -> bool:
+    """run 是否真串口形态：kpi 行里有一条是真串口源样本（_is_real_serial_row 口径，
+    与 _measured_link_md 判「出不出实测对照节」同一个判别）。
+
+    R177 后半（B103）：失效电平对比节的逐格增列、验证器的实测对照节整节重生成
+    比对都以它为准——有真串口行才取 judge_cells_from_events 的格、才期望报告里
+    有实测对照节；没有（sim-only、kpi.csv 不存在）两者都不做，报告逐字不变。
+    """
+    return any(_is_real_serial_row(row) for row in (kpi_rows or []))
+
+
 def _read_events(path: str) -> list[dict] | None:
     """events.jsonl 逐行 JSON 读回；文件不存在 → None；坏行跳过（不虚构）。"""
     if not os.path.isfile(path):
@@ -331,16 +346,24 @@ def _curves_md(
     return "\n".join(lines)
 
 
-def _failure_md(failure_levels: list, missing: list[str]) -> str:
+def _failure_md(
+    failure_levels: list, missing: list[str], cells: "list | None" = None
+) -> str:
     """失效电平对比段：shared 渲染器产表+结论，整段 '> ' 引用块嵌入。
 
     渲染与验证器（R105-B″ 整节重生成比对）共用同一函数——报告节即期望节，
     不存在第二套句式/列序实现。空→固定「无失效数据」注（不虚构对比表）；
     输入形状错→缺项段。
+
+    Args:
+        failure_levels: result['failure_levels']（failure_level 条目）。
+        missing: 缺项清单（形状错时追加）。
+        cells: 逐档格单元（judge_cells_from_events 的 ``["cells"]``，真串口形态
+            的 run 才取——取法见 build_report）；None＝不增列，节文逐字不变。
     """
     lines = [FAILURE_SECTION_TITLE, ""]
     try:
-        lines.extend(failure_section_body(failure_levels))
+        lines.extend(failure_section_body(failure_levels, cells))
     except (ValueError, TypeError, OverflowError) as exc:
         missing.append(f"失效电平对比（输入形状错：{exc}）")
         lines.append(f"缺项：失效电平对比输入形状错（{exc}）——不虚构对比表。")
@@ -546,20 +569,17 @@ def _measured_link_md(
     # 阶梯口径行（R200 移交项）：stopped_early 只认 bool——None＝没有协议
     # 结果，不出这一行。未早停的 run 再按事件分两种（B102 批间门处置：R200 起
     # 新 run 的 stopped_early 恒 false，中途中止的 run 也落在这一支——不能写成
-    # “继续扫描到末档”）：有 ladder_stop 事件且 reason 是 failure／truncated＝
-    # 阶梯走完了计划；没有 ladder_stop 事件、或 reason 是别的（如 error）＝中途中止。
+    # “继续扫描到末档”）：run_power_ladder 只在走完计划全部档位之后才落
+    # ladder_stop 事件（reason 取 failure／truncated／complete／max_steps 都是
+    # 走完），阶梯段抛错中止时不落——有 ladder_stop 事件＝走完计划；没有＝中途中止。
     if stopped_early is True:
         lines.append("阶梯口径：判据触发即停（存量早停 run）")
     elif stopped_early is False:
-        ladder_reason = next(
-            (
-                event.get("reason")
-                for event in events or []
-                if isinstance(event, dict) and event.get("type") == "ladder_stop"
-            ),
-            None,
+        ladder_finished = any(
+            isinstance(event, dict) and event.get("type") == "ladder_stop"
+            for event in events or []
         )
-        if ladder_reason in ("failure", "truncated"):
+        if ladder_finished:
             lines.append("阶梯口径：判据触发后继续扫描到末档（未早停）")
         else:
             lines.append(
@@ -726,6 +746,45 @@ def _measured_link_md(
             + " |"
         )
     return "\n".join(lines)
+
+
+def _measured_section(
+    run_dir: str,
+    kpi_rows: "list[dict] | None",
+    events: "list[dict] | None",
+    result: dict,
+) -> "str | None":
+    """「实测链路质量对照」节的全部输入怎么来（R177 后半，B103——B102 移交项①）：
+    协议结果按报告侧既有的取法读 result，再调 _measured_link_md。
+
+    build_report 与 verify_report_traceability 都调它——同一份代码出同一节，验证器
+    据此对该节做整节重生成逐字比对。协议结果须两侧同源：报告侧取调用方传入的
+    result['scenario_result']['result']（run_demo 传入的即是随后写进 result.json
+    的同一个对象）；验证器从 run 目录的 result.json 读回。
+
+    Args:
+        run_dir: 运行目录（只读 scenario.yaml 取 sim 模型层推算参数）。
+        kpi_rows: _read_kpi_rows 的产出（None＝kpi.csv 不存在）。
+        events: _read_events 的产出（None＝events.jsonl 不存在）。
+        result: 本 run 结果对象（协议结果信封在 'scenario_result' 键）。
+
+    Returns:
+        节 Markdown；无真串口行 → None（不画，同 _measured_link_md）。
+    """
+    # R200 移交项：阶梯口径取协议结果字典（result.json 的 scenario_result.
+    # result）的 stopped_early——字典在位且是 dict 才读；读不了（畸形结果：
+    # stopped_early 键值非 bool 等）按「没有协议结果」处理，不抛。
+    scenario_result = result.get("scenario_result")
+    protocol_result = (
+        scenario_result.get("result") if isinstance(scenario_result, dict) else None
+    )
+    stopped_early: "bool | None" = None
+    if isinstance(protocol_result, dict):
+        try:
+            stopped_early = read_stopped_early(protocol_result)
+        except (TypeError, ValueError):
+            stopped_early = None
+    return _measured_link_md(kpi_rows, events, run_dir, stopped_early=stopped_early)
 
 
 def _style_md(result: dict, run_dir: str, missing: list[str]) -> str:
@@ -941,26 +1000,17 @@ def build_report(run_dir: str, result: dict) -> str:
     sections.append(
         _curves_md(run_dir, kpi_rows, events, failure_levels, run_id, missing)
     )
-    sections.append(_failure_md(failure_levels, missing))
+    # 失效电平对比节的逐格增列（R177 后半）：run 是真串口形态（kpi.csv 有真串口
+    # 行——与实测对照节同一个判别）才取 judge_cells_from_events 的格，否则 None
+    # （不增列，sim-only 报告逐字不变）。验证器重生成期望节用同一个判别取格。
+    real_serial = _has_real_serial_rows(kpi_rows)
+    cells = judge_cells_from_events(events or [])["cells"] if real_serial else None
+    sections.append(_failure_md(failure_levels, missing, cells))
     # R159 实测曲线层：run 含真串口 KPI 样本 → 失效对比节后紧随实测 PER vs
     # sim 模型 PER 对照节（独立 ## 节——失效对比节正文受 R105-B″ 整节重生成
-    # 逐字比对锁死）；无实测样本 → None 不画（既有报告逐位零变）。
-    # R200 移交项：阶梯口径取协议结果字典（result.json 的 scenario_result.
-    # result）的 stopped_early——字典在位且是 dict 才读；读不了（畸形结果：
-    # stopped_early 键值非 bool 等）按「没有协议结果」处理，不抛。
-    scenario_result = result.get("scenario_result")
-    protocol_result = (
-        scenario_result.get("result") if isinstance(scenario_result, dict) else None
-    )
-    stopped_early: "bool | None" = None
-    if isinstance(protocol_result, dict):
-        try:
-            stopped_early = read_stopped_early(protocol_result)
-        except (TypeError, ValueError):
-            stopped_early = None
-    measured_section = _measured_link_md(
-        kpi_rows, events, run_dir, stopped_early=stopped_early
-    )
+    # 逐字比对锁死）；无实测样本 → None 不画（既有报告逐位零变）。节的输入
+    # 经 _measured_section 收口（验证器同一助手重生成、整节逐字比对）。
+    measured_section = _measured_section(run_dir, kpi_rows, events, result)
     if measured_section is not None:
         sections.append(measured_section)
     sections.append(_style_md(result, run_dir, missing))
