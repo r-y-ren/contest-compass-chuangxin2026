@@ -16,12 +16,14 @@ __all__ = ["predict_logreg"]
 def predict_logreg(model: dict, X: np.ndarray) -> list[str]:
     """用拟合参数对特征出标签（取最大得分，平手取类序最小者；R187）（详见 fn_docs/responsibility.md）。
 
-    输入: model（fit_logreg 的返回值：含 W／b／mean／std／classes 五键且形状自洽）、
-        X（特征矩阵：二维，样本×特征，列数＝模型特征维，全为有限实数） /
+    输入: model（fit_logreg 的返回值：含 W／b／mean／std／classes 五键且形状自洽、
+        四个数组全为有限数）、X（特征矩阵：二维，样本×特征，列数＝模型特征维，
+        全为有限实数） /
     输出: list[str]，与 X 的行一一对应（第 i 行的预测在第 i 位），取值限 model 的
         类序 classes /
-    错误: model 非 dict／缺键／形状不自洽，X 非二维／列数与模型特征维不一致／
-        含非数值元素或 NaN 或 inf→ValueError，消息点名出错的参数。
+    错误: model 非 dict／缺键／形状不自洽／W／b／mean／std 任一含 NaN／inf／std 非
+        正，X 非二维／列数与模型特征维不一致／含非数值元素或 NaN 或 inf→
+        ValueError，消息点名出错的参数（非有限数点名是哪个键）。
     """
     if not isinstance(model, dict):
         raise ValueError(
@@ -46,6 +48,16 @@ def predict_logreg(model: dict, X: np.ndarray) -> list[str]:
             "model 形状不自洽：须 W=(类数, 特征维)、b=(类数,)、mean=std=(特征维,)，"
             f"与 classes（{len(classes)} 类）对应；实际 W={w.shape}、b={b.shape}、"
             f"mean={mean.shape}、std={std.shape}"
+        )
+    # 四个数组须全有限：NaN 得分会让 argmax 静默落到首类，inf 得分让标签失去意义。
+    nonfinite = [
+        key
+        for key, arr in (("W", w), ("b", b), ("mean", mean), ("std", std))
+        if arr.size and not bool(np.isfinite(arr).all())
+    ]
+    if nonfinite:
+        raise ValueError(
+            f"model 的 {'、'.join(nonfinite)} 含 NaN／inf（须全为有限数）"
         )
     if not bool((std > 0).all()):
         raise ValueError("model 的 std 须全为正（零方差列拟合时已按 1 处理）")

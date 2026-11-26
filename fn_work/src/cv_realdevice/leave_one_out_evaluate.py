@@ -42,10 +42,16 @@ def _confusion_of(pairs: list) -> dict:
     return {"labels": labels, "matrix": _confusion_matrix(pairs, labels)}
 
 
-def _arm_report(confusion: dict, macro_f1: float) -> dict:
-    """一臂的同口径读数：混淆矩阵原样，准确率与各类召回由矩阵推出。"""
+def _arm_report(confusion: dict, macro_f1: float | None) -> dict:
+    """一臂的同口径读数：混淆矩阵原样，准确率与各类召回由矩阵推出。
+
+    零评估样本（矩阵总和为 0——全部折被跳过）：accuracy 与 macro_f1 同口径记 None
+    ——没有一个样本被评估，就不出一个"测得的"宏 F1。传入的 macro_f1 此时是平台
+    _macro_f1 对空矩阵给的 0.0（它的零除口径，不是读数），不取用；各类召回为空表。"""
     matrix = confusion["matrix"]
     total = sum(sum(row) for row in matrix)
+    if not total:
+        return {"confusion": confusion, "accuracy": None, "macro_f1": None, "recall_by_class": {}}
     correct = sum(matrix[i][i] for i in range(len(matrix)))
     recall = {}
     for i, label in enumerate(confusion["labels"]):
@@ -77,13 +83,15 @@ def leave_one_out_evaluate(
                 同口径；两臂的 labels 可以不同，被跳光且未被预测到的类不出现）；
             accuracy: float|None——保留折留出样本的总体准确率（对角和／矩阵总和）；
                 保留折一条留出样本都没有（全部折被跳过）时为 None；
-            macro_f1: float——平台 _macro_f1（零除类 F1＝0，计入分母）；
+            macro_f1: float|None——平台 _macro_f1（零除类 F1＝0，计入分母）；与
+                accuracy 同口径：零评估样本（全部折被跳过）时为 None，不出"测得的"数；
             recall_by_class: {类: float|None}——逐类召回（对角／行和）；该类在保留
-                折上没有留出真值样本（行和为 0，只作为预测出现）时为 None /
+                折上没有留出真值样本（行和为 0，只作为预测出现）时为 None；零评估
+                样本时为空表 /
     错误: features／truth／groups 长度不一致，features 非二维或含非数值元素或
-        NaN／inf，truth
-        类别数不足 2，groups 的不同键数不足 2（留出后训练集为空），arms 为空或
-        含未知臂名→ValueError，消息点名出错的参数；分组键类型非法由平台
+        NaN／inf，truth 类别数不足 2，groups 的不同键数不足 2（留出后训练集为
+        空），arms 为空或含未知臂名→ValueError，消息点名出错的参数；分组键类型
+        非法由平台
         make_group_splits 拒（它的消息里参数名作 group_keys）。留出折的类别在
         训练折里不存在不抛：该折计数并跳过。
     """
@@ -167,9 +175,11 @@ def leave_one_out_evaluate(
             for train_idx, test_idx in kept:
                 pred = logreg_arm(
                     data[train_idx], [labels[i] for i in train_idx], data[test_idx]
-                )
+                    )
                 pairs.extend(zip((labels[i] for i in test_idx), pred))
             confusion = _confusion_of(pairs)
             macro_f1 = _macro_f1(confusion["matrix"])
+        # 零评估样本（kept 为空）时上面的平台 _macro_f1 给空矩阵的 0.0；读数里记 None
+        # 的判定只在 _arm_report 一处做（与 accuracy 同口径）。
         report[arm] = _arm_report(confusion, macro_f1)
     return report

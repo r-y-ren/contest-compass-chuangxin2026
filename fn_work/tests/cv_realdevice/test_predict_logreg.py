@@ -1,5 +1,6 @@
 """predict_logreg 单测（R187，演进轮⑭ B106 波 A）：平手取类序最小／维度不匹配拒收／
-标签与类序、行序一致／model 与 X 的其他非法入参拒收。
+标签与类序、行序一致／model 与 X 的其他非法入参拒收／model 的 W／b／mean／std 含
+NaN／inf 拒收并点名键。
 
 全部合成小数据，纯函数直测——不碰硬件、不读写在库模型、不落盘。
 """
@@ -124,3 +125,46 @@ def test_invalid_model_rejected(model, match):
     """model 非 dict／缺键／形状不自洽／std 非正→ValueError，消息点名。"""
     with pytest.raises(ValueError, match=match):
         predict_logreg(model, [[0.0, 0.0, 0.0]])
+
+
+def _model_with(key: str, value) -> dict:
+    """合法模型（三类拟合）的拷贝，把其中一个数组的首个元素换成 value。"""
+    train_X, y = _three_class(4, 0.3, 0)
+    model = fit_logreg(train_X, y)
+    model[key] = np.array(model[key], dtype=float, copy=True)
+    model[key].flat[0] = value
+    return model
+
+
+@pytest.mark.parametrize("key", ["W", "b", "mean", "std"])
+@pytest.mark.parametrize("bad", [np.nan, np.inf, -np.inf], ids=["nan", "inf", "-inf"])
+def test_non_finite_model_parameters_rejected(key, bad):
+    """model 的 W／b／mean／std 任一含 NaN 或 ±inf→ValueError，消息点名是哪个键。
+    不查的话：NaN 得分让 argmax 静默落到首类、inf 得分让标签失去意义——都照出标签；
+    std 为 NaN 时旧检查会报"须全为正"，这里要求点名"含 NaN／inf"。"""
+    model = _model_with(key, bad)
+    with pytest.raises(ValueError, match=rf"model 的 {key} 含 NaN／inf"):
+        predict_logreg(model, [[0.0, 0.0, 0.0], [1.0, 2.0, 3.0]])
+
+
+def test_several_non_finite_model_parameters_name_every_key():
+    """多个键同时含非有限数：消息把出问题的键都点名（W、b、mean、std）。"""
+    model = _model_with("W", np.nan)
+    model["b"] = np.array(model["b"], dtype=float, copy=True)
+    model["b"][1] = np.inf
+    model["mean"] = np.array(model["mean"], dtype=float, copy=True)
+    model["mean"][2] = -np.inf
+    model["std"] = np.array(model["std"], dtype=float, copy=True)
+    model["std"][0] = np.nan
+    with pytest.raises(
+        ValueError, match=r"model 的 W、b、mean、std 含 NaN／inf"
+    ):
+        predict_logreg(model, [[0.0, 0.0, 0.0]])
+
+
+def test_finite_model_is_unaffected_by_the_finiteness_check():
+    """对照：全有限的合法模型照常预测（有限性检查不误伤——含数值很大的有限分量）。"""
+    train_X, y = _three_class(6, 0.3, 0)
+    model = fit_logreg(train_X, y)
+    model["W"] = model["W"] * 1e300
+    assert predict_logreg(model, train_X[:4]) == y[:4]

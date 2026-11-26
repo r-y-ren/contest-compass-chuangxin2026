@@ -11,8 +11,10 @@ R187（演进轮⑭ 2026-11-25，B106 波 A）：离线对照臂 logreg_arm 的�
 - 目标函数＝平均多类 softmax 交叉熵＋l2×0.5×‖W‖²_F：L2 只罚权重 W、不罚偏置 b；
   交叉熵按样本数取平均，故 l2 的约束力度不随样本数变化。
 - 求解＝scipy.optimize.minimize（L-BFGS-B，解析梯度，固定全零初值）——无随机性，
-  同一输入两次拟合的结果逐位相同。求解器的收敛信息不入返回值（返回恒为五键），
-  取的是迭代停止处的参数。
+  同一输入两次拟合的结果逐位相同。求解器的收敛信息如实带出：返回值 converged
+  取 scipy 结果的 success；未收敛不抛（取的是迭代停止处的参数，由 converged 标
+  出）。求解后参数（W／b／mean／std）任一含非有限数 → ValueError，不出带 NaN 的
+  模型。
 """
 from __future__ import annotations
 
@@ -23,7 +25,7 @@ from scipy.optimize import minimize
 
 __all__ = ["fit_logreg"]
 
-#: 拟合返回值的五个键（predict_logreg 逐键取用）。
+#: 模型里 predict_logreg 逐键取用的五个键（fit_logreg 的返回值另带 converged）。
 _MODEL_KEYS = ("W", "b", "mean", "std", "classes")
 
 
@@ -74,16 +76,18 @@ def fit_logreg(X: np.ndarray, y: list[str], l2: float = 1.0) -> dict:
     输入: X（特征矩阵：二维，样本×特征，行数＝len(y)，全为有限实数）、y（标签
         序列：与 X 行数等长，元素为 str，至少 2 类）、l2（L2 系数：非负有限实数，
         缺省 1.0；bool 拒） /
-    输出: dict，恰五个键——
+    输出: dict，恰六个键——
         W: float64 ndarray，形状 (类数, 特征维)，第 k 行对应 classes[k]；
         b: float64 ndarray，形状 (类数,)，第 k 个分量对应 classes[k]；
         mean: float64 ndarray，形状 (特征维,)，逐列均值；
         std: float64 ndarray，形状 (特征维,)，逐列总体标准差（标准差为 0 的列记 1.0）；
-        classes: list[str]，类序＝sorted(set(y))。
+        classes: list[str]，类序＝sorted(set(y))；
+        converged: bool——求解器是否收敛（scipy 结果的 success）；未收敛不抛，
+            取迭代停止处的参数，由 converged 标出。
         得分＝((X−mean)/std)·Wᵀ＋b，逐行取最大即 predict_logreg 的预测 /
     错误: X 非二维／行数与 len(y) 不一致／含非数值元素或 NaN 或 inf／特征维为 0，
-        y 非标签序列或含非 str 标签，类别数不足 2，l2 为负／非有限／非实数→
-        ValueError，消息点名出错的参数。
+        y 非标签序列或含非 str 标签，类别数不足 2，l2 为负／非有限／非实数，
+        求解后参数含非有限数→ValueError，消息点名出错的参数（后者点名是哪些键）。
     """
     data = _as_matrix(X, "X")
     labels = _as_labels(y, "y")
@@ -139,10 +143,19 @@ def fit_logreg(X: np.ndarray, y: list[str], l2: float = 1.0) -> dict:
     result = minimize(
         objective, np.zeros(n_classes * dim + n_classes), jac=True, method="L-BFGS-B"
     )
-    return {
+    params = {
         "W": result.x[: n_classes * dim].reshape(n_classes, dim),
         "b": result.x[n_classes * dim :],
         "mean": mean,
         "std": std,
-        "classes": classes,
     }
+    # 求解后参数须全有限：出带 NaN／inf 的模型，下游 predict_logreg 会静默出错标签。
+    nonfinite = [
+        key for key, value in params.items() if not bool(np.isfinite(value).all())
+    ]
+    if nonfinite:
+        raise ValueError(
+            f"fit_logreg 求解结果含非有限数（NaN／inf）：{'、'.join(nonfinite)}"
+            "（参数须全为有限数）"
+        )
+    return {**params, "classes": classes, "converged": bool(result.success)}

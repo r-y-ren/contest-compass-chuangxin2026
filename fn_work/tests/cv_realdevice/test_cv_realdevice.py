@@ -3,10 +3,15 @@
 test_gate_fallback_counts.py 夹具同型）＋平台 train_classifier(local) 训出的同格式模型——
 快照形状与键集、两臂两套读数与直调一致、配置键（无关键不拆组／pulse 只看两个旋钮／读不到
 自成一组）、真值清单覆盖与缺失跳过、条目级失败进 skipped 不抛、n_used＋n_skipped＝
-n_recordings、确定性、只读（模型 sha256 与 models 目录清单不变）、out_path 父目录自动创建、
-缺省模型路径、特征只取一次、__main__ 的参数解析与退出码。无硬件、不依赖不入库的真数据；
-在库模型目录一律经 monkeypatch 隔离到 tmp（缺省模型路径解析会建目录，绝不落到仓内
-fn_work/models）。被测实现口径见 src/cv_realdevice/cv_realdevice.py 模块 docstring。
+n_recordings、确定性、只读（模型 sha256 两次自证与 models 目录清单不变）、out_path 父目录
+自动创建、缺省模型路径、特征只取一次、__main__ 的参数解析与退出码；重采样下限（R186：
+≥2000）、模型目录缺位不建目录（函数与 CLI）、in-sample 命中与六类回退的逐类具体值、
+零评估样本时表里宏 F1 记"—"。无硬件、不依赖不入库的真数据。
+
+在库模型目录一律经 monkeypatch 隔离到 tmp：实现只按锚定规则算路径、不建目录，绝不落到
+仓内 fn_work/models、也绝不建它。重采样下限 _MIN_RESAMPLES（2000）在模块级合成池夹具里
+调小求快；下限本身与模型目录缺位的用例装回源码缺省常量、跑真实的路径算法。被测实现口径
+见 src/cv_realdevice/cv_realdevice.py 模块 docstring。
 """
 from __future__ import annotations
 
@@ -22,27 +27,43 @@ import pytest
 
 import src.cv_realdevice.cv_realdevice as cvr
 import src.cv_realdevice.gate_fallback_counts as gfc
+import src.cv_realdevice.__main__ as cli_entry  # noqa: F401 - 早于任何夹具导入：见下
 import src.make_spectrogram.make_spectrogram as spectrogram_module
+import src.shared.resolve_models_dir as shared_models_dir
 from src.cv_realdevice.bootstrap_interval import bootstrap_interval
 from src.cv_realdevice.cv_realdevice import cv_realdevice, format_table
 from src.cv_realdevice.gate_fallback_counts import gate_fallback_counts
 from src.cv_realdevice.leave_one_out_evaluate import leave_one_out_evaluate
 from src.index_dataset.index_dataset import index_dataset
 from src.shared.resolve_domain_model import resolve_domain_model
+from src.shared.resolve_models_dir import resolve_models_dir
 from src.train_classifier.train_classifier import train_classifier
 
 _ARMS = ["template", "logreg"]
 _SCHEMES = ["recording", "config"]
 _SIX = ["sweep", "tone", "chirp", "bandlimited_noise", "partial_band", "pulse"]
 _META_KEYS = [
-    "index", "truth", "out", "resamples", "model_path", "model_sha256", "n_recordings",
-    "n_used", "n_skipped", "skipped", "generated_at",
+    "index", "truth", "out", "resamples", "model_path", "model_sha256",
+    "model_sha256_after", "model_unchanged", "n_recordings", "n_used", "n_skipped",
+    "skipped", "generated_at",
 ]
 _READING_KEYS = [
     "accuracy", "macro_f1", "recall_by_class", "confusion", "accuracy_ci95",
     "macro_f1_ci95", "folds", "skipped_folds",
 ]
 _REPO_MODELS = Path(__file__).resolve().parents[2] / "models"
+
+#: 源码里的真实件（模块导入时取——早于任何夹具的 monkeypatch）：重采样下限用例与模型
+#: 目录缺位用例要在"缺省常量／真实路径算法"下跑，不随模块级合成池夹具的替换而变。
+_REAL_MODELS_DIR_PATH = cvr._models_dir_path
+_REAL_RESOLVE_MODELS_DIR = shared_models_dir.resolve_models_dir
+_REAL_MIN_RESAMPLES = cvr._MIN_RESAMPLES
+#: 模块级合成池夹具为求快把重采样下限调到的值（各用例里最小的 resamples 是 50）。
+_FAST_MIN_RESAMPLES = 50
+#: CLI 的 --resamples 缺省值在 __main__ 导入时从源码常量绑定（真实进程里恒等于源码
+#: 下限）。上面顶层的 cli_entry 导入抢在任何夹具之前完成这次绑定——否则会话里第一次
+#: 导入 __main__ 若落在夹具调小下限之后，缺省值就跟着漂移。
+_REAL_CLI_DEFAULT_RESAMPLES = cli_entry._MIN_RESAMPLES
 
 
 def _tone_iq(n=4096, freq=0.1):
@@ -54,6 +75,14 @@ def _noise_iq(n=4096, seed=11):
     """复高斯噪声（complex64）。"""
     rng = np.random.default_rng(seed)
     return (rng.standard_normal(n) + 1j * rng.standard_normal(n)).astype(np.complex64)
+
+
+def _burst_tone_iq(on=200, off=600, segments=4, freq=0.1):
+    """短脉冲串单音（complex64；nfft=256）：on 段 <nfft → 门控后无段可谱分析，特征退回
+    全段（fallback_full）。与 test_gate_fallback_counts.py 同型构造。"""
+    idx = np.arange(segments * (on + off))
+    on_mask = (idx % (on + off)) < on
+    return (np.exp(1j * 2.0 * np.pi * freq * idx) * on_mask).astype(np.complex64)
 
 
 def _scenario(style: str, **wave) -> dict:
@@ -124,7 +153,8 @@ class _Pool:
         self.gone = gone
 
     def run(self, truth_path=None, out_path=None, resamples=200) -> dict:
-        """跑脚本（测试统一用小 resamples）；out_path 缺省落 tmp 下的缺省位置。"""
+        """跑脚本（测试统一用小 resamples——合成池夹具把下限 _MIN_RESAMPLES 调到
+        _FAST_MIN_RESAMPLES）；out_path 缺省落 tmp 下的缺省位置。"""
         return cv_realdevice(
             self.index,
             truth_path=truth_path,
@@ -148,7 +178,11 @@ def pool(tmp_path_factory) -> _Pool:
       r-noise-2／r-noise-3：同配置 N2（bandwidth 400 kHz）；
       r-gone-0：path 指向不存在的目录 → 条目级失败、跳过；
       r-sim-0：sim 域 → 剔除、不计条数。
-    缺省模型目录解析（resolve_models_dir）隔离到 tmp 的全局模型目录。
+    隔离两处（monkeypatch）：模型目录路径指到 tmp 的全局模型目录——实现只算路径、
+    不建目录，把"算路径"那个函数指过去，同时把 shared 模块上会建目录的
+    resolve_models_dir 也指过去（实现若回退成直接调它，用例只会红、不在仓内
+    fn_work/models 留下目录；平台代码都经 from-import 的名字绑定调用它，不受影响）；
+    重采样下限调到 _FAST_MIN_RESAMPLES（R186 下限本身的用例另在缺省常量下跑）。
     """
     tmp_path = tmp_path_factory.mktemp("cv_pool")
     runs_root = tmp_path / "runs_root"
@@ -202,7 +236,11 @@ def pool(tmp_path_factory) -> _Pool:
     handle.global_models.mkdir()
     (handle.global_models / "style_classifier.json").write_bytes(model_path.read_bytes())
     patch = pytest.MonkeyPatch()
-    patch.setattr(cvr, "resolve_models_dir", lambda repo_root=None: handle.global_models)
+    patch.setattr(cvr, "_models_dir_path", lambda repo_root=None: handle.global_models)
+    patch.setattr(
+        shared_models_dir, "resolve_models_dir", lambda repo_root=None: handle.global_models
+    )
+    patch.setattr(cvr, "_MIN_RESAMPLES", _FAST_MIN_RESAMPLES)
     yield handle
     patch.undo()
 
@@ -218,6 +256,14 @@ def _snapshot(root: Path) -> dict:
     }
 
 
+def _tree(root: Path) -> set:
+    """目录树里全部条目的相对路径（目录与文件都算——被建出的空目录也逃不掉；
+    root 不在位 → 空集）。"""
+    return (
+        {str(path.relative_to(root)) for path in root.rglob("*")} if root.exists() else set()
+    )
+
+
 def _sha256(path) -> str:
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
@@ -230,10 +276,13 @@ def _matrix_total(reading: dict) -> int:
 
 
 def test_cv_realdevice_snapshot_shape_and_keys(pool):
-    """快照五键（meta／in_sample／fallback_full_by_class／cv／arms）与键序；meta 十一键；
-    每套每臂读数恰八键；数值 4 位小数、混淆矩阵计数为 int；返回值与落盘文件逐键相同；
-    meta 原样记 index／truth／out／resamples；n_used＋n_skipped＝n_recordings；六类键
-    齐全；录音级 8 折、配置级 4 折（T1／T2／N1／N2），跳过折 0、留出样本合计 8。"""
+    """快照五键（meta／in_sample／fallback_full_by_class／cv／arms）与键序；meta 十三键
+    （model_sha256 之后依次是 model_sha256_after、model_unchanged——运行期间模型没动：
+    两次摘要相同、model_unchanged 为 True）；每套每臂读数恰八键；数值 4 位小数、混淆
+    矩阵计数为 int；返回值与落盘文件逐键相同；meta 原样记 index／truth／out／
+    resamples；n_used＋n_skipped＝n_recordings；六类键齐全；in-sample 具体值 8/8（这个池
+    的 8 条全被在库模型判对）；录音级 8 折、配置级 4 折（T1／T2／N1／N2），跳过折 0、
+    留出样本合计 8。"""
     snap = pool.run()
     assert list(snap) == ["meta", "in_sample", "fallback_full_by_class", "cv", "arms"]
     assert snap["arms"] == _ARMS
@@ -251,7 +300,10 @@ def test_cv_realdevice_snapshot_shape_and_keys(pool):
     assert meta["skipped"] == [{"path": pool.gone, "reason": "数据文件不可解析（path 非法／不存在）"}]
     assert meta["model_path"] == str(pool.global_models / "style_classifier.json")
     assert meta["model_sha256"] == _sha256(pool.model)
+    assert meta["model_sha256_after"] == meta["model_sha256"]
+    assert meta["model_unchanged"] is True
     assert snap["in_sample"]["n"] == 8 and type(snap["in_sample"]["hits"]) is int
+    assert snap["in_sample"] == {"hits": 8, "n": 8}
     assert list(snap["fallback_full_by_class"]) == _SIX
     assert all(type(v) is int for v in snap["fallback_full_by_class"].values())
 
@@ -467,13 +519,16 @@ def test_cv_realdevice_truth_list_missing_entry_skipped(pool, tmp_path):
 # --- 条目级失败：跳过并如实报告（不抛、不短路） ---
 
 
-def test_cv_realdevice_entry_level_failures_skipped_not_raised(tmp_path, monkeypatch):
+def test_cv_realdevice_entry_level_failures_skipped_not_raised(pool, tmp_path, monkeypatch):
     """坏条目三条（空文件／缺 style／帧规模超限）混在好条目里：逐条跳过不抛，skipped
     按索引序带 path 与原因；n_used＋n_skipped＝n_recordings；in_sample.n＝n_used；
     录音级留出样本合计＝n_used。这个池的配置级每组只有一个类（T1 只有 tone、N1 只有
-    noise）→ 两折都因留出类在训练折里不存在而跳过：读数 accuracy 与两个区间为 None、
-    folds＝skipped_folds＝2，不抛。帧规模超限只把平台常量 _MAX_SPEC_ELEMENTS 调低
-    （monkeypatch，用后还原）——走平台 make_spectrogram 的真实拒收路径。"""
+    noise）→ 两折都因留出类在训练折里不存在而跳过：零评估样本——读数 accuracy、
+    macro_f1 与两个区间皆为 None（宏 F1 不出 0.0 这种像是测得的数）、folds＝
+    skipped_folds＝2，不抛；终端表里该套两行的读数格全记"—"。索引与录音在本用例
+    内另造，在库模型目录与重采样下限借模块级合成池夹具的隔离（显式声明——不靠
+    "夹具恰好还在位"）。帧规模超限只把平台常量 _MAX_SPEC_ELEMENTS 调低（monkeypatch，
+    用后还原）——走平台 make_spectrogram 的真实拒收路径。"""
     runs_root = tmp_path / "runs_root"
     index_path = tmp_path / "index_mixed.json"
     tone = _scenario("tone", freq_hz=2450e6)
@@ -511,8 +566,21 @@ def test_cv_realdevice_entry_level_failures_skipped_not_raised(tmp_path, monkeyp
         assert _matrix_total(snap["cv"]["recording"][arm]) == 4
         reading = snap["cv"]["config"][arm]
         assert _matrix_total(reading) == 0 and reading["accuracy"] is None
+        assert reading["macro_f1"] is None  # 零评估样本：与 accuracy 同口径，不是 0.0
         assert reading["accuracy_ci95"] is None and reading["macro_f1_ci95"] is None
         assert reading["folds"] == 2 and reading["skipped_folds"] == 2
+
+    # 终端表：四行里配置级（第 2、4 行）的读数格全是"—"，不出"0.0000"——准确率、宏 F1
+    # 各一格，两个召回格（bandlimited_noise、tone）各一格，共四格（读数缺时区间不另占格）。
+    lines = format_table(snap).splitlines()
+    rows = [line.split() for line in lines[1:5]]
+    assert [(row[0], row[1]) for row in rows] == [
+        (arm, scheme) for arm in _ARMS for scheme in _SCHEMES
+    ]
+    for row in (rows[1], rows[3]):
+        assert row[2:] == ["—"] * 4
+    for row in (rows[0], rows[2]):  # 录音级照常出数
+        assert re.fullmatch(r"\d\.\d{4}", row[2]) and re.fullmatch(r"\d\.\d{4}", row[5])
 
 
 def test_cv_realdevice_no_usable_recording_reports_infeasible(pool, tmp_path):
@@ -589,7 +657,7 @@ def test_cv_realdevice_call_level_errors_raise(pool, tmp_path, monkeypatch):
         cv_realdevice(pool.index, truth_path=str(truth), out_path=str(out))
     empty = tmp_path / "empty-models"
     empty.mkdir()
-    monkeypatch.setattr(cvr, "resolve_models_dir", lambda repo_root=None: empty)
+    monkeypatch.setattr(cvr, "_models_dir_path", lambda repo_root=None: empty)
     with pytest.raises(FileNotFoundError):
         cv_realdevice(pool.index, out_path=str(out))
     monkeypatch.undo()
@@ -621,13 +689,16 @@ def test_cv_realdevice_deterministic_except_generated_at(pool, tmp_path):
 
 
 def test_cv_realdevice_read_only_model_sha256_and_models_dir_unchanged(pool, tmp_path):
-    """运行前后：模型文件 sha256 不变且与快照 meta.model_sha256（运行前的值）相同；
-    隔离模型目录与仓内 fn_work/models 的文件清单（字节数＋mtime_ns）逐项不变。"""
+    """运行前后：模型文件 sha256 不变且与快照 meta.model_sha256（运行前的值）、
+    model_sha256_after（收尾再算的值）都相同，model_unchanged 为 True；隔离模型目录与
+    仓内 fn_work/models 的文件清单（字节数＋mtime_ns）逐项不变。"""
     before = hashlib.sha256(Path(pool.model).read_bytes()).hexdigest()
     models_before = _snapshot(pool.global_models)
     repo_before = _snapshot(_REPO_MODELS)
     snap = pool.run(out_path=str(tmp_path / "ro" / "cv.json"))
-    assert hashlib.sha256(Path(pool.model).read_bytes()).hexdigest() == before == snap["meta"]["model_sha256"]
+    after = hashlib.sha256(Path(pool.model).read_bytes()).hexdigest()
+    assert after == before == snap["meta"]["model_sha256"] == snap["meta"]["model_sha256_after"]
+    assert snap["meta"]["model_unchanged"] is True
     assert _snapshot(pool.global_models) == models_before
     assert _snapshot(_REPO_MODELS) == repo_before
     assert (tmp_path / "ro" / "cv.json").is_file()
@@ -652,7 +723,7 @@ def test_cv_realdevice_out_path_parent_created_and_refused_in_models_dir(pool, t
 def test_cv_realdevice_default_model_path_matches_gate_fallback_counts(pool, monkeypatch):
     """缺省模型路径与 gate_fallback_counts 同一处（平台缺省真机域模型文件）；读数
     （in-sample／回退）与直接调它逐值相同。"""
-    monkeypatch.setattr(gfc, "resolve_models_dir", lambda repo_root=None: pool.global_models)
+    monkeypatch.setattr(gfc, "_models_dir_path", lambda repo_root=None: pool.global_models)
     expected = str(resolve_domain_model("b210", models_dir=str(pool.global_models))[1])
     snap = cv_realdevice(pool.index, out_path=str(pool.global_models.parent / "d.json"), resamples=50)
     assert snap["meta"]["model_path"] == expected
@@ -800,3 +871,256 @@ def test_python_m_entry_exits_zero(pool, tmp_path, monkeypatch, capsys):
     assert exc.value.code == 0
     assert capsys.readouterr().out.splitlines()[-1] == f"快照: {out}"
     assert out.is_file()
+
+
+# --- 重采样下限（R186"重采样 ≥2000 次"）：缺省常量下 1999 被拒、2000 被接受 ---
+
+
+def test_cv_realdevice_resamples_floor_at_default_constant(tmp_path, monkeypatch):
+    """缺省常量下（装回源码的 _MIN_RESAMPLES，不借合成池夹具——它为求快调小了下限）：
+    下限＝2000；resamples=1999 → ValueError，消息点名参数 resamples、收到的值 1999、
+    R186 下限 2000；2000 被接受——越过重采样这道检查（同一个缺失的索引：1999 败在
+    ValueError，2000 败在索引缺失的 FileNotFoundError）。下限之下无论什么值都拒。"""
+    monkeypatch.setattr(cvr, "_MIN_RESAMPLES", _REAL_MIN_RESAMPLES)
+    assert _REAL_MIN_RESAMPLES == 2000
+    missing = str(tmp_path / "no_index.json")
+    with pytest.raises(ValueError) as exc:
+        cv_realdevice(missing, resamples=1999)
+    message = str(exc.value)
+    assert all(part in message for part in ("resamples", "1999", "2000", "R186"))
+    for rejected in (1, 50, 1998, 1999):
+        with pytest.raises(ValueError, match="resamples"):
+            cv_realdevice(missing, resamples=rejected)
+    for accepted in (2000, 2001, 5000):
+        with pytest.raises(FileNotFoundError):  # 越过重采样检查，败在索引缺失
+            cv_realdevice(missing, resamples=accepted)
+
+
+def test_main_resamples_floor_at_default_constant(tmp_path, monkeypatch, capsys):
+    """CLI 的同一道下限，缺省常量下：--resamples 1999 → 退出码 2、ERR 行点名 resamples／
+    1999／2000／R186、不写快照；--resamples 2000 与不带 --resamples（缺省）都被接受
+    （败在索引缺失，ERR 行里不是 resamples）；缺省值＝源码下限。"""
+    from src.cv_realdevice.__main__ import main
+
+    monkeypatch.setattr(cvr, "_MIN_RESAMPLES", _REAL_MIN_RESAMPLES)
+    assert _REAL_CLI_DEFAULT_RESAMPLES == _REAL_MIN_RESAMPLES == 2000
+    missing = str(tmp_path / "no_index.json")
+    out = tmp_path / "never.json"
+    rc = main(["--index", missing, "--out", str(out), "--resamples", "1999"])
+    captured = capsys.readouterr()
+    assert rc == 2 and captured.out == ""
+    assert captured.err.startswith("ERR ")
+    assert all(part in captured.err for part in ("resamples", "1999", "2000", "R186"))
+    assert not out.exists()
+    for extra in (["--resamples", "2000"], []):
+        rc = main(["--index", missing, "--out", str(out), *extra])
+        captured = capsys.readouterr()
+        assert rc == 2 and captured.out == ""
+        assert "no_index.json" in captured.err  # 败在索引缺失
+        assert not captured.err.startswith("ERR resamples")  # 不是重采样下限拒的
+    assert not out.exists()
+
+
+def test_cv_realdevice_resamples_2000_accepted_end_to_end(pool, tmp_path, monkeypatch):
+    """下限取源码缺省值 2000 时的端到端：resamples=2000 跑通——快照落盘、meta.resamples
+    记 2000、四组读数的两个区间都在位；1999 在取特征之前就被拒（特征函数打桩，断言
+    没被调到）、不写 out_path。"""
+    monkeypatch.setattr(cvr, "_MIN_RESAMPLES", _REAL_MIN_RESAMPLES)
+    out = tmp_path / "floor" / "cv.json"
+    snap = pool.run(out_path=str(out), resamples=2000)
+    assert snap["meta"]["resamples"] == 2000 and out.is_file()
+    for scheme in _SCHEMES:
+        for arm in _ARMS:
+            reading = snap["cv"][scheme][arm]
+            assert len(reading["accuracy_ci95"]) == 2 and len(reading["macro_f1_ci95"]) == 2
+            assert reading["accuracy_ci95"][0] <= reading["accuracy_ci95"][1]
+    monkeypatch.setattr(
+        gfc, "_entry_feature",
+        lambda *a, **k: (_ for _ in ()).throw(AssertionError("不应取特征")),
+    )
+    never = tmp_path / "never.json"
+    with pytest.raises(ValueError, match="resamples"):
+        pool.run(out_path=str(never), resamples=1999)
+    assert not never.exists()
+
+
+# --- 模型目录缺位：只算路径、不建目录（函数与 CLI） ---
+
+
+def test_models_dir_path_follows_resolve_models_dir_anchoring_without_creating(tmp_path):
+    """模型目录路径与 shared resolve_models_dir 同一锚定规则、但不建目录（防两处算法
+    漂移）：缺省锚＝它的缺省仓库根（文件位置上溯，cwd 无关）；显式给根则按其所指拼
+    fn_work/models；把它的缺省锚指到 tmp 后，两者算出同一路径——目录不在位时本函数
+    不建，目录在位后与 resolve_models_dir() 的返回值相同（此时它的 mkdir 是 no-op）。"""
+    real, shared = _REAL_MODELS_DIR_PATH, shared_models_dir
+    assert real() == Path(shared._DEFAULT_REPO_ROOT, "fn_work", "models")
+    root = tmp_path / "repo"
+    assert real(root) == root / "fn_work" / "models"
+    assert not root.exists()  # 连 fn_work/ 都没建
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(shared, "_DEFAULT_REPO_ROOT", root)
+        (root / "fn_work").mkdir(parents=True)
+        assert real() == root / "fn_work" / "models"
+        assert not (root / "fn_work" / "models").exists()
+        (root / "fn_work" / "models").mkdir()
+        before = _tree(root)
+        assert real() == resolve_models_dir() == real(root)
+        assert _tree(root) == before
+
+
+def _missing_models_layout(tmp_path, fn_work_exists: bool):
+    """模型目录缺位的临时布局 → (假仓库根, 索引路径, 该当报错的模型目录路径)。假仓库根下
+    fn_work/ 在位与否两档（后者连 fn_work/ 都不建）；索引是合法的空条目表，放在假仓库根
+    之外——根下有什么、调完还该有什么。"""
+    repo = tmp_path / "fake_repo"
+    if fn_work_exists:
+        (repo / "fn_work").mkdir(parents=True)
+    index = tmp_path / "elsewhere" / "index.json"
+    index.parent.mkdir()
+    index.write_text(json.dumps({"version": 1, "entries": []}), encoding="utf-8")
+    return repo, index, repo / "fn_work" / "models"
+
+
+def _arm_missing_models_layout(monkeypatch, repo) -> None:
+    """让模型目录缺位用例跑真实的路径算法、在源码缺省常量下：缺省锚指到假仓库根，
+    并装回源码真实的 _models_dir_path、shared resolve_models_dir 与重采样下限（CLI 的
+    --resamples 缺省取自源码常量；都不随合成池夹具的替换而变）。"""
+    monkeypatch.setattr(shared_models_dir, "_DEFAULT_REPO_ROOT", repo)
+    monkeypatch.setattr(cvr, "_models_dir_path", _REAL_MODELS_DIR_PATH)
+    monkeypatch.setattr(shared_models_dir, "resolve_models_dir", _REAL_RESOLVE_MODELS_DIR)
+    monkeypatch.setattr(cvr, "_MIN_RESAMPLES", _REAL_MIN_RESAMPLES)
+
+
+@pytest.mark.parametrize("fn_work_exists", [True, False], ids=["fn_work_in_place", "nothing_in_place"])
+def test_cv_realdevice_missing_models_dir_raises_and_creates_nothing(
+    tmp_path, monkeypatch, fn_work_exists
+):
+    """模型目录缺位：FileNotFoundError（消息点名那个路径）、不建目录——调完之后
+    fn_work/models 乃至整棵假仓库根都原样（fn_work/ 本就不在位的那一档，连它也不建）；
+    没取特征、没写快照。真实的路径算法全程执行，只把 shared resolve_models_dir 的
+    缺省锚指到假仓库根（修复前：这里会先建出 fn_work/models，再报模型文件缺失）。"""
+    repo, index, expected = _missing_models_layout(tmp_path, fn_work_exists)
+    _arm_missing_models_layout(monkeypatch, repo)
+    monkeypatch.setattr(
+        gfc, "_entry_feature",
+        lambda *a, **k: (_ for _ in ()).throw(AssertionError("不应取特征")),
+    )
+    before = _tree(repo)
+    out = tmp_path / "out" / "cv.json"
+    with pytest.raises(FileNotFoundError) as exc:
+        cv_realdevice(str(index), out_path=str(out))
+    assert "模型目录不在位" in str(exc.value) and str(expected) in str(exc.value)
+    assert not expected.exists()
+    assert _tree(repo) == before
+    assert not out.parent.exists()
+
+
+def test_main_missing_models_dir_exits_2_and_creates_nothing(tmp_path, monkeypatch, capsys):
+    """CLI 同一情形：模型目录缺位 → 退出码 2、ERR 行点名那个路径、标准输出为空、不写
+    快照；目录仍不存在、假仓库根原样。"""
+    from src.cv_realdevice.__main__ import main
+
+    repo, index, expected = _missing_models_layout(tmp_path, True)
+    _arm_missing_models_layout(monkeypatch, repo)
+    before = _tree(repo)
+    out = tmp_path / "out" / "cv.json"
+    rc = main(["--index", str(index), "--out", str(out)])
+    captured = capsys.readouterr()
+    assert rc == 2 and captured.out == ""
+    assert captured.err.startswith("ERR ")
+    assert "模型目录不在位" in captured.err and str(expected) in captured.err
+    assert not expected.exists() and not out.exists()
+    assert _tree(repo) == before
+
+
+# --- 收尾自证：运行期间在库模型文件变了，如实记、不抛 ---
+
+
+@pytest.mark.parametrize("action", ["rewritten", "removed"])
+def test_cv_realdevice_model_touched_during_run_is_recorded_not_raised(
+    pool, tmp_path, monkeypatch, action
+):
+    """收尾自证：取完特征之后在库模型文件变了——照常跑完、快照照出、不抛；
+    meta.model_sha256 仍是运行前的摘要，model_unchanged 如实记 False。改写：
+    model_sha256_after 记改写后的摘要（与运行前不同）；删除（收尾时读不到）：记 None
+    （不虚构摘要）。在隔离目录里跑，不动合成池共用的模型副本。"""
+    models = tmp_path / "models"
+    models.mkdir()
+    model_file = models / "style_classifier.json"
+    model_file.write_bytes(Path(pool.model).read_bytes())
+    monkeypatch.setattr(cvr, "_models_dir_path", lambda repo_root=None: models)
+    untouched = hashlib.sha256(Path(pool.model).read_bytes()).hexdigest()
+    real_collect = gfc._collect_entry_features
+
+    def touch_after_collecting(entries, style_of=gfc._entry_style):
+        collected = real_collect(entries, style_of)
+        if action == "rewritten":
+            model_file.write_bytes(model_file.read_bytes() + b"\n")
+        else:
+            model_file.unlink()
+        return collected
+
+    monkeypatch.setattr(cvr, "_collect_entry_features", touch_after_collecting)
+    out = tmp_path / "touched" / "cv.json"
+    snap = pool.run(out_path=str(out))
+    meta = snap["meta"]
+    assert list(meta) == _META_KEYS
+    assert meta["model_path"] == str(model_file)
+    assert meta["model_sha256"] == untouched
+    assert meta["model_unchanged"] is False
+    if action == "rewritten":
+        assert meta["model_sha256_after"] == hashlib.sha256(model_file.read_bytes()).hexdigest()
+        assert meta["model_sha256_after"] != untouched
+    else:
+        assert meta["model_sha256_after"] is None
+        assert not model_file.exists()
+    assert out.is_file()
+    assert json.loads(out.read_text(encoding="utf-8")) == snap
+
+
+# --- in-sample 命中与六类回退：含必判错条目的合成池，断言逐类具体值 ---
+
+
+def test_cv_realdevice_in_sample_hits_and_fallback_counts_are_exact(pool, tmp_path):
+    """in-sample 命中数与六类回退计数的具体值（不是只断言类型）——池里混着在库模型必
+    判错的条目。在库模型只有 tone／bandlimited_noise 两类模板（下面断言模板键），匹配
+    结果只会落在这两类里：标 chirp／pulse／partial_band／sweep 的条目无论判成哪一类都
+    与真值不同→必不命中；连续单音（谱是一根谱线）判 tone→命中。期望由此算出：
+      in-sample 2/7（两条连续单音 tone）；
+      fallback_full：on 段 <nfft=256 的短脉冲串按真值类别计——pulse 2、partial_band 1、
+      sweep 1，其余三类 0，合计 4。
+    把命中改成恒计（7/7）、把回退计数改掉，这里都会红。"""
+    templates = json.loads(Path(pool.model).read_text(encoding="utf-8"))["class_mean_spectra"]
+    assert sorted(templates) == ["bandlimited_noise", "tone"]
+    runs_root = tmp_path / "runs_root"
+    index_path = tmp_path / "index_mismatch.json"
+    tone_cfg = _scenario("tone", freq_hz=2450e6)
+    pulse_cfg = _scenario("pulse", pulse_width_s=0.0005, repeat_hz=1000)
+    _register(runs_root, index_path, "x-tone-0", "tone", _tone_iq(), scenario=tone_cfg)
+    _register(runs_root, index_path, "x-tone-1", "tone", _tone_iq(freq=0.12), scenario=tone_cfg)
+    _register(runs_root, index_path, "x-chirp-0", "chirp", _tone_iq(), scenario=tone_cfg)
+    _register(runs_root, index_path, "x-pulse-0", "pulse", _burst_tone_iq(), scenario=pulse_cfg)
+    _register(
+        runs_root, index_path, "x-pulse-1", "pulse", _burst_tone_iq(freq=0.12), scenario=pulse_cfg
+    )
+    _register(
+        runs_root, index_path, "x-partial-0", "partial_band",
+        _burst_tone_iq(on=250, off=750), scenario=pulse_cfg,
+    )
+    _register(
+        runs_root, index_path, "x-sweep-0", "sweep", _burst_tone_iq(),
+        backend="b210", scenario=pulse_cfg,
+    )
+    snap = cv_realdevice(str(index_path), out_path=str(tmp_path / "mismatch.json"), resamples=200)
+    assert snap["meta"]["n_recordings"] == 7
+    assert snap["meta"]["n_used"] == 7 and snap["meta"]["n_skipped"] == 0
+    assert snap["in_sample"] == {"hits": 2, "n": 7}
+    assert snap["fallback_full_by_class"] == {
+        "sweep": 1, "tone": 0, "chirp": 0, "bandlimited_noise": 0, "partial_band": 1, "pulse": 2,
+    }
+    table = format_table(snap)
+    assert "in-sample 2/7" in table
+    assert (
+        "fallback_full 合计 4（sweep 1 / tone 0 / chirp 0 / bandlimited_noise 0 / "
+        "partial_band 1 / pulse 2）"
+    ) in table

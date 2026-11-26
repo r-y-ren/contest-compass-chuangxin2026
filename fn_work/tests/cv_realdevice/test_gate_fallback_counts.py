@@ -198,7 +198,7 @@ def test_gate_fallback_counts_only_counts_real_device_domain(tmp_path):
 
 
 def test_gate_fallback_counts_default_model_path_is_platform_b210_model(tmp_path, monkeypatch):
-    """model_path 缺省＝平台缺省真机域模型文件（resolve_models_dir 隔离锚 tmp）——与显式
+    """model_path 缺省＝平台缺省真机域模型文件（_models_dir_path 隔离锚 tmp）——与显式
     传该文件同结果；同目录的 sim 域模型（模板对调的诱饵）不被误用。"""
     index_path, model_path = _pool(tmp_path)
     global_models = tmp_path / "global-models"
@@ -210,7 +210,7 @@ def test_gate_fallback_counts_default_model_path_is_platform_b210_model(tmp_path
         "bandlimited_noise": decoy["class_mean_spectra"]["tone"],
     }
     (global_models / "style_classifier_sim.json").write_text(json.dumps(decoy), encoding="utf-8")
-    monkeypatch.setattr(gfc, "resolve_models_dir", lambda repo_root=None: global_models)
+    monkeypatch.setattr(gfc, "_models_dir_path", lambda repo_root=None: global_models)
 
     expected = gate_fallback_counts(str(index_path), str(global_models / "style_classifier.json"))
     assert expected["in_sample_hits"] == 2
@@ -347,3 +347,14 @@ def test_gate_fallback_counts_good_entry_still_counted_alongside_bad_one(tmp_pat
         "n_skipped": 1,
         "skipped": [{"path": gone, "reason": "数据文件不可解析（path 非法／不存在）"}],
     }
+
+
+def test_gate_fallback_counts_default_model_path_missing_dir_raises_without_creating(tmp_path, monkeypatch):
+    """model_path 缺省且模型目录不在位 → FileNotFoundError（消息点名路径）；目录不被建出来
+    （主会话复核时补：对抗审查 F-11 点名两个入口，子代理只修了 cv_realdevice）。"""
+    index_path, _ = _pool(tmp_path)
+    missing = tmp_path / "no-such-models"
+    monkeypatch.setattr(gfc, "_models_dir_path", lambda repo_root=None: missing)
+    with pytest.raises(FileNotFoundError, match="模型目录不在位"):
+        gate_fallback_counts(str(index_path))
+    assert not missing.exists()

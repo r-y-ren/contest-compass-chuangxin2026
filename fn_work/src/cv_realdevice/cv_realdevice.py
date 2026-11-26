@@ -20,12 +20,22 @@ R186、R187（演进轮⑭ 2026-11-25，B106 波 B）：把 2026-11-24 的 /tmp 
   "逐样本重放"同法），重放的混淆矩阵须与它的读数逐元素一致（_check_replay 把关，
   对不上即上抛——不出两套对不上的数）。
 - 快照：数值保留 4 位小数（混淆矩阵计数为 int）；除 meta.generated_at 外同输入两次
-  运行逐字节相同；产物只写 out_path（父目录不存在就建），不写 fn_work/models。
-- 只读：在库模型文件运行前的 sha256 记入快照 meta；全程不写任何模型文件。
+  运行逐字节相同；产物只写 out_path（父目录不存在就建），不写、也不建
+  fn_work/models——模型目录只按 resolve_models_dir 的同一锚定规则算路径，缺位即
+  FileNotFoundError（不建出目录再报错）。
+- 重采样：resamples ≥ _MIN_RESAMPLES（2000——R186"重采样 ≥2000 次"），不足即
+  ValueError（调用级错误，挡在取特征之前）；bootstrap_interval 自身只要求正 int。
+- 只读：在库模型文件运行前的 sha256 记入快照 meta（model_sha256），收尾再算一次
+  （model_sha256_after）；两者相同记 model_unchanged=True，不同不抛、如实记 False；
+  全程不写任何模型文件。
 
-错误：索引／真值清单／模型不可读或结构错 → 上抛（调用级错误）；条目级失败（缺
-真值、录音不可读、帧规模超限等）→ 跳过并进 meta.skipped，不抛。留一不可行（取到
-的真值类别或分组数不足 2）不抛：该套两臂读数记 None 并带 error 说明。
+错误：索引／真值清单／模型不可读或结构错、模型目录缺位、resamples 不足下限 →
+上抛（调用级错误）；条目级失败（缺真值、录音不可读、帧规模超限等）→ 跳过并进
+meta.skipped，不抛。留一不可行（取到的真值类别或分组数不足 2）不抛：该套两臂读数
+是各指标为 None、带 error 键说明原因的字典（accuracy、macro_f1 与两个区间皆 None，
+recall_by_class 与混淆矩阵为空，folds 记组数、skipped_folds 记 None）。可行但全部折
+被跳过（零评估样本）同样不抛：读数无 error 键，accuracy、macro_f1 与两个区间为
+None，folds 与 skipped_folds 都记组数。
 """
 from __future__ import annotations
 
@@ -44,6 +54,7 @@ from src.cv_realdevice.gate_fallback_counts import (
     _entry_style,
     _load_entries,
     _load_templates,
+    _models_dir_path,
 )
 from src.cv_realdevice.leave_one_out_evaluate import (
     _ARMS,
@@ -56,11 +67,16 @@ from src.grouped_cv_evaluate.make_group_splits import make_group_splits
 from src.grouped_cv_evaluate.make_predict_style_callbacks import (
     make_predict_style_callbacks,
 )
+import src.shared.resolve_models_dir as _shared_models_dir
 from src.shared.resolve_domain_model import resolve_domain_model
-from src.shared.resolve_models_dir import resolve_models_dir
 from src.shared.spectral_template_match import spectral_template_match
 
 __all__ = ["cv_realdevice", "format_table"]
+
+#: 重采样次数下限（R186"重采样 ≥2000 次"）：cv_realdevice 的函数与 CLI 一律要求
+#: resamples ≥ 这个数（不足 → ValueError）；bootstrap_interval 是通用函数，仍只要求
+#: 正 int。模块级常量——合成测试为求快可 monkeypatch 它。
+_MIN_RESAMPLES = 2000
 
 #: 两套留一（快照 cv 下的两个键）：recording＝录音级（逐条录音留一）、config＝
 #: 配置级（逐配置留一）。
@@ -103,14 +119,35 @@ _UNKNOWN_CONFIG = "unknown"
 
 def _default_model_path() -> str:
     """平台缺省真机域模型文件（与 gate_fallback_counts 的缺省同一路径：
-    resolve_domain_model("b210")，resolve_models_dir 仓库根锚）。"""
-    return str(resolve_domain_model("b210", models_dir=str(resolve_models_dir()))[1])
+    resolve_domain_model("b210")，仓库根锚的 fn_work/models）。
+
+    模型目录须已在位：路径只算不建（_models_dir_path），缺位 → FileNotFoundError
+    （消息点名路径）——不建 fn_work/models；与 gate_fallback_counts 的缺省模型
+    路径同一函数、同一算法（从它导入）。"""
+    models_dir = _models_dir_path()
+    if not models_dir.is_dir():
+        raise FileNotFoundError(f"模型目录不在位：{models_dir}（本脚本只读，不创建目录）")
+    return str(resolve_domain_model("b210", models_dir=str(models_dir))[1])
 
 
 def _sha256_file(path: str) -> str:
     """文件内容的 sha256（只读；缺失／不可读 → OSError 原样上抛）。"""
     with open(path, "rb") as fh:
         return hashlib.sha256(fh.read()).hexdigest()
+
+
+def _sha256_after(model_path: str, model_sha256: str) -> tuple[str | None, bool]:
+    """收尾自证 → (model_sha256_after, model_unchanged)。
+
+    运行期间在库模型文件保持原样 → 两者相同、model_unchanged=True；内容变了 →
+    after 记新值、model_unchanged=False（不抛——如实记）。收尾时文件读不到（运行
+    期间被删／不可读）同样是"没保持不变"：after 记 None（不虚构摘要）、
+    model_unchanged=False，也不抛——已经算完的读数不因此丢弃。"""
+    try:
+        after = _sha256_file(model_path)
+    except OSError:
+        return None, False
+    return after, after == model_sha256
 
 
 def _load_truth(truth_path: str | None) -> dict | None:
@@ -292,7 +329,8 @@ def _evaluate_scheme(
     读数（accuracy、macro_f1、recall_by_class、confusion、folds、skipped_folds）取自
     leave_one_out_evaluate；accuracy_ci95 与 macro_f1_ci95 调 bootstrap_interval——
     grouped 为 True（配置级）时传 groups 按组整组重采样，否则逐条（录音级）。保留折
-    一条留出样本都没有（折全被跳过）时区间为 None（空序列无可重采样）。
+    一条留出样本都没有（折全被跳过）时区间为 None（空序列无可重采样），accuracy
+    与 macro_f1 也是 None（leave_one_out_evaluate 同口径——零评估不出"测得的"数）。
     """
     n_classes, n_groups = len(set(truth)), len(set(keys))
     short = []
@@ -339,9 +377,10 @@ def _evaluate_scheme(
 
 def _check_out_path(out_path: str) -> None:
     """产物不落在模型目录里（在库模型目录被写即缺陷）：out_path 解析后位于模型目录
-    之下 → ValueError（此时还没取特征、没写任何文件）。"""
+    之下 → ValueError（此时还没取特征、没写任何文件）。模型目录路径只算不建
+    （_models_dir_path）——缺位时这道检查照做，不会把目录建出来。"""
     out = os.path.realpath(out_path)
-    models_dir = os.path.realpath(str(resolve_models_dir()))
+    models_dir = os.path.realpath(str(_models_dir_path()))
     if os.path.commonpath([out, models_dir]) == models_dir:
         raise ValueError(f"out_path 不得落在模型目录下（{models_dir}）: {out_path}")
 
@@ -357,7 +396,8 @@ def _pad(text: str, width: int) -> str:
 
 
 def _cell(value, interval) -> str:
-    """读数格："0.6923 [0.6923, 0.9615]"；读数缺（折全被跳过／留一不可行）记"—"。"""
+    """读数格："0.6923 [0.6923, 0.9615]"；读数缺（折全被跳过／留一不可行——accuracy
+    与 macro_f1 同为 None）记"—"，不出"0.0000"这种像是测得的数。"""
     if value is None:
         return "—"
     if interval is None:
@@ -370,8 +410,9 @@ def format_table(snapshot: dict) -> str:
 
     行＝臂×留一套别；列＝准确率及其 95% 区间、宏 F1 及其 95% 区间、各类召回。类取
     表内各臂 recall_by_class 键的并集排序——两臂的 labels 可以不同，这里对齐行列，
-    该臂没有的类记"—"。表后是 in-sample 与 fallback_full 合计、跳过条数一行；留一
-    不可行的套别另起注记行说明原因。
+    该臂没有的类记"—"。读数为 None 的格（含零评估样本时的宏 F1）一律记"—"。表后
+    是 in-sample 与 fallback_full 合计、跳过条数一行；留一不可行的套别另起注记行
+    说明原因。
     """
     classes = sorted(
         {
@@ -393,9 +434,7 @@ def format_table(snapshot: dict) -> str:
                     notes.append(f"注 {scheme}：{reading['error']}（该套留一未跑）")
             else:
                 cells = (
-                    "—"
-                    if reading["accuracy"] is None
-                    else _cell(reading["accuracy"], reading["accuracy_ci95"]),
+                    _cell(reading["accuracy"], reading["accuracy_ci95"]),
                     _cell(reading["macro_f1"], reading["macro_f1_ci95"]),
                 )
             recall = [
@@ -443,30 +482,41 @@ def cv_realdevice(index_path: str, truth_path: str | None = None, out_path: str 
         truth_path: 真值清单 JSON 路径（{run_id: style}），缺省 None＝真值取索引
             条目的 style；给了就覆盖同名条目的真值，清单里查不到的条目跳过；
         out_path: 快照输出路径（父目录不存在就建；不得落在模型目录下）；
-        resamples: 自助区间重采样次数（正 int）。
+        resamples: 自助区间重采样次数（int，≥ _MIN_RESAMPLES＝2000——R186"重采样
+            ≥2000 次"；不足 → ValueError）。
     输出: dict——写出的快照原样（与 out_path 文件逐键相同）:
         {'meta': {index, truth, out, resamples, model_path, model_sha256（运行前的
-            在库模型文件 sha256）, n_recordings（真机域条目数，含被跳过的）, n_used,
+            在库模型文件 sha256）, model_sha256_after（收尾再算的一次；收尾时文件
+            读不到记 None）, model_unchanged（两次 sha256 是否相同——bool；不同不
+            抛、如实记 False）, n_recordings（真机域条目数，含被跳过的）, n_used,
             n_skipped, skipped: [{'path', 'reason'}, …], generated_at},
          'in_sample': {'hits': 在库模型命中数, 'n': n_used},
          'fallback_full_by_class': {六类: int},
          'cv': {'recording': {臂名: 读数}, 'config': {臂名: 读数}}——读数：
             {accuracy, macro_f1, recall_by_class, confusion: {labels, matrix},
-             accuracy_ci95, macro_f1_ci95, folds, skipped_folds}；留一不可行时读数
-            为 None 并多一枚 error 键说明原因,
+             accuracy_ci95, macro_f1_ci95, folds, skipped_folds}；留一不可行时读数是
+            各指标为 None（recall_by_class 与混淆矩阵为空、folds 记组数、
+            skipped_folds 记 None）并多一枚 error 键说明原因的字典；可行但全部折被
+            跳过（零评估样本）时 accuracy、macro_f1 与两个区间为 None、无 error 键,
          'arms': ['template', 'logreg']}
     错误:
         FileNotFoundError／ValueError —— 索引、真值清单、在库模型不可读或结构错，
-            out_path 落在模型目录下，resamples 非正 int（调用级错误，原样上抛）；
+            模型目录缺位（FileNotFoundError，消息点名路径；不建目录），out_path
+            落在模型目录下，resamples 非正 int 或不足下限 _MIN_RESAMPLES（调用级
+            错误，原样上抛）；
         RuntimeError —— 逐样本重放与 leave_one_out_evaluate 的读数不一致（口径漂移）。
         条目级失败不抛：跳过并进 meta.skipped。
     """
     if isinstance(resamples, bool) or not isinstance(resamples, (int, np.integer)) or resamples <= 0:
         raise ValueError(f"resamples 须为正 int，得到 {resamples!r}")
+    if resamples < _MIN_RESAMPLES:
+        raise ValueError(
+            f"resamples 须 ≥ {_MIN_RESAMPLES}（R186 重采样下限），收到 {resamples}"
+        )
     # 调用级错误先挡在取特征之前（真机录音取特征以分钟计）
     entries = _load_entries(index_path)
     truth_map = _load_truth(truth_path)
-    model_path = _default_model_path()
+    model_path = _default_model_path()  # 模型目录缺位在此报错：只算路径、不建目录
     model_sha256 = _sha256_file(model_path)
     templates, labels = _load_templates(model_path)
     _check_out_path(out_path)
@@ -487,6 +537,16 @@ def cv_realdevice(index_path: str, truth_path: str | None = None, out_path: str 
     truth = [row["style"] for row in rows]
     recording_keys = [_recording_key(row["entry"]) for row in rows]
     config_keys = [_config_key(row["entry"]) for row in rows]
+    cv = {
+        _RECORDING: _evaluate_scheme(
+            features, truth, recording_keys, grouped=False, resamples=resamples
+        ),
+        _CONFIG: _evaluate_scheme(
+            features, truth, config_keys, grouped=True, resamples=resamples
+        ),
+    }
+    # 收尾自证：两套留一都算完后再算一次在库模型文件的 sha256（运行期间它变没变）。
+    model_sha256_after, model_unchanged = _sha256_after(model_path, model_sha256)
     snapshot = {
         "meta": {
             "index": index_path,
@@ -495,6 +555,8 @@ def cv_realdevice(index_path: str, truth_path: str | None = None, out_path: str 
             "resamples": int(resamples),
             "model_path": model_path,
             "model_sha256": model_sha256,
+            "model_sha256_after": model_sha256_after,
+            "model_unchanged": model_unchanged,
             "n_recordings": pool["n_recordings"],
             "n_used": len(rows),
             "n_skipped": len(pool["skipped"]),
@@ -503,14 +565,7 @@ def cv_realdevice(index_path: str, truth_path: str | None = None, out_path: str 
         },
         "in_sample": {"hits": in_sample_hits, "n": len(rows)},
         "fallback_full_by_class": fallback_by_class,
-        "cv": {
-            _RECORDING: _evaluate_scheme(
-                features, truth, recording_keys, grouped=False, resamples=resamples
-            ),
-            _CONFIG: _evaluate_scheme(
-                features, truth, config_keys, grouped=True, resamples=resamples
-            ),
-        },
+        "cv": cv,
         "arms": list(_ARMS),
     }
     _write_snapshot(snapshot, out_path)

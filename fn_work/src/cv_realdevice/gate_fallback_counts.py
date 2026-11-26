@@ -18,14 +18,15 @@
   predict_style 的 no_signal 拒识分支——与 2026-11-24 探针同口径）。
 - fallback_full 的取法见 _fallback_full。
 
-只读：不写任何文件（不落盘；缺省模型路径经 resolve_models_dir——目录已在位时
-不产生变化）。索引不可读／损坏、模型不可读是调用级错误 → 原样上抛；条目级失败
+只读：不写任何文件（不落盘；缺省模型路径按 resolve_models_dir 的同一锚定规则算出、
+但不建目录——目录不在位即 FileNotFoundError）。索引不可读／损坏、模型不可读是调用级错误 → 原样上抛；条目级失败
 （录音不可解析／不可读、缺 style、段长不足窗长、帧规模超限、脏 IQ 等）跳过该条
 不短路，如实记进返回值的 skipped（n_skipped 计数）——不静默少计。
 """
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import numpy as np
 
@@ -37,7 +38,7 @@ from src.predict_style.predict_style import (
     _signal_features,
 )
 from src.shared.resolve_domain_model import resolve_domain_model
-from src.shared.resolve_models_dir import resolve_models_dir
+import src.shared.resolve_models_dir as _shared_models_dir
 from src.shared.spectral_template_match import spectral_template_match
 from src.train_classifier.train_classifier import (
     _DEFAULT_NFFT,
@@ -181,13 +182,42 @@ def _collect_entry_features(entries: list[dict], style_of=_entry_style) -> dict:
     return {"n_recordings": n_recordings, "rows": rows, "skipped": skipped}
 
 
+def _models_dir_path(repo_root=None) -> Path:
+    """模型目录路径——照 shared resolve_models_dir 的同一锚定规则算出，但不建目录。
+
+    与它逐行同源（读它的 _DEFAULT_REPO_ROOT 与 _MODELS_RELPATH：缺省锚＝该文件位置
+    上溯到仓库根，cwd 无关；显式给 repo_root 则以其为锚），只少"目录不存在就建"
+    那一步——解析路径不该有副作用，缺位由调用方（_default_model_path）如实报错。
+    cv_realdevice 从这里导入同一个函数（两处缺省模型路径同一算法）。
+    """
+    root = (
+        Path(repo_root)
+        if repo_root is not None
+        else _shared_models_dir._DEFAULT_REPO_ROOT
+    )
+    return Path(root, *_shared_models_dir._MODELS_RELPATH)
+
+
+def _default_model_path() -> str:
+    """平台缺省真机域模型文件（shared resolve_domain_model("b210")，仓库根锚的
+    fn_work/models）。
+
+    模型目录须已在位：路径只算不建（_models_dir_path），缺位 → FileNotFoundError
+    （消息点名路径）——不建 fn_work/models（与 cv_realdevice 同口径）。"""
+    models_dir = _models_dir_path()
+    if not models_dir.is_dir():
+        raise FileNotFoundError(f"模型目录不在位：{models_dir}（本函数只读，不创建目录）")
+    return str(resolve_domain_model("b210", models_dir=str(models_dir))[1])
+
+
 def gate_fallback_counts(index_path: str, model_path: str | None = None) -> dict:
     """门控回退统计：六类 fallback_full 条数＋在库模型对训练集的 in-sample 命中数。
 
     输入:
         index_path: 录音池索引 JSON 路径（只统计其中的真机域条目）；
         model_path: 在库模型 JSON 路径；缺省＝平台缺省真机域模型文件
-            （shared resolve_domain_model("b210")——resolve_models_dir 仓库根锚）。
+            （shared resolve_domain_model("b210")——路径按 resolve_models_dir 的同一锚定
+            规则算、不建目录；目录不在位 → FileNotFoundError）。
     输出:
         {'fallback_full_by_class': {六类: int}（键恒齐、没有的类记 0）,
          'in_sample_hits': int（预测标签与真值相同的条数）,
@@ -203,10 +233,8 @@ def gate_fallback_counts(index_path: str, model_path: str | None = None) -> dict
     """
     entries = _load_entries(index_path)
     if model_path is None:
-        # 平台缺省真机域模型文件（resolve_models_dir 仓库根锚，cwd 无关）
-        model_path = str(
-            resolve_domain_model("b210", models_dir=str(resolve_models_dir()))[1]
-        )
+        # 平台缺省真机域模型文件：路径只算不建（与 cv_realdevice 同一函数、同一口径）
+        model_path = _default_model_path()
     templates, labels = _load_templates(model_path)
     pool = _collect_entry_features(entries)
 

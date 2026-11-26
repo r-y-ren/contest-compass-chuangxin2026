@@ -1,7 +1,7 @@
 """leave_one_out_evaluate 单测（R186、R187，演进轮⑭ B106 波 A）：两臂折划分逐折一致／
 template 臂与直调平台 grouped_cv_evaluate 逐值相同／留出类在训练折缺失的折计数并跳过
-（含三折全跳、仅被预测的类召回为 None）／未知臂名与长度不一致拒收。
-
+（含三折全跳——零评估样本时 accuracy 与宏 F1 同记 None、仅被预测的类召回为 None）／
+未知臂名与长度不一致拒收。
 全部合成小数据（中心＋高斯噪声，种子固定；确定性读数用例直接写死数值），纯函数直测
 ——不碰硬件、不读写在库模型、不落盘。平台的 grouped_cv_evaluate 与
 make_predict_style_callbacks 在本文件只作对照与打桩的锚点，读数对照不靠它们自证：
@@ -250,16 +250,18 @@ def test_class_only_predicted_has_none_recall_and_hand_computed_matrix():
     assert arm["recall_by_class"] == {"A": pytest.approx(1 / 3), "B": 1.0, "C": None}
 
 
-def test_all_folds_skipped_reports_none_accuracy():
+def test_all_folds_skipped_reports_none_accuracy_and_macro_f1():
     """三组各只有一类：任一组留出后训练折都缺留出类→三折全跳过、不抛；没有可评估
-    的留出样本→混淆矩阵为空、accuracy 为 None、macro F1 取平台对空矩阵的 0.0。"""
+    的留出样本→混淆矩阵为空、accuracy 与 macro F1 同记 None（零评估不出"测得的"
+    数——平台 _macro_f1 对空矩阵给 0.0，那是它的零除口径，不照搬成读数）、各类召回
+    为空表；folds 与 skipped_folds 都记 3。"""
     X = np.array([[5.0, 0.0], [5.0, 0.0], [-5.0, 0.0], [-5.0, 0.0], [0.0, 9.0], [0.0, 9.0]])
     truth = ["A", "A", "B", "B", "C", "C"]
     groups = ["g0", "g0", "g1", "g1", "g2", "g2"]
     empty = {
         "confusion": {"labels": [], "matrix": []},
         "accuracy": None,
-        "macro_f1": 0.0,
+        "macro_f1": None,
         "recall_by_class": {},
     }
     assert leave_one_out_evaluate(X, truth, groups, ["template", "logreg"]) == {
@@ -268,6 +270,40 @@ def test_all_folds_skipped_reports_none_accuracy():
         "template": empty,
         "logreg": empty,
     }
+
+
+@pytest.mark.parametrize("arm", ["template", "logreg"])
+def test_all_folds_skipped_single_arm_matches(arm):
+    """零评估样本单开一臂同样如此（不靠另一臂牵带）：该臂 macro_f1 is None——与
+    accuracy 同口径，不是 0.0、也不是 0。"""
+    X = np.array([[5.0, 0.0], [5.0, 0.0], [-5.0, 0.0], [-5.0, 0.0], [0.0, 9.0], [0.0, 9.0]])
+    truth = ["A", "A", "B", "B", "C", "C"]
+    groups = ["g0", "g0", "g1", "g1", "g2", "g2"]
+    result = leave_one_out_evaluate(X, truth, groups, [arm])
+    assert list(result) == ["folds", "skipped_folds", arm]
+    assert result["folds"] == 3 and result["skipped_folds"] == 3
+    reading = result[arm]
+    assert reading["accuracy"] is None and reading["macro_f1"] is None
+    assert reading["confusion"] == {"labels": [], "matrix": []}
+    assert reading["recall_by_class"] == {}
+
+
+def test_partially_skipped_still_reports_measured_macro_f1():
+    """有折被跳过但仍有留出样本被评估：宏 F1 照常是数（与 accuracy 同口径——只有零
+    评估才记 None）。三组、每组一条 A 一条 B，第三组另带一条 C：g2 的折因训练折没有
+    C 而跳过，g0／g1 两折照常评估——各留出 A、B 一条，共 4 条全对→混淆矩阵
+    [[2, 0], [0, 2]]，accuracy＝macro F1＝1.0。"""
+    X = np.array(
+        [[5.0, 0.0], [-5.0, 0.1], [5.1, -0.1], [-4.9, 0.2], [0.0, 9.0], [0.1, 8.9]]
+    )
+    truth = ["A", "B", "A", "B", "C", "C"]
+    groups = ["g0", "g0", "g1", "g1", "g2", "g2"]
+    result = leave_one_out_evaluate(X, truth, groups, ["template", "logreg"])
+    assert result["folds"] == 3 and result["skipped_folds"] == 1
+    for arm in ("template", "logreg"):
+        assert result[arm]["confusion"] == {"labels": ["A", "B"], "matrix": [[2, 0], [0, 2]]}
+        assert result[arm]["accuracy"] == 1.0 and result[arm]["macro_f1"] == 1.0
+        assert result[arm]["recall_by_class"] == {"A": 1.0, "B": 1.0}
 
 
 @pytest.mark.parametrize("arms", [["knn"], ["template", "svm"], ["LogReg"], ["template", 7]])
