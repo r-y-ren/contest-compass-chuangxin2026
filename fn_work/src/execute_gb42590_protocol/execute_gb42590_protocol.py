@@ -937,6 +937,13 @@ def _make_failure_cb(state: dict):
     触发后的各档照常征询本回调。state['failure'] 只在首次触发时登记（此前每档覆写
     ——早停之下恰等于首次，全程扫描后会把首个超阈档换成最后一个触发档）；回调返回值
     仍逐档如实报 failed（执行记录各档留各自的 failed 标记，run_power_ladder 只读它）。
+
+    D1① 阻断失效（2026-11-26 用户批准）：真串口链帧数口径下，判据窗已凑满
+    （len(rows)≥min_samples）但可判帧为零（n_judged==0，整档零接收／包增量全空）
+    ——check_failure 原报 insufficient_judged_frames（可比=否、不判失效）；本回调
+    覆写为 failed=True、basis='link_blocked'、per=None（PER 不适用）、comparable=False、
+    incomparable_reason='link_blocked'；judge_window 事件 per_mean=None。首个如此档
+    经既有「failure 仅首次登记」记为失效电平。可判帧部分缺失仍走不足口径，不覆写。
     """
 
     def _watchdog_fired() -> bool:
@@ -1162,6 +1169,29 @@ def _make_failure_cb(state: dict):
                 state["threshold"],
                 judged={"n_judged": n_judged, "min_judged": min_judged},
             )
+            # D1① 阻断失效（2026-11-26）：整档零接收——窗已满帧但可判帧为 0，
+            # check_failure 仍报 insufficient_judged_frames；覆写为 link_blocked 失效
+            # （PER 不适用）。可判帧部分缺失仍走不足口径。judged 契约保持两键。
+            if (
+                not verdict["failed"]
+                and verdict["basis"] == "insufficient_judged_frames"
+                and n_judged == 0
+                and len(rows) >= state["min_samples"]
+            ):
+                verdict = {
+                    "failed": True,
+                    "basis": "link_blocked",
+                    "per": None,
+                    "threshold": float(state["threshold"]),
+                    "n_total": len(rows),
+                    "detail": (
+                        f"link_blocked: n_frames={len(rows)} >= min_samples="
+                        f"{state['min_samples']} 且 n_judged=0——"
+                        f"整档零接收（包增量全空），按阻断失效（PER 不适用）"
+                    ),
+                    "comparable": False,
+                    "incomparable_reason": "link_blocked",
+                }
             comparable = verdict["comparable"]
             incomparable_reason = verdict["incomparable_reason"]
         # 演进轮⑭ B101（R200）失效仅首次触发登记：阶梯不再失效即停，之后各档仍会征询
@@ -1177,6 +1207,10 @@ def _make_failure_cb(state: dict):
         # 演进轮⑭ B99（R174、R176）每档一条 judge_window 事件：此刻本档发射已停
         # （window 模式的 finally 已过），发射区间已闭合。state['run_dir'] 为 None
         # （直调／旧测试）不落事件；EventWriteError 照常上抛。
+        # D1① link_blocked：per_mean=None（PER 不适用）。
+        event_per_mean = (
+            None if verdict.get("basis") == "link_blocked" else per_result["per"]
+        )
         if state.get("run_dir") is not None:
             append_event(
                 state["run_dir"],
@@ -1184,7 +1218,7 @@ def _make_failure_cb(state: dict):
                     state,
                     step_record,
                     rows,
-                    per_mean=per_result["per"],
+                    per_mean=event_per_mean,
                     incomparable_reason=incomparable_reason,
                 ),
             )
@@ -1248,7 +1282,8 @@ def _record_failure_entry(
         -float(achieved_att) if _finite_number(achieved_att) else None
     )
     per_result = failure["per_result"]
-    return record_failure_level(
+    verdict = failure["verdict"]
+    entry = record_failure_level(
         {
             "step": record.get("step"),
             "target_db": record.get("target_db"),
@@ -1262,12 +1297,25 @@ def _record_failure_entry(
                 ),
                 "achieved_level_db": achieved_level,
                 "per_result": per_result,
-                "verdict_detail": failure["verdict"]["detail"],
+                "verdict_detail": verdict["detail"],
             },
             "style": style,
             "ts_ms": int(time.monotonic() * 1000),
         }
     )
+    # D1① link_blocked：PER 不适用——record_failure_level 把 per=None 收成
+    # 'unknown'＋missing；覆写为 null，并在快照注明 basis。
+    if verdict.get("basis") == "link_blocked":
+        entry["per_at_failure"] = None
+        entry["missing_fields"] = [
+            field for field in entry.get("missing_fields", []) if field != "per"
+        ]
+        snapshot = entry.get("kpi_snapshot")
+        if isinstance(snapshot, dict):
+            snapshot = dict(snapshot)
+            snapshot["failure_basis"] = "link_blocked"
+            entry["kpi_snapshot"] = snapshot
+    return entry
 
 
 #: 汇总返回键集（精确口径，调用方/报告消费方依赖；comparable_levels 见 R174）。
@@ -2084,8 +2132,21 @@ def execute_gb42590_protocol(ctx: dict, scenario: dict | None = None) -> dict:
                     1, math.ceil(min_samples * _KPI_FRAME_PERIOD_S * fs_hz / len(iq))
                 )
         ladder_params = (
-            scenario.get("ladder") if isinstance(scenario.get("ladder"), dict) else None
+            dict(scenario["ladder"])
+            if isinstance(scenario.get("ladder"), dict)
+            else {}
         )
+        # D2／R52 审计豁免抬顶：场景 power_dbm > 缺省 0dBm 红线时，把阶梯截断顶与
+        # 场景功率上限对齐（load_scenario 已要求超限必须带有效 power_waiver）。
+        _scene_power = scenario.get("power_dbm")
+        if (
+            isinstance(_scene_power, (int, float))
+            and not isinstance(_scene_power, bool)
+            and float(_scene_power) > 0.0
+        ):
+            ladder_params.setdefault("redline_db", float(_scene_power))
+        if not ladder_params:
+            ladder_params = None
         # B13 复审低#2：档间停留两级回落 scenario > ctx > 缺省（域校验归
         # run_power_ladder 发射前拒绝：负/bool/NaN/±inf → ValueError）。
         dwell_s = scenario.get("dwell_s")

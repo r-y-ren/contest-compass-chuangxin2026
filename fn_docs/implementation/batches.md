@@ -11,6 +11,8 @@
 
 | 日期 | 事件 | 说明 |
 |---|---|---|
+| 2026-11-26 | Ruling／登记：D1① link_blocked 落地 | 满窗＋n_judged==0→失效 basis=`link_blocked`、PER=N/A；`_make_failure_cb` 覆写＋`regen_link_blocked_failures.py` 回填三 ESP run failure_levels／report | 快速通道；D2 由父会话另案 |
+| 2026-11-26 | 用户批准 D1①＋D2 豁免抬顶 | 原话「批准，我们需要能够展示的数据」→ D1 选①阻断失效；D2 走 R52 `power_waiver` 抬至 +5 dBm（不关 guard）；`plan_ladder_steps` 增 `redline_db`；场景 `r190_nrf_cochannel_bln_waiver5_window.yaml` | 屏蔽盒内自建链路；展示用失效电平 |
 | 2026-11-26 | 计划 C3：对账从 scenario.yaml | `config_signature_count_from_runs`＋`verify_capture_round` 按采集日志 run_id 计数／对盘；真机结果 `fn_docs/results/b111_verify_capture_round.json`（①②④⑤过、③ pulse=1 未过）；C2 听窗 FAIL 未续采；pulse A/B/C 场景已改互异 `_PULSE_KEYS` 待 NRF 回烧后重采 6 轮 | 快速通道已登 responsibility；停：问用户 D1／D2 |
 | 2026-11-26 | 计划 A4 账本如实化 | 七批对抗门证回退并重记（护栏核到 `7d2320d`／HEAD）；B111 三门回退（矩阵未齐）；X2 剩余→1；终审 I-3..I-7／M-1／M-2 逐条登记；I-4 代码 `99ffe05`；短文 A3 已跟上 | 批表仍空；下一动作仍 fn-close／本地提交（阶段 B–E） |
 | 2026-11-26 | B111 门放行: X4 | 10 轮采集＋五函数对账 JSON 在盘；X4 consumed | 批表清空；**嗣后 A4 勘误：门放行早于完成，门证已回退** |

@@ -4322,6 +4322,7 @@ print("23条")" | grep -q 23条 && sha256sum models/style_classifier.json | grep
 - 注: R188 真机项“标注窗内能量占比 ≥80%”的复核载体待定——若并入对账脚本须走快速通道登记
 - 登记: **已知缺口（计划 B1）**——`verify_capture_round` 调 `config_signature_count` 时若 runs_root 下无 `index.json` 则 `index_path=null`、第③项（六类配置计数）输出为空；阶段 C 改为按各 run 的 `scenario.yaml` 旋钮签名计数或加索引入参（签名改动走快速通道）。 — 落点=本行 (11-26)
 - 登记: **计划 C3 补缺口（2026-11-26）**——已落 `config_signature_count_from_runs`＋编排按采集日志 run_id 计数／对盘；真机 `b111_verify_capture_round.json`：①②④⑤过、③ pulse 仅 1 签名（语料 A/B/C 原只改 duration_s，与 `_PULSE_KEYS` 无关）→场景已改互异 pulse_width/repeat，待 NRF 回烧后重采 6 轮；C2 听窗 FAIL 未续采。缺口关闭条件＝③过＋C2 听窗过或用户改口径。 — 落点=本行＋responsibility 快速通道＋batches 变更记录
+- 登记: **D1① 阻断失效（link_blocked，2026-11-26 用户批准）**——满窗＋n_judged==0 记失效（PER N/A）；`_make_failure_cb` 覆写；ESP run `190719`／`192841`／`193001` 回填 failure_levels。D2（waiver／power>0）另案。 — 落点=本行＋batches Ruling＋responsibility 快速通道
 ## B111 批间门
 - [ ] B111 · 评审三轴 — 证据: bash -c test -f fn_docs/results/b111_verify_capture_round.json && test -f fn_docs/results/b111_capture_log.json && echo B111_R190_OK → B111_R190_OK；门放行: X4 (11-26)
 - [ ] B111 · 对抗审查 — 证据: bash -c echo X4_免审 → X4_免审；门放行: X4 (11-26)
