@@ -577,10 +577,14 @@ def test_window_each_level_emission_covers_judge_window(tmp_path, monkeypatch, n
     # dut 注释），真实串口源在基线前先等链路连通——它消费首帧带新发包（sent_delta>0）的
     # KPI 帧。脚本最前面多给一帧连通头帧供它消费；基线采集（经协议的借用视图，取帧透传）
     # 取到的仍是原来那 10 帧基线帧，其后各档的旧帧／新鲜帧脚本与排空路径零变。
-    link_frame = _frame("link", 0, 0.0)
-    link_frame["sent_delta"] = 10  # 带新发包——连通帧；缺该键的帧不算连通
+    # 演进轮⑭ B105（R182，2026-11-26 如实改写）：流首帧不作连通帧、只定计数基线——等连通
+    # 要消费两帧。脚本最前面再补一帧带新发包的帧（B101 补的那帧随之成为只定基线的流首帧）；
+    # 原基线帧、各档旧帧／新鲜帧脚本与断言逐字不动。
+    link_frames = [_frame("link", 0, 0.0), _frame("link", -1, 0.0)]
+    for link_frame in link_frames:
+        link_frame["sent_delta"] = 10  # 带新发包——连通帧；缺该键的帧不算连通
     stream = _SerialLikeStream(
-        [link_frame]
+        link_frames
         + [_frame("baseline", seq, 0.0) for seq in range(_BASELINE_FRAMES)],
         first_fresh_delay_s=_FIRST_FRESH_DELAY_S,
         fresh_period_s=_FRESH_PERIOD_S,

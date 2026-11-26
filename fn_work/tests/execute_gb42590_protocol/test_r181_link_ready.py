@@ -1,10 +1,14 @@
 """真串口链等链路连通接入协议的用例（演进轮⑭ B101，R181；2026-11-25）。
 
 R181：真串口链（dut.source 为 'esp32'/'nrf24'）在 protocol_start 之后、基线窗之前等链路连通——
-等到首帧带新发包的 KPI 帧即连通（事件 link_ready{ready, waited_s}）；超时
+等到首个带新发包的 KPI 帧即连通（事件 link_ready{ready, waited_s}）；超时
 dut.link_ready_timeout_s（缺省 20 秒）或帧流已终结仍无连通帧 → baseline_rejected、
 stop_reason=link_not_ready，全程零发射。超时取值在 protocol_start 之前（非法即 ProtocolError、
 不留任何事件）。sim 路径不等待。
+
+B105·R182（2026-11-26）判据加固：流首帧不作连通帧、只定计数基线（驱动给它带的是绝对计数）
+——等连通至少消费两帧，帧脚本的头两帧给等连通（_LINK_READY_FRAMES）。现场形态与协议级
+见证见文末「陈旧突发」一节。
 
 全部走完整的 execute_gb42590_protocol。_open_dut_source 不打桩——让真的首消费方机制走到假驱动：
 协议模块名字空间里的 drive_nrf24_link 换成返回脚本化流对象的假件（真 _open_dut_source 实例化
@@ -48,6 +52,9 @@ _LEVELS = 6
 _MIN_SAMPLES = 2
 #: 基线窗口帧数（run_baseline_check 帧数口径下限 10）。
 _BASELINE_FRAMES = 10
+#: 等连通消费的帧数（B105·R182，2026-11-26）：流首帧只定计数基线、不作连通帧——驱动给
+#: 它带的是绝对计数（流首基线取 0），第二帧才是首个连通帧。
+_LINK_READY_FRAMES = 2
 #: 缺省链路连通等待上限（秒）——R181 原文。
 _DEFAULT_TIMEOUT_S = 20.0
 #: 空等用例：流先空等这么久再给连通帧（秒）。
@@ -390,9 +397,10 @@ def _spy_open_dut_source(monkeypatch) -> dict:
 
 
 def _frames_for_run(level_per=None) -> list[dict]:
-    """一条跑满全程所需的帧，序号全流连续：首帧（seq 0）给等连通，接着基线 10 帧
-    （seq 1–10，读数 0）、六档各 2 帧；level_per 给各档读数（缺省全 0）。"""
-    frames = [_frame(0)]
+    """一条跑满全程所需的帧，序号全流连续：头两帧（seq 0–1）给等连通（B105·R182：流首帧
+    只定计数基线、不作连通帧，第二帧才是首个连通帧），接着基线 10 帧（seq 2–11，读数 0）、
+    六档各 2 帧；level_per 给各档读数（缺省全 0）。"""
+    frames = [_frame(index) for index in range(_LINK_READY_FRAMES)]
     level_per = level_per or [0.0] * _LEVELS
     for _ in range(_BASELINE_FRAMES):
         frames.append(_frame(len(frames)))
@@ -406,11 +414,12 @@ def _frames_for_run(level_per=None) -> list[dict]:
 # 连通、空等、未连通
 # ===========================================================================
 def test_r181_first_frame_with_absolute_count_connects_immediately(tmp_path, monkeypatch):
-    """流首帧带绝对计数（sent_delta=12345）、随后是正常增量帧——首帧即连通：事件序列
-    protocol_start → link_ready{ready True, waited_s≈0} → baseline → judge_window → …；
-    status=completed、阶梯走完六档。基线采集桩取到的首帧不是流首帧（等连通已把流首
-    帧消费掉）；桩与后面的判据回调拿到的是同一条流（ctx['dut_serial_stream'][0] is
-    脚本化流，假驱动只被调一次，帧序号连续不回头）。"""
+    """流首帧带绝对计数（sent_delta=12345）、随后是正常增量帧——流首帧只定计数基线、不作
+    连通帧（B105·R182，2026-11-26），其后的首个正常增量帧（seq 1）才连通、即刻连通：事件
+    序列 protocol_start → link_ready{ready True, waited_s≈0} → baseline → judge_window → …；
+    status=completed、阶梯走完六档。基线采集桩取到的首帧既不是流首帧、也不是首个连通帧
+    （等连通已把这两帧消费掉）；桩与后面的判据回调拿到的是同一条流
+    （ctx['dut_serial_stream'][0] is 脚本化流，假驱动只被调一次，帧序号连续不回头）。"""
     frames = _frames_for_run()
     frames[0] = _frame(0, sent_delta=12345)
     stream = _ScriptedStream(frames)
@@ -444,12 +453,14 @@ def test_r181_first_frame_with_absolute_count_connects_immediately(tmp_path, mon
     assert view._stream is stream
     assert baseline_calls[0]["closed"] is True and stream.closed is False
     assert baseline_calls[0]["max_kpi_rows"] == _BASELINE_FRAMES
-    # 等连通吃掉流首帧（seq 0）；基线桩取到的首帧是 seq 1。
+    # 等连通吃掉流首两帧（seq 0 只定计数基线、seq 1 连通）；基线桩取到的首帧是 seq 2。
     assert stream.pulled[0] == 0
-    assert baseline_calls[0]["first"] == 1 != stream.pulled[0]
+    assert baseline_calls[0]["first"] == _LINK_READY_FRAMES != stream.pulled[0]
     assert baseline_calls[0]["n_rows"] == _BASELINE_FRAMES
     # 帧序号连续不回头：基线之后判据回调紧接着取（单实例——没有第二条流从头再来）。
-    assert stream.pulled == list(range(1 + _BASELINE_FRAMES + _LEVELS * _MIN_SAMPLES))
+    assert stream.pulled == list(
+        range(_LINK_READY_FRAMES + _BASELINE_FRAMES + _LEVELS * _MIN_SAMPLES)
+    )
     assert stream.next_calls == len(stream.pulled)  # 用例跑完流未被多取（未到终结）
     # _open_dut_source 在协议里被调两次（R181 的首消费方＋阶段③既有那次），两次返回同一条流；
     # 阶段③那次命中原 ctx 的缓存，驱动只被调一次。
@@ -457,8 +468,8 @@ def test_r181_first_frame_with_absolute_count_connects_immediately(tmp_path, mon
 
 
 def test_r181_active_stream_idle_then_connected_waits(tmp_path, monkeypatch):
-    """活跃流先空等约 0.3 秒（per_tick_idle 为真的 StopIteration）再给连通帧：
-    link_ready.waited_s≈0.3 且 ready；基线照常放行、阶梯走完六档。"""
+    """活跃流先空等约 0.3 秒（per_tick_idle 为真的 StopIteration）再给帧：第一帧只定计数
+    基线、第二帧连通——link_ready.waited_s≈0.3 且 ready；基线照常放行、阶梯走完六档。"""
     stream = _ScriptedStream(_frames_for_run(), idle_s=_IDLE_S)
     _use_fake_driver(monkeypatch, stream)
     backend = _LazyTxBackend()
@@ -474,7 +485,7 @@ def test_r181_active_stream_idle_then_connected_waits(tmp_path, monkeypatch):
     assert _IDLE_S <= link["waited_s"] < _IDLE_S + _SLACK_S
     assert result["status"] == "completed" and result["steps_executed"] == _LEVELS
     assert result["baseline"]["passed"] is True and result["baseline"]["per_mean"] == 0.0
-    assert len(baseline_calls) == 1 and baseline_calls[0]["first"] == 1
+    assert len(baseline_calls) == 1 and baseline_calls[0]["first"] == _LINK_READY_FRAMES
     assert backend.start_calls == _LEVELS
 
 
@@ -706,7 +717,10 @@ def test_r181_baseline_capture_gets_view_and_real_stream_outlives_its_close(tmp_
     assert baseline_calls[0]["closed"] is True  # 采集收尾确实对它调了 close()
     assert ctx["dut_serial_stream"][0] is stream  # 原 ctx 缓存的是真流
     assert stream.closed is False
-    assert len(stream.pulled) == 1 + _BASELINE_FRAMES + _LEVELS * _MIN_SAMPLES
+    # 流首两帧给等连通（只定计数基线的那一帧＋首个连通帧），其后基线 10 帧、六档各 2 帧。
+    assert len(stream.pulled) == (
+        _LINK_READY_FRAMES + _BASELINE_FRAMES + _LEVELS * _MIN_SAMPLES
+    )
     view.close()
     assert [next(stream)["seq"] for _ in range(3)] == list(
         range(len(frames) - 3, len(frames))
@@ -744,7 +758,9 @@ def test_r181_shared_stream_survives_baseline_capture_close(tmp_path, monkeypatc
     assert result["steps_executed"] == _LEVELS and result["stopped_at"] is None
     assert backend.start_calls == _LEVELS
     assert stream.closed is False
-    assert stream.pulled == list(range(1 + _BASELINE_FRAMES + _LEVELS * _MIN_SAMPLES))
+    assert stream.pulled == list(
+        range(_LINK_READY_FRAMES + _BASELINE_FRAMES + _LEVELS * _MIN_SAMPLES)
+    )
 
 
 # ===========================================================================
@@ -865,10 +881,12 @@ def test_r181_rejected_link_closes_real_stream_and_clears_cache(tmp_path, monkey
 
 
 def test_r181_baseline_rejected_closes_real_stream(tmp_path, monkeypatch):
-    """基线不放行而拒收（真串口形态：首帧连通、随后基线窗读数超阈）：协议返回前关掉真流
+    """基线不放行而拒收（真串口形态：等连通之后基线窗读数超阈）：协议返回前关掉真流
     并清缓存。基线采集收尾关的只是借用视图——真流是被协议关的，不是被采集关的：关流
     发生在基线采集之后（采集记录里的对象仍能对它调 close 而不影响这次判定）。"""
-    frames = [_frame(0)] + [_frame(index + 1, 0.5) for index in range(_BASELINE_FRAMES)]
+    frames = [_frame(index) for index in range(_LINK_READY_FRAMES)] + [
+        _frame(index + _LINK_READY_FRAMES, 0.5) for index in range(_BASELINE_FRAMES)
+    ]
     stream = _ScriptedStream(frames)
     _use_fake_driver(monkeypatch, stream)
     baseline_calls: list[dict] = []
@@ -925,3 +943,153 @@ def test_r181_lines_source_rejection_is_not_closed_by_protocol(tmp_path, monkeyp
     assert _event_types(_read_events(tmp_path)) == [
         "protocol_start", "baseline", "judge_window", "protocol_stop",
     ]
+
+
+# ===========================================================================
+# 陈旧突发（B105·R182 判据加固的协议级见证，2026-11-26）
+# 主会话零发射真串口预演实测：开串口瞬间先到一段“陈旧突发”——同一条 KPI 行重复几百遍
+# （约 5.4 KB），流首帧带绝对计数；之后才是板子的复位横幅与正常帧，复位后的第一个真实帧
+# 计数回退、驱动标 per_note=counter_reset。改前流首帧（绝对计数）恰好满足连通判据，
+# 18 毫秒就判“已连通”，随后的基线窗被突发里增量 0 的不可判帧填满而拒收。
+# ===========================================================================
+#: 陈旧突发里重复的 KPI 行数（现场同一条行重复几百遍；这里取有代表性的 20）。
+_STALE_BURST_ROWS = 20
+#: 流首帧的绝对计数（驱动流首基线取 0：首帧增量即其绝对读数）。
+_ABS_COUNT = 12345
+
+
+def _counter_reset_frame(seq: int, sent_delta: int) -> dict:
+    """复位后计数回退的那一帧：per_note=counter_reset、sent_delta 为负增量原值、不可判
+    （per_raw None）——镜像 drive_nrf24_link 的计数回退窗。"""
+    frame = _frame(seq, 0.0, sent_delta=sent_delta)
+    frame.update(per_raw=None, per_note="counter_reset", lost_delta=0)
+    return frame
+
+
+def _stale_burst_head(reset_sent_delta: int) -> list[dict]:
+    """陈旧突发到复位帧为止的帧：流首帧带绝对计数、其后 20 帧是重复的同一条 KPI 行
+    （增量 0、no_delta）、末尾是复位后计数回退的那一帧（sent_delta 取 reset_sent_delta——
+    sent 回退时是负增量原值；lost／retries 回退而 sent 仍涨时是正增量，注记同为
+    counter_reset，镜像 drive_nrf24_link 的计数回退窗）。"""
+    head = [_frame(0, sent_delta=_ABS_COUNT)] + [
+        _no_delta_frame(seq) for seq in range(1, 1 + _STALE_BURST_ROWS)
+    ]
+    head.append(_counter_reset_frame(len(head), sent_delta=reset_sent_delta))
+    return head
+
+
+def _run_frames_after(frames: list[dict]) -> list[dict]:
+    """在 frames 之后续上基线 10 帧（读数 0）与六档各 2 帧，序号接续全流。"""
+    frames = list(frames)
+    for _ in range(_BASELINE_FRAMES):
+        frames.append(_frame(len(frames)))
+    for _ in range(_LEVELS * _MIN_SAMPLES):
+        frames.append(_frame(len(frames)))
+    return frames
+
+
+@pytest.mark.parametrize(
+    "reset_sent_delta", [25 - _ABS_COUNT, 25], ids=["reset-negative", "reset-positive"]
+)
+def test_r182_stale_burst_then_connected_baseline_not_filled_by_burst(
+    tmp_path, monkeypatch, reset_sent_delta
+):
+    """陈旧突发后连通：流首帧绝对计数、其后 20 帧增量 0、一帧 counter_reset（负增量原值；
+    另一例取正增量——sent 仍涨、lost 回退的形态）、再往后才是正常帧——等连通在突发之后
+    的首个干净增量帧（第 23 帧）上判连通，基线窗 10 帧全是突发之后的正常帧（n_judged 10、
+    per_mean 0）→ 基线放行、阶梯走完六档。复位帧带正增量时也不得被判连通（计数回退窗的
+    计数器在回退）。
+    改前（流首帧可作连通帧）：流首帧假连通，基线窗 10 帧全被突发里增量 0 的不可判帧填满
+    ——n_judged 0、基线拒收（本例红在 status）。"""
+    head = _stale_burst_head(reset_sent_delta)
+    connected_seq = len(head)  # 突发之后首个干净增量帧：等连通在它上面判连通
+    frames = _run_frames_after(head + [_frame(connected_seq)])
+    stream = _ScriptedStream(frames)
+    _use_fake_driver(monkeypatch, stream)
+    backend = _LazyTxBackend()
+    baseline_calls: list[dict] = []
+    _stub_baseline(monkeypatch, baseline_calls)
+
+    ctx = _link_ctx(tmp_path, backend)
+
+    started = time.monotonic()
+    result = execute_gb42590_protocol(ctx)
+    total = time.monotonic() - started
+
+    events = _read_events(tmp_path)
+    assert _event_types(events)[:4] == _HEAD_TYPES
+    assert events[1]["ready"] is True and 0.0 <= events[1]["waited_s"] < 0.2
+    assert total < _DEFAULT_TIMEOUT_S
+    assert result["status"] == "completed" and result["steps_executed"] == _LEVELS
+    assert result["baseline"]["passed"] is True
+    # 基线窗 10 帧全部可判、读数全 0——没有一帧是突发里的不可判帧。
+    assert result["baseline"]["n_judged"] == _BASELINE_FRAMES
+    assert result["baseline"]["n_samples"] == _BASELINE_FRAMES
+    assert result["baseline"]["per_mean"] == 0.0
+    assert result["comparable_levels"] == _LEVELS
+    # 等连通共消费 23 帧（流首帧 1＋突发 20＋复位帧 1＋连通帧 1）：基线从突发之后的正常帧起。
+    assert len(baseline_calls) == 1
+    assert baseline_calls[0]["first"] == connected_seq + 1
+    assert baseline_calls[0]["n_rows"] == _BASELINE_FRAMES
+    assert stream.pulled[: connected_seq + 1] == list(range(connected_seq + 1))
+    assert stream.pulled == list(range(len(frames)))  # 序号连续不回头
+    assert stream.next_calls == len(stream.pulled)
+    assert backend.start_calls == _LEVELS
+    assert stream.closed is False  # 正常走完阶梯：协议不关真流（沿既有）
+    assert ctx["dut_serial_stream"][0] is stream
+
+
+def test_r182_stream_ending_after_first_frame_is_not_ready_at_once(tmp_path, monkeypatch):
+    """流首帧带绝对计数（注记干净）、之后流即终结：流首帧不作连通帧——立即 link_ready{ready
+    False}、baseline link_not_ready、protocol_stop baseline_rejected；零发射、不采基线，这条
+    真流由协议关掉。改前（流首帧可作连通帧）：link_ready.ready True，随后基线采集拿到空窗。
+    """
+    stream = _ScriptedStream([_frame(0, sent_delta=_ABS_COUNT)])
+    _use_fake_driver(monkeypatch, stream)
+    backend = _LazyTxBackend()
+    baseline_calls: list[dict] = []
+    _stub_baseline(monkeypatch, baseline_calls)
+
+    started = time.monotonic()
+    result = execute_gb42590_protocol(_link_ctx(tmp_path, backend))
+    total = time.monotonic() - started
+
+    events = _read_events(tmp_path)
+    assert _event_types(events) == ["protocol_start", "link_ready", "baseline", "protocol_stop"]
+    assert events[1]["ready"] is False and 0.0 <= events[1]["waited_s"] < 1.0
+    assert total < 3.0  # 流一终结就收尾，没有白等到缺省超时 20 秒
+    assert {key: events[2].get(key) for key in _NOT_READY_BASELINE} == _NOT_READY_BASELINE
+    assert {key: events[3].get(key) for key in _NOT_READY_STOP} == _NOT_READY_STOP
+    assert result["status"] == "baseline_rejected" and result["baseline"] is None
+    assert result["levels_scanned"] == 0 and result["stopped_early"] is False
+    assert "link_not_ready" in result["note"]
+    assert backend.start_calls == 0 and baseline_calls == []
+    assert stream.pulled == [0]  # 只交出过流首帧
+    assert stream.closed is True
+
+
+def test_r182_stale_burst_without_fresh_frames_is_link_not_ready(tmp_path, monkeypatch):
+    """陈旧突发之后链路一直没通（恒出增量 0 帧）、dut.link_ready_timeout_s=0.3：突发里没有
+    一帧被判连通——到截止 link_ready{ready False, waited_s≈0.3}、stop_reason link_not_ready；
+    基线采集桩未被调用、零发射。改前（流首帧可作连通帧）：流首帧假连通，随后的基线窗被
+    突发帧填满而拒收——误报成基线拒收、link_ready.ready True（本例红在 ready）。"""
+    stream = _ScriptedStream([_frame(0, sent_delta=_ABS_COUNT)], endless=_no_delta_frame(0))
+    _use_fake_driver(monkeypatch, stream)
+    backend = _LazyTxBackend()
+    baseline_calls: list[dict] = []
+    _stub_baseline(monkeypatch, baseline_calls)
+    ctx = _link_ctx(tmp_path, backend)
+    ctx["dut"]["link_ready_timeout_s"] = _SHORT_TIMEOUT_S
+
+    result = execute_gb42590_protocol(ctx)
+
+    events = _read_events(tmp_path)
+    assert _event_types(events) == ["protocol_start", "link_ready", "baseline", "protocol_stop"]
+    assert events[1]["ready"] is False
+    assert _SHORT_TIMEOUT_S <= events[1]["waited_s"] < _SHORT_TIMEOUT_S + _SLACK_S
+    assert events[2]["stop_reason"] == "link_not_ready"
+    assert events[3]["status"] == "baseline_rejected"
+    assert result["status"] == "baseline_rejected" and result["baseline"] is None
+    assert result["steps_executed"] == 0 and result["comparable_levels"] == 0
+    assert backend.start_calls == 0 and baseline_calls == []
+    assert len(stream.pulled) > 1 + _STALE_BURST_ROWS  # 等连通一直在取帧、直到截止

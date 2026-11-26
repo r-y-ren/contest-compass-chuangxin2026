@@ -339,9 +339,13 @@ def _spy_wait_for_link_ready(monkeypatch) -> list[float]:
 
 
 def _frames_for_run(level_per=None) -> list[dict]:
-    """一条跑满全程所需的帧，序号全流连续：首帧（seq 0）给等连通，接着基线 10 帧
-    （seq 1–10，读数 0）、六档各 2 帧；level_per 给各档读数（缺省全 0）。"""
-    frames = [_frame(0)]
+    """一条跑满全程所需的帧，序号全流连续：头两帧（seq 0–1）给等连通，接着基线 10 帧
+    （seq 2–11，读数 0）、六档各 2 帧；level_per 给各档读数（缺省全 0）。
+
+    B105·R182（2026-11-26）：流首帧不作连通帧、只定计数基线——等连通要消费两帧。脚本流
+    最前面补一帧带正 sent_delta 的新鲜帧供它消费（B101 补的那帧成了只定基线的流首帧）；
+    原基线帧、各档帧脚本与断言不动（序号全流仍连续、整体后移一位）。"""
+    frames = [_frame(0), _frame(1)]
     level_per = level_per or [0.0] * _LEVELS
     for _ in range(_BASELINE_FRAMES):
         frames.append(_frame(len(frames)))
@@ -553,7 +557,10 @@ def test_r200_baseline_per_exceeded_result_has_zero_levels_and_same_keys(tmp_pat
     """基线拒收（既有的 baseline_per_exceeded 路径——基线 10 帧 PER 均值 0.5）：结果含
     levels_scanned 0、stopped_early False；status baseline_rejected、steps_executed 0、
     baseline 是那份不放行的报告；零发射。"""
-    frames = [_frame(0)] + [_frame(index + 1, _PER_HIGH) for index in range(_BASELINE_FRAMES)]
+    # B105·R182：头两帧给等连通（流首帧只定计数基线），其后基线 10 帧——断言不动。
+    frames = [_frame(0), _frame(1)] + [
+        _frame(index + 2, _PER_HIGH) for index in range(_BASELINE_FRAMES)
+    ]
     stream = _ScriptedStream(frames)
     _use_fake_driver(monkeypatch, stream)
     baseline_calls: list[dict] = []

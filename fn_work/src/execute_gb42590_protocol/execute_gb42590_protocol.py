@@ -74,7 +74,9 @@ execute_gb42590_protocol 与 _make_failure_cb 的 docstring。
 - R181 链路连通等待：真实串口源（ctx['dut']['source'] 为 'esp32'/'nrf24' 且
   serial_config.source 不是 'lines'）在 protocol_start 之后、基线窗之前先经 _open_dut_source
   取判据源（首消费方——实例化串口流并写回 ctx['dut_serial_stream']，归协议这一轮所有），
-  再调 wait_for_link_ready（演进轮⑭ 新增的叶子）等到首帧带新发包的 KPI 帧，落事件
+  再调 wait_for_link_ready（演进轮⑭ 新增的叶子）等到流首帧之后首个带新发包的 KPI 帧
+  （流首帧只定计数基线、不作连通帧——B105 判据加固，防开串口瞬间的陈旧突发造成假连通），
+  落事件
   link_ready{ready, waited_s}；超时 dut.link_ready_timeout_s（缺省 20 秒，经模块内叶
   _link_ready_timeout_s 读取与校验，取值在 protocol_start 之前——非法即 ProtocolError、
   任何事件都还没落）仍无连通帧 → status='baseline_rejected'、baseline 为 None、note 含
@@ -1664,7 +1666,8 @@ def execute_gb42590_protocol(ctx: dict, scenario: dict | None = None) -> dict:
     # _open_dut_source 取判据源——它是首消费方：实例化串口流并写回 ctx['dut_serial_stream']
     # （B91 单例共享的既有机制，防双开同口），阶段③既有的那次调用拿到的是同一实例；下面的
     # 基线采集拿到的是它的借用视图（_BorrowedDutStream，见阶段②）。wait_for_link_ready 只
-    # 消费帧、不发射、不落盘：等到首帧带新发包的 KPI 帧即连通，被它消费掉的帧不再交回
+    # 消费帧、不发射、不落盘：等到流首帧之后首个带新发包的 KPI 帧即连通（流首帧只定
+    # 计数基线，不作连通帧——B105 判据加固），被它消费掉的帧不再交回
     # 基线窗；到截止（或帧流已终结）仍无连通帧 → 未连通。
     # 未连通：全程零发射——不调 record_run_streams（无基线窗）、不落基线 judge_window；
     # 落 baseline 事件（stop_reason=link_not_ready——读事件流的下游靠它取原因码，词汇沿

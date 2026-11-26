@@ -1,10 +1,16 @@
-"""真串口链等链路连通：逐帧取 KPI 帧到首帧有新发包为止，超时返回未连通；只消费帧、不发射、不落盘（R181）——重写规约与签名意图详见 fn_docs/responsibility.md。
+"""真串口链等链路连通：逐帧取 KPI 帧到流首帧之后首个有新发包的帧为止，超时返回未连通；只消费帧、不发射、不落盘（R181）——重写规约与签名意图详见 fn_docs/responsibility.md。
 
 R181（演进轮⑭ 2026-11-25 B101）：正式编排从启动到查基线只隔 0.75 或 5.7 秒，没有“等
 链路连通”这一步；直测要先同步冷启动、等约 10 秒关联。本函数在基线窗之前补上这一步：
-从 dut 迭代器逐帧取原始 KPI 帧，见到首帧 sent_delta>0 且 per_note 非 counter_reset、非
-counter_reset_err 即判连通；到截止仍无→未连通（事件由调用方记、基线由调用方拒收，
+从 dut 迭代器逐帧取原始 KPI 帧，见到首个 sent_delta>0 且 per_note 非 counter_reset、非
+counter_reset_err 的帧即判连通；到截止仍无→未连通（事件由调用方记、基线由调用方拒收，
 全程零发射）。
+
+流首帧不作连通帧（B105·R182 判据加固，2026-11-26）：串口驱动给流首帧带的是绝对计数
+（流首基线取 0，首帧增量即其绝对读数），它只用来定计数基线——无论它带绝对计数、增量 0
+还是 counter_reset，一律跳过；连通从第二帧起判。不这样加固的话，开串口瞬间常先到的
+一段“陈旧突发”（同一条 KPI 行重复几百遍，流首帧带绝对计数）会被当成连通，随后的基线
+窗被突发里增量 0 的不可判帧填满而拒收。
 
 取帧抛 StopIteration 分两种（沿串口流的既有约定，见 drive_nrf24_link 的
 _LinkSampleStream）：流的 per_tick_idle 为真＝本拍没帧、流还活着，之后还会续流——
@@ -49,15 +55,18 @@ def _is_connected_frame(frame: dict) -> bool:
 
 
 def wait_for_link_ready(dut_iter: Iterator[dict], timeout_s: float = 20.0) -> dict:
-    """真串口链等链路连通：逐帧取 KPI 帧到首帧有新发包为止，超时返回未连通；只消费帧、不发射、不落盘（R181）（详见 fn_docs/responsibility.md）。
+    """真串口链等链路连通：逐帧取 KPI 帧到流首帧之后首个有新发包的帧为止，超时返回未连通；只消费帧、不发射、不落盘（R181）（详见 fn_docs/responsibility.md）。
 
     输入: dut_iter（dut 帧迭代器——原始 KPI 样本 dict 的流，须具备可调用的
         __next__()；被消费的帧直接丢弃、不回传）、timeout_s（等待上限，秒：正有限
         数，bool 拒；缺省 20） /
-    输出: 恰两个键 {'ready', 'waited_s'}。ready=True：取到首个连通帧——sent_delta
-        为正有限数（bool 拒；缺键按不满足计）且 per_note 不是 counter_reset／
-        counter_reset_err（缺键按空串对待）。ready=False：帧流已终结，或到截止仍无
-        连通帧。waited_s：自调用起实际经过的秒数（float） /
+    输出: 恰两个键 {'ready', 'waited_s'}。ready=True：取到首个连通帧——流里取到的第一帧
+        之后、sent_delta 为正有限数（bool 拒；缺键按不满足计）且 per_note 不是
+        counter_reset／counter_reset_err（缺键按空串对待）的帧。流首帧不作连通帧：驱动
+        给它带的是绝对计数（流首基线取 0），只用来定计数基线——带绝对计数、增量 0 还是
+        counter_reset 都一律跳过，等连通至少消费两帧。ready=False：帧流已终结，或到截止
+        仍无连通帧（含流首帧之后流即终结、或一直只有空拍）。waited_s：自调用起实际
+        经过的秒数（float） /
     错误: timeout_s 不合格→ValueError；dut_iter 不具备可调用的 __next__()、或取到
         的帧不是 dict→TypeError——均先于取帧。取帧抛 StopIteration 分两种：
         getattr(dut_iter, "per_tick_idle", False) 为真＝串口流本拍无帧、流还活着，
@@ -78,6 +87,11 @@ def wait_for_link_ready(dut_iter: Iterator[dict], timeout_s: float = 20.0) -> di
 
     started = time.monotonic()
     deadline = started + timeout_s
+    # 流首帧还没取到。驱动给流首帧带的是绝对计数（流首基线取 0）——它只用来定计数基线，
+    # 不作连通帧：开串口瞬间常先到一段“陈旧突发”（同一条 KPI 行重复几百遍，流首帧带
+    # 绝对计数），拿它判连通会假连通，随后的基线窗被突发里增量 0 的不可判帧填满而拒收。
+    # 无论首帧带绝对计数、增量 0 还是 counter_reset，一律跳过；连通从第二帧起判。
+    first_frame_pending = True
     while True:
         try:
             frame = pull()
@@ -85,7 +99,7 @@ def wait_for_link_ready(dut_iter: Iterator[dict], timeout_s: float = 20.0) -> di
             if not getattr(dut_iter, "per_tick_idle", False):
                 # 流已终结（行流耗尽／读线程收尾／已 close；没有该属性的生成器流同按
                 # 终态）：不会再有帧——立即判未连通，不白等到截止。属性每拍现读：驱动
-                # 是在终态收尾时才把它翻 False。
+                # 是在终态收尾时才把它翻 False。首帧之后流即终结同在此处收尾（未连通）。
                 return {"ready": False, "waited_s": time.monotonic() - started}
             # 活跃流本拍无帧：只是尚未连通——到截止才判未连通，否则小睡后再取。
             remaining = deadline - time.monotonic()
@@ -97,7 +111,10 @@ def wait_for_link_ready(dut_iter: Iterator[dict], timeout_s: float = 20.0) -> di
             raise TypeError(
                 f"dut_iter 产出的帧须为 KPI 帧 dict，收到 {type(frame).__name__}"
             )
-        if _is_connected_frame(frame):
+        if first_frame_pending:
+            # 流首帧只定计数基线：不作连通帧（哪怕它 sent_delta>0 且注记干净）。
+            first_frame_pending = False
+        elif _is_connected_frame(frame):
             return {"ready": True, "waited_s": time.monotonic() - started}
         # 非连通帧：帧在来而链路未通，同样只等到截止（流不终结时靠这一处到点收尾）。
         # 这里不另睡：出帧的流自带节奏（取一帧至多阻塞约 0.5 秒），空转只在空等那一支。
