@@ -1,8 +1,9 @@
 """Wilson 得分区间：命中数 k 与样本数 n 的置信区间，n=0 得 [None, None]（纯函数，R176、R177）——重写规约与签名意图详见 fn_docs/responsibility.md。
 
 R176、R177（演进轮⑭ 2026-11-25，B99）：judge_window 事件 wilson95 的计算主体（R177 的
-报告逐格区间取自该事件），判据窗侧的调用方是 summarize_judge_window；责任文档另列
-judge_cells_from_events 与 collect_link_quality 亦调用。两个口径都落到本函数：包级口径
+报告逐格区间取自该事件），判据窗侧的调用方是 summarize_judge_window；collect_link_quality
+的存量口径也调用（judge_cells_from_events 只照抄事件里的区间、不调它——B102 批间门更正
+原句）。两个口径都落到本函数：包级口径
 k＝Σ丢包、n＝Σ发包（合并比）；帧级口径 k＝per_mean×n_judged、n＝n_judged——后者是
 「等效命中数」，可以是实数（如 0.4），故 k 放行 float。分位点 z 取标准库
 statistics.NormalDist().inv_cdf，不自写近似、不依赖 scipy。k=0 时下限的代数值恰为 0、

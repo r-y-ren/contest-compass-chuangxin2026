@@ -254,7 +254,7 @@
     - stop_level_emission（新增：停本档循环发射并取发射终点）
     - summarize_judge_window（新增：判据窗汇总——judge_window 事件体）
       - frame_exposed（新增 shared：帧是否暴露——normalize_kpi 亦调用）
-      - wilson_interval（新增 shared：Wilson 95% 区间——judge_cells_from_events、collect_link_quality 亦调用）
+      - wilson_interval（新增 shared：Wilson 95% 区间——collect_link_quality 的存量口径亦调用；judge_cells_from_events 只照抄事件里的区间、不调它〔2026-11-26 B102 批间门更正〕）
     - _drain_queue（改造：window 模式不排空——既有子函数首次入树）
     - _aggregate_window（改造：计可判帧数与发包/丢包增量——既有子函数首次入树）
     - check_failure（改造：可判帧不足→不可比，不判失效）
@@ -654,10 +654,10 @@
   - 签名意图：输入: k、n、置信水平（缺省 0.95） / 输出: [lo, hi] / 错误: k>n 或 n<0→ValueError。
   - tested 策略：自有单测（纯函数，含已知值对照）
   - 核验命令：测试: wilson_interval（继承 R177"逐格等于事件值"）
-- **judge_cells_from_events**（调用方：build_report._failure_md, verify_report_traceability._failure_entries_from_events, build_link_quality_area.collect_link_quality, write_sigmf_recording.attach_kpi_to_annotations）〔新增·演进轮⑭ 2026-11-24；受益需求 R177, R189——四个消费点同源，失效节"整节重生成逐字比对"的格数据单一出处〕
+- **judge_cells_from_events**（调用方：build_report._failure_md, verify_report_traceability._failure_entries_from_events, build_link_quality_area.collect_link_quality（经 _aggregate_by_step）, build_report._measured_link_md〔2026-11-26 B102 批间门回写：原漏列〕, write_sigmf_recording.attach_kpi_to_annotations）〔新增·演进轮⑭ 2026-11-24；受益需求 R177, R189——四个消费点同源，失效节"整节重生成逐字比对"的格数据单一出处〕
   - 职责：由 events.jsonl 的事件列表生成逐档格单元（纯函数）：按档序号取 judge_window 事件，输出每档 {level_index, level_db, per_mean, n_frames, n_judged, n_sent, n_lost, wilson95, ci_basis, comparable, incomparable_reason}；没有 judge_window 事件的档（存量 run）不出数字并标注 cells_absent，不回算。
   - 签名意图：输入: 事件列表 / 输出: 逐档格单元列表（按档序号升序）与 skipped 计数 / 错误: 事件缺档序号→跳过该事件并计入 skipped（不抛）。
-    〔2026-11-25 B102 先行叶开工回写：返回形状定为 {"cells": […], "skipped": int, "cells_absent": bool, "levels_expected": int | None}——cells 每条是带档序号的 judge_window 事件的 10 键照抄，按 level_index 升序；levels_expected 取 ladder_stop 的 steps_executed（没有则 protocol_stop 的）；缺的档不补不回算；详见 tracker B102 节 Ruling〕
+    〔2026-11-25 B102 先行叶开工回写：返回形状定为 {"cells": […], "skipped": int, "cells_absent": bool, "levels_expected": int | None}——cells 每条是带档序号的 judge_window 事件的 11 键照抄（含 level_index；2026-11-26 批间门更正：原写 10 键），按 level_index 升序；levels_expected 取 ladder_stop 的 steps_executed（没有则 protocol_stop 的）；缺的档不补不回算；详见 tracker B102 节 Ruling〕
   - tested 策略：自有单测（纯函数）
   - 核验命令：测试: judge_cells_from_events（继承 R177"篡改任一区间数字→fail 并点名行号"与 R189 对账命令）
 
@@ -3513,17 +3513,17 @@
 ## 功能块 build_report（改造承载）← R175, R177
 
 （存量事实：逐档窗只以 power_step 的时间戳为界，末档 window_end 为空，因此延伸到文件末（build_report.py 第 420–421 行）；全仓没有代码拿 ladder_stop 或 protocol_stop 作窗上界。需求 R175"内容"所引 recompute_failure_aggregates 已于 B54 删除。失效电平对比节的节体由 shared render_failure_section 单一生成，报告与溯源校验同源，新列也走这条线。）
-  〔2026-11-26 B102 开工回写：①逐档窗上界＝ladder_stop 的 ts，无则 protocol_stop 的，皆无则沿文件末并标注 window_end=file_end；停机后的 kpi 行不进任何窗。②实测对照节表格既有四列不动、右起增六列（可判帧数/帧数｜发包数｜丢包数｜判据窗 PER｜95% 区间｜是否可比），数字经 shared judge_cells_from_events 取自 judge_window 事件并按档序号对应；没有对应格的档走存量口径（区间为帧级、后标“（帧级）”，发包数／丢包数写“—”）；不可比档新增各列写“不可比”不出数字；sim-only 运行（无真串口行）实测节不出、报告逐字不变。③签名微调：_measured_link_md(kpi_rows, events, run_dir, *, stopped_early=None)。④build_report 从 result[scenario_result][result] 取协议结果、经 read_stopped_early 得 stopped_early（R200 移交项）：新 run 写“阶梯口径：判据触发后继续扫描到末档（未早停）”、存量早停 run 写“阶梯口径：判据触发即停（存量早停 run）”、没有协议结果不出这一行。⑤失效电平对比节的增列属 B103，本批不动。口径详 tracker B102 节开工 Ruling〕
 
 - **build_report** [L0|改造]
-  - 职责（改造后目标态）：报告生成，增两处：①逐档统计窗（实测链路质量对照节）的窗上界取事件 `ladder_stop` 的时间戳，无则 `protocol_stop`，两者皆无则沿文件末并标注 `window_end=file_end`，停机后的 kpi 行不计入；②失效电平对比节每格增列（可判帧数与帧数、发包数、丢包数、PER、95% 区间、是否可比），格数据经 shared judge_cells_from_events 取自 `judge_window` 事件，节体交 shared render_failure_section 渲染；不可比档写"不可比"不出数字，没有 judge_window 事件的存量档新列写"—"不回算。sim-only 运行的报告逐字不变。
+  - 职责（改造后目标态）：报告生成，增三处：①逐档统计窗（实测链路质量对照节）的窗上界取事件 `ladder_stop` 的时间戳，无则 `protocol_stop`，两者皆无则沿文件末并标注 `window_end=file_end`，停机后的 kpi 行不计入；②失效电平对比节每格增列（可判帧数与帧数、发包数、丢包数、PER、95% 区间、是否可比），格数据经 shared judge_cells_from_events 取自 `judge_window` 事件，节体交 shared render_failure_section 渲染；不可比档写"不可比"不出数字，没有 judge_window 事件的存量档新列写"—"不回算。sim-only 运行的报告逐字不变。〔B102 批间门处置回写：③实测对照节在口径行之后出“阶梯口径：…”行——按 read_stopped_early 的结果：新 run 写“判据触发后继续扫描到末档（未早停）”、存量早停 run 写“判据触发即停（存量早停 run）”、没有协议结果不出；协议结果取 result[scenario_result][result]。生产路径尚不出该行——run_demo._report_payload 的 payload 不带 scenario_result，输入补线随 B103（门口代批）〕
   - 签名意图：沿既有。
   - 调用方：run_demo._execute_stage（沿既有）
   - tested 策略：自有单测
   - 核验命令：测试: build_report 族（继承 R175 pytest 与存量复算、R177"带 judge_window 的 run 报告含上述列且逐格等于事件值；sim 报告逐字相同"）
+  〔2026-11-26 B102 开工回写：①逐档窗上界＝ladder_stop 的 ts，无则 protocol_stop 的，皆无则沿文件末并标注 window_end=file_end；停机后的 kpi 行不进任何窗。②实测对照节表格既有四列不动、右起增六列（可判帧数/帧数｜发包数｜丢包数｜判据窗 PER｜置信区间｜是否可比），数字经 shared judge_cells_from_events 取自 judge_window 事件并按档序号对应；没有对应格的档走存量口径（区间为帧级、后标“（帧级）”，发包数／丢包数写“—”）；不可比档新增各列写“不可比”不出数字；sim-only 运行（无真串口行）实测节不出、报告逐字不变。③签名微调：_measured_link_md(kpi_rows, events, run_dir, *, stopped_early=None)。④build_report 从 result[scenario_result][result] 取协议结果、经 read_stopped_early 得 stopped_early（R200 移交项）：新 run 写“阶梯口径：判据触发后继续扫描到末档（未早停）”、存量早停 run 写“阶梯口径：判据触发即停（存量早停 run）”、没有协议结果不出这一行。⑤失效电平对比节的增列属 B103，本批不动。口径详 tracker B102 节开工 Ruling〕〔批间门处置：本注原挂在块首（条目之前），现移入 build_report 条目〕
   - **_measured_link_md** [L1|改造]（既有子函数首次入树）
     - 职责（现状→目标态）：现状：实测链路质量对照节的 Markdown 生成，末档窗延伸到文件末。改造：窗上界按 ladder_stop 或 protocol_stop 截断；每格经 judge_cells_from_events 增列。
-    - 签名意图：沿既有。
+    - 签名意图：签名微调 _measured_link_md(kpi_rows, events, run_dir, *, stopped_early=None)（其余沿既有）〔2026-11-26 B102 批间门处置回写〕
     - 调用方：build_report
     - tested 策略：上游覆盖: build_report
     - 核验命令：上游覆盖: build_report（继承 R175 pytest"末档后追加 N 行停机帧，重算末档 n 不含追加行；无 stop 事件形态带 window_end=file_end"）
@@ -3544,14 +3544,13 @@
 
 （存量事实：窗上界在 _read_power_steps，末档取无穷大（build_link_quality_area.py 第 163–170 行）。）
 
-  〔2026-11-26 B102 开工回写：①窗上界口径同 build_report 块（ladder_stop→protocol_stop→沿文件末并标注 window_end=file_end；停机后的 kpi 行不进任何窗）。②签名微调：_aggregate_by_step(samples, steps, *, cells=None)——cells 取 judge_cells_from_events 的输出；聚合结果每项在既有四键之外增 n_frames、n_judged、n_sent、n_lost、per、wilson95、ci_basis、comparable、incomparable_reason、source（judge_window 或 kpi_aggregate）；窗与格按档序号对应，一对多时不对应；没有格的窗走存量口径（帧级区间经 wilson_interval、ci_basis=frames）。③collect_link_quality 增一键 window_end={ts, source}，档位字典增 window_end，note 末尾追加上界说明；空态逐字不变。④卡片表格右起增六列（可判帧数/帧数｜发包数｜丢包数｜判据窗 PER｜95% 区间｜是否可比），写法与报告表格同一套；不可比档写“不可比”不出数字；JSON 数据层保留原值。口径详 tracker B102 节开工 Ruling〕
-
 - **build_link_quality_area** [L0|改造]
-  - 职责（改造后目标态）：仪表页"链路质量"卡片：逐档窗上界按 ladder_stop 或 protocol_stop 截断；每格增可判帧数、发包数、丢包数、95% 区间、是否可比。新 run（有 judge_window 事件）直接取事件值；存量 run（无事件）沿既有聚合并给帧级区间（ci_basis=frames）。无数据空态不冒充，沿既有。
+  - 职责（改造后目标态）：仪表页"链路质量"卡片：逐档窗上界按 ladder_stop 或 protocol_stop 截断；每格增可判帧数、发包数、丢包数、置信区间、是否可比。新 run（有 judge_window 事件）直接取事件值；存量 run（无事件）沿既有聚合并给帧级区间（ci_basis=frames）。无数据空态不冒充，沿既有。
   - 签名意图：沿既有。
   - 调用方：create_console_app（仪表页）等沿既有
   - tested 策略：自有单测
   - 核验命令：测试: link_quality（继承 R175、R177）
+  〔2026-11-26 B102 开工回写：①窗上界口径同 build_report 块（ladder_stop→protocol_stop→沿文件末并标注 window_end=file_end；停机后的 kpi 行不进任何窗）。②签名微调：_aggregate_by_step(samples, steps, *, cells=None)——cells 取 judge_cells_from_events 的输出；聚合结果每项在既有四键之外增 n_frames、n_judged、n_sent、n_lost、per、wilson95、ci_basis、comparable、incomparable_reason、source（judge_window 或 kpi_aggregate）；窗与格按档序号对应，一对多时不对应；没有格的窗走存量口径（帧级区间经 wilson_interval、ci_basis=frames）。③collect_link_quality 增一键 window_end={ts, source}，档位字典增 window_end，note 末尾追加上界说明；空态逐字不变。④卡片表格右起增六列（可判帧数/帧数｜发包数｜丢包数｜判据窗 PER｜置信区间｜是否可比），写法与报告表格同一套；不可比档写“不可比”不出数字；JSON 数据层保留原值。口径详 tracker B102 节开工 Ruling〕〔批间门处置：本注原挂在块首（条目之前），现移入 build_link_quality_area 条目；“（帧级）”后缀的判据＝ci_basis 是否为 frames（卡片与报告同）——报告侧代码随门处置改过来〕
   - **_read_power_steps** [L1|改造]（既有子函数首次入树）
     - 职责（现状→目标态）：现状：读 power_step 事件并定逐档窗。改造：窗上界取 ladder_stop 或 protocol_stop（现状末档取无穷大）。
     - 签名意图：沿既有。
@@ -3560,13 +3559,13 @@
     - 核验命令：上游覆盖: build_link_quality_area
   - **_aggregate_by_step** [L1|改造]（既有子函数首次入树）
     - 职责（现状→目标态）：现状：按档聚合 kpi 行出均值。改造：均值口径不变，增可判帧数、发包数、丢包数与区间（有 judge_window 事件取事件值，否则经 wilson_interval 给帧级区间）。
-    - 签名意图：沿既有（聚合结果增四键）。
+    - 签名意图：签名微调 _aggregate_by_step(samples, steps, *, cells=None)——聚合结果每项在既有四键（step／target_db／per_mean／n）外增十键：n_frames、n_judged、n_sent、n_lost、per、wilson95、ci_basis、comparable、incomparable_reason、source（judge_window 或 kpi_aggregate）；cells=None 时结果与改前一致〔2026-11-26 B102 批间门处置回写：原写“增四键”〕
     - 调用方：collect_link_quality
     - tested 策略：上游覆盖: build_link_quality_area
     - 核验命令：上游覆盖: build_link_quality_area
   - **collect_link_quality** [L1|改造]
-    - 职责（改造后目标态）：汇总逐档格数据供卡片与报告使用：新 run 经 judge_cells_from_events 取 judge_window 事件值，存量 run 回退到 _aggregate_by_step 并标 ci_basis=frames。
-    - 签名意图：沿既有（输出逐格增计数、区间与 ci_basis）。
+    - 职责（改造后目标态）：汇总逐档格数据供卡片使用（报告侧自持实现、不调本函数）：新 run 经 judge_cells_from_events 取 judge_window 事件值，存量 run 回退到 _aggregate_by_step 并标 ci_basis=frames；一次运行只读两遍 events.jsonl（档位经 _read_power_steps，stop 与格的事件列表另读）；新增私有助手 _read_events／_window_end_from_events／_steps_from_events／_window_bound／_is_int／_cells_by_level〔2026-11-26 B102 批间门处置回写：原写“供卡片与报告使用”〕
+    - 签名意图：沿既有（输出逐格增十键——计数、区间、ci_basis 等；顶层增 window_end={ts, source}，档位字典增 window_end；空态与改前逐字相同）〔2026-11-26 B102 批间门处置回写〕
     - 调用方：build_link_quality_area（/api/link_quality 端点经它）〔2026-11-26 B102 开工回写：原列“build_report 的实测对照节”更正——报告侧自持实现不变、不调本函数（档位电平取法不同：本函数只读 target_db，报告侧有 achieved_db 回退），两处按同一口径各自实现〕
     - tested 策略：上游覆盖: build_link_quality_area
     - 核验命令：上游覆盖: build_link_quality_area
