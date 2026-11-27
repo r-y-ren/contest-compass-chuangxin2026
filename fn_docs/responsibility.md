@@ -3224,6 +3224,7 @@
   - tested 策略：自有单测（既有 power_ladder 族改写：失效后继续）
   - 核验命令：测试: power_ladder（继承 R200 验收：第 3 档超阈→ladder_stop 在第 6 档之后、levels_scanned=6、stopped_early=false；从未超阈→走完全程；全量回归绿）
   〔2026-11-25 B101 开工回写：终止原因 reason 的词汇不动——判据触发过仍是 "failure"（含义＝判据触发过并已走完全程，不再表示早停，早停由 stopped_early 表达；两处调用方按 reason=="failure" 定状态，零树外改动）；stopped_at＝首个超阈档序号；ladder_stop 的 failure_detail 取首个超阈档的；每档执行记录保留各自的 failed 与 failure_detail。另新增公开函数 read_stopped_early（见下，快速通道补列）〕
+  〔2026-11-27 质量审查收尾同步（`3e8ac2e`）：R52 `power_waiver` 抬顶后正向档 `target_db > 0`（如 `+5/+10 dBm`）不再对 `target_db` 取 `abs()` 误发成反向衰减，改为调用模块内助手 `_apply_positive_target_rung(ctx, target_power_db)`——按 `resolve_base_tx_gain() - request_db` 抬升 TX 增益（上限 `_MAX_BASE_TX_GAIN_DB = 80.0 dB`），`<= 0` 档仍走 `set_channel_attenuation`〕
   - **read_stopped_early** [L0|新增]（run_power_ladder 模块的公开函数——2026-11-25 B101 开工快速通道补列）
     - 职责：协议结果的 stopped_early 读回口径：新 run（R200 起带该键）读 stopped_early；存量 run（无该键）以 stopped_at 非 None 推定早停。〔2026-11-26 B101 门处置：存量 run 的边界——首个超阈档（stopped_at）恰为计划末档（plan.steps 末项的 step）时回读 False（走完了计划，不是早停）；取不到计划（plan 缺失或 steps 不可用）仍按 stopped_at 非 None 推定〕
     - 签名意图：输入: 协议结果字典（result.json 的 scenario_result.result，或 execute_gb42590_protocol 的返回值）/ 输出: bool / 错误: 入参非 dict→TypeError；stopped_early 在位但非 bool→ValueError。
@@ -3253,6 +3254,7 @@
       〔2026-11-25 B99 实现回写：两种模式汇合后无条件把已拉到的样本归一成行（此前只在 kpi_rows 在位时归一）；每档落一条 judge_window 事件（落盘在判定之后、回调返回之前）；回调返回四键；窗内发射中断（finally 里 stop_level_emission 抛的 BackendError）在外层另包 try/except 捕获——先落 tx_aborted 事件再上抛，落事件出错不掩盖原异常〕〔2026-11-25 B99 批间门处置：纯比值路窗的判据 per 改取 _exact_ratio_per 的精确均值（per_result 另记 judge_basis）；回调返回与事件的 per_mean 同取该值〕〔2026-11-25 B100 开工回写：window 分支拉帧循环每轮查看看门狗是否已触发、触发即不再等帧；停发射后据 stop 结果的 watchdog.fired 落一条 judge_window（comparable=False、incomparable_reason=tx_watchdog、per_mean=None）并上抛 BackendError(reason=tx_watchdog)；joined=False 且无 worker 异常→上抛 BackendError(reason=tx_stop_unconfirmed)〕〔2026-11-25 B100 实现回写：两道检查按序——先 joined=False（发射可能仍在途，更重；看门狗已触发时在异常消息里注明）、后看门狗已触发；三条落事件路径（tx_aborted／tx_stop_unconfirmed／tx_watchdog）共用回调内的 _record_incomparable（run_dir 为 None 不落、落事件出错不掩盖将上抛的异常）；预算泵出循环同样每轮开头查看水位；句柄带 trip_error 时写进异常消息〕
       〔2026-11-25 B101 开工回写：失效仅首次触发登记 state["failure"]（R200——阶梯不再早停后，每档覆写会丢掉首个超阈档；返回值仍逐档如实报 failed）〕
       〔改造点·快速通道（D1① 2026-11-26 用户批准）：真串口链满窗且 n_judged==0（整档零接收）时，在 check_failure 报 insufficient_judged_frames 之后覆写为 failed=True／basis=link_blocked／per=None（PER 不适用）／comparable=False／incomparable_reason=link_blocked；judge_window 事件 per_mean=None；judged 契约仍仅 {n_judged,min_judged}——不改 check_failure；首个阻断档经既有 failure 仅首次登记。可判帧部分缺失仍走不足口径〕
+      〔2026-11-27 质量审查收尾同步（`3e8ac2e`）：在 `insufficient_judged_frames` 且 `len(rows) >= min_samples` 分支下新增重度半阻断收敛——当 `0 < n_judged < min_judged`、`meta.per_note == 'no_delta'` 帧数 `>= min_judged`、实测 `per >= threshold` 且基于 `wilson_interval` 的 95% 下界严格 `> threshold` 时，覆写为 `failed=True`／`basis='partial_link_blocked'`／`comparable=False`／`incomparable_reason='partial_link_blocked'` 并保留实测 `per`〕
     - **_judge_window_event** [L2|新增]（模块内叶——2026-11-25 B99 快速通道补列：判据回调两处共用）
       - 职责：把一个判据窗的归一行汇总成 judge_window 事件体（summarize_judge_window 的 14 键加 type="judge_window"）：档信息取档记录的 step／target_db，发射区间取 current_emission_span()，门槛与模式取 state；不落盘。
       - 签名意图：输入: state、档记录、归一行列表、per_mean、incomparable_reason / 输出: 事件 dict / 错误: 同 summarize_judge_window（入参非法→ValueError）。
@@ -3875,7 +3877,7 @@
 （存量事实：replay 后端在 open_replay_backend 被 import 时自注册；run_demo 链路不 import 它，唯一的触发点是 launch_replay_run。）
 
 - **run_demo** [L0|改造]
-  - 职责（改造后目标态）：命令行入口：`--backend replay` 可用——后端决策处显式导入 open_replay_backend 完成注册；操控台回放路径零变。
+  - 职责（改造后目标态）：命令行入口：`--backend replay` 可用——后端决策处显式导入 open_replay_backend 完成注册；操控台回放路径零变。〔2026-11-27 质量审查收尾同步（`3e8ac2e`）：新增 `src/run_demo/__main__.py` 以支持 `python -m src.run_demo` 直接模块执行〕
   - 签名意图：沿既有。
   - 调用方：命令行；launch_replay_run（沿既有）
   - tested 策略：自有单测
@@ -3902,7 +3904,7 @@
 
 （条件触发：R182 的时间盒到期、ESP32 经正式编排仍过不了基线时才做。原直测脚本已不在盘上，本条是按在册配方重建：窄带为 500 kHz bln@2412、流式 1 秒一块、每档持续辐射 12 秒；宽带为发射 56 Msps、20 MHz、块长 65536，须 USB3。）
 
-- **esp32_leg_direct** [L0|新增]（脚本入口：src/esp32_leg_direct/＋__main__.py，`python -m src.esp32_leg_direct`〔2026-11-24 门口勘正：原括注 scripts/probes/esp32_leg_direct.py〕）
+- **esp32_leg_direct** [L0|新增]（脚本入口：src/esp32_leg_direct/＋__main__.py，`python -m src.esp32_leg_direct`〔2026-11-24 门口勘正：原括注 scripts/probes/esp32_leg_direct.py；2026-11-27 审查同步：B117 条件批未触发关闭，源码保持 NotImplementedError 占位，未生成 `__main__.py`〕）
   - 职责：ESP32 直测兜底脚本编排：零发射基线自证→逐档持续辐射并读窗内 KPI→按与正式 run 同构的目录落盘，事件带 origin=direct_probe。
   - 签名意图：输入: 带宽与档位参数、串口配置、输出目录 / 输出: run 同构目录 / 错误: 链路未通或发射失败→先停发射再非零退出。
   - 调用方：用户命令行（条件触发）
