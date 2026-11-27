@@ -50,94 +50,330 @@ _PAGE_TEMPLATE = """<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>__TITLE__</title>
 <style>
-body { font-family: system-ui, sans-serif; margin: 0 auto; max-width: 1080px; color: #1c2333; }
-header { display: flex; align-items: baseline; gap: 12px; border-bottom: 2px solid #2c5aa0; }
-h1 { font-size: 20px; }
-h2 { font-size: 15px; color: #2c5aa0; }
-section { margin: 16px 0; padding: 12px; border: 1px solid #d7dee9; border-radius: 8px; }
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
-.card { border: 1px solid #c9d4e4; border-radius: 6px; padding: 10px; }
-.card.error { border-color: #c0392b; background: #fdf0ee; }
-.tags { display: flex; flex-wrap: wrap; gap: 6px; padding: 0; list-style: none; }
-.tags li { background: #eef2f8; border-radius: 4px; padding: 1px 6px; font-size: 12px; }
-.banner { background: #b3541e; color: #fff; padding: 6px 12px; border-radius: 6px; }
-.empty { color: #6b7486; padding: 18px; text-align: center; }
-label { display: block; margin: 6px 0; }
-.slider-hint { color: #6b7486; font-size: 12px; margin: 4px 0 8px; }
-canvas { width: 100%; border: 1px solid #d7dee9; border-radius: 6px; background: #fbfcfe; }
-.stop-btn { background:#c0392b;color:#fff;border:none;padding:6px 24px;border-radius:4px;font-size:1rem;font-weight:bold;cursor:pointer;margin-top:6px; }
-.stop-btn:hover { background:#e74c3c; }
-/* R56 改造点①：七页导航条+页标识（render_console_navigation 产出，嵌入 index 运行页） */
-.console-nav { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; padding: 4px 0 8px; }
-.nav-menu { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; list-style: none; }
-.nav-link { padding: 2px 10px; border-radius: 4px; text-decoration: none; color: #2c5aa0; }
-.nav-link.active { background: #2c5aa0; color: #fff; font-weight: bold; }
-.page-identity { color: #6b7486; font-size: 13px; }
+*, *::before, *::after { box-sizing: border-box; }
+:root {
+  --rf-navy: #0f2a4a;
+  --rf-teal: #0d9488;
+  --rf-blue: #1d4ed8;
+  --rf-bg: #f1f5f9;
+  --rf-card: #ffffff;
+  --rf-border: #dce4f0;
+  --rf-text: #1e293b;
+  --rf-muted: #64748b;
+}
+body {
+  font-family: "Noto Sans CJK SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  margin: 0;
+  padding: 0 20px 40px;
+  background: var(--rf-bg);
+  color: var(--rf-text);
+  line-height: 1.5;
+}
+.console-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 -20px;
+  padding: 12px 24px;
+  background: var(--rf-navy);
+  color: #ffffff;
+  border-bottom: 3px solid var(--rf-teal);
+  box-shadow: 0 2px 10px rgba(15, 42, 74, 0.14);
+}
+.console-nav::before {
+  content: "无人机通信链路电磁测试平台";
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  color: #f8fafc;
+}
+.nav-menu { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.nav-link {
+  display: inline-block;
+  padding: 6px 14px;
+  border-radius: 6px;
+  text-decoration: none;
+  color: #cbd5e1;
+  font-size: 14px;
+  font-weight: 500;
+}
+.nav-link:hover { background: rgba(255, 255, 255, 0.12); color: #ffffff; }
+.nav-link.active { background: var(--rf-teal); color: #ffffff; font-weight: 700; }
+.page-identity {
+  max-width: 1320px;
+  margin: 14px auto 12px;
+  padding: 8px 14px;
+  background: #ffffff;
+  border: 1px solid var(--rf-border);
+  border-left: 4px solid var(--rf-navy);
+  border-radius: 8px;
+  color: var(--rf-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+#app { max-width: 1320px; margin: 0 auto; }
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 18px;
+  background: #ffffff;
+  border: 1px solid var(--rf-border);
+  border-radius: 10px;
+  margin-bottom: 14px;
+}
+h1 { font-size: 18px; margin: 0; color: var(--rf-navy); }
+h2 { font-size: 15px; color: var(--rf-navy); margin: 0 0 10px; }
+section {
+  margin: 0 0 14px;
+  padding: 16px 18px;
+  background: var(--rf-card);
+  border: 1px solid var(--rf-border);
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(15, 42, 74, 0.04);
+}
+.idx-status-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.idx-status-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 13px;
+}
+.idx-status-metrics li {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  padding: 4px 10px;
+}
+.idx-workbench {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(320px, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 1040px) {
+  .idx-workbench { grid-template-columns: 1fr; }
+}
+.idx-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.idx-search {
+  flex: 1 1 200px;
+  padding: 6px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  font-size: 13px;
+}
+.idx-chip {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 12px;
+  cursor: pointer;
+}
+.idx-chip.active { background: var(--rf-navy); color: #ffffff; border-color: var(--rf-navy); }
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+  max-height: 410px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border: 1px solid #dce4f0;
+  border-radius: 8px;
+  padding: 12px;
+  background: #fcfdff;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.card:hover { border-color: var(--rf-teal); box-shadow: 0 2px 8px rgba(13, 148, 136, 0.1); }
+.card.error { border-color: #c0392b; background: #fef2f2; }
+.card h3 { margin: 0 0 4px; font-size: 14px; color: var(--rf-navy); word-break: break-word; }
+.card p { margin: 4px 0; font-size: 12.5px; color: #475569; }
+.card button {
+  margin-top: 8px;
+  padding: 6px 12px;
+  border: none;
+  border-radius: 6px;
+  background: var(--rf-navy);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.card button:hover:not(:disabled) { background: #1e3a8a; }
+.card button:disabled { opacity: 0.5; cursor: not-allowed; }
+.tags { display: flex; flex-wrap: wrap; gap: 4px; padding: 0; margin: 6px 0; list-style: none; }
+.tags li { background: #e0f2fe; color: #0369a1; border-radius: 999px; padding: 1px 8px; font-size: 11px; font-weight: 600; }
+.banner { background: #b45309; color: #fff; padding: 8px 14px; border-radius: 8px; margin-bottom: 12px; font-weight: 600; }
+.conn-pill { padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #e0f2fe; color: #0369a1; }
+.conn-pill.ok { background: #dcfce7; color: #166534; }
+.conn-pill.warn { background: #fee2e2; color: #991b1b; }
+.empty { color: #64748b; padding: 24px; text-align: center; background: #f8fafc; border-radius: 8px; }
+label { display: block; margin: 8px 0; font-size: 13px; font-weight: 500; }
+label input[type="range"] { width: 100%; margin: 6px 0 2px; accent-color: var(--rf-teal); }
+.slider-row { display: flex; justify-content: space-between; align-items: center; }
+.slider-val { font-weight: 700; color: var(--rf-navy); background: #eff6ff; padding: 2px 8px; border-radius: 6px; font-size: 12px; }
+.slider-hint { color: #64748b; font-size: 12px; margin: 0 0 10px; }
+canvas { width: 100%; border: 1px solid #dce4f0; border-radius: 6px; background: #fbfcfe; }
+.stop-btn {
+  background: #dc2626;
+  color: #fff;
+  border: none;
+  padding: 8px 22px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(220, 38, 38, 0.25);
+}
+.stop-btn:hover { background: #b91c1c; }
+.runs-compact { list-style: none; padding: 0; margin: 8px 0; max-height: 150px; overflow-y: auto; font-size: 12.5px; }
+.runs-compact li {
+  display: flex;
+  justify-content: space-between;
+  padding: 4px 8px;
+  border-bottom: 1px solid #f1f5f9;
+}
+.runs-compact a { color: var(--rf-blue); text-decoration: none; font-weight: 600; }
+.runs-compact a:hover { text-decoration: underline; }
+.runs-pager { display: flex; align-items: center; justify-content: space-between; font-size: 12.5px; color: var(--rf-muted); margin: 8px 0 0; }
+.runs-pager button, #report-center > button {
+  padding: 4px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #f8fafc;
+  color: var(--rf-text);
+  font-size: 12px;
+  cursor: pointer;
+}
+#ledger-entry-nav {
+  font-size: 12.5px;
+  color: var(--rf-muted);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#ledger-entry-nav a { color: var(--rf-teal); text-decoration: none; font-weight: 600; }
 </style>
 </head>
 <body>
 __NAV_HTML__
 <div id="app">
   <div id="ws-banner" class="banner" v-show="disconnected">实时连接已断开——自动重连中…</div>
-  <header><h1>__TITLE__</h1><span id="conn-state">{{ connState }}</span></header>
+  <header>
+    <h1>__TITLE__ · 实测运行工作台</h1>
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+      <nav id="ledger-entry-nav">
+        清单完成度：<span id="ledger-inline">{{ ledgerText }}</span>
+        <a id="ledger-entry" href="/api/ledger" target="_blank">JSON 详情</a>
+      </nav>
+      <span id="conn-state" class="conn-pill" :class="disconnected ? 'warn' : (connState.indexOf('已连接')>=0 || connState.indexOf('完成')>=0 ? 'ok' : '')">{{ connState }}</span>
+    </div>
+  </header>
 
-  <section id="scenario-grid" aria-label="场景卡网格">
-    <h2>场景卡</h2>
-    <div class="grid">
-      <article class="card" v-for="card in cards" :key="card.name" :class="{ error: !!card.error }">
-        <h3>{{ card.name }}</h3>
-        <p v-if="card.error" class="err">损坏场景：{{ card.error }}</p>
-        <template v-else>
-          <p>{{ card.desc || '（无描述）' }}</p>
-          <ul class="tags"><li v-for="tag in card.style_tags" :key="tag">{{ tag }}</li></ul>
-          <p>风险 {{ card.risk }} · 推荐后端 {{ card.backend_hint }}</p>
-          <button :disabled="busy" @click="startRun(card)">启动运行</button>
-        </template>
-      </article>
+  <section id="status-panel" aria-label="状态区">
+    <div class="idx-status-strip">
+      <ul class="idx-status-metrics">
+        <li>后端：<strong>{{ status.backend }}</strong></li>
+        <li>链路：<strong>{{ status.link }}</strong></li>
+        <li>时钟：<strong>{{ status.clock }}</strong></li>
+        <li v-if="lastRun" id="run-result">最近运行：{{ runLine }}</li>
+      </ul>
+      <button id="emergency-stop" class="stop-btn" @click="emergencyStop">急停断流</button>
     </div>
   </section>
 
-  <section id="param-sliders" aria-label="滑杆调参">
-    <h2>参数滑杆</h2>
-    <p class="slider-hint">滑杆值即下一次运行参数：衰减滑杆随每次启动提交；功率滑杆仅在真正拖动后提交（未触碰不覆盖场景文件 power_dbm）。</p>
-    <label>发射功率 <input type="range" min="-30" max="0" step="1" v-model.number="powerDbm" @input="powerTouched = true"> {{ powerDbm }} dBm</label>
-    <label>链路衰减 <input type="range" min="0" max="50" step="1" v-model.number="attenDb"> {{ attenDb }} dB</label>
-  </section>
+  <div class="idx-workbench">
+    <section id="scenario-grid" aria-label="场景卡网格">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <h2 style="margin:0;">场景启动区（{{ filteredCards.length }} / {{ cards.length }}）</h2>
+      </div>
+      <div class="idx-filter-bar">
+        <input class="idx-search" v-model="cardFilter" placeholder="搜索场景名 / 样式 / 描述…" aria-label="搜索场景">
+        <span role="button" tabindex="0" class="idx-chip" :class="{ active: styleFilter === '' }" @click="styleFilter = ''" @keydown.enter="styleFilter = ''">全部</span>
+        <span role="button" tabindex="0" class="idx-chip" v-for="st in ['tone','sweep','chirp','bandlimited_noise','partial_band','pulse']" :key="st" :class="{ active: styleFilter === st }" @click="styleFilter = (styleFilter === st ? '' : st)" @keydown.enter="styleFilter = (styleFilter === st ? '' : st)">{{ st }}</span>
+      </div>
+      <div class="grid">
+        <article class="card" v-for="card in filteredCards" :key="card.name" :class="{ error: !!card.error }">
+          <div>
+            <h3>{{ card.name }}</h3>
+            <p v-if="card.error" class="err">损坏场景：{{ card.error }}</p>
+            <template v-else>
+              <p>{{ card.desc || '（无描述）' }}</p>
+              <ul class="tags"><li v-for="tag in card.style_tags" :key="tag">{{ tag }}</li></ul>
+              <p>风险：{{ card.risk }} · 后端：{{ card.backend_hint }}</p>
+            </template>
+          </div>
+          <button v-if="!card.error" :disabled="busy" @click="startRun(card)">{{ busy ? '执行中…' : '启动运行' }}</button>
+        </article>
+      </div>
+      __EMPTY_STATE__
+    </section>
 
-  <section id="status-panel" aria-label="状态区">
-    <h2>状态</h2>
-    <ul>
-      <li>后端：{{ status.backend }}</li>
-      <li>链路：{{ status.link }}</li>
-      <li>时钟：{{ status.clock }}</li>
-      <li v-if="lastRun" id="run-result">运行：{{ runLine }}</li>
-    </ul>
-    <button id="emergency-stop" class="stop-btn" @click="emergencyStop">急停</button>
-  </section>
+    <div class="idx-right-col">
+      <section id="param-sliders" aria-label="滑杆调参">
+        <h2>快速功率与衰减调节</h2>
+        <p class="slider-hint">衰减滑杆随启动下发；发射功率仅在拖动调整后覆盖场景默认值（未触碰保留原配置）。</p>
+        <label>
+          <span class="slider-row"><span>发射功率</span><span class="slider-val">{{ powerDbm }} dBm</span></span>
+          <input type="range" min="-30" max="0" step="1" v-model.number="powerDbm" @input="powerTouched = true">
+        </label>
+        <label>
+          <span class="slider-row"><span>链路衰减</span><span class="slider-val">{{ attenDb }} dB</span></span>
+          <input type="range" min="0" max="50" step="1" v-model.number="attenDb">
+        </label>
+      </section>
 
-  <section id="ws-charts" aria-label="WS 实时图区">
-    <h2>实时 KPI 曲线</h2>
-    <canvas id="kpi-canvas" width="640" height="240"></canvas>
-  </section>
+      <section id="ws-charts" aria-label="WS 实时图区">
+        <h2>实时 KPI 速览</h2>
+        <canvas id="kpi-canvas" width="640" height="120"></canvas>
+      </section>
 
-  <section id="report-center" aria-label="报告中心">
-    <h2>报告中心</h2>
-    <input v-model="runsQuery" @input="onRunsSearch" placeholder="搜索运行编号…"
-           aria-label="搜索运行编号" style="width:60%;padding:4px 8px;margin-bottom:6px;">
-    <ul><li v-for="name in runs" :key="name">{{ name }}</li></ul>
-    <p class="runs-pager">
-      <button :disabled="runsOffset === 0" @click="flipRuns(-1)">上一页</button>
-      <span>{{ runsRangeText }}</span>
-      <button :disabled="runsOffset + runs.length >= runsTotal" @click="flipRuns(1)">下一页</button>
-    </p>
-    <button @click="loadRuns">刷新报告列表</button>
-  </section>
-
-  <nav id="ledger-entry-nav">
-    清单完成度：<span id="ledger-inline">{{ ledgerText }}</span>
-    <a id="ledger-entry" href="/api/ledger" target="_blank">（JSON 详情）</a>
-  </nav>
-  __EMPTY_STATE__
+      <section id="report-center" aria-label="报告中心">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <h2 style="margin:0;">近期运行与快速报告</h2>
+          <button @click="loadRuns">刷新</button>
+        </div>
+        <input v-model="runsQuery" @input="onRunsSearch" placeholder="搜索运行编号…"
+               aria-label="搜索运行编号" class="idx-search" style="width:100%;margin-bottom:6px;">
+        <ul class="runs-compact">
+          <li v-for="name in runs" :key="name">
+            <span>{{ name }}</span>
+            <a :href="'/pages/reports?run=' + encodeURIComponent(name)">查看报告 →</a>
+          </li>
+        </ul>
+        <p class="runs-pager">
+          <button :disabled="runsOffset === 0" @click="flipRuns(-1)">上一页</button>
+          <span>{{ runsRangeText }}</span>
+          <button :disabled="runsOffset + runs.length >= runsTotal" @click="flipRuns(1)">下一页</button>
+        </p>
+      </section>
+    </div>
+  </div>
 </div>
 <script src="__CDN_URL__"></script>
 <script>
@@ -146,14 +382,29 @@ const app = Vue.createApp({
   data() {
     return {
       cards: window.__CONSOLE_CARDS__,
+      cardFilter: '', styleFilter: '',
       powerDbm: -10, attenDb: 0, powerTouched: false, busy: false,
-      status: { backend: '未知', link: '未知', clock: '未知' },
+      status: { backend: '待运行刷新', link: '串口自动探测', clock: '单调毫秒时钟' },
       runs: [], kpiSeries: [], disconnected: false, connState: '未连接',
       runsQuery: '', runsOffset: 0, runsTotal: 0, _searchTimer: null,
       lastRun: null, ledgerText: '加载中…',
     };
   },
   computed: {
+    filteredCards() {
+      const q = (this.cardFilter || '').trim().toLowerCase();
+      const st = this.styleFilter;
+      return this.cards.filter((c) => {
+        if (st) {
+          const tags = Array.isArray(c.style_tags) ? c.style_tags : [];
+          if (!tags.some((t) => String(t).toLowerCase() === st)) return false;
+        }
+        if (!q) return true;
+        return String(c.name || '').toLowerCase().includes(q)
+          || String(c.desc || '').toLowerCase().includes(q)
+          || (Array.isArray(c.style_tags) && c.style_tags.join(',').toLowerCase().includes(q));
+      });
+    },
     runsRangeText() {
       if (this.runsTotal === 0 || this.runs.length === 0) { return '0 条'; }
       const from = this.runsOffset + 1;
@@ -326,9 +577,16 @@ const app = Vue.createApp({
       if (!canvas) return;
       const ctx = canvas.getContext('2d');
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.strokeStyle = '#2c5aa0';
-      ctx.beginPath();
       const series = this.kpiSeries.slice(-canvas.width);
+      if (!series.length) {
+        ctx.fillStyle = '#64748b';
+        ctx.font = '13px sans-serif';
+        ctx.fillText('等待运行启动后实时绘出 KPI 折线…', 16, Math.round(canvas.height / 2) + 4);
+        return;
+      }
+      ctx.strokeStyle = '#0d9488';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
       series.forEach((f, i) => {
         const y = canvas.height / 2 - (Number(f.value) || 0) * canvas.height / 4;
         if (i === 0) ctx.moveTo(i, y); else ctx.lineTo(i, y);
@@ -350,7 +608,7 @@ const app = Vue.createApp({
     },
   },
   mounted() {
-    this.connectWS(); this.loadRuns(); this.loadLedger();
+    this.drawKpi(); this.connectWS(); this.loadRuns(); this.loadLedger();
     // R110：场景更新事件→去抖 150ms→fetch('/api/scenarios') 重设 cards/空态；
     // 监听只在初始化（mounted）挂一次；重复事件只保留最后一个定时器（去抖）。
     let refreshTimer = null;

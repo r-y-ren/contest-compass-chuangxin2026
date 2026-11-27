@@ -50,23 +50,49 @@ _HEIGHT_KEYS = ("kpi_height", "spectrum_height", "events_height")
 # r 前缀：JS 字符串里的 '\n' 须原样落在产出资产中，不得被 Python 转义）。
 _BLOCK_TEMPLATE = r"""<section id="triple-stream-charts" aria-label="实时三路曲线">
 <style>
-#triple-stream-charts { margin: 16px 0; padding: 12px; border: 1px solid #d7dee9; border-radius: 8px; position: relative; }
-#triple-stream-charts h2 { font-size: 15px; color: #2c5aa0; margin-top: 0; }
-#triple-stream-charts h3 { font-size: 13px; color: #2c5aa0; margin: 10px 0 4px; }
-#triple-stream-charts canvas { display: block; width: 100%; max-width: 920px; background: #f7fafd; border: 1px solid #c9d4e4; border-radius: 4px; }
-#tscharts-banner { box-sizing: border-box; width: 100%; margin: 0 0 8px; padding: 6px 10px; border: 1px solid #e4b6b0; background: #fdf0ee; color: #a93226; font-size: 13px; font-weight: bold; border-radius: 4px; text-align: center; }
+#triple-stream-charts {
+  max-width: 1320px;
+  margin: 0 auto 16px;
+  padding: 16px 20px;
+  background: #ffffff;
+  border: 1px solid #dce4f0;
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(15, 42, 74, 0.04);
+  position: relative;
+}
+#triple-stream-charts h2 { font-size: 15px; color: #0f2a4a; margin: 0 0 10px; }
+#triple-stream-charts h3 { font-size: 13px; color: #0f2a4a; margin: 0 0 6px; }
+#triple-stream-charts .tscharts-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+#triple-stream-charts .tscharts-full { grid-column: 1 / -1; }
+@media (max-width: 960px) {
+  #triple-stream-charts .tscharts-grid { grid-template-columns: 1fr; }
+}
+#triple-stream-charts canvas { display: block; width: 100%; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; }
+#tscharts-banner { box-sizing: border-box; width: 100%; margin: 0 0 10px; padding: 8px 12px; border: 1px solid #fecaca; background: #fef2f2; color: #b91c1c; font-size: 13px; font-weight: bold; border-radius: 6px; text-align: center; }
 #tscharts-banner[hidden] { display: none; }
-#tscharts-skipped { position: absolute; top: 10px; right: 12px; font-size: 12px; color: #6b7486; }
+#tscharts-skipped { position: absolute; top: 16px; right: 20px; font-size: 12px; color: #64748b; background: #f1f5f9; padding: 2px 8px; border-radius: 999px; }
 </style>
 <h2>实时三路曲线（KPI / 频谱瀑布 / 事件时间线）</h2>
 <div id="tscharts-banner" role="alert" hidden>已断线，重连中</div>
 <span id="tscharts-skipped">未跳过未知帧</span>
-<h3>__KPI_TITLE__</h3>
-<canvas id="chart-kpi" width="920" height="__KPI_HEIGHT__" aria-label="KPI 曲线"></canvas>
-<h3>__SPECTRUM_TITLE__</h3>
-<canvas id="chart-spectrum" width="920" height="__SPECTRUM_HEIGHT__" aria-label="频谱瀑布"></canvas>
-<h3>__EVENTS_TITLE__</h3>
-<canvas id="chart-events" width="920" height="__EVENTS_HEIGHT__" aria-label="事件时间线"></canvas>
+<div class="tscharts-grid">
+  <div>
+    <h3>__KPI_TITLE__</h3>
+    <canvas id="chart-kpi" width="920" height="__KPI_HEIGHT__" aria-label="KPI 曲线"></canvas>
+  </div>
+  <div>
+    <h3>__SPECTRUM_TITLE__</h3>
+    <canvas id="chart-spectrum" width="920" height="__SPECTRUM_HEIGHT__" aria-label="频谱瀑布"></canvas>
+  </div>
+  <div class="tscharts-full">
+    <h3>__EVENTS_TITLE__</h3>
+    <canvas id="chart-events" width="920" height="__EVENTS_HEIGHT__" aria-label="事件时间线"></canvas>
+  </div>
+</div>
 
 <script>
 // 帧协议：{（经 push_realtime_kpi→/ws hub 广播的帧均带 sent_ms 毫秒发送戳）
@@ -82,6 +108,10 @@ window.__TSCHARTS_CONFIG__ = __CONFIG_JSON__;
   var section = document.getElementById('triple-stream-charts');
   if (!section || section.dataset.booted) { return; }
   section.dataset.booted = '1';
+  var editorEl = document.getElementById('scenario-editor');
+  if (editorEl && editorEl.parentNode === section.parentNode) {
+    section.parentNode.insertBefore(section, editorEl);  // 实时曲线置于工作台与编辑器之间，便于答辩同屏查看
+  }
   var CFG = window.__TSCHARTS_CONFIG__ || { kpi_buffer: 600, spectrum_rows: 128, events_buffer: 40 };
   window.__TSCHARTS_CONFIG__ = null;  // 一次性配置：消费后置空防篡改（重复注入走缺省兜底）
   var STATS = window.__TSCHARTS_STATS__ = { kpi: 0, spectrum: 0, events: 0, skipped: 0 };  // 每类帧计数（e2e 断言钩子）

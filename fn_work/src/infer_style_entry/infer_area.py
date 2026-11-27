@@ -31,25 +31,31 @@ def build_infer_area() -> str:
 #: 区块模板（纯静态，无令牌注入——推理结果运行期 fetch；r 前缀保 JS 原样）。
 _BLOCK_TEMPLATE = r"""<section id="infer-panel-area" aria-label="AI 主动推理">
 <style>
-#infer-panel-area { margin: 16px 0; padding: 12px; border: 1px solid #d7dee9; border-radius: 8px; }
-#infer-panel-area h2 { font-size: 15px; color: #2c5aa0; margin-top: 0; }
-#infer-panel-area .ipa-status { color: #6b7486; font-size: 13px; margin: 6px 0; word-break: break-all; }
-#infer-panel-area .ipa-error { color: #c0392b; font-size: 13px; margin: 6px 0; word-break: break-all; }
-#infer-panel-area .ipa-form { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0; }
-#infer-panel-area .ipa-form label { font-size: 13px; color: #1c2333; }
-#infer-panel-area .ipa-form input { padding: 2px 6px; border: 1px solid #c9d4e4; border-radius: 4px; width: 200px; }
-#infer-panel-area .ipa-form button { padding: 3px 12px; border: 1px solid #2c5aa0; border-radius: 4px; background: #f2f6fb; color: #2c5aa0; cursor: pointer; }
-#infer-panel-area .ipa-row { font-size: 13px; margin: 4px 0; }
-#infer-panel-area .ipa-hit { color: #1e7a35; font-weight: bold; }
-#infer-panel-area .ipa-miss { color: #c0392b; font-weight: bold; }
-#infer-panel-area .ipa-unknown { color: #6b7486; }
+#infer-panel-area { margin: 0; padding: 18px 20px; border: 1px solid #dce4f0; border-radius: 10px; background: #fff; order: 1; }
+#infer-panel-area h2 { font-size: 16px; color: #0f2a4a; margin: 0 0 8px; }
+#infer-panel-area .ipa-status { color: #64748b; font-size: 13px; margin: 4px 0 10px; overflow-wrap: anywhere; }
+#infer-panel-area .ipa-error { color: #b91c1c; font-size: 13px; margin: 6px 0; font-weight: 600; overflow-wrap: anywhere; }
+#infer-panel-area .ipa-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0 12px; padding: 10px 12px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; }
+#infer-panel-area .ipa-form label { font-size: 13px; color: #334155; font-weight: 500; }
+#infer-panel-area .ipa-form input { flex: 1 1 180px; padding: 5px 9px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 13px; background: #fff; }
+#infer-panel-area .ipa-form button { padding: 6px 18px; border: none; border-radius: 6px; background: #0d9488; color: #fff; font-weight: 600; cursor: pointer; font-size: 13px; }
+#infer-panel-area #ipa-result:not(:empty) { padding: 10px 14px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; }
+#infer-panel-area .ipa-row { font-size: 13.5px; margin: 5px 0; }
+#infer-panel-area .ipa-hit { color: #15803d; font-weight: 700; }
+#infer-panel-area .ipa-miss { color: #b91c1c; font-weight: 700; }
+#infer-panel-area .ipa-unknown { color: #64748b; }
 </style>
-<h2>主动样式推理</h2>
-<p class="ipa-status" id="ipa-status">填运行/条目标识后点「识别」（POST /api/ai/infer）。</p>
+<h2>主动干扰样式识别（真机 / 仿真自动分派）</h2>
+<p class="ipa-status" id="ipa-status">输入运行/录音条目标识或留空识别库内首条，自动完成滞回切段与 134 维特征识别。</p>
 <script>
 (function () {
   var panel = document.getElementById('infer-panel');
+  var section = document.getElementById('infer-panel-area');
   if (!panel) { return; }
+  if (section && panel.parentNode && section !== panel.parentNode) {
+    panel.parentNode.insertBefore(section, panel);
+    section.appendChild(panel);
+  }
   var statusLine = document.getElementById('ipa-status');
   var say = function (text, isError) {
     if (!statusLine) { return; }

@@ -39,21 +39,21 @@ def build_emc_area() -> str:
 #: 区块模板（纯静态，无令牌注入——运行/图谱数据运行期 fetch；r 前缀保 JS 原样）。
 _BLOCK_TEMPLATE = r"""<section id="emc-flows-area" aria-label="EMC 三流程演示">
 <style>
-#emc-flows-area { margin: 16px 0; padding: 12px; border: 1px solid #d7dee9; border-radius: 8px; }
-#emc-flows-area h2 { font-size: 15px; color: #2c5aa0; margin-top: 0; }
-#emc-flows-area .efa-status { color: #6b7486; font-size: 13px; margin: 6px 0; word-break: break-all; }
-#emc-flows-area .efa-error { color: #c0392b; font-size: 13px; margin: 6px 0; word-break: break-all; }
-#emc-flows-area .efa-form { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0; }
-#emc-flows-area .efa-form label { font-size: 13px; color: #1c2333; }
-#emc-flows-area .efa-form select, #emc-flows-area .efa-form textarea { padding: 2px 6px; border: 1px solid #c9d4e4; border-radius: 4px; }
-#emc-flows-area textarea { min-width: 320px; min-height: 40px; font-family: monospace; }
-#emc-flows-area .efa-form button { padding: 3px 12px; border: 1px solid #2c5aa0; border-radius: 4px; background: #f2f6fb; color: #2c5aa0; cursor: pointer; }
-#emc-flows-area pre.efa-disclaimer { margin: 6px 0; padding: 8px; background: #f6f8fb; border-left: 3px solid #2c5aa0; font-size: 12px; white-space: pre-wrap; word-break: break-all; }
-#emc-flows-area ul.efa-warnings { margin: 4px 0; padding-left: 20px; font-size: 12px; color: #8a6d1a; }
-#emc-flows-area canvas.efa-chart { width: 100%; height: 160px; border: 1px solid #e3e9f2; background: #fff; }
+#emc-flows-area { margin: 0; padding: 18px 20px; border: 1px solid #dce4f0; border-radius: 10px; background: #fff; }
+#emc-flows-area h2 { font-size: 16px; color: #0f2a4a; margin: 0 0 8px; }
+#emc-flows-area .efa-status { color: #64748b; font-size: 13px; margin: 4px 0 8px; overflow-wrap: anywhere; }
+#emc-flows-area .efa-error { color: #b91c1c; font-size: 13px; margin: 4px 0 8px; font-weight: 600; overflow-wrap: anywhere; }
+#emc-flows-area .efa-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 8px 0 12px; padding: 10px 12px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; }
+#emc-flows-area .efa-form label { font-size: 13px; color: #334155; font-weight: 500; }
+#emc-flows-area .efa-form select, #emc-flows-area .efa-form textarea { padding: 5px 8px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 13px; background: #fff; }
+#emc-flows-area textarea { min-width: 300px; min-height: 36px; font-family: ui-monospace, monospace; }
+#emc-flows-area .efa-form button { padding: 6px 16px; border: none; border-radius: 6px; background: #0f2a4a; color: #fff; font-weight: 600; cursor: pointer; font-size: 13px; }
+#emc-flows-area pre.efa-disclaimer { margin: 8px 0; padding: 10px 12px; background: #f8fafc; border-left: 4px solid #0d9488; border-radius: 4px; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+#emc-flows-area ul.efa-warnings { margin: 4px 0; padding-left: 20px; font-size: 12px; color: #92400e; }
+#emc-flows-area canvas.efa-chart { width: 100%; height: 160px; border: 1px solid #e2e8f0; border-radius: 6px; background: #fcfdff; }
 </style>
-<h2>EMC 三流程演示（传导 / 辐射 / 扫频）</h2>
-<p class="efa-status" id="efa-status">选流程+参数后发起——经操控台运行器执行（/api/emc/{flow} → /api/runs/{id} 轮询）。</p>
+<h2>EMC 三流程仿真演示（传导 / 辐射 / 扫频）</h2>
+<p class="efa-status" id="efa-status">选择 EMC 测试流程与 JSON 参数后点击发起演示。</p>
 <script>
 (function () {
   var mount = document.getElementById('instrument-panels');

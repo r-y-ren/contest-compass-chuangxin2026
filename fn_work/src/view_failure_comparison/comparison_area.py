@@ -33,31 +33,39 @@ def build_comparison_area() -> str:
 #: 区块模板（纯静态，无令牌注入——运行集运行期从 run-list 勾选取；r 前缀保 JS 原样）。
 _BLOCK_TEMPLATE = r"""<section id="comparison-area" aria-label="跨轮失效对比视图">
 <style>
-#comparison-area { margin: 16px 0; padding: 12px; border: 1px solid #d7dee9; border-radius: 8px; }
-#comparison-area h2 { font-size: 15px; color: #2c5aa0; margin-top: 0; }
-#comparison-area .cmp-status { color: #6b7486; font-size: 13px; margin: 6px 0; }
-#comparison-area .cmp-error { color: #c0392b; font-size: 14px; margin: 6px 0; }
-#comparison-area button { margin: 4px 0; padding: 4px 14px; border-radius: 4px;
-  border: 1px solid #2c5aa0; background: #2c5aa0; color: #fff; font-size: 13px; }
-#comparison-area #comparison-conclusion { background: #f2f6fb; border-left: 4px solid #2c5aa0;
-  padding: 6px 10px; margin: 8px 0; font-size: 13px; }
-#comparison-area .cmp-degraded { display: inline-block; margin: 4px 0; padding: 2px 10px;
-  border-radius: 10px; font-size: 12px; border: 1px solid #8a6d3b; background: #fdf6ec; color: #8a6d3b; }
-#comparison-area table { border-collapse: collapse; width: 100%; font-size: 13px; background: #fff; }
-#comparison-area th, #comparison-area td { border: 1px solid #e3e9f2; padding: 4px 8px; text-align: left; }
-#comparison-area th { background: #f2f6fb; color: #2c5aa0; }
-#comparison-area ul { margin: 4px 0; padding-left: 22px; font-size: 13px; }
+#comparison-area { margin: 0; padding: 18px 20px; border: 1px solid #dce4f0; border-radius: 10px; background: #fff; }
+#comparison-area .cmp-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 6px; }
+#comparison-area h2 { font-size: 16px; color: #0f2a4a; margin: 0; }
+#comparison-area .cmp-status { color: #64748b; font-size: 13px; margin: 4px 0 10px; }
+#comparison-area .cmp-error { color: #b91c1c; font-size: 13.5px; margin: 4px 0 10px; font-weight: 600; }
+#comparison-area button { margin: 0; padding: 6px 16px; border-radius: 6px;
+  border: none; background: #0d9488; color: #fff; font-size: 13px; font-weight: 600; cursor: pointer; }
+#comparison-area button:hover { background: #0f766e; }
+#comparison-area #comparison-conclusion { background: #eff6ff; border-left: 4px solid #1d4ed8;
+  padding: 8px 12px; margin: 10px 0; font-size: 13.5px; border-radius: 4px; }
+#comparison-area .cmp-degraded { display: inline-block; margin: 4px 0 8px; padding: 3px 10px;
+  border-radius: 999px; font-size: 12px; border: 1px solid #f59e0b; background: #fef3c7; color: #92400e; font-weight: 600; }
+#comparison-area table { border-collapse: collapse; width: 100%; font-size: 13px; background: #fff; margin-top: 8px; }
+#comparison-area th, #comparison-area td { border: 1px solid #e2e8f0; padding: 7px 10px; text-align: left; }
+#comparison-area th { background: #f8fafc; color: #0f2a4a; font-weight: 700; }
+#comparison-area ul { margin: 6px 0; padding-left: 22px; font-size: 13px; }
 </style>
-<h2>跨轮失效对比视图</h2>
-<p class="cmp-status" id="cmp-status">在上方运行列表勾选两次（含）以上运行后点「对比选中运行」——
-对比表+薄弱环节结论（数据源 POST /api/runs/compare）。</p>
-<p><button id="cmp-run" type="button">对比选中运行</button></p>
+<div class="cmp-head">
+  <h2>跨轮失效对比视图</h2>
+  <button id="cmp-run" type="button">对比选中运行</button>
+</div>
+<p class="cmp-status" id="cmp-status">在上方运行列表勾选两次（含）以上运行后点「对比选中运行」，生成跨样式失效电平对比表与薄弱环节结论。</p>
 <script>
 (function () {
   var mount = document.getElementById('comparison');
+  var section = document.getElementById('comparison-area');
   var statusLine = document.getElementById('cmp-status');
   var button = document.getElementById('cmp-run');
   if (!mount || !button) { return; }
+  if (section && mount.parentNode && section !== mount.parentNode) {
+    mount.parentNode.insertBefore(section, mount);
+    section.appendChild(mount);
+  }
   var say = function (text, isError) {
     if (!statusLine) { return; }
     statusLine.textContent = text;

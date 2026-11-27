@@ -25,21 +25,22 @@ def build_rl_policy_area() -> str:
 #: 区块模板（纯静态，无令牌注入——演示数据运行期 fetch；r 前缀保 JS 原样）。
 _BLOCK_TEMPLATE = r"""<section id="rl-policy-area" aria-label="RL 策略演示（sim 小闭环冒烟）">
 <style>
-#rl-policy-area { margin: 16px 0; padding: 12px; border: 1px solid #d7dee9; border-radius: 8px; }
-#rl-policy-area h2 { font-size: 15px; color: #2c5aa0; margin-top: 0; }
-#rl-policy-area .rla-status { color: #6b7486; font-size: 13px; margin: 6px 0; word-break: break-all; }
-#rl-policy-area .rla-error { color: #c0392b; font-size: 13px; margin: 6px 0; word-break: break-all; }
-#rl-policy-area p.rl-fallback-note { color: #b3541e; font-size: 13px; margin: 6px 0; word-break: break-all; }
-#rl-policy-area input { width: 5em; padding: 3px 8px; border: 1px solid #c9d4e4; border-radius: 4px; }
-#rl-policy-area button { margin: 6px 0 6px 8px; padding: 3px 12px; border: 1px solid #2c5aa0; border-radius: 4px; background: #f2f6fb; color: #2c5aa0; cursor: pointer; }
-#rl-policy-area table.rla-table { border-collapse: collapse; font-size: 13px; margin: 6px 0; }
-#rl-policy-area table.rla-table th, #rl-policy-area table.rla-table td { border: 1px solid #d7dee9; padding: 3px 8px; text-align: left; }
-#rl-policy-area pre.rla-seq { margin: 4px 0; padding: 6px; background: #f6f8fb; font-size: 12px; white-space: pre-wrap; word-break: break-all; }
-#rl-policy-area .rla-badge-ok { color: #1e7a3c; font-weight: bold; }
-#rl-policy-area .rla-badge-fb { color: #b3541e; font-weight: bold; }
+#rl-policy-area { margin: 0; padding: 18px 20px; border: 1px solid #dce4f0; border-radius: 10px; background: #fff; }
+#rl-policy-area h2 { font-size: 16px; color: #0f2a4a; margin: 0 0 8px; }
+#rl-policy-area .rla-status { color: #64748b; font-size: 13px; margin: 4px 0 8px; overflow-wrap: anywhere; }
+#rl-policy-area .rla-error { color: #b91c1c; font-size: 13px; margin: 6px 0; font-weight: 600; overflow-wrap: anywhere; }
+#rl-policy-area p.rl-fallback-note { color: #b45309; font-size: 13px; margin: 6px 0; overflow-wrap: anywhere; }
+#rl-policy-area input { width: 5em; padding: 5px 8px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 13px; }
+#rl-policy-area button { margin: 4px 0 4px 8px; padding: 6px 16px; border: none; border-radius: 6px; background: #0f2a4a; color: #fff; font-weight: 600; cursor: pointer; font-size: 13px; }
+#rl-policy-area table.rla-table { border-collapse: collapse; font-size: 13px; margin: 8px 0; width: 100%; }
+#rl-policy-area table.rla-table th, #rl-policy-area table.rla-table td { border: 1px solid #e2e8f0; padding: 5px 8px; text-align: left; }
+#rl-policy-area table.rla-table th { background: #f8fafc; color: #0f2a4a; }
+#rl-policy-area pre.rla-seq { margin: 6px 0; padding: 8px 10px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+#rl-policy-area .rla-badge-ok { color: #15803d; font-weight: 700; }
+#rl-policy-area .rla-badge-fb { color: #b45309; font-weight: 700; }
 </style>
-<h2>RL 干扰策略器演示（run_rl_policy sim 小闭环冒烟）</h2>
-<p class="rla-status" id="rla-status">短轮次固定参数冒烟：动作序列+逐轮回报上屏；训练不收敛自动回退固定策略并如实标注。</p>
+<h2>二期扩展 · RL 干扰策略器仿真闭环演示</h2>
+<p class="rla-status" id="rla-status">运行仿真小闭环，输出逐轮回报与 JSR 动作序列（未收敛自动回退固定策略并如实标注）。</p>
 <div>
   <label for="rla-rounds-input">轮数</label>
   <input id="rla-rounds-input" type="number" min="1" max="64" placeholder="6" />

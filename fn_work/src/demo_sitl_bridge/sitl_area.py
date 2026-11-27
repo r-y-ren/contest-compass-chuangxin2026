@@ -27,19 +27,20 @@ def build_sitl_bridge_area() -> str:
 #: 区块模板（纯静态，无令牌注入——演示数据运行期 fetch；r 前缀保 JS 原样）。
 _BLOCK_TEMPLATE = r"""<section id="sitl-bridge-area" aria-label="SITL 桥演示（dry_run 映射预览）">
 <style>
-#sitl-bridge-area { margin: 16px 0; padding: 12px; border: 1px solid #d7dee9; border-radius: 8px; }
-#sitl-bridge-area h2 { font-size: 15px; color: #2c5aa0; margin-top: 0; }
-#sitl-bridge-area .sba-status { color: #6b7486; font-size: 13px; margin: 6px 0; word-break: break-all; }
-#sitl-bridge-area .sba-skip { color: #b3541e; font-size: 13px; margin: 6px 0; word-break: break-all; }
-#sitl-bridge-area .sba-error { color: #c0392b; font-size: 13px; margin: 6px 0; word-break: break-all; }
-#sitl-bridge-area input { padding: 3px 8px; border: 1px solid #c9d4e4; border-radius: 4px; }
-#sitl-bridge-area button { margin: 6px 0 6px 8px; padding: 3px 12px; border: 1px solid #2c5aa0; border-radius: 4px; background: #f2f6fb; color: #2c5aa0; cursor: pointer; }
-#sitl-bridge-area table.sba-table { border-collapse: collapse; font-size: 13px; margin: 6px 0; }
-#sitl-bridge-area table.sba-table th, #sitl-bridge-area table.sba-table td { border: 1px solid #d7dee9; padding: 3px 8px; text-align: left; }
+#sitl-bridge-area { margin: 0; padding: 18px 20px; border: 1px solid #dce4f0; border-radius: 10px; background: #fff; }
+#sitl-bridge-area h2 { font-size: 16px; color: #0f2a4a; margin: 0 0 8px; }
+#sitl-bridge-area .sba-status { color: #64748b; font-size: 13px; margin: 4px 0 8px; overflow-wrap: anywhere; }
+#sitl-bridge-area .sba-skip { color: #b45309; font-size: 13px; margin: 6px 0; font-weight: 600; overflow-wrap: anywhere; }
+#sitl-bridge-area .sba-error { color: #b91c1c; font-size: 13px; margin: 6px 0; font-weight: 600; overflow-wrap: anywhere; }
+#sitl-bridge-area input { padding: 5px 9px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 13px; width: 240px; }
+#sitl-bridge-area button { margin: 4px 0 4px 8px; padding: 6px 16px; border: none; border-radius: 6px; background: #0f2a4a; color: #fff; font-weight: 600; cursor: pointer; font-size: 13px; }
+#sitl-bridge-area table.sba-table { border-collapse: collapse; font-size: 13px; margin: 8px 0; width: 100%; }
+#sitl-bridge-area table.sba-table th, #sitl-bridge-area table.sba-table td { border: 1px solid #e2e8f0; padding: 5px 8px; text-align: left; }
+#sitl-bridge-area table.sba-table th { background: #f8fafc; color: #0f2a4a; }
 #sitl-bridge-area tr.sitl-injection-row td { font-variant-numeric: tabular-nums; }
 </style>
-<h2>SITL 链路退化注入桥演示（bridge_to_sitl dry_run 映射预览）</h2>
-<p class="sba-status" id="sba-status">输入历史运行目录名（报告中心行口径）→提取 PER-功率台阶→生成台阶→丢包/时延注入映射预览（不真连 SITL）。</p>
+<h2>二期扩展 · SITL 半实物链路退化映射预览</h2>
+<p class="sba-status" id="sba-status">从历史运行 PER 档位生成丢包率与时延注入映射预览（dry_run 纯计算，不直连飞控）。</p>
 <div>
   <label for="sba-run-input">run_id</label>
   <input id="sba-run-input" type="text" placeholder="运行目录名，如 20261013-083000-a1b2" />

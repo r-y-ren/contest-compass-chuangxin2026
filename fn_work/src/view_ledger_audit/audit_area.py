@@ -35,27 +35,45 @@ def build_ledger_audit_area() -> str:
 #: 区块模板（纯静态，无令牌注入——审计数据运行期 fetch；r 前缀保 JS 原样）。
 _BLOCK_TEMPLATE = r"""<section id="ledger-audit-area" aria-label="台账审计（只读）">
 <style>
-#ledger-audit-area { margin: 16px 0; padding: 12px; border: 1px solid #d7dee9; border-radius: 8px; }
-#ledger-audit-area h2 { font-size: 15px; color: #2c5aa0; margin-top: 0; }
-#ledger-audit-area .laa-status { color: #6b7486; font-size: 13px; margin: 6px 0; word-break: break-all; }
-#ledger-audit-area .laa-error { color: #c0392b; font-size: 13px; margin: 6px 0; word-break: break-all; }
-#ledger-audit-area button { margin: 6px 0; padding: 3px 12px; border: 1px solid #2c5aa0; border-radius: 4px; background: #f2f6fb; color: #2c5aa0; cursor: pointer; }
-#ledger-audit-area table.laa-table { border-collapse: collapse; font-size: 13px; margin: 6px 0; }
-#ledger-audit-area table.laa-table th, #ledger-audit-area table.laa-table td { border: 1px solid #d7dee9; padding: 3px 8px; text-align: left; }
-#ledger-audit-area ul.ledger-audit-issues { margin: 4px 0; padding-left: 20px; font-size: 12px; }
-#ledger-audit-area li.ledger-audit-issue { color: #c0392b; margin: 2px 0; word-break: break-all; }
-#ledger-audit-area pre.laa-ratio { margin: 4px 0; padding: 6px; background: #f6f8fb; font-size: 12px; white-space: pre-wrap; word-break: break-all; }
+#ledger-audit-area { margin: 0; padding: 18px 20px; border: 1px solid #dce4f0; border-radius: 10px; background: #fff; }
+#ledger-audit-area .laa-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 6px; }
+#ledger-audit-area h2 { font-size: 16px; color: #0f2a4a; margin: 0; }
+#ledger-audit-area .laa-status { color: #64748b; font-size: 13px; margin: 4px 0; overflow-wrap: anywhere; }
+#ledger-audit-area .laa-error { color: #b91c1c; font-size: 13px; margin: 4px 0; font-weight: 600; overflow-wrap: anywhere; }
+#ledger-audit-area button { margin: 0; padding: 6px 16px; border: none; border-radius: 6px; background: #0f2a4a; color: #fff; font-weight: 600; cursor: pointer; font-size: 13px; }
+#ledger-audit-area .laa-grid { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(320px, 1.3fr); gap: 16px; margin-top: 12px; }
+@media (max-width: 880px) { #ledger-audit-area .laa-grid { grid-template-columns: 1fr; } }
+#ledger-audit-area #ledger-detail, #ledger-audit-area #audit-report { border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px 16px; background: #fcfdff; }
+#ledger-audit-area #ledger-detail h2, #ledger-audit-area #audit-report h2 { font-size: 14px; color: #0f2a4a; margin: 0 0 10px; border-bottom: 1px solid #eef2f7; padding-bottom: 6px; }
+#ledger-audit-area table.laa-table { border-collapse: collapse; font-size: 13px; width: 100%; margin: 6px 0; background: #fff; }
+#ledger-audit-area table.laa-table th, #ledger-audit-area table.laa-table td { border: 1px solid #e2e8f0; padding: 6px 10px; text-align: left; }
+#ledger-audit-area table.laa-table th { background: #f8fafc; color: #334155; }
+#ledger-audit-area ul.ledger-audit-issues { margin: 4px 0; padding-left: 20px; font-size: 12.5px; }
+#ledger-audit-area li.ledger-audit-issue { color: #b91c1c; margin: 3px 0; overflow-wrap: anywhere; }
+#ledger-audit-area pre.laa-ratio { margin: 8px 0; padding: 8px 10px; background: #f1f5f9; border-radius: 6px; font-size: 12.5px; white-space: pre-wrap; overflow-wrap: anywhere; }
 </style>
-<h2>台账审计（audit_ledger 上页——只读，无写清单入口）</h2>
-<p class="laa-status" id="laa-status">台账审计待触发（GET /api/ledger/audit，缺省仓库根锚定清单；只读）。</p>
-<button type="button" id="laa-run-btn">运行审计（只读）</button>
+<div class="laa-head">
+  <h2>全功能台账与代码一致性审计（只读防误写）</h2>
+  <button type="button" id="laa-run-btn">重新执行审计（只读）</button>
+</div>
+<p class="laa-status" id="laa-status">载入台账审计结果中……</p>
+<div class="laa-grid" id="laa-grid"></div>
 <script>
 (function () {
   var detailMount = document.getElementById('ledger-detail');
   var reportMount = document.getElementById('audit-report');
+  var section = document.getElementById('ledger-audit-area');
+  var gridSlot = document.getElementById('laa-grid');
   var statusLine = document.getElementById('laa-status');
   var runBtn = document.getElementById('laa-run-btn');
   if (!detailMount || !reportMount) { return; }
+  if (section && detailMount.parentNode && section !== detailMount.parentNode) {
+    detailMount.parentNode.insertBefore(section, detailMount);
+    if (gridSlot) {
+      gridSlot.appendChild(detailMount);
+      gridSlot.appendChild(reportMount);
+    }
+  }
   var say = function (text, isError) {
     if (!statusLine) { return; }
     statusLine.textContent = text;

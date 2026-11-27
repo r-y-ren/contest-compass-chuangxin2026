@@ -36,37 +36,48 @@ def build_report_view_area() -> str:
 #: 区块模板（纯静态，无令牌注入——运行号运行期从 URL 取；r 前缀保 JS 原样）。
 _BLOCK_TEMPLATE = r"""<section id="report-view-area" aria-label="报告查看区">
 <style>
-#report-view-area { margin: 16px 0; padding: 12px; border: 1px solid #d7dee9; border-radius: 8px; }
-#report-view-area h2 { font-size: 15px; color: #2c5aa0; margin-top: 0; }
-#report-view-area .rva-status { color: #6b7486; font-size: 13px; margin: 6px 0; }
-#report-view-area .rva-error { color: #c0392b; font-size: 14px; margin: 6px 0; }
-#report-view-area #report-html { border: 1px solid #e3e9f2; border-radius: 6px; padding: 10px; margin: 8px 0; background: #fff; }
-#report-view-area #traceability-badge { display: inline-block; margin: 6px 0; padding: 4px 12px; border-radius: 12px; font-size: 13px; border: 1px solid #9fb3cd; background: #f2f6fb; }
-#report-view-area #traceability-badge[data-passed="true"] { border-color: #1e7a35; background: #eaf7ee; color: #1e7a35; }
-#report-view-area #traceability-badge[data-passed="false"] { border-color: #c0392b; background: #fdf0ee; color: #c0392b; }
-#report-view-area #rva-reverify { margin: 6px 0 6px 8px; padding: 3px 12px; border: 1px solid #2c5aa0; border-radius: 4px; background: #f2f6fb; color: #2c5aa0; cursor: pointer; font-size: 13px; }
-#report-view-area #rva-reverify:disabled { border-color: #b6bdc9; background: #f2f4f7; color: #b6bdc9; cursor: not-allowed; }
-#report-view-area #rva-mismatches { margin: 6px 0; padding-left: 22px; font-size: 13px; color: #c0392b; }
-#report-view-area h3 { font-size: 14px; color: #2c5aa0; margin: 12px 0 4px; }
-#report-view-area ul { margin: 4px 0; padding-left: 22px; font-size: 13px; }
-#report-view-area a { color: #2c5aa0; }
+#report-view-area { margin: 0; padding: 18px 20px; border: 1px solid #dce4f0; border-radius: 10px; background: #fff; }
+#report-view-area h2 { font-size: 16px; color: #0f2a4a; margin: 0 0 8px; }
+#report-view-area .rva-status { color: #64748b; font-size: 13px; margin: 4px 0 8px; }
+#report-view-area .rva-error { color: #b91c1c; font-size: 13.5px; margin: 4px 0 8px; font-weight: 600; }
+#report-view-area #report-html { border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px 20px; margin: 10px 0; background: #fcfdff; overflow-x: auto; }
+#report-view-area #report-html img { max-width: 100%; height: auto; border: 1px solid #e2e8f0; border-radius: 6px; margin: 8px 0; }
+#report-view-area #report-html table { border-collapse: collapse; margin: 10px 0; font-size: 13px; width: 100%; }
+#report-view-area #report-html th, #report-view-area #report-html td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; }
+#report-view-area #report-html th { background: #f1f5f9; color: #0f2a4a; }
+#report-view-area #traceability-badge { display: inline-block; margin: 6px 0; padding: 5px 14px; border-radius: 999px; font-size: 13px; font-weight: 700; border: 1px solid #94a3b8; background: #f1f5f9; }
+#report-view-area #traceability-badge[data-passed="true"] { border-color: #16a34a; background: #dcfce7; color: #166534; }
+#report-view-area #traceability-badge[data-passed="false"] { border-color: #dc2626; background: #fee2e2; color: #991b1b; }
+#report-view-area #rva-reverify { margin: 6px 0 6px 10px; padding: 5px 14px; border: none; border-radius: 6px; background: #0f2a4a; color: #ffffff; font-weight: 600; cursor: pointer; font-size: 13px; }
+#report-view-area #rva-reverify:disabled { opacity: 0.5; cursor: not-allowed; }
+#report-view-area #rva-mismatches { margin: 6px 0; padding-left: 22px; font-size: 13px; color: #b91c1c; }
+#report-view-area h3 { font-size: 14px; color: #0f2a4a; margin: 14px 0 6px; }
+#report-view-area ul { margin: 4px 0; padding-left: 20px; font-size: 13px; display: flex; flex-wrap: wrap; gap: 8px 16px; list-style: none; padding-left: 0; }
+#report-view-area ul a { display: inline-block; padding: 3px 10px; border-radius: 6px; background: #f8fafc; border: 1px solid #cbd5e1; color: #1d4ed8; text-decoration: none; font-size: 12.5px; }
+#report-view-area ul a:hover { background: #eff6ff; border-color: #1d4ed8; }
 </style>
-<h2>报告查看区</h2>
-<p class="rva-status" id="rva-status">用法：本页带 <code>?run=&lt;运行目录名&gt;</code> 参数即展示该运行的报告（渲染 HTML+曲线图+数据文件下载+溯源结论）。</p>
+<h2>报告详情与溯源防伪核验</h2>
+<p class="rva-status" id="rva-status">在上方列表中点击任一运行的「查看报告」，即可在此查看完整实测报告、曲线图与一键溯源核验。</p>
 <script>
 (function () {
   // 与 serve_run_artifacts.FILES_WHITELIST 对齐的数据文件子集（下载链接清单）。
   var FILES = ['kpi.csv', 'events.jsonl', 'monitor.csv', 'result.json', 'run.log',
                'scenario.yaml', 'report.md'];
   var mount = document.getElementById('report-view');
+  var section = document.getElementById('report-view-area');
   var statusLine = document.getElementById('rva-status');
   if (!mount) { return; }
+  if (section && mount.parentNode && section !== mount.parentNode) {
+    mount.parentNode.insertBefore(section, mount);
+    section.appendChild(mount);
+  }
   var say = function (text, isError) {
     if (!statusLine) { return; }
     statusLine.textContent = text;
     statusLine.className = isError ? 'rva-error' : 'rva-status';
   };
   var runId = new URLSearchParams(window.location.search).get('run');
+  if (section && runId) { section.style.order = '-1'; }  // 指定查看某轮报告时自动置顶展示
 
   if (!runId) {
     // 未指定运行：拉运行清单（run-list 挂载点），链接回本页 ?run=<name>。

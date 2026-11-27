@@ -139,15 +139,128 @@ _PAGE_DOC_TEMPLATE = """<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>__TITLE__</title>
 <style>
-body { font-family: system-ui, sans-serif; margin: 0 auto; max-width: 1080px; color: #1c2333; }
-.console-nav { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; padding: 4px 0 8px; border-bottom: 2px solid #2c5aa0; }
-.nav-menu { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; list-style: none; }
-.nav-link { padding: 2px 10px; border-radius: 4px; text-decoration: none; color: #2c5aa0; }
-.nav-link.active { background: #2c5aa0; color: #fff; font-weight: bold; }
-.page-identity { color: #6b7486; font-size: 13px; }
-.page-container { margin: 12px 0; }
-.block-mount { margin: 10px 0; padding: 14px; border: 1px dashed #c9d4e4; border-radius: 6px; color: #6b7486; }
-.block-mount::before { content: "区块占位：" attr(data-mount); font-size: 13px; }
+*, *::before, *::after { box-sizing: border-box; }
+:root {
+  --rf-navy: #0f2a4a;
+  --rf-teal: #0d9488;
+  --rf-blue: #1d4ed8;
+  --rf-bg: #f1f5f9;
+  --rf-card: #ffffff;
+  --rf-border: #dce4f0;
+  --rf-text: #1e293b;
+  --rf-muted: #64748b;
+}
+body {
+  font-family: "Noto Sans CJK SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  margin: 0;
+  padding: 0 20px 40px;
+  background: var(--rf-bg);
+  color: var(--rf-text);
+  line-height: 1.5;
+}
+.console-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 -20px;
+  padding: 12px 24px;
+  background: var(--rf-navy);
+  color: #ffffff;
+  border-bottom: 3px solid var(--rf-teal);
+  box-shadow: 0 2px 10px rgba(15, 42, 74, 0.14);
+}
+.console-nav::before {
+  content: "无人机通信链路电磁测试平台";
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  color: #f8fafc;
+}
+.nav-menu { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.nav-link {
+  display: inline-block;
+  padding: 6px 14px;
+  border-radius: 6px;
+  text-decoration: none;
+  color: #cbd5e1;
+  font-size: 14px;
+  font-weight: 500;
+  transition: background 0.15s, color 0.15s;
+}
+.nav-link:hover { background: rgba(255, 255, 255, 0.12); color: #ffffff; }
+.nav-link.active { background: var(--rf-teal); color: #ffffff; font-weight: 700; }
+.page-identity {
+  max-width: 1320px;
+  margin: 14px auto 12px;
+  padding: 8px 14px;
+  background: #ffffff;
+  border: 1px solid var(--rf-border);
+  border-left: 4px solid var(--rf-navy);
+  border-radius: 8px;
+  color: var(--rf-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.page-container {
+  max-width: 1320px;
+  margin: 0 auto 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+#page-ai {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 960px) {
+  #page-ai { grid-template-columns: 1fr; }
+}
+.block-mount:empty { display: none; }
+.block-mount::before { content: none; }
+.block-mount { margin: 0; padding: 0; border: none; color: inherit; }
+.page-container > section,
+body > section {
+  max-width: 1320px;
+  width: 100%;
+  margin: 0 auto 16px;
+  padding: 18px 20px;
+  background: var(--rf-card);
+  border: 1px solid var(--rf-border);
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(15, 42, 74, 0.04);
+}
+.page-container > section { margin: 0; }
+.rf-view-bar {
+  max-width: 1320px;
+  margin: 0 auto 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  background: #ffffff;
+  padding: 10px 16px;
+  border: 1px solid var(--rf-border);
+  border-radius: 10px;
+}
+.rf-view-pill {
+  padding: 5px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--rf-border);
+  background: #f8fafc;
+  color: var(--rf-text);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.rf-view-pill.active {
+  background: var(--rf-navy);
+  border-color: var(--rf-navy);
+  color: #ffffff;
+}
 </style>
 </head>
 <body>

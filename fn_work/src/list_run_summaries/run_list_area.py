@@ -38,33 +38,47 @@ def build_run_list_area() -> str:
 #: 区块模板（纯静态，无令牌注入——数据运行期 fetch；r 前缀保 JS 原样）。
 _BLOCK_TEMPLATE = r"""<section id="run-list-area" aria-label="运行报告列表">
 <style>
-#run-list-area { margin: 16px 0; padding: 12px; border: 1px solid #d7dee9; border-radius: 8px; }
-#run-list-area h2 { font-size: 15px; color: #2c5aa0; margin-top: 0; }
-#run-list-area .rla-status { color: #6b7486; font-size: 13px; margin: 6px 0; }
-#run-list-area .rla-error { color: #c0392b; font-size: 14px; margin: 6px 0; }
+#run-list-area { margin: 0; padding: 18px 20px; border: 1px solid #dce4f0; border-radius: 10px; background: #fff; }
+#run-list-area h2 { font-size: 16px; color: #0f2a4a; margin: 0 0 8px; }
+#run-list-area .rla-status { color: #64748b; font-size: 13px; margin: 4px 0 10px; }
+#run-list-area .rla-error { color: #b91c1c; font-size: 13.5px; margin: 4px 0 10px; font-weight: 600; }
+#run-list-area .rla-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+#run-list-area #rla-search { flex: 1 1 260px; max-width: 460px; padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 13px; }
+#run-list-area .rla-pager { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; color: #475569; }
+#run-list-area .rla-pager button { padding: 4px 12px; border: 1px solid #cbd5e1; border-radius: 6px; background: #f8fafc; color: #1e293b; cursor: pointer; }
+#run-list-area .rla-pager button:disabled { opacity: 0.45; cursor: not-allowed; }
+#run-list-area #run-list { overflow-x: auto; }
 #run-list-area table { border-collapse: collapse; width: 100%; font-size: 13px; background: #fff; }
-#run-list-area th, #run-list-area td { border: 1px solid #e3e9f2; padding: 4px 8px; text-align: left; }
-#run-list-area th { background: #f2f6fb; color: #2c5aa0; }
-#run-list-area td[data-status="completed"] { color: #1e7a35; }
-#run-list-area td[data-status="failed"] { color: #c0392b; }
-#run-list-area td[data-status="no_result"] { color: #8a6d3b; background: #fdf6ec; }
-#run-list-area a { color: #2c5aa0; }
+#run-list-area th, #run-list-area td { border: 1px solid #e2e8f0; padding: 7px 10px; text-align: left; }
+#run-list-area th { background: #f8fafc; color: #0f2a4a; font-weight: 700; white-space: nowrap; }
+#run-list-area tbody tr:hover { background: #f8fafc; }
+#run-list-area td[data-status="completed"] { color: #15803d; font-weight: 600; }
+#run-list-area td[data-status="failed"] { color: #b91c1c; font-weight: 600; }
+#run-list-area td[data-status="no_result"] { color: #b45309; background: #fef3c7; }
+#run-list-area a.view-report-link { display: inline-block; padding: 2px 10px; border-radius: 999px; background: #eff6ff; color: #1d4ed8; text-decoration: none; font-weight: 600; font-size: 12px; }
+#run-list-area a.view-report-link:hover { background: #dbeafe; }
 </style>
 <h2>运行报告列表</h2>
-<p class="rla-status" id="rla-status">载入运行摘要中……（数据源 /api/runs/summaries，新建在前）。</p>
-<input type="search" id="rla-search" placeholder="搜索运行编号/场景/样式…" aria-label="搜索运行"
-       style="width:60%;padding:4px 8px;margin-bottom:6px;display:block;">
-<p class="rla-pager" id="rla-pager" style="margin:6px 0;">
-  <button id="rla-prev" disabled>上一页</button>
-  <span id="rla-range" style="margin:0 8px;"></span>
-  <button id="rla-next" disabled>下一页</button>
-</p>
+<p class="rla-status" id="rla-status">载入运行摘要中……</p>
+<div class="rla-controls">
+  <input type="search" id="rla-search" placeholder="搜索运行编号 / 场景 / 干扰样式…" aria-label="搜索运行">
+  <p class="rla-pager" id="rla-pager">
+    <button id="rla-prev" disabled>上一页</button>
+    <span id="rla-range"></span>
+    <button id="rla-next" disabled>下一页</button>
+  </p>
+</div>
 <script>
 (function () {
   var TABLE_ID = 'run-summary-table';
   var mount = document.getElementById('run-list');
+  var section = document.getElementById('run-list-area');
   var statusLine = document.getElementById('rla-status');
   if (!mount) { return; }
+  if (section && mount.parentNode && section !== mount.parentNode) {
+    mount.parentNode.insertBefore(section, mount);
+    section.appendChild(mount);  // 将表格挂载点合入列表卡片，消除上下分裂与虚线占位
+  }
   var say = function (text, isError) {
     if (!statusLine) { return; }
     statusLine.textContent = text;

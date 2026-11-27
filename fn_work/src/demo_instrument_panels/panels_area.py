@@ -36,30 +36,38 @@ def build_instrument_panels_area() -> str:
 #: 区块模板（纯静态，无令牌注入——面板状态运行期 fetch；r 前缀保 JS 原样）。
 _BLOCK_TEMPLATE = r"""<section id="instrument-panels-area" aria-label="五台模拟仪表面板">
 <style>
-#instrument-panels-area { margin: 16px 0; padding: 12px; border: 1px solid #d7dee9; border-radius: 8px; }
-#instrument-panels-area h2 { font-size: 15px; color: #2c5aa0; margin-top: 0; }
-#instrument-panels-area .ipa-status { color: #6b7486; font-size: 13px; margin: 6px 0; word-break: break-all; }
-#instrument-panels-area .ipa-error { color: #c0392b; font-size: 13px; margin: 6px 0; word-break: break-all; }
-#instrument-panels-area .ipa-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
-#instrument-panels-area .instrument-panel-card { border: 1px solid #e3e9f2; border-radius: 6px; padding: 8px 10px; background: #fff; font-size: 13px; }
-#instrument-panels-area .instrument-panel-card h3 { margin: 0 0 4px; font-size: 13px; color: #2c5aa0; }
-#instrument-panels-area .instrument-panel-card .ipa-state { font-weight: bold; }
-#instrument-panels-area .instrument-panel-card .ipa-state.open { color: #1e7a35; }
-#instrument-panels-area .instrument-panel-card .ipa-state.closed { color: #6b7486; }
-#instrument-panels-area .instrument-panel-card button { margin: 2px 4px 2px 0; padding: 2px 10px; border: 1px solid #2c5aa0; border-radius: 4px; background: #f2f6fb; color: #2c5aa0; cursor: pointer; }
-#instrument-panels-area .instrument-panel-card pre.ipa-readings { margin: 4px 0; padding: 6px; background: #f6f8fb; font-size: 11px; max-height: 200px; overflow: auto; white-space: pre-wrap; word-break: break-all; }
-#instrument-panels-area #visa-status { font-size: 13px; }
-#instrument-panels-area ul.ipa-warnings { margin: 4px 0; padding-left: 18px; font-size: 12px; color: #8a6d1a; }
+#instrument-panels-area { margin: 0; padding: 18px 20px; border: 1px solid #dce4f0; border-radius: 10px; background: #fff; }
+#instrument-panels-area h2 { font-size: 16px; color: #0f2a4a; margin: 0 0 8px; }
+#instrument-panels-area .ipa-status { color: #64748b; font-size: 12.5px; margin: 4px 0 10px; overflow-wrap: anywhere; }
+#instrument-panels-area .ipa-error { color: #b91c1c; font-size: 13px; margin: 4px 0 10px; font-weight: 600; overflow-wrap: anywhere; }
+#instrument-panels-area .ipa-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+#instrument-panels-area .instrument-panel-card { border: 1px solid #dce4f0; border-radius: 8px; padding: 12px 14px; background: #fcfdff; font-size: 12.5px; }
+#instrument-panels-area .instrument-panel-card h3 { margin: 0 0 6px; font-size: 13.5px; color: #0f2a4a; }
+#instrument-panels-area .instrument-panel-card .ipa-state { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; margin-left: 4px; }
+#instrument-panels-area .instrument-panel-card .ipa-state.open { color: #166534; background: #dcfce7; }
+#instrument-panels-area .instrument-panel-card .ipa-state.closed { color: #475569; background: #e2e8f0; }
+#instrument-panels-area .instrument-panel-card button { margin: 4px 6px 2px 0; padding: 4px 12px; border: none; border-radius: 6px; background: #0f2a4a; color: #fff; font-size: 12px; font-weight: 600; cursor: pointer; }
+#instrument-panels-area .instrument-panel-card pre.ipa-readings { margin: 6px 0 0; padding: 8px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; font-size: 11px; max-height: 200px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+#instrument-panels-area #visa-status { margin-top: 14px; padding: 12px 14px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 12.5px; }
+#instrument-panels-area #visa-status h2 { font-size: 14px; margin: 0 0 6px; }
+#instrument-panels-area #visa-status ul { margin: 6px 0 0; padding-left: 18px; display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 4px 12px; }
+#instrument-panels-area ul.ipa-warnings { margin: 4px 0; padding-left: 18px; font-size: 12px; color: #92400e; }
 </style>
-<h2>五台模拟仪表面板（open / read-demo / close）</h2>
-<p class="ipa-status" id="ipa-status">面板状态载入中……（数据源 GET /api/instruments）。</p>
+<h2>远期仪表面板槽位与 VISA 接入层（当前以仿真驱动运行）</h2>
+<p class="ipa-status" id="ipa-status">面板状态载入中……</p>
 <div class="ipa-grid" id="ipa-grid"></div>
 <script>
 (function () {
   var grid = document.getElementById('ipa-grid');
   var visaMount = document.getElementById('visa-status');
+  var instMount = document.getElementById('instrument-panels');
+  var section = document.getElementById('instrument-panels-area');
   var statusLine = document.getElementById('ipa-status');
   if (!grid) { return; }
+  if (section) {
+    if (instMount) { section.appendChild(instMount); }
+    if (visaMount) { section.appendChild(visaMount); }
+  }
   var say = function (text, isError) {
     if (!statusLine) { return; }
     statusLine.textContent = text;

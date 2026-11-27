@@ -34,24 +34,29 @@ def build_train_area() -> str:
 #: 区块模板（纯静态，无令牌注入——任务/模型运行期 fetch；r 前缀保 JS 原样）。
 _BLOCK_TEMPLATE = r"""<section id="train-panel-area" aria-label="AI 训练任务">
 <style>
-#train-panel-area { margin: 16px 0; padding: 12px; border: 1px solid #d7dee9; border-radius: 8px; }
-#train-panel-area h2 { font-size: 15px; color: #2c5aa0; margin-top: 0; }
-#train-panel-area .tpa-status { color: #6b7486; font-size: 13px; margin: 6px 0; word-break: break-all; }
-#train-panel-area .tpa-error { color: #c0392b; font-size: 13px; margin: 6px 0; word-break: break-all; }
-#train-panel-area .tpa-form { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0; }
-#train-panel-area .tpa-form label { font-size: 13px; color: #1c2333; }
-#train-panel-area .tpa-form input, #train-panel-area .tpa-form select { padding: 2px 6px; border: 1px solid #c9d4e4; border-radius: 4px; }
-#train-panel-area .tpa-form button { padding: 3px 12px; border: 1px solid #2c5aa0; border-radius: 4px; background: #f2f6fb; color: #2c5aa0; cursor: pointer; }
-#train-panel-area ul.tpa-models { margin: 6px 0 0; padding: 0; list-style: none; font-size: 13px; }
-#train-panel-area li.model-row { padding: 3px 0; border-bottom: 1px dashed #e3e9f2; word-break: break-all; }
-#train-panel-area li.model-row .tpa-labels { color: #1e7a35; }
+#train-panel-area { margin: 0; padding: 18px 20px; border: 1px solid #dce4f0; border-radius: 10px; background: #fff; order: 3; grid-column: 1 / -1; }
+#train-panel-area h2 { font-size: 16px; color: #0f2a4a; margin: 0 0 8px; }
+#train-panel-area .tpa-status { color: #64748b; font-size: 13px; margin: 4px 0 10px; overflow-wrap: anywhere; }
+#train-panel-area .tpa-error { color: #b91c1c; font-size: 13px; margin: 6px 0; font-weight: 600; overflow-wrap: anywhere; }
+#train-panel-area .tpa-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 8px 0 12px; padding: 10px 12px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; }
+#train-panel-area .tpa-form label { font-size: 13px; color: #334155; font-weight: 500; }
+#train-panel-area .tpa-form input[type="text"], #train-panel-area .tpa-form input:not([type]), #train-panel-area .tpa-form select { padding: 5px 9px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 13px; background: #fff; }
+#train-panel-area .tpa-form button { padding: 6px 16px; border: none; border-radius: 6px; background: #0f2a4a; color: #fff; font-weight: 600; cursor: pointer; font-size: 13px; }
+#train-panel-area ul.tpa-models { margin: 8px 0 0; padding: 0; list-style: none; font-size: 13px; display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 8px; }
+#train-panel-area li.model-row { padding: 8px 12px; border: 1px solid #e2e8f0; border-radius: 6px; background: #fcfdff; overflow-wrap: anywhere; }
+#train-panel-area li.model-row .tpa-labels { color: #15803d; }
 </style>
-<h2>样式分类器训练</h2>
-<p class="tpa-status" id="tpa-status">模型列表载入中……（数据源 /api/ai/models）。</p>
+<h2>样式分类器训练与已落盘模型库</h2>
+<p class="tpa-status" id="tpa-status">模型列表载入中……</p>
 <script>
 (function () {
   var panel = document.getElementById('train-panel');
+  var section = document.getElementById('train-panel-area');
   if (!panel) { return; }
+  if (section && panel.parentNode && section !== panel.parentNode) {
+    panel.parentNode.insertBefore(section, panel);
+    section.appendChild(panel);
+  }
   var statusLine = document.getElementById('tpa-status');
   var say = function (text, isError) {
     if (!statusLine) { return; }

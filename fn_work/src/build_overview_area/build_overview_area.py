@@ -61,25 +61,37 @@ def build_overview_area() -> str:
     return (
         '<section id="run-overview" aria-label="总览（四块真实数据）">\n'
         "<style>\n"
-        "#run-overview { margin: 16px 0; padding: 12px; border: 1px solid #d7dee9; border-radius: 8px; }\n"
-        "#run-overview h2 { font-size: 15px; color: #2c5aa0; margin-top: 0; }\n"
-        "#run-overview .ov-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }\n"
-        "#run-overview .ov-block { border: 1px solid #e3e9f2; border-radius: 6px; padding: 8px 10px; background: #fff; font-size: 13px; }\n"
-        "#run-overview .ov-block h3 { margin: 0 0 4px; font-size: 13px; color: #2c5aa0; }\n"
-        "#run-overview .ov-body { word-break: break-all; }\n"
-        "#run-overview .ov-state { font-weight: bold; margin: 2px 0 6px; }\n"
-        "#run-overview .ov-state.ok { color: #1e7a35; }\n"
-        "#run-overview .ov-state.muted { color: #8a6d1a; }\n"
-        "#run-overview .ov-state.warn { color: #c0392b; }\n"
+        "#run-overview { max-width: 1320px; margin: 0 auto 16px; padding: 20px; background: #fff; border: 1px solid #dce4f0; border-radius: 10px; }\n"
+        "#run-overview h2 { font-size: 16px; color: #0f2a4a; margin: 0 0 8px; }\n"
+        "#run-overview .ov-quick-nav { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0 18px; padding: 12px 14px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; align-items: center; }\n"
+        "#run-overview .ov-quick-nav span { font-size: 13px; font-weight: 700; color: #0f2a4a; margin-right: 4px; }\n"
+        "#run-overview .ov-quick-btn { display: inline-block; padding: 6px 14px; border-radius: 6px; background: #0f2a4a; color: #fff; text-decoration: none; font-size: 13px; font-weight: 600; }\n"
+        "#run-overview .ov-quick-btn.teal { background: #0d9488; }\n"
+        "#run-overview .ov-quick-btn:hover { opacity: 0.9; }\n"
+        "#run-overview .ov-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }\n"
+        "@media (max-width: 880px) { #run-overview .ov-grid { grid-template-columns: 1fr; } }\n"
+        "#run-overview .ov-block { border: 1px solid #dce4f0; border-radius: 8px; padding: 14px 16px; background: #fcfdff; font-size: 13px; }\n"
+        "#run-overview .ov-block h3 { margin: 0 0 8px; font-size: 14px; color: #0f2a4a; border-bottom: 1px solid #eef2f7; padding-bottom: 6px; }\n"
+        "#run-overview .ov-body { overflow-wrap: anywhere; word-break: break-word; }\n"
+        "#run-overview .ov-state { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; margin: 0 0 10px; }\n"
+        "#run-overview .ov-state.ok { color: #166534; background: #dcfce7; }\n"
+        "#run-overview .ov-state.muted { color: #92400e; background: #fef3c7; }\n"
+        "#run-overview .ov-state.warn { color: #b91c1c; background: #fee2e2; }\n"
         "#run-overview table.ov-table { border-collapse: collapse; width: 100%; }\n"
-        "#run-overview table.ov-table th, #run-overview table.ov-table td { border: 1px solid #e3e9f2; padding: 2px 6px; text-align: left; vertical-align: top; }\n"
-        "#run-overview table.ov-table th { background: #f2f6fb; color: #2c5aa0; white-space: nowrap; }\n"
-        "#run-overview .ov-note { color: #6b7486; font-size: 12px; margin: 6px 0 0; word-break: break-all; }\n"
+        "#run-overview table.ov-table th, #run-overview table.ov-table td { border: 1px solid #e2e8f0; padding: 6px 8px; text-align: left; vertical-align: top; }\n"
+        "#run-overview table.ov-table th { background: #f8fafc; color: #334155; width: 96px; white-space: nowrap; font-weight: 600; }\n"
+        "#run-overview .ov-note { color: #64748b; font-size: 12px; margin: 8px 0 0; overflow-wrap: anywhere; }\n"
         "</style>\n"
-        "<h2>现场总览（四块真实数据）</h2>\n"
-        '<p class="ov-note">数据源：/api/status/backend、/api/status/clock、'
-        "/api/ledger、/api/runs/summaries（同源原生 fetch；单块失败只在本块如实"
-        "显示，不虚构；无设备不假绿）。页面不自动定时刷新，重载即手动刷新。</p>\n"
+        "<h2>平台运行态势总览</h2>\n"
+        '<p class="ov-note">实时汇聚硬件后端、单调参考时钟、工程台账完成度与最新实测运行摘要（无设备或未记录时如实显示 unavailable）。</p>\n'
+        '<div class="ov-quick-nav">'
+        "<span>现场演示直达：</span>"
+        '<a class="ov-quick-btn" href="/pages/index">启动压测与实时波形 →</a>'
+        '<a class="ov-quick-btn teal" href="/pages/reports">查看实测对比报告 →</a>'
+        '<a class="ov-quick-btn" href="/pages/ai">AI 干扰识别与评测 →</a>'
+        '<a class="ov-quick-btn teal" href="/pages/instruments">实测链路质量与标定 →</a>'
+        '<a class="ov-quick-btn" href="/pages/data">录音库离线回放 →</a>'
+        "</div>\n"
         '<div class="ov-grid">\n'
         + _render_backend_block()
         + "\n"

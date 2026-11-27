@@ -29,17 +29,18 @@ def build_rff_pipeline_area() -> str:
 #: 区块模板（纯静态，无令牌注入——演示数据运行期 fetch；r 前缀保 JS 原样）。
 _BLOCK_TEMPLATE = r"""<section id="rff-pipeline-area" aria-label="RFF 管道演示（smoke）">
 <style>
-#rff-pipeline-area { margin: 16px 0; padding: 12px; border: 1px solid #d7dee9; border-radius: 8px; }
-#rff-pipeline-area h2 { font-size: 15px; color: #2c5aa0; margin-top: 0; }
-#rff-pipeline-area .rfa-status { color: #6b7486; font-size: 13px; margin: 6px 0; word-break: break-all; }
-#rff-pipeline-area .rfa-error { color: #c0392b; font-size: 13px; margin: 6px 0; word-break: break-all; }
-#rff-pipeline-area button { margin: 6px 0; padding: 3px 12px; border: 1px solid #2c5aa0; border-radius: 4px; background: #f2f6fb; color: #2c5aa0; cursor: pointer; }
-#rff-pipeline-area table.rfa-table { border-collapse: collapse; font-size: 13px; margin: 6px 0; }
-#rff-pipeline-area table.rfa-table th, #rff-pipeline-area table.rfa-table td { border: 1px solid #d7dee9; padding: 3px 8px; text-align: left; }
+#rff-pipeline-area { margin: 0; padding: 18px 20px; border: 1px solid #dce4f0; border-radius: 10px; background: #fff; }
+#rff-pipeline-area h2 { font-size: 16px; color: #0f2a4a; margin: 0 0 8px; }
+#rff-pipeline-area .rfa-status { color: #64748b; font-size: 13px; margin: 4px 0 8px; overflow-wrap: anywhere; }
+#rff-pipeline-area .rfa-error { color: #b91c1c; font-size: 13px; margin: 6px 0; font-weight: 600; overflow-wrap: anywhere; }
+#rff-pipeline-area button { margin: 4px 0; padding: 6px 16px; border: none; border-radius: 6px; background: #0f2a4a; color: #fff; font-weight: 600; cursor: pointer; font-size: 13px; }
+#rff-pipeline-area table.rfa-table { border-collapse: collapse; font-size: 13px; margin: 8px 0; width: 100%; }
+#rff-pipeline-area table.rfa-table th, #rff-pipeline-area table.rfa-table td { border: 1px solid #e2e8f0; padding: 5px 8px; text-align: left; }
+#rff-pipeline-area table.rfa-table th { background: #f8fafc; color: #0f2a4a; }
 #rff-pipeline-area tr.rff-stage-row td:first-child { white-space: nowrap; }
 </style>
-<h2>射频指纹识别管道演示（run_rff_pipeline smoke）</h2>
-<p class="rfa-status" id="rfa-status">取数→谱特征→分组 CV→部署模拟四阶段 smoke（小样本固定参数）；数据不足如实拒跑提示。</p>
+<h2>二期扩展 · 射频指纹识别管道演示</h2>
+<p class="rfa-status" id="rfa-status">验证取数 → 谱特征 → 分组 CV → 部署模拟全链路四阶段流水线（数据不足如实拒跑）。</p>
 <button type="button" id="rfa-run-btn">运行 smoke</button>
 <div id="rfa-result"></div>
 <script>

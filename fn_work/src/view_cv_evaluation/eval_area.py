@@ -32,26 +32,31 @@ def build_eval_area() -> str:
 #: 区块模板（纯静态，无令牌注入——评测结果运行期 fetch；r 前缀保 JS 原样）。
 _BLOCK_TEMPLATE = r"""<section id="eval-panel-area" aria-label="AI 评测可视化">
 <style>
-#eval-panel-area { margin: 16px 0; padding: 12px; border: 1px solid #d7dee9; border-radius: 8px; }
-#eval-panel-area h2 { font-size: 15px; color: #2c5aa0; margin-top: 0; }
-#eval-panel-area .epa-status { color: #6b7486; font-size: 13px; margin: 6px 0; word-break: break-all; }
-#eval-panel-area .epa-error { color: #c0392b; font-size: 13px; margin: 6px 0; word-break: break-all; }
-#eval-panel-area .epa-form { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0; }
-#eval-panel-area .epa-form label { font-size: 13px; color: #1c2333; }
-#eval-panel-area .epa-form input { padding: 2px 6px; border: 1px solid #c9d4e4; border-radius: 4px; width: 220px; }
-#eval-panel-area .epa-form button { padding: 3px 12px; border: 1px solid #2c5aa0; border-radius: 4px; background: #f2f6fb; color: #2c5aa0; cursor: pointer; }
-#eval-panel-area table.epa-matrix { border-collapse: collapse; margin: 8px 0; font-size: 13px; }
-#eval-panel-area table.epa-matrix th, #eval-panel-area table.epa-matrix td { border: 1px solid #c9d4e4; padding: 2px 10px; text-align: center; }
-#eval-panel-area table.epa-matrix th { background: #f2f6fb; color: #2c5aa0; }
-#eval-panel-area ul.epa-warnings { margin: 6px 0 0; padding: 0 0 0 18px; font-size: 13px; color: #a06a00; }
-#eval-panel-area .epa-flags { font-size: 13px; color: #1c2333; margin: 6px 0; }
+#eval-panel-area { margin: 0; padding: 18px 20px; border: 1px solid #dce4f0; border-radius: 10px; background: #fff; order: 2; }
+#eval-panel-area h2 { font-size: 16px; color: #0f2a4a; margin: 0 0 8px; }
+#eval-panel-area .epa-status { color: #64748b; font-size: 13px; margin: 4px 0 10px; overflow-wrap: anywhere; }
+#eval-panel-area .epa-error { color: #b91c1c; font-size: 13px; margin: 6px 0; font-weight: 600; overflow-wrap: anywhere; }
+#eval-panel-area .epa-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0 12px; padding: 10px 12px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; }
+#eval-panel-area .epa-form label { font-size: 13px; color: #334155; font-weight: 500; }
+#eval-panel-area .epa-form input { padding: 5px 9px; border: 1px solid #cbd5e1; border-radius: 6px; width: 170px; font-size: 13px; background: #fff; }
+#eval-panel-area .epa-form button { padding: 6px 16px; border: none; border-radius: 6px; background: #0f2a4a; color: #fff; font-weight: 600; cursor: pointer; font-size: 13px; }
+#eval-panel-area table.epa-matrix { border-collapse: collapse; margin: 10px 0; font-size: 12.5px; width: 100%; }
+#eval-panel-area table.epa-matrix th, #eval-panel-area table.epa-matrix td { border: 1px solid #cbd5e1; padding: 5px 8px; text-align: center; }
+#eval-panel-area table.epa-matrix th { background: #f1f5f9; color: #0f2a4a; font-weight: 700; }
+#eval-panel-area ul.epa-warnings { margin: 8px 0 0; padding: 8px 12px 8px 28px; font-size: 12.5px; color: #92400e; background: #fef3c7; border-radius: 6px; }
+#eval-panel-area .epa-flags { font-size: 13px; color: #1e293b; margin: 6px 0; padding: 6px 10px; background: #f8fafc; border-radius: 6px; }
 </style>
-<h2>分组 CV 评测</h2>
-<p class="epa-status" id="epa-status">填写筛选与模型标识后点「发起评测」（POST /api/ai/evaluate）。</p>
+<h2>分组交叉验证评测（防泄漏评估）</h2>
+<p class="epa-status" id="epa-status">输入筛选条件或留空，点击「发起评测」查看混淆矩阵与 Macro-F1。</p>
 <script>
 (function () {
   var panel = document.getElementById('eval-panel');
+  var section = document.getElementById('eval-panel-area');
   if (!panel) { return; }
+  if (section && panel.parentNode && section !== panel.parentNode) {
+    panel.parentNode.insertBefore(section, panel);
+    section.appendChild(panel);
+  }
   var statusLine = document.getElementById('epa-status');
   var say = function (text, isError) {
     if (!statusLine) { return; }

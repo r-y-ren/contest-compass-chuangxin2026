@@ -490,27 +490,29 @@ def build_link_quality_area() -> str:
 #: 区块模板（纯静态，无令牌注入——数据运行期 fetch；r 前缀保 JS 原样）。
 _BLOCK_TEMPLATE = r"""<section id="link-quality-area" aria-label="链路质量（实测 PER 时间线与档位-PER 曲线）">
 <style>
-#link-quality-area { margin: 16px 0; padding: 12px; border: 1px solid #d7dee9; border-radius: 8px; }
-#link-quality-area h2 { font-size: 15px; color: #2c5aa0; margin-top: 0; }
-#link-quality-area .lqa-status { color: #6b7486; font-size: 13px; margin: 6px 0; word-break: break-all; }
-#link-quality-area .lqa-error { color: #c0392b; font-size: 13px; margin: 6px 0; word-break: break-all; }
-#link-quality-area input[type="text"] { padding: 3px 8px; border: 1px solid #a9b6c9; border-radius: 4px; width: 180px; }
-#link-quality-area button { margin-left: 6px; padding: 3px 12px; border: 1px solid #2c5aa0; border-radius: 4px; background: #f2f6fb; color: #2c5aa0; cursor: pointer; }
-#link-quality-area .link-quality-card { border: 1px solid #e3e9f2; border-radius: 6px; padding: 8px 10px; background: #fff; font-size: 13px; margin-top: 10px; }
-#link-quality-area .link-quality-card h3 { margin: 0 0 6px; font-size: 13px; color: #2c5aa0; }
-#link-quality-area table { border-collapse: collapse; margin: 4px 0; }
-#link-quality-area th, #link-quality-area td { border: 1px solid #e3e9f2; padding: 2px 8px; font-size: 12px; }
-#link-quality-area svg.lqa-timeline { width: 100%; height: 120px; background: #f6f8fb; border: 1px solid #e3e9f2; border-radius: 4px; }
-#link-quality-area svg.lqa-step-curve { width: 100%; height: 120px; background: #f6f8fb; border: 1px solid #e3e9f2; border-radius: 4px; margin-bottom: 4px; }
+#link-quality-area { margin: 0; padding: 18px 20px; border: 1px solid #dce4f0; border-radius: 10px; background: #fff; }
+#link-quality-area h2 { font-size: 16px; color: #0f2a4a; margin: 0 0 8px; }
+#link-quality-area .lqa-status { color: #64748b; font-size: 13px; margin: 4px 0 10px; overflow-wrap: anywhere; }
+#link-quality-area .lqa-error { color: #b91c1c; font-size: 13px; margin: 4px 0 10px; font-weight: 600; overflow-wrap: anywhere; }
+#link-quality-area .lqa-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 12px; padding: 10px 12px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; }
+#link-quality-area input[type="text"] { flex: 1 1 220px; max-width: 340px; padding: 5px 9px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 13px; background: #fff; }
+#link-quality-area button { padding: 6px 16px; border: none; border-radius: 6px; background: #0f2a4a; color: #fff; font-weight: 600; cursor: pointer; font-size: 13px; }
+#link-quality-area .link-quality-card { border: 1px solid #dce4f0; border-radius: 8px; padding: 12px 14px; background: #fcfdff; font-size: 13px; margin-top: 12px; overflow-x: auto; }
+#link-quality-area .link-quality-card h3 { margin: 0 0 8px; font-size: 14px; color: #0f2a4a; }
+#link-quality-area table { border-collapse: collapse; margin: 6px 0; width: 100%; }
+#link-quality-area th, #link-quality-area td { border: 1px solid #e2e8f0; padding: 5px 8px; font-size: 12px; white-space: nowrap; }
+#link-quality-area th { background: #f8fafc; color: #0f2a4a; font-weight: 700; }
+#link-quality-area svg.lqa-timeline { width: 100%; height: 130px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; }
+#link-quality-area svg.lqa-step-curve { width: 100%; height: 130px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; margin-bottom: 8px; }
 #link-quality-area svg.lqa-step-curve text { font-size: 9px; }
-#link-quality-area .lqa-window-end { color: #6b7486; font-size: 12px; margin: 4px 0 0; }
+#link-quality-area .lqa-window-end { color: #64748b; font-size: 12px; margin: 6px 0 0; }
 </style>
-<h2>链路质量（实测 PER 时间线 / 档位-PER）</h2>
-<p class="lqa-status" id="lqa-status">输入运行标识（run_id）查看该运行的实测链路数据（GET /api/link_quality，只读）。</p>
-<p>
-  <input type="text" id="lqa-run-id" placeholder="运行标识 run_id" aria-label="运行标识">
-  <button type="button" id="lqa-load-btn">查询</button>
-</p>
+<h2>实测链路质量分析（PER 时间线与阶梯档位聚合）</h2>
+<p class="lqa-status" id="lqa-status">输入实测运行目录名（run_id）查看真串口 PER 时间线、档位窗聚合与区间估计。</p>
+<div class="lqa-controls">
+  <input type="text" id="lqa-run-id" placeholder="运行标识 run_id，如 20261127-014858" aria-label="运行标识">
+  <button type="button" id="lqa-load-btn">查询实测曲线</button>
+</div>
 <div id="lqa-body">
   <div class="link-quality-card" id="lqa-timeline-card" hidden>
     <h3>实测 PER 时间线（真串口源样本，散点/折线）</h3>
@@ -525,6 +527,47 @@ _BLOCK_TEMPLATE = r"""<section id="link-quality-area" aria-label="链路质量�
 </div>
 <script>
 (function () {
+  var pageMain = document.getElementById('page-instruments');
+  if (pageMain && !document.getElementById('inst-view-bar')) {
+    var groups = {
+      all: ['link-quality-area', 'calibration-status-area', 'instrument-panels-area', 'emc-flows-area', 'sitl-bridge-area', 'rl-policy-area', 'rff-pipeline-area'],
+      measured: ['link-quality-area', 'calibration-status-area'],
+      instruments: ['instrument-panels-area', 'emc-flows-area'],
+      phase2: ['sitl-bridge-area', 'rl-policy-area', 'rff-pipeline-area']
+    };
+    groups.all.forEach(function (id) {
+      var node = document.getElementById(id);
+      if (node && node.parentNode !== pageMain) { pageMain.appendChild(node); }
+    });
+    var bar = document.createElement('div');
+    bar.id = 'inst-view-bar';
+    bar.className = 'rf-view-bar';
+    var tabs = [
+      ['all', '全部视图'],
+      ['measured', '实测链路与标定（答辩推荐）'],
+      ['instruments', '远期仪表槽位与 EMC'],
+      ['phase2', '二期扩展：SITL / RL / RFF']
+    ];
+    tabs.forEach(function (pair, idx) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'rf-view-pill' + (idx === 0 ? ' active' : '');
+      btn.textContent = pair[1];
+      btn.addEventListener('click', function () {
+        Array.prototype.forEach.call(bar.querySelectorAll('.rf-view-pill'), function (b) {
+          b.classList.remove('active');
+        });
+        btn.classList.add('active');
+        var allow = groups[pair[0]] || groups.all;
+        groups.all.forEach(function (id) {
+          var sec = document.getElementById(id);
+          if (sec) { sec.hidden = allow.indexOf(id) < 0; }
+        });
+      });
+      bar.appendChild(btn);
+    });
+    pageMain.parentNode.insertBefore(bar, pageMain);
+  }
   var statusLine = document.getElementById('lqa-status');
   var runInput = document.getElementById('lqa-run-id');
   var loadBtn = document.getElementById('lqa-load-btn');

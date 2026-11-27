@@ -46,42 +46,87 @@ def build_dataset_area() -> str:
 #: 区块模板（纯静态，无令牌注入——数据运行期 fetch；r 前缀保 JS 原样）。
 _BLOCK_TEMPLATE = r"""<section id="dataset-library-area" aria-label="录音库与数据集浏览">
 <style>
-#dataset-library-area { margin: 16px 0; padding: 12px; border: 1px solid #d7dee9; border-radius: 8px; }
-#dataset-library-area h2 { font-size: 15px; color: #2c5aa0; margin-top: 0; }
-#dataset-library-area .dsla-status { color: #6b7486; font-size: 13px; margin: 6px 0; }
-#dataset-library-area .dsla-error { color: #c0392b; font-size: 14px; margin: 6px 0; }
-#dataset-library-area .dsla-filters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0; }
-#dataset-library-area .dsla-filters label { font-size: 13px; color: #1c2333; }
-#dataset-library-area .dsla-filters input { padding: 2px 6px; border: 1px solid #c9d4e4; border-radius: 4px; }
-#dataset-library-area .dsla-filters button { padding: 3px 12px; border: 1px solid #2c5aa0; border-radius: 4px; background: #f2f6fb; color: #2c5aa0; cursor: pointer; }
-#dataset-library-area .dsla-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
-#dataset-library-area .dataset-card { border: 1px solid #e3e9f2; border-radius: 6px; padding: 8px 10px; background: #fff; font-size: 13px; }
-#dataset-library-area .dataset-card h3 { margin: 0 0 4px; font-size: 13px; color: #2c5aa0; word-break: break-all; }
-#dataset-library-area .dataset-card dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; }
-#dataset-library-area .dataset-card dt { color: #6b7486; }
-#dataset-library-area .dataset-card dd { margin: 0; word-break: break-all; }
-#dataset-library-area .dataset-card button.replay-btn { margin-top: 6px; padding: 2px 10px; border: 1px solid #1e7a35; border-radius: 4px; background: #eaf7ee; color: #1e7a35; cursor: pointer; }
-#dataset-library-area .dataset-card button.replay-btn:disabled { border-color: #b6bdc9; background: #f2f4f7; color: #b6bdc9; cursor: not-allowed; }
-#dataset-library-area .dsla-legacy-note { margin: 4px 0 0; padding: 2px 6px; border-left: 3px solid #b3541e; background: #fdf3e7; color: #8a3f0f; font-size: 12px; }
-#dataset-library-area .dsla-footer { color: #6b7486; font-size: 12px; margin: 8px 0 0; }
+#dataset-library-area { margin: 0; padding: 18px 20px; border: 1px solid #dce4f0; border-radius: 10px; background: #fff; }
+#dataset-library-area h2 { font-size: 16px; color: #0f2a4a; margin: 0 0 8px; }
+#dataset-library-area .dsla-status { color: #64748b; font-size: 13px; margin: 4px 0; }
+#dataset-library-area .dsla-error { color: #b91c1c; font-size: 13.5px; margin: 6px 0; font-weight: 600; }
+#dataset-library-area .dsla-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  margin: 10px 0 14px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+}
+#dataset-library-area #filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+#dataset-library-area #filters label { font-size: 13px; color: #334155; font-weight: 500; }
+#dataset-library-area #filters input,
+#dataset-library-area #dsla-card-search { padding: 5px 9px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 13px; background: #fff; }
+#dataset-library-area #dsla-card-search { min-width: 220px; flex: 1 1 220px; max-width: 340px; }
+#dataset-library-area #filters button { padding: 5px 14px; border: none; border-radius: 6px; background: #0f2a4a; color: #fff; font-size: 13px; font-weight: 600; cursor: pointer; }
+#dataset-library-area #filters button#dsla-rebuild { background: #0d9488; }
+#dataset-library-area .dsla-pager { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; color: #475569; }
+#dataset-library-area .dsla-pager button { padding: 4px 12px; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; color: #1e293b; cursor: pointer; }
+#dataset-library-area .dsla-pager button:disabled { opacity: 0.45; cursor: not-allowed; }
+#dataset-library-area #dataset-grid,
+#dataset-library-area .dsla-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 12px;
+}
+#dataset-library-area .dataset-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border: 1px solid #dce4f0;
+  border-radius: 8px;
+  padding: 12px 14px;
+  background: #fcfdff;
+  font-size: 12.5px;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+#dataset-library-area .dataset-card:hover { border-color: #0d9488; box-shadow: 0 2px 8px rgba(13, 148, 136, 0.08); }
+#dataset-library-area .dataset-card h3 { margin: 0 0 8px; font-size: 13.5px; color: #0f2a4a; border-bottom: 1px solid #eef2f7; padding-bottom: 6px; word-break: break-word; }
+#dataset-library-area .dataset-card dl { margin: 0; display: grid; grid-template-columns: 74px 1fr; gap: 3px 8px; }
+#dataset-library-area .dataset-card dt { color: #64748b; }
+#dataset-library-area .dataset-card dd { margin: 0; color: #1e293b; font-weight: 500; overflow-wrap: anywhere; }
+#dataset-library-area .dataset-card button.replay-btn { margin-top: 10px; width: 100%; padding: 6px 12px; border: none; border-radius: 6px; background: #0d9488; color: #fff; font-weight: 600; cursor: pointer; }
+#dataset-library-area .dataset-card button.replay-btn:hover:not(:disabled) { background: #0f766e; }
+#dataset-library-area .dataset-card button.replay-btn:disabled { background: #e2e8f0; color: #94a3b8; cursor: not-allowed; }
+#dataset-library-area .dsla-legacy-note { margin: 6px 0 0; padding: 4px 8px; border-left: 3px solid #d97706; background: #fef3c7; color: #92400e; font-size: 11.5px; border-radius: 3px; }
+#dataset-library-area .dsla-footer { color: #64748b; font-size: 12px; margin: 4px 0 0; }
 </style>
-<h2>录音库与数据集</h2>
-<p class="dsla-status" id="dsla-status">载入数据集索引中……（数据源 /api/dataset）。</p>
+<h2>录音库与数据集浏览（SigMF 配对回放）</h2>
+<p class="dsla-status" id="dsla-status">载入数据集索引中……</p>
 <p class="dsla-footer" id="dsla-hidden-footer"></p>
-<input type="search" id="dsla-card-search" placeholder="搜索运行编号/样式…" aria-label="搜索录音卡"
-       style="width:60%;padding:4px 8px;margin:6px 0;display:block;">
-<p class="dsla-pager" id="dsla-pager" style="margin:6px 0;">
-  <button id="dsla-prev" disabled>上一页</button>
-  <span id="dsla-range" style="margin:0 8px;"></span>
-  <button id="dsla-next" disabled>下一页</button>
-</p>
+<div class="dsla-toolbar" id="dsla-toolbar">
+  <div id="dsla-filters-slot"></div>
+  <input type="search" id="dsla-card-search" placeholder="快速搜索运行编号 / 样式…" aria-label="搜索录音卡">
+  <p class="dsla-pager" id="dsla-pager">
+    <button id="dsla-prev" disabled>上一页</button>
+    <span id="dsla-range"></span>
+    <button id="dsla-next" disabled>下一页</button>
+  </p>
+</div>
 <script>
 (function () {
   var grid = document.getElementById('dataset-grid');
   var filtersMount = document.getElementById('filters');
+  var section = document.getElementById('dataset-library-area');
+  var filtersSlot = document.getElementById('dsla-filters-slot');
   var statusLine = document.getElementById('dsla-status');
   var hiddenFooter = document.getElementById('dsla-hidden-footer');
   if (!grid || !filtersMount) { return; }
+  if (section && grid.parentNode && section !== grid.parentNode) {
+    grid.parentNode.insertBefore(section, filtersMount);
+    if (filtersSlot) { filtersSlot.appendChild(filtersMount); }
+    grid.classList.add('dsla-grid');
+    section.appendChild(grid);
+  }
   var say = function (text, isError) {
     if (!statusLine) { return; }
     statusLine.textContent = text;

@@ -33,25 +33,30 @@ def build_calibration_status_area() -> str:
 #: 区块模板（纯静态，无令牌注入——看板/演示数据运行期 fetch；r 前缀保 JS 原样）。
 _BLOCK_TEMPLATE = r"""<section id="calibration-status-area" aria-label="标定四件只读看板">
 <style>
-#calibration-status-area { margin: 16px 0; padding: 12px; border: 1px solid #d7dee9; border-radius: 8px; }
-#calibration-status-area h2 { font-size: 15px; color: #2c5aa0; margin-top: 0; }
-#calibration-status-area .csa-status { color: #6b7486; font-size: 13px; margin: 6px 0; word-break: break-all; }
-#calibration-status-area .csa-error { color: #c0392b; font-size: 13px; margin: 6px 0; word-break: break-all; }
-#calibration-status-area .csa-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
-#calibration-status-area .calibration-table-card { border: 1px solid #e3e9f2; border-radius: 6px; padding: 8px 10px; background: #fff; font-size: 13px; }
-#calibration-status-area .calibration-table-card h3 { margin: 0 0 4px; font-size: 13px; color: #2c5aa0; }
-#calibration-status-area .calibration-table-card .csa-state { font-weight: bold; }
-#calibration-status-area .calibration-table-card .csa-state.ok { color: #1e7a35; }
-#calibration-status-area .calibration-table-card .csa-state.placeholder { color: #8a6d1a; }
-#calibration-status-area .calibration-table-card .csa-state.insufficient { color: #8a6d1a; }
-#calibration-status-area .calibration-table-card .csa-state.error { color: #c0392b; }
-#calibration-status-area button { margin: 6px 0; padding: 3px 12px; border: 1px solid #2c5aa0; border-radius: 4px; background: #f2f6fb; color: #2c5aa0; cursor: pointer; }
-#calibration-status-area pre.csa-demo { margin: 4px 0; padding: 6px; background: #f6f8fb; font-size: 11px; max-height: 260px; overflow: auto; white-space: pre-wrap; word-break: break-all; }
+#calibration-status-area { margin: 0; padding: 18px 20px; border: 1px solid #dce4f0; border-radius: 10px; background: #fff; }
+#calibration-status-area .csa-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 6px; }
+#calibration-status-area h2 { font-size: 16px; color: #0f2a4a; margin: 0; }
+#calibration-status-area .csa-status { color: #64748b; font-size: 12.5px; margin: 4px 0 8px; overflow-wrap: anywhere; }
+#calibration-status-area .csa-error { color: #b91c1c; font-size: 13px; margin: 4px 0 8px; font-weight: 600; overflow-wrap: anywhere; }
+#calibration-status-area .csa-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+#calibration-status-area .calibration-table-card { border: 1px solid #dce4f0; border-radius: 8px; padding: 12px 14px; background: #fcfdff; font-size: 12.5px; }
+#calibration-status-area .csa-comp-group { display: flex; flex-direction: column; gap: 10px; }
+#calibration-status-area .csa-comp-group > h3 { margin: 0; font-size: 13px; color: #0f2a4a; }
+#calibration-status-area .calibration-table-card h3 { margin: 0 0 6px; font-size: 13.5px; color: #0f2a4a; }
+#calibration-status-area .calibration-table-card .csa-state { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700; margin-left: 6px; }
+#calibration-status-area .calibration-table-card .csa-state.ok { color: #166534; background: #dcfce7; }
+#calibration-status-area .calibration-table-card .csa-state.placeholder { color: #92400e; background: #fef3c7; }
+#calibration-status-area .calibration-table-card .csa-state.insufficient { color: #92400e; background: #fef3c7; }
+#calibration-status-area .calibration-table-card .csa-state.error { color: #b91c1c; background: #fee2e2; }
+#calibration-status-area button { margin: 0; padding: 6px 14px; border: none; border-radius: 6px; background: #0d9488; color: #fff; font-weight: 600; font-size: 12.5px; cursor: pointer; }
+#calibration-status-area pre.csa-demo { margin: 10px 0 0; padding: 10px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; font-size: 11.5px; max-height: 260px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 </style>
-<h2>标定四件只读看板（增益标定 / 自漏标定 / 全链路补偿 / 相对增益）</h2>
-<p class="csa-status" id="csa-status">看板状态载入中……（数据源 GET /api/calibration，只读）。</p>
+<div class="csa-head">
+  <h2>系统标定状态看板（只读：增益 / 513点自漏 / 链损天线 / 相对增益）</h2>
+  <button type="button" id="csa-demo-btn">合成标定演示（只读临时演练）</button>
+</div>
+<p class="csa-status" id="csa-status">看板状态载入中……</p>
 <div class="csa-grid" id="csa-grid"></div>
-<button type="button" id="csa-demo-btn">合成数据演示（建表→非单调拒用等分支，只读不改真实表）</button>
 <pre class="csa-demo" id="csa-demo" hidden></pre>
 <script>
 (function () {

@@ -40,114 +40,174 @@ EDITOR_SECTION_ID = "scenario-editor"
 # r 前缀：JS 字符串里的 '\n' 须原样落在产出资产中，不得被 Python 转义）。
 _BLOCK_TEMPLATE = r"""<section id="scenario-editor" aria-label="场景编辑器">
 <style>
-#scenario-editor { margin: 16px 0; padding: 12px; border: 1px solid #d7dee9; border-radius: 8px; }
-#scenario-editor h2 { font-size: 15px; color: #2c5aa0; margin-top: 0; }
-#scenario-editor .sce-tabs { display: flex; gap: 6px; margin: 8px 0; }
-#scenario-editor .sce-tab { padding: 4px 14px; border: 1px solid #2c5aa0; background: #fff; color: #2c5aa0; border-radius: 4px; cursor: pointer; }
-#scenario-editor .sce-tab.active { background: #2c5aa0; color: #fff; font-weight: bold; }
-#scenario-editor label { display: block; margin: 6px 0; font-size: 14px; }
-#scenario-editor input, #scenario-editor select, #scenario-editor textarea { margin-left: 6px; }
-#scenario-editor textarea { display: block; width: 98%; min-height: 160px; font-family: ui-monospace, monospace; font-size: 13px; }
-#scenario-editor .sce-actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
-#scenario-editor button { cursor: pointer; }
-#scenario-editor .sce-danger { background: #c0392b; color: #fff; border: none; padding: 6px 16px; border-radius: 4px; }
-#scenario-editor .sce-save { background: #2c5aa0; color: #fff; border: none; padding: 6px 16px; border-radius: 4px; }
-#scenario-editor #editor-status { margin-top: 8px; font-size: 14px; }
-#scenario-editor #editor-status.ok { color: #1e7a35; }
-#scenario-editor #editor-status.err { color: #c0392b; }
-#scenario-editor #editor-errors { margin: 6px 0; padding: 8px 8px 8px 28px; border: 1px solid #e4b6b0; background: #fdf0ee; border-radius: 6px; color: #a93226; font-size: 13px; }
+#scenario-editor {
+  max-width: 1320px;
+  margin: 0 auto 24px;
+  padding: 18px 20px;
+  background: #ffffff;
+  border: 1px solid #dce4f0;
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(15, 42, 74, 0.04);
+}
+#scenario-editor h2 { font-size: 15px; color: #0f2a4a; margin: 0 0 12px; }
+#scenario-editor .sce-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(280px, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+@media (max-width: 1040px) {
+  #scenario-editor .sce-layout { grid-template-columns: 1fr; }
+}
+#scenario-editor .sce-tabs { display: flex; gap: 8px; margin: 0 0 12px; }
+#scenario-editor .sce-tab { padding: 5px 14px; border: 1px solid #0f2a4a; background: #fff; color: #0f2a4a; border-radius: 6px; font-size: 13px; cursor: pointer; }
+#scenario-editor .sce-tab.active { background: #0f2a4a; color: #fff; font-weight: bold; }
+#scenario-editor .sce-meta-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 10px;
+}
+#scenario-editor #editor-panel-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
+}
+#scenario-editor #editor-panel-form[hidden] { display: none; }
+#scenario-editor #editor-panel-form > p.sce-hint,
+#scenario-editor #editor-panel-form > label:last-child { grid-column: 1 / -1; }
+#scenario-editor label { display: block; margin: 2px 0; font-size: 13px; color: #334155; font-weight: 500; }
+#scenario-editor input[type="text"], #scenario-editor select {
+  display: block;
+  width: 100%;
+  margin: 4px 0 0;
+  padding: 5px 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  font-size: 13px;
+}
+#scenario-editor textarea { display: block; width: 100%; min-height: 200px; margin-top: 6px; padding: 8px; border: 1px solid #cbd5e1; border-radius: 6px; font-family: ui-monospace, monospace; font-size: 13px; }
+#scenario-editor .sce-actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+#scenario-editor button { cursor: pointer; font-size: 13px; font-weight: 600; }
+#scenario-editor .sce-danger { background: #dc2626; color: #fff; border: none; padding: 7px 16px; border-radius: 6px; }
+#scenario-editor .sce-save { background: #0d9488; color: #fff; border: none; padding: 7px 16px; border-radius: 6px; }
+#scenario-editor #editor-status { margin-top: 8px; font-size: 13px; font-weight: 600; }
+#scenario-editor #editor-status.ok { color: #15803d; }
+#scenario-editor #editor-status.err { color: #b91c1c; }
+#scenario-editor #editor-errors { margin: 8px 0; padding: 8px 10px 8px 28px; border: 1px solid #fecaca; background: #fef2f2; border-radius: 6px; color: #b91c1c; font-size: 12.5px; }
 #scenario-editor #editor-errors:empty { display: none; }
-#scenario-editor #editor-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; margin-top: 8px; }
-#scenario-editor .sce-card { border: 1px solid #c9d4e4; border-radius: 6px; padding: 8px; font-size: 13px; }
-#scenario-editor .sce-card.sce-broken { border-color: #c0392b; background: #fdf0ee; }
-#scenario-editor .sce-card h4 { margin: 0 0 4px; font-size: 14px; }
-#scenario-editor .sce-hint { color: #6b7486; font-size: 12px; }
+#scenario-editor .sce-cards-side h3 { margin: 0 0 8px; font-size: 13.5px; color: #0f2a4a; }
+#scenario-editor #editor-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 8px;
+  max-height: 360px;
+  overflow-y: auto;
+  padding: 4px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+}
+#scenario-editor .sce-card { border: 1px solid #dce4f0; border-radius: 6px; padding: 8px 10px; font-size: 12px; background: #ffffff; }
+#scenario-editor .sce-card.sce-broken { border-color: #dc2626; background: #fef2f2; }
+#scenario-editor .sce-card h4 { margin: 0 0 4px; font-size: 13px; color: #0f2a4a; word-break: break-word; }
+#scenario-editor .sce-card p { margin: 2px 0; color: #475569; }
+#scenario-editor .sce-hint { color: #64748b; font-size: 12px; margin: 4px 0; }
 </style>
 <h2>场景编辑器（新建 / 编辑 / 删除）</h2>
-<div class="sce-tabs" role="tablist">
-  <button type="button" id="editor-btn-mode-form" class="sce-tab active">表单模式</button>
-  <button type="button" id="editor-btn-mode-yaml" class="sce-tab">YAML 模式</button>
-</div>
+<div class="sce-layout">
+  <div class="sce-form-side">
+    <div class="sce-tabs" role="tablist">
+      <button type="button" id="editor-btn-mode-form" class="sce-tab active">表单模式</button>
+      <button type="button" id="editor-btn-mode-yaml" class="sce-tab">YAML 模式</button>
+    </div>
 
-<label>目标场景（选中即编辑/删除该场景；留空=新建）
-  <select id="editor-target"><option value="">— 新建（不选目标）—</option>__TARGET_OPTIONS__</select>
-</label>
-<label>新场景名（新建时必填，落盘 &lt;name&gt;.yaml）
-  <input type="text" id="editor-name" placeholder="如 tone_demo（不含扩展名）">
-</label>
+    <div class="sce-meta-row">
+      <label>目标场景（留空=新建）
+        <select id="editor-target"><option value="">— 新建（不选目标）—</option>__TARGET_OPTIONS__</select>
+      </label>
+      <label>新场景名（落盘 &lt;name&gt;.yaml）
+        <input type="text" id="editor-name" placeholder="如 tone_demo（不含扩展名）">
+      </label>
+    </div>
 
-<div id="editor-panel-form">
-  <label>描述（可选，写入 <code># desc:</code> 注释行）
-    <input type="text" id="editor-f-desc" placeholder="一句话用途">
-  </label>
-  <label>样式 style（七类白名单）
-    <select id="editor-f-style">
-      <option value="tone">tone（定频音）</option>
-      <option value="sweep">sweep（扫频）</option>
-      <option value="chirp">chirp（啁啾）</option>
-      <option value="bandlimited_noise">bandlimited_noise（带限噪声·须带宽）</option>
-      <option value="partial_band">partial_band（部分频带·须带宽）</option>
-      <option value="pulse">pulse（脉冲）</option>
-      <option value="composite">composite（合成·须 components，请用 YAML 模式）</option>
-    </select>
-  </label>
-  <label>采样率 fs（Hz，必填 &gt;0）
-    <input type="text" id="editor-f-fs" value="1000000">
-  </label>
-  <label>频偏 freq_hz（Hz，可选，基带频偏可负）
-    <input type="text" id="editor-f-freq" placeholder="如 2400000000">
-  </label>
-  <label>带宽 bandwidth_hz（Hz，可选 ≤56e6；带限类样式必填）
-    <input type="text" id="editor-f-bw" placeholder="带限类样式必填">
-  </label>
-  <label>发射功率 power_dbm（dBm，红线 ≤0）
-    <input type="text" id="editor-f-power" value="-10">
-  </label>
-  <label>时长 duration_s（秒，可选 &gt;0）
-    <input type="text" id="editor-f-duration" value="1">
-  </label>
-  <label>占空比 duty_cycle（可选，开区间 (0,1)）
-    <input type="text" id="editor-f-duty" placeholder="如 0.5">
-  </label>
-  <label>重复次数 repeats（可选，正整数）
-    <input type="text" id="editor-f-repeats" placeholder="如 3">
-  </label>
-  <label>后端 backend
-    <select id="editor-f-backend">
-      <option value="sim">sim（仿真）</option>
-      <option value="auto">auto（自动）</option>
-      <option value="b210">b210（USRP B210）</option>
-      <option value="replay">replay（回放）</option>
-    </select>
-  </label>
-  <label>频段 bands（法定白名单单选）
-    <select id="editor-f-band">
-      <option value="2400.0,2483.5">2.4G（2400–2483.5 MHz）</option>
-      <option value="5725.0,5829.0">5.8G（5725–5829 MHz）</option>
-    </select>
-  </label>
-  <p class="sce-hint">表单模式仅能表达单一频段——多频段场景请用 YAML 模式（保存时表单只保留上方所选频段）。</p>
-  <label>安全声明（红线必选，缺一即 400）：
-    <input type="checkbox" id="editor-f-shield"> 屏蔽盒环境确认 shielded_box
-    <input type="checkbox" id="editor-f-dut"> 仅测自建链路 dut_scope=self_built
-  </label>
-</div>
+    <div id="editor-panel-form">
+      <label>描述（可选，写入 <code># desc:</code> 注释行）
+        <input type="text" id="editor-f-desc" placeholder="一句话用途">
+      </label>
+      <label>样式 style（七类白名单）
+        <select id="editor-f-style">
+          <option value="tone">tone（定频音）</option>
+          <option value="sweep">sweep（扫频）</option>
+          <option value="chirp">chirp（啁啾）</option>
+          <option value="bandlimited_noise">bandlimited_noise（带限噪声·须带宽）</option>
+          <option value="partial_band">partial_band（部分频带·须带宽）</option>
+          <option value="pulse">pulse（脉冲）</option>
+          <option value="composite">composite（合成·须 components，请用 YAML 模式）</option>
+        </select>
+      </label>
+      <label>采样率 fs（Hz，必填 &gt;0）
+        <input type="text" id="editor-f-fs" value="1000000">
+      </label>
+      <label>频偏 freq_hz（Hz，可选，基带频偏可负）
+        <input type="text" id="editor-f-freq" placeholder="如 2400000000">
+      </label>
+      <label>带宽 bandwidth_hz（Hz，可选 ≤56e6）
+        <input type="text" id="editor-f-bw" placeholder="带限类样式必填">
+      </label>
+      <label>发射功率 power_dbm（dBm，红线 ≤0）
+        <input type="text" id="editor-f-power" value="-10">
+      </label>
+      <label>时长 duration_s（秒，可选 &gt;0）
+        <input type="text" id="editor-f-duration" value="1">
+      </label>
+      <label>占空比 duty_cycle（开区间 (0,1)）
+        <input type="text" id="editor-f-duty" placeholder="如 0.5">
+      </label>
+      <label>重复次数 repeats（可选，正整数）
+        <input type="text" id="editor-f-repeats" placeholder="如 3">
+      </label>
+      <label>后端 backend
+        <select id="editor-f-backend">
+          <option value="sim">sim（仿真）</option>
+          <option value="auto">auto（自动）</option>
+          <option value="b210">b210（USRP B210）</option>
+          <option value="replay">replay（回放）</option>
+        </select>
+      </label>
+      <label>频段 bands（法定白名单单选）
+        <select id="editor-f-band">
+          <option value="2400.0,2483.5">2.4G（2400–2483.5 MHz）</option>
+          <option value="5725.0,5829.0">5.8G（5725–5829 MHz）</option>
+        </select>
+      </label>
+      <p class="sce-hint">表单模式仅能表达单一频段——多频段场景请用 YAML 模式（保存时表单只保留上方所选频段）。</p>
+      <label>安全声明（红线必选）：
+        <input type="checkbox" id="editor-f-shield"> 屏蔽盒环境确认 shielded_box
+        <input type="checkbox" id="editor-f-dut"> 仅测自建链路 dut_scope=self_built
+      </label>
+    </div>
 
-<div id="editor-panel-yaml" hidden>
-  <label>场景 YAML 全文（服务端 load_scenario 全口径校验：schema+红线）
-    <textarea id="editor-yaml" spellcheck="false" placeholder="style: tone&#10;fs: 1000000&#10;power_dbm: -10&#10;bands:&#10;  - [2400.0, 2483.5]&#10;shielded_box: true&#10;dut_scope: self_built"></textarea>
-  </label>
-  <p class="sce-hint">提示：在上方「目标场景」选中名字即自动载入原文并切到本模式（PUT 覆写）；表单模式仅用于新建，避免表单不认识的字段被静默丢弃。</p>
-</div>
+    <div id="editor-panel-yaml" hidden>
+      <label>场景 YAML 全文（服务端 load_scenario 全口径校验：schema+红线）
+        <textarea id="editor-yaml" spellcheck="false" placeholder="style: tone&#10;fs: 1000000&#10;power_dbm: -10&#10;bands:&#10;  - [2400.0, 2483.5]&#10;shielded_box: true&#10;dut_scope: self_built"></textarea>
+      </label>
+      <p class="sce-hint">提示：在上方「目标场景」选中名字即自动载入原文并切到本模式（PUT 覆写）；表单模式仅用于新建，避免表单不认识的字段被静默丢弃。</p>
+    </div>
 
-<div class="sce-actions">
-  <button type="button" id="editor-btn-form-save" class="sce-save">保存场景（表单）</button>
-  <button type="button" id="editor-btn-yaml-save" class="sce-save" hidden>保存场景（YAML）</button>
-  <button type="button" id="editor-btn-delete" class="sce-danger">删除目标场景</button>
+    <div class="sce-actions">
+      <button type="button" id="editor-btn-form-save" class="sce-save">保存场景（表单）</button>
+      <button type="button" id="editor-btn-yaml-save" class="sce-save" hidden>保存场景（YAML）</button>
+      <button type="button" id="editor-btn-delete" class="sce-danger">删除目标场景</button>
+    </div>
+    <div id="editor-status" role="status"></div>
+    <ul id="editor-errors" aria-label="校验错误清单"></ul>
+  </div>
+  <div class="sce-cards-side">
+    <h3>场景目录清单（随保存/删除实时更新）</h3>
+    <div id="editor-cards" aria-label="场景卡片（保存/删除后自动刷新）"></div>
+  </div>
 </div>
-<div id="editor-status" role="status"></div>
-<ul id="editor-errors" aria-label="校验错误清单"></ul>
-<div id="editor-cards" aria-label="场景卡片（保存/删除后自动刷新）"></div>
 
 <script>
 window.__EDITOR_CARDS__ = __CARDS_JSON__;
