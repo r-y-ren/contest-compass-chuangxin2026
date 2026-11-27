@@ -75,10 +75,13 @@ def _free_port() -> int:
         return probe.getsockname()[1]
 
 
+_LOCAL_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
 def _post(base: str, path: str, payload: "dict | None" = None) -> dict:
     """真 HTTP POST（urllib——打真 uvicorn 端口，非 TestClient）。"""
     data = json.dumps(payload if payload is not None else {}).encode("utf-8")
-    with urllib.request.urlopen(
+    with _LOCAL_OPENER.open(
         urllib.request.Request(
             base + path,
             method="POST",
@@ -91,7 +94,7 @@ def _post(base: str, path: str, payload: "dict | None" = None) -> dict:
 
 
 def _get(base: str, path: str) -> dict:
-    with urllib.request.urlopen(base + path, timeout=10) as resp:
+    with _LOCAL_OPENER.open(base + path, timeout=10) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
 

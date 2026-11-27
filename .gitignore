@@ -26,3 +26,4 @@ fn_work/models/
 # 机器相关运行时标定产物（R100：自漏表等现场实测，不入库）
 fn_work/calibrations/
 **/.pio/
+**/.v2c/
