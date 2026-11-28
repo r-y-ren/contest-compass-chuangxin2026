@@ -69,6 +69,12 @@ import threading
 from src.browse_dataset_library.dataset_area import build_dataset_area
 from src.build_link_quality_area.build_link_quality_area import build_link_quality_area
 from src.build_overview_area.build_overview_area import build_overview_area
+from src.demo_calibration_walkthrough.run_calibration_walkthrough import (
+    clear_calibration_sandbox,
+)
+from src.demo_calibration_walkthrough.walkthrough_area import (
+    build_calibration_walkthrough_area,
+)
 from src.demo_emc_flows.emc_area import build_emc_area
 from src.demo_instrument_panels.panels_area import build_instrument_panels_area
 from src.demo_rff_pipeline.rff_area import build_rff_pipeline_area
@@ -631,7 +637,9 @@ def serve_console(config: dict) -> dict:
         # 直通不注入。
         static_pages["instruments.html"] = static_pages["instruments.html"].replace(
             "</body>",
-            build_emc_area()
+            build_calibration_walkthrough_area()
+            + "\n"
+            + build_emc_area()
             + "\n"
             + build_instrument_panels_area()
             + "\n</body>",
@@ -756,5 +764,6 @@ def serve_console(config: dict) -> dict:
     except ImportError as exc:
         raise ConsoleError(f"uvicorn 运行库缺失——{UVICORN_PIP_HINT}") from exc
 
+    clear_calibration_sandbox()
     uvicorn.run(app, host=host, port=port)
     return {"launched": True, "port": port, "host": host}

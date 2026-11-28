@@ -96,9 +96,14 @@ def test_forms_error_e2e_emc_unknown_key_shows_server_reason(forms_server):
         try:
             page = browser.new_page()
             page.goto(f"{base}/pages/instruments", wait_until="load", timeout=15_000)
-            page.wait_for_selector("#efa-run", timeout=10_000)
-            page.fill("#efa-params", '{"bogus_key_r118": 1}')
-            page.click("#efa-run")
+            page.wait_for_selector("#efa-run", state="attached", timeout=10_000)
+            page.evaluate(
+                """() => {
+                  var box = document.getElementById('efa-params');
+                  box.value = '{"bogus_key_r118": 1}';
+                  document.getElementById('efa-run').click();
+                }"""
+            )
             page.wait_for_function(
                 "() => (document.getElementById('efa-status').textContent || '')"
                 ".indexOf('validation_failed') >= 0",

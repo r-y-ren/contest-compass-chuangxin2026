@@ -39,7 +39,7 @@ def build_emc_area() -> str:
 #: 区块模板（纯静态，无令牌注入——运行/图谱数据运行期 fetch；r 前缀保 JS 原样）。
 _BLOCK_TEMPLATE = r"""<section id="emc-flows-area" aria-label="EMC 三流程演示">
 <style>
-#emc-flows-area { margin: 0; padding: 18px 20px; border: 1px solid #dce4f0; border-radius: 10px; background: #fff; }
+#emc-flows-area { display: none !important; margin: 0; padding: 18px 20px; border: 1px solid #dce4f0; border-radius: 10px; background: #fff; }
 #emc-flows-area h2 { font-size: 16px; color: #0f2a4a; margin: 0 0 8px; }
 #emc-flows-area .efa-status { color: #64748b; font-size: 13px; margin: 4px 0 8px; overflow-wrap: anywhere; }
 #emc-flows-area .efa-error { color: #b91c1c; font-size: 13px; margin: 4px 0 8px; font-weight: 600; overflow-wrap: anywhere; }

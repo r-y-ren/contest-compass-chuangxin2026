@@ -1067,6 +1067,40 @@ def mount_console_extensions(app, deps: dict):
             field = "demo" if str(exc).startswith("demo") else "section"
             raise AppError(str(exc), field=field) from exc
 
+    # 标定工序演练：POST /api/calibration/walkthrough
+    # body {'action': 'commit'|'reject'}。commit 写沙盒增益表并换算一个档的干信比；
+    # reject 用非单调样本走 build_gain_calibration 的拒绝文案。两条都不写
+    # fn_work/calibrations/。
+
+    @app.get("/api/calibration/walkthrough")
+    async def calibration_walkthrough_status() -> dict:
+        from src.demo_calibration_walkthrough.run_calibration_walkthrough import (
+            sandbox_calibration_status,
+        )
+
+        return sandbox_calibration_status()
+
+    @app.post("/api/calibration/walkthrough")
+    async def calibration_walkthrough(request: Request) -> dict:
+        from src.demo_calibration_walkthrough.run_calibration_walkthrough import (
+            run_calibration_walkthrough,
+        )
+
+        try:
+            body = await request.json()
+        except Exception as exc:
+            raise AppError(f"请求体须为 JSON 对象，解析失败: {exc}", field="action") from exc
+        if not isinstance(body, dict):
+            raise AppError(
+                f"请求体须为 JSON 对象 {{'action': 'commit'|'reject'}}，实际 {type(body).__name__}",
+                field="action",
+            )
+        action = body.get("action")
+        try:
+            return run_calibration_walkthrough(action)
+        except ValueError as exc:
+            raise AppError(str(exc), field="action") from exc
+
     # ---- R71 view_ledger_audit：台账审计端点 ----
     # 语义核心在 src.view_ledger_audit.view_ledger_audit（纯函数——audit_ledger
     # 上页：done/total 明细+锚点失效清单+注释率；缺省路径仓库根锚定（对齐
@@ -1209,10 +1243,15 @@ def mount_console_extensions(app, deps: dict):
                 f"实际: {rounds!r}",
                 field="rounds",
             )
+        levels = body.get("levels")
         try:
-            return demo_rl_policy(rounds)
-        except (PolicyError, ValueError) as exc:  # 演示异常→400 失败原因上屏
+            return demo_rl_policy(rounds, levels)
+        except PolicyError as exc:
             raise AppError(str(exc), field="rounds") from exc
+        except ValueError as exc:  # 轮数或干信比档域错→400，字段按原文区分
+            text = str(exc)
+            field = "levels" if "干信比" in text else "rounds"
+            raise AppError(text, field=field) from exc
 
     # ---- R74 demo_rff_pipeline：RFF 管道演示端点 ----
     # 语义核心在 src.demo_rff_pipeline.demo_rff_pipeline（纯函数——
@@ -1224,13 +1263,42 @@ def mount_console_extensions(app, deps: dict):
     # （数据不足拒跑——R55 口径）与 ValueError→400 field='params'（拒跑提示
     # 上屏不静默）。POST 独立命名空间，无路由冲突；smoke 秒级同步返回。
 
+    @app.get("/api/demo/rff/options")
+    def demo_rff_options(folder: str = "") -> dict:
+        from src.demo_rff_pipeline.demo_rff_pipeline import (
+            list_rff_folders,
+            resolve_rff_folder,
+            style_counts,
+        )
+
+        root = deps.get("report_root")
+        if not isinstance(root, str) or not root:
+            raise AppError(
+                f"deps['report_root'] 未注入或非非空 str，实际: {root!r}",
+                field="report_root",
+            )
+        try:
+            index_path, runs_root = resolve_rff_folder(root, folder)
+        except ValueError as exc:
+            raise AppError(str(exc), field="folder") from exc
+        return {
+            "folders": list_rff_folders(root),
+            "styles": style_counts(index_path),
+            "folder": folder or "",
+            "runs_root": runs_root,
+        }
+
     @app.post("/api/demo/rff")
     async def demo_rff(request: Request) -> dict:
         # 延迟 import：与 R60-R73 块同口径（请求期才 import 服务模块）。
         import os
 
         from src.browse_dataset_library.browse_dataset_library import dataset_index_path
-        from src.demo_rff_pipeline.demo_rff_pipeline import demo_rff_pipeline
+        from src.demo_rff_pipeline.demo_rff_pipeline import (
+            demo_rff_pipeline,
+            normalize_style_selection,
+            resolve_rff_folder,
+        )
         from src.run_rff_pipeline.run_rff_pipeline import TrainError
 
         try:
@@ -1260,8 +1328,33 @@ def mount_console_extensions(app, deps: dict):
                 field="report_root",
             )
         effective = dict(params) if isinstance(params, dict) else {}
-        effective.setdefault("index_path", dataset_index_path(root))
-        effective.setdefault("runs_root", root)
+        folder = body.get("folder")
+        try:
+            if folder is not None:
+                index_path, runs_root = resolve_rff_folder(root, folder)
+                effective["index_path"] = index_path
+                effective["runs_root"] = runs_root
+            else:
+                effective.setdefault("index_path", dataset_index_path(root))
+                effective.setdefault("runs_root", root)
+            if "styles" in body:
+                chosen = normalize_style_selection(body.get("styles"))
+                query = effective.get("query")
+                if query is None:
+                    query = {}
+                if not isinstance(query, dict):
+                    raise ValueError(
+                        f"params['query'] 必须为 dict | None，实际: {query!r}"
+                    )
+                query = dict(query)
+                if chosen:
+                    query["style"] = chosen
+                effective["query"] = query
+        except ValueError as exc:
+            field = "folder" if "folder" in str(exc) else "styles"
+            if "query" in str(exc):
+                field = "params"
+            raise AppError(str(exc), field=field) from exc
         try:
             return demo_rff_pipeline(effective)
         except TrainError as exc:  # 数据不足拒跑→400 提示上屏（R55 口径）

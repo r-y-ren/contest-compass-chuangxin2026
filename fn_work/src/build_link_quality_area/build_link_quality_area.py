@@ -490,7 +490,7 @@ def build_link_quality_area() -> str:
 #: 区块模板（纯静态，无令牌注入——数据运行期 fetch；r 前缀保 JS 原样）。
 _BLOCK_TEMPLATE = r"""<section id="link-quality-area" aria-label="链路质量（实测 PER 时间线与档位-PER 曲线）">
 <style>
-#link-quality-area { margin: 0; padding: 18px 20px; border: 1px solid #dce4f0; border-radius: 10px; background: #fff; }
+#link-quality-area { display: none !important; }
 #link-quality-area h2 { font-size: 16px; color: #0f2a4a; margin: 0 0 8px; }
 #link-quality-area .lqa-status { color: #64748b; font-size: 13px; margin: 4px 0 10px; overflow-wrap: anywhere; }
 #link-quality-area .lqa-error { color: #b91c1c; font-size: 13px; margin: 4px 0 10px; font-weight: 600; overflow-wrap: anywhere; }
@@ -502,10 +502,49 @@ _BLOCK_TEMPLATE = r"""<section id="link-quality-area" aria-label="链路质量�
 #link-quality-area table { border-collapse: collapse; margin: 6px 0; width: 100%; }
 #link-quality-area th, #link-quality-area td { border: 1px solid #e2e8f0; padding: 5px 8px; font-size: 12px; white-space: nowrap; }
 #link-quality-area th { background: #f8fafc; color: #0f2a4a; font-weight: 700; }
-#link-quality-area svg.lqa-timeline { width: 100%; height: 130px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; }
-#link-quality-area svg.lqa-step-curve { width: 100%; height: 130px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; margin-bottom: 8px; }
-#link-quality-area svg.lqa-step-curve text { font-size: 9px; }
+#link-quality-area #lqa-timeline-card,
+#link-quality-area #lqa-step-card > h3,
+#link-quality-area #lqa-step-card > .lqa-caption,
+#link-quality-area svg.lqa-timeline,
+#link-quality-area svg.lqa-step-curve {
+  display: none;
+}
+#link-quality-area svg.lqa-timeline,
+#link-quality-area svg.lqa-step-curve {
+  width: 100%;
+  height: 240px;
+  max-height: 240px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+}
+#link-quality-area svg.lqa-step-curve { margin: 2px 0 12px; }
+#link-quality-area svg text { font-family: "Noto Sans CJK SC", "Microsoft YaHei", system-ui, sans-serif; }
+#link-quality-area .lqa-caption { color: #475569; font-size: 13px; line-height: 1.5; margin: 0 0 8px; }
 #link-quality-area .lqa-window-end { color: #64748b; font-size: 12px; margin: 6px 0 0; }
+#link-quality-area #lqa-report { margin-top: 4px; counter-reset: rpt; }
+#link-quality-area #lqa-report h1 { font-size: 18px; color: #0f2a4a; margin: 0 0 10px; }
+#link-quality-area #lqa-report .rpt-nav { position: sticky; top: 0; z-index: 3; display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; padding: 8px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; }
+#link-quality-area #lqa-report .rpt-nav a { display: inline-block; padding: 3px 10px; border-radius: 999px; background: #fff; border: 1px solid #cbd5e1; color: #0f2a4a; text-decoration: none; font-size: 12.5px; font-weight: 600; }
+#link-quality-area #lqa-report .rpt-section { scroll-margin-top: 56px; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 14px; margin: 0 0 12px; background: #fff; counter-increment: rpt; }
+#link-quality-area #lqa-report .rpt-section > h2 { font-size: 15px; margin: 0 0 10px; padding-bottom: 6px; border-bottom: 1px solid #e2e8f0; }
+#link-quality-area #lqa-report .rpt-section > h2::before { content: counter(rpt) ". "; color: #0d9488; font-variant-numeric: tabular-nums; }
+#link-quality-area #lqa-report p,
+#link-quality-area #lqa-report li,
+#link-quality-area #lqa-report blockquote { overflow-wrap: anywhere; line-height: 1.55; font-size: 13px; }
+#link-quality-area #lqa-report .rpt-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; align-items: start; margin: 4px 0 8px; }
+#link-quality-area #lqa-report .rpt-charts figure { margin: 0; }
+#link-quality-area #lqa-report .rpt-charts img { display: block; width: 100%; height: auto; max-height: none; border: 1px solid #e2e8f0; border-radius: 6px; background: #fff; }
+#link-quality-area #lqa-report .rpt-charts figcaption { margin-top: 4px; color: #475569; font-size: 12.5px; }
+#link-quality-area #lqa-report .rpt-scroll { overflow-x: auto; max-width: 100%; margin: 8px 0; }
+#link-quality-area #lqa-report .rpt-scroll > blockquote { width: max-content; min-width: 100%; box-sizing: border-box; }
+#link-quality-area #lqa-report table { border-collapse: collapse; margin: 0; width: max-content; min-width: 100%; }
+#link-quality-area #lqa-report th,
+#link-quality-area #lqa-report td { white-space: nowrap; }
+#link-quality-area #lqa-report blockquote { margin: 8px 0; padding: 8px 12px; border-left: 4px solid #0d9488; background: #f8fafc; color: #334155; }
+#link-quality-area #lqa-report .rpt-long { margin: 8px 0; border: 1px dashed #cbd5e1; border-radius: 8px; padding: 8px 10px; background: #f8fafc; }
+#link-quality-area #lqa-report .rpt-long summary { cursor: pointer; color: #0f2a4a; font-weight: 600; }
+#link-quality-area #lqa-report ul { display: block; list-style: disc; padding-left: 1.2em; }
 </style>
 <h2>实测链路质量分析（PER 时间线与阶梯档位聚合）</h2>
 <p class="lqa-status" id="lqa-status">输入实测运行目录名（run_id）查看真串口 PER 时间线、档位窗聚合与区间估计。</p>
@@ -514,13 +553,16 @@ _BLOCK_TEMPLATE = r"""<section id="link-quality-area" aria-label="链路质量�
   <button type="button" id="lqa-load-btn">查询实测曲线</button>
 </div>
 <div id="lqa-body">
+  <div id="lqa-report" hidden></div>
   <div class="link-quality-card" id="lqa-timeline-card" hidden>
     <h3>实测 PER 时间线（真串口源样本，散点/折线）</h3>
-    <svg class="lqa-timeline" id="lqa-timeline-svg" viewBox="0 0 600 120" preserveAspectRatio="none"></svg>
+    <p class="lqa-caption">每个点是一条真串口采样。纵轴是丢包率，0 是没丢，1 是全丢。横轴是采样时间。悬停可看原始数值。</p>
+    <svg class="lqa-timeline" id="lqa-timeline-svg" viewBox="0 0 960 240" preserveAspectRatio="xMidYMid meet" role="img" aria-label="实测丢包率随时间变化"></svg>
   </div>
   <div class="link-quality-card" id="lqa-step-card" hidden>
     <h3>档位-PER 曲线/表（按 power_step 档位窗对齐聚合）</h3>
-    <svg class="lqa-step-curve" id="lqa-step-svg" viewBox="0 0 600 120" preserveAspectRatio="none"></svg>
+    <p class="lqa-caption">上面是曲线，下面是同一份档位汇总表。横轴是档位顺序，纵轴是该档丢包率均值。</p>
+    <svg class="lqa-step-curve" id="lqa-step-svg" viewBox="0 0 960 240" preserveAspectRatio="xMidYMid meet" role="img" aria-label="各档位丢包率均值"></svg>
     <table id="lqa-step-table"></table>
     <p class="lqa-window-end" id="lqa-window-end" hidden></p>
   </div>
@@ -530,9 +572,8 @@ _BLOCK_TEMPLATE = r"""<section id="link-quality-area" aria-label="链路质量�
   var pageMain = document.getElementById('page-instruments');
   if (pageMain && !document.getElementById('inst-view-bar')) {
     var groups = {
-      all: ['link-quality-area', 'calibration-status-area', 'instrument-panels-area', 'emc-flows-area', 'sitl-bridge-area', 'rl-policy-area', 'rff-pipeline-area'],
-      measured: ['link-quality-area', 'calibration-status-area'],
-      instruments: ['instrument-panels-area', 'emc-flows-area'],
+      all: ['calibration-walkthrough-area', 'sitl-bridge-area', 'rl-policy-area', 'rff-pipeline-area'],
+      walkthrough: ['calibration-walkthrough-area'],
       phase2: ['sitl-bridge-area', 'rl-policy-area', 'rff-pipeline-area']
     };
     groups.all.forEach(function (id) {
@@ -543,30 +584,36 @@ _BLOCK_TEMPLATE = r"""<section id="link-quality-area" aria-label="链路质量�
     bar.id = 'inst-view-bar';
     bar.className = 'rf-view-bar';
     var tabs = [
-      ['all', '全部视图'],
-      ['measured', '实测链路与标定（答辩推荐）'],
-      ['instruments', '远期仪表槽位与 EMC'],
-      ['phase2', '二期扩展：SITL / RL / RFF']
+      ['all', '完整视图'],
+      ['walkthrough', '模拟'],
+      ['phase2', '拓展功能']
     ];
-    tabs.forEach(function (pair, idx) {
+    var showGroup = function (key) {
+      var allow = groups[key] || groups.all;
+      Array.prototype.forEach.call(bar.querySelectorAll('.rf-view-pill'), function (b) {
+        b.classList.toggle('active', b.getAttribute('data-view') === key);
+      });
+      groups.all.forEach(function (id) {
+        var sec = document.getElementById(id);
+        if (sec) { sec.hidden = allow.indexOf(id) < 0; }
+      });
+    };
+    tabs.forEach(function (pair) {
       var btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'rf-view-pill' + (idx === 0 ? ' active' : '');
+      btn.className = 'rf-view-pill';
+      btn.setAttribute('data-view', pair[0]);
       btn.textContent = pair[1];
-      btn.addEventListener('click', function () {
-        Array.prototype.forEach.call(bar.querySelectorAll('.rf-view-pill'), function (b) {
-          b.classList.remove('active');
-        });
-        btn.classList.add('active');
-        var allow = groups[pair[0]] || groups.all;
-        groups.all.forEach(function (id) {
-          var sec = document.getElementById(id);
-          if (sec) { sec.hidden = allow.indexOf(id) < 0; }
-        });
-      });
+      btn.addEventListener('click', function () { showGroup(pair[0]); });
       bar.appendChild(btn);
     });
     pageMain.parentNode.insertBefore(bar, pageMain);
+    var initial = 'all';
+    try {
+      var asked = new URLSearchParams(window.location.search).get('view');
+      if (asked && groups[asked]) { initial = asked; }
+    } catch (err) { initial = 'all'; }
+    showGroup(initial);
   }
   var statusLine = document.getElementById('lqa-status');
   var runInput = document.getElementById('lqa-run-id');
@@ -624,23 +671,90 @@ _BLOCK_TEMPLATE = r"""<section id="link-quality-area" aria-label="链路质量�
     }
     return '—';
   };
+  var CHART_H = 240, CHART_L = 72, CHART_R = 28, CHART_T = 28, CHART_B = 52;
+  var chartBox = function (node) {
+    var cssW = node && node.getBoundingClientRect ? node.getBoundingClientRect().width : 0;
+    var width = Math.max(640, Math.round(cssW || 960));
+    if (node) {
+      node.setAttribute('viewBox', '0 0 ' + width + ' ' + CHART_H);
+      node.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+      node.textContent = '';
+    }
+    return {
+      W: width, H: CHART_H, L: CHART_L, R: CHART_R, T: CHART_T, B: CHART_B,
+      plotW: width - CHART_L - CHART_R,
+      plotH: CHART_H - CHART_T - CHART_B
+    };
+  };
+  var yOf = function (per, box) {
+    var clamped = Math.max(0, Math.min(1, per));
+    return box.T + (1 - clamped) * box.plotH;
+  };
+  var shortPer = function (value) {
+    if (typeof value !== 'number' || !isFinite(value)) { return '—'; }
+    var abs = Math.abs(value);
+    if (abs !== 0 && abs < 0.001) { return value.toExponential(1); }
+    return value.toFixed(2);
+  };
+  var clockOf = function (t) {
+    var d = new Date(t);
+    var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+    return pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+  };
+  var axisFrame = function (node, yName, xName) {
+    var box = chartBox(node);
+    var parts = [];
+    parts.push('<rect x="' + box.L + '" y="' + box.T + '" width="' + box.plotW + '" height="' + box.plotH + '" fill="#ffffff" stroke="#cbd5e1" stroke-width="1" />');
+    [0, 0.25, 0.5, 0.75, 1].forEach(function (tick) {
+      var y = yOf(tick, box);
+      parts.push('<line x1="' + box.L + '" y1="' + y.toFixed(1) + '" x2="' + (box.L + box.plotW) + '" y2="' + y.toFixed(1) + '" stroke="#e2e8f0" stroke-width="1" />');
+      parts.push('<text x="' + (box.L - 10) + '" y="' + (y + 4).toFixed(1) + '" text-anchor="end" fill="#334155" font-size="13">' + shortPer(tick) + '</text>');
+    });
+    parts.push('<text x="' + box.L + '" y="18" fill="#0f2a4a" font-size="13" font-weight="700">' + esc(yName) + '</text>');
+    parts.push('<text x="' + (box.L + box.plotW / 2).toFixed(1) + '" y="' + (box.H - 10) + '" text-anchor="middle" fill="#334155" font-size="13">' + esc(xName) + '</text>');
+    return { box: box, markup: parts.join('') };
+  };
   var drawTimeline = function (samples) {
-    var pts = samples.filter(function (s) { return typeof s.ts === 'number' && typeof s.per === 'number'; });
     if (!timelineSvg) { return; }
-    timelineSvg.textContent = '';
-    if (!pts.length) { return; }
+    var pts = samples.filter(function (s) { return typeof s.ts === 'number' && typeof s.per === 'number'; });
+    if (!pts.length) {
+      var empty = axisFrame(timelineSvg, '丢包率', '时间');
+      timelineSvg.innerHTML = empty.markup +
+        '<text x="' + (empty.box.W / 2).toFixed(1) + '" y="124" text-anchor="middle" fill="#64748b" font-size="14">没有可绘制的丢包率采样</text>';
+      return;
+    }
+    pts.sort(function (a, b) { return a.ts - b.ts; });
     var xs = pts.map(function (p) { return p.ts; });
     var minX = Math.min.apply(null, xs), maxX = Math.max.apply(null, xs);
     var spanX = (maxX - minX) || 1;
-    var W = 600, H = 120, PAD = 6;
-    var toX = function (t) { return PAD + ((t - minX) / spanX) * (W - 2 * PAD); };
-    var toY = function (per) { return H - PAD - per * (H - 2 * PAD); };
-    pts.sort(function (a, b) { return a.ts - b.ts; });
-    var markup = '<polyline fill="none" stroke="#2c5aa0" stroke-width="1.5" points="' +
-      pts.map(function (p) { return toX(p.ts).toFixed(1) + ',' + toY(p.per).toFixed(1); }).join(' ') + '" />';
+    var xTitle = '时间（毫秒）';
+    var fmtX = function (t) { return String(Math.round(t)); };
+    if (maxX >= 1e11) {
+      xTitle = '时刻';
+      fmtX = clockOf;
+    } else if (Math.abs(maxX) >= 1000 || Math.abs(minX) >= 1000) {
+      xTitle = '时间（秒）';
+      fmtX = function (t) {
+        var sec = t / 1000;
+        return (Math.abs(sec) >= 100 ? sec.toFixed(0) : sec.toFixed(1)) + 's';
+      };
+    }
+    var frame = axisFrame(timelineSvg, '丢包率', xTitle);
+    var box = frame.box;
+    var inset = 16;
+    var toX = function (t) { return box.L + inset + ((t - minX) / spanX) * (box.plotW - 2 * inset); };
+    var tickVals = minX === maxX ? [minX] : [0, 1, 2, 3, 4].map(function (i) { return minX + spanX * i / 4; });
+    var markup = frame.markup;
+    tickVals.forEach(function (t) {
+      var x = toX(t);
+      markup += '<line x1="' + x.toFixed(1) + '" y1="' + box.T + '" x2="' + x.toFixed(1) + '" y2="' + (box.T + box.plotH) + '" stroke="#eef2f7" stroke-width="1" />';
+      markup += '<text x="' + x.toFixed(1) + '" y="' + (box.T + box.plotH + 18) + '" text-anchor="middle" fill="#334155" font-size="12">' + esc(fmtX(t)) + '</text>';
+    });
+    markup += '<polyline fill="none" stroke="#1d4ed8" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" points="' +
+      pts.map(function (p) { return toX(p.ts).toFixed(1) + ',' + yOf(p.per, box).toFixed(1); }).join(' ') + '" />';
     pts.forEach(function (p) {
-      markup += '<circle cx="' + toX(p.ts).toFixed(1) + '" cy="' + toY(p.per).toFixed(1) +
-        '" r="3" fill="#1e7a35"><title>ts=' + esc(p.ts) + ' per=' + esc(p.per) + ' link=' + esc(p.link) + '</title></circle>';
+      markup += '<circle cx="' + toX(p.ts).toFixed(1) + '" cy="' + yOf(p.per, box).toFixed(1) +
+        '" r="4.5" fill="#0f766e" stroke="#ffffff" stroke-width="1.5"><title>ts=' + esc(p.ts) + ' per=' + esc(p.per) + ' link=' + esc(p.link) + '</title></circle>';
     });
     timelineSvg.innerHTML = markup;  // SVG 元素 innerHTML 同源解析（零外链、无命名空间字面量）
   };
@@ -649,28 +763,39 @@ _BLOCK_TEMPLATE = r"""<section id="link-quality-area" aria-label="链路质量�
     // 折线+逐点标注（per_mean 数值+step 档签+title 悬停明细）；与下方案位表
     // 信息等价双呈现——数据同源端点 by_step 既有聚合（零变），空 by_step 不画。
     if (!stepSvg) { return; }
-    stepSvg.textContent = '';
     var pts = byStep.filter(function (r) {
       return r && typeof r.per_mean === 'number' && isFinite(r.per_mean);
     });
-    if (!pts.length) { return; }
-    var W = 600, H = 120, PAD = 14, BASE = H - 16;
-    var spanX = (pts.length - 1) || 1;
-    var toX = function (i) { return pts.length === 1 ? W / 2 : PAD + (i / spanX) * (W - 2 * PAD); };
-    var toY = function (per) { return BASE - per * (BASE - PAD); };
-    var markup = '';
-    if (pts.length > 1) {
-      markup += '<polyline fill="none" stroke="#2c5aa0" stroke-width="1.5" points="' +
-        pts.map(function (p, i) { return toX(i).toFixed(1) + ',' + toY(p.per_mean).toFixed(1); }).join(' ') + '" />';
+    if (!pts.length) {
+      var empty = axisFrame(stepSvg, '丢包率均值', '档位');
+      stepSvg.innerHTML = empty.markup +
+        '<text x="' + (empty.box.W / 2).toFixed(1) + '" y="124" text-anchor="middle" fill="#64748b" font-size="14">没有可绘制的档位均值</text>';
+      return;
     }
+    var frame = axisFrame(stepSvg, '丢包率均值', '档位顺序');
+    var box = frame.box;
+    var spanX = (pts.length - 1) || 1;
+    var inset = 20;
+    var toX = function (i) {
+      return pts.length === 1 ? box.L + box.plotW / 2 : box.L + inset + (i / spanX) * (box.plotW - 2 * inset);
+    };
+    var markup = frame.markup;
+    if (pts.length > 1) {
+      markup += '<polyline fill="none" stroke="#1d4ed8" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" points="' +
+        pts.map(function (p, i) { return toX(i).toFixed(1) + ',' + yOf(p.per_mean, box).toFixed(1); }).join(' ') + '" />';
+    }
+    var stride = pts.length > 10 ? Math.ceil(pts.length / 8) : 1;
     pts.forEach(function (p, i) {
-      var x = toX(i), y = toY(p.per_mean);
-      markup += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="3" fill="#1e7a35"><title>step=' +
+      var x = toX(i), y = yOf(p.per_mean, box);
+      markup += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="5" fill="#0f766e" stroke="#ffffff" stroke-width="1.5"><title>step=' +
         esc(p.step) + ' per_mean=' + esc(p.per_mean) + ' n=' + esc(p.n) + ' target_db=' + esc(p.target_db) + '</title></circle>';
-      markup += '<text x="' + x.toFixed(1) + '" y="' + (y - 5).toFixed(1) + '" text-anchor="middle" fill="#1e7a35">' +
-        esc(p.per_mean) + '</text>';
-      markup += '<text x="' + x.toFixed(1) + '" y="' + (BASE + 10) + '" text-anchor="middle" fill="#6b7486">step=' +
+      if (i % stride !== 0 && i !== pts.length - 1) { return; }
+      markup += '<text x="' + x.toFixed(1) + '" y="' + (box.T + box.plotH + 18) + '" text-anchor="middle" fill="#334155" font-size="12">档 ' +
         esc(p.step) + '</text>';
+      if (pts.length > 8) { return; }
+      var labelY = y < box.T + 16 ? y + 16 : y - 10;
+      markup += '<text x="' + x.toFixed(1) + '" y="' + labelY.toFixed(1) + '" text-anchor="middle" fill="#0f766e" font-size="12" font-weight="700">' +
+        esc(shortPer(p.per_mean)) + '</text>';
     });
     stepSvg.innerHTML = markup;  // 与时间线同款 innerHTML 同源解析（零外链）
   };
@@ -706,21 +831,247 @@ _BLOCK_TEMPLATE = r"""<section id="link-quality-area" aria-label="链路质量�
     windowEndLine.textContent = isEndNote ? tail : '';
     windowEndLine.hidden = !isEndNote;
   };
+  var reportHost = document.getElementById('lqa-report');
+  var organizeReport = function (box) {
+    // 与报告详情页同一套阅读序：摘掉报告文档里的整页样式，按 h2 收成章节。
+    // 过长原文折进可展开块，文字仍留在页内。
+    if (!box) { return 0; }
+    Array.prototype.forEach.call(box.querySelectorAll('style, title, meta, link, script'), function (node) {
+      if (node.parentNode) { node.parentNode.removeChild(node); }
+    });
+    var nodes = Array.prototype.filter.call(box.childNodes, function (node) {
+      return node.nodeType === 1;
+    });
+    var preamble = [];
+    var titleNode = null;
+    var sections = [];
+    var current = null;
+    nodes.forEach(function (node) {
+      if (node.tagName === 'H1') { titleNode = node; current = null; return; }
+      if (node.tagName === 'H2') {
+        current = { heading: node, nodes: [] };
+        sections.push(current);
+        return;
+      }
+      if (current) { current.nodes.push(node); }
+      else { preamble.push(node); }
+    });
+    if (!sections.length) { return 0; }
+    var frag = document.createDocumentFragment();
+    preamble.forEach(function (node) { frag.appendChild(node); });
+    if (titleNode) { frag.appendChild(titleNode); }
+    var nav = document.createElement('nav');
+    nav.className = 'rpt-nav';
+    nav.setAttribute('aria-label', '报告章节');
+    sections.forEach(function (sec, index) {
+      sec.id = 'lqa-rpt-sec-' + index;
+      var link = document.createElement('a');
+      link.href = '#' + sec.id;
+      link.textContent = (index + 1) + '. ' + (sec.heading.textContent || ('章节 ' + (index + 1)));
+      nav.appendChild(link);
+    });
+    frag.appendChild(nav);
+    var onlyImage = function (node) {
+      if (!node || node.tagName !== 'P') { return null; }
+      var found = null;
+      for (var i = 0; i < node.childNodes.length; i++) {
+        var child = node.childNodes[i];
+        if (child.nodeType === 3 && !(child.textContent || '').trim()) { continue; }
+        if (child.nodeType === 1 && child.tagName === 'IMG' && !found) { found = child; continue; }
+        return null;
+      }
+      return found;
+    };
+    var foldLong = function (node) {
+      var details = document.createElement('details');
+      details.className = 'rpt-long';
+      var summary = document.createElement('summary');
+      var text = (node.textContent || '').replace(/\s+/g, ' ').trim();
+      summary.textContent = text.slice(0, 64) + '…（全文 ' + text.length + ' 字，点击展开，原文不删）';
+      details.appendChild(summary);
+      details.appendChild(node);
+      return details;
+    };
+    var pipeTable = function (node) {
+      // 报告里有的对照表分隔行列数对不齐，markdown 没把它画成表格，原文是一整段竖线。
+      // 这里按同一套单元格文本排成表，不改原文数字。
+      if (!node || node.tagName !== 'P') { return null; }
+      var lines = (node.textContent || '').split(/\n/).map(function (line) {
+        return line.trim();
+      }).filter(Boolean);
+      if (lines.length < 2 || lines[0].charAt(0) !== '|') { return null; }
+      var isSep = function (line) {
+        return line.indexOf('-') >= 0 && /^[\s|:-]+$/.test(line);
+      };
+      var dataLines = lines.filter(function (line) {
+        return line.charAt(0) === '|' && !isSep(line);
+      });
+      if (dataLines.length < 2) { return null; }
+      var cellsOf = function (line) {
+        var parts = line.split('|');
+        if (parts.length && !parts[0].trim()) { parts.shift(); }
+        if (parts.length && !parts[parts.length - 1].trim()) { parts.pop(); }
+        return parts.map(function (cell) { return cell.trim(); });
+      };
+      var table = document.createElement('table');
+      var head = document.createElement('tr');
+      cellsOf(dataLines[0]).forEach(function (cell) {
+        var th = document.createElement('th');
+        th.textContent = cell;
+        head.appendChild(th);
+      });
+      table.appendChild(head);
+      dataLines.slice(1).forEach(function (line) {
+        var tr = document.createElement('tr');
+        cellsOf(line).forEach(function (cell) {
+          var td = document.createElement('td');
+          td.textContent = cell;
+          tr.appendChild(td);
+        });
+        table.appendChild(tr);
+      });
+      return table;
+    };
+    sections.forEach(function (sec) {
+      var article = document.createElement('article');
+      article.className = 'rpt-section';
+      article.id = sec.id;
+      article.appendChild(sec.heading);
+      var charts = null;
+      var flushCharts = function () {
+        if (charts) { article.appendChild(charts); charts = null; }
+      };
+      var addChart = function (img) {
+        if (!charts) {
+          charts = document.createElement('div');
+          charts.className = 'rpt-charts';
+        }
+        var fig = document.createElement('figure');
+        var cap = document.createElement('figcaption');
+        cap.textContent = img.getAttribute('alt') || '曲线图';
+        fig.appendChild(img);
+        fig.appendChild(cap);
+        charts.appendChild(fig);
+      };
+      sec.nodes.forEach(function (node) {
+        if (node.tagName === 'IMG') { addChart(node); return; }
+        if (node.tagName === 'P' && node.querySelector && node.querySelector('img')) {
+          Array.prototype.forEach.call(node.querySelectorAll('img'), addChart);
+          var leftover = (node.textContent || '').replace(/\s+/g, ' ').trim();
+          flushCharts();
+          if (leftover) {
+            var note = document.createElement('p');
+            note.textContent = leftover;
+            article.appendChild(note);
+          }
+          return;
+        }
+        var innerImg = onlyImage(node);
+        if (innerImg) { addChart(innerImg); return; }
+        flushCharts();
+        var hasTable = node.tagName === 'TABLE' || (node.querySelector && node.querySelector('table'));
+        if (hasTable) {
+          var wrap = document.createElement('div');
+          wrap.className = 'rpt-scroll';
+          wrap.appendChild(node);
+          article.appendChild(wrap);
+          return;
+        }
+        var built = pipeTable(node);
+        if (built) {
+          var pipeWrap = document.createElement('div');
+          pipeWrap.className = 'rpt-scroll';
+          pipeWrap.appendChild(built);
+          article.appendChild(pipeWrap);
+          return;
+        }
+        var textLen = (node.textContent || '').length;
+        var foldable = node.tagName === 'P' || node.tagName === 'UL' || node.tagName === 'OL' || node.tagName === 'BLOCKQUOTE';
+        if (foldable && textLen > 360 && !(node.querySelector && node.querySelector('img'))) {
+          article.appendChild(foldLong(node));
+          return;
+        }
+        article.appendChild(node);
+      });
+      flushCharts();
+      frag.appendChild(article);
+    });
+    while (box.firstChild) { box.removeChild(box.firstChild); }
+    box.appendChild(frag);
+    return sections.length;
+  };
+  var parkCharts = function () {
+    var body = document.getElementById('lqa-body');
+    if (!body) { return; }
+    if (timelineCard && timelineCard.parentNode !== body) { body.appendChild(timelineCard); }
+    if (stepCard && stepCard.parentNode !== body) { body.appendChild(stepCard); }
+  };
+  var reportSettled = false;
+  var measuredTablePresent = function () {
+    // 报告「实测链路」节里的对照表与聚合表是同一份档位数据。有报告表就只留那一张。
+    if (!reportHost || reportHost.hidden) { return false; }
+    var articles = reportHost.querySelectorAll('article.rpt-section');
+    for (var i = 0; i < articles.length; i++) {
+      var heading = articles[i].querySelector('h2');
+      if (!heading || heading.textContent.indexOf('实测链路') < 0) { continue; }
+      var tables = articles[i].querySelectorAll('table');
+      for (var t = 0; t < tables.length; t++) {
+        if (tables[t] !== stepTable) { return true; }
+      }
+    }
+    return false;
+  };
+  var placeMeasuredCharts = function () {
+    if (timelineCard) { timelineCard.hidden = true; }
+    if (!stepCard) { return; }
+    stepCard.hidden = !reportSettled || measuredTablePresent();
+  };
+  var reportToken = 0;
+  var loadReport = function (runId) {
+    if (!reportHost) { return; }
+    var token = ++reportToken;
+    reportSettled = false;
+    parkCharts();
+    reportHost.hidden = true;
+    reportHost.textContent = '';
+    if (timelineCard) { timelineCard.hidden = true; }
+    if (stepCard) { stepCard.hidden = true; }
+    fetch('/api/runs/' + encodeURIComponent(runId) + '/report').then(function (resp) {
+      if (token !== reportToken) { return null; }
+      if (!resp.ok) { throw new Error('HTTP ' + resp.status); }
+      return resp.text();
+    }).then(function (htmlText) {
+      if (token !== reportToken || htmlText === null) { return; }
+      reportHost.innerHTML = htmlText;
+      organizeReport(reportHost);
+      reportHost.hidden = false;
+      reportSettled = true;
+      placeMeasuredCharts();
+    }).catch(function () {
+      if (token !== reportToken) { return; }
+      reportHost.textContent = '';
+      reportHost.hidden = true;
+      reportSettled = true;
+      parkCharts();
+      placeMeasuredCharts();
+    });
+  };
   var load = function () {
     var runId = runInput && runInput.value ? String(runInput.value).trim() : '';
     if (!runId) { say('请输入运行标识（run_id）再查询。', true); return; }
+    loadReport(runId);
     say('链路数据查询中……（GET /api/link_quality?run_id=' + runId + '，只读）');
     fetch('/api/link_quality?run_id=' + encodeURIComponent(runId)).then(function (resp) {
       if (!resp.ok) { throw new Error('HTTP ' + resp.status + ' ' + resp.statusText); }
       return resp.json();
     }).then(function (data) {
       var samples = data.samples || [];
-      if (timelineCard) { timelineCard.hidden = false; }
-      if (stepCard) { stepCard.hidden = false; }
+      if (timelineCard) { timelineCard.hidden = true; }
       drawTimeline(samples);
       renderStepTable(data.by_step || []);
       renderWindowEnd(samples.length ? data.note : '');  // 末档窗上界说明（同源 note）
       drawStepCurve(data.by_step || []);  // 档位-PER 曲线与表并存（同源 by_step 数据）
+      placeMeasuredCharts();
       if (!samples.length) {
         say('该运行无实测链路数据');
         return;

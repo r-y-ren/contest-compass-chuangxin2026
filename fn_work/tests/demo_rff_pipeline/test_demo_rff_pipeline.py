@@ -28,6 +28,8 @@ from src.demo_rff_pipeline.demo_rff_pipeline import (
     DEMO_NFFT,
     RFF_STAGES,
     demo_rff_pipeline,
+    list_rff_folders,
+    resolve_rff_folder,
 )
 from src.demo_rff_pipeline.rff_area import RFF_STAGE_CLASS, build_rff_pipeline_area
 from src.index_dataset.index_dataset import index_dataset
@@ -213,6 +215,20 @@ def test_rff_view_endpoint_contract(tmp_path):
 
 
 # ---- 页区静态资产（serve_console instruments 页注入的 RFF 管道演示页区） ----
+
+
+def test_rff_folder_stays_inside_report_root(tmp_path):
+    """训练库只能是运行库下的相对目录，越界路径拒绝。"""
+    report_root = tmp_path / "reports"
+    corpus = report_root / "corpus"
+    corpus.mkdir(parents=True)
+    (corpus / "dataset-index.json").write_text('{"version": 1, "entries": []}\n', encoding="utf-8")
+    index_path, runs_root = resolve_rff_folder(str(report_root), "corpus")
+    assert index_path.endswith("corpus/dataset-index.json")
+    assert runs_root.endswith("corpus")
+    assert any(item["id"] == "corpus" for item in list_rff_folders(str(report_root)))
+    with pytest.raises(ValueError, match="folder"):
+        resolve_rff_folder(str(report_root), "../")
 
 
 def test_rff_view_area_zero_external_links_and_anchors():

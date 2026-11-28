@@ -22,6 +22,9 @@ L0；调用方 mount_console_extensions）。
   「查询零匹配拒跑」/「有效样本不足拒跑（min_samples 门槛）」，端点层转 400
   拒跑提示上屏不静默）。
 """
+import json
+import os
+
 from src.run_rff_pipeline.run_rff_pipeline import TrainError, run_rff_pipeline
 
 __all__ = [
@@ -44,6 +47,17 @@ DEMO_K = 3
 #: 演示阶段序（进度条目顺序契约——页区渲染锚点）。
 RFF_STAGES = ("fetch", "features", "grouped_cv", "deploy")
 
+#: 页面上可勾选的六类波形。索引里另有的样式名会在选项接口里追加。
+RFF_STYLE_CHOICES = (
+    "tone",
+    "sweep",
+    "chirp",
+    "bandlimited_noise",
+    "partial_band",
+    "pulse",
+)
+_INDEX_NAME = "dataset-index.json"
+
 #: R115 拒跑文案分支标签：查询零匹配 vs 有效样本 < min_samples（两类来源
 #: 在 UI 上必须一眼可分；原上游 TrainError 已区分原文，演示层再冠明确标签）。
 _LABEL_ZERO_MATCH = "查询零匹配拒跑"
@@ -55,6 +69,81 @@ _SIM_NOTE = (
     "非正式训练参数）；部署模拟为本地推理端点（local-inference），时延缺位申报 "
     "latency_note='simulated'（非实测——R55 口径）"
 )
+
+
+def list_rff_folders(report_root: str) -> list[dict]:
+    """运行库根，以及其下直接子目录中带 dataset-index.json 的训练库。"""
+    root = os.path.realpath(report_root)
+    folders = [{"id": "", "label": "默认运行库"}]
+    if not os.path.isdir(root):
+        return folders
+    for name in sorted(os.listdir(root)):
+        if name.startswith(".") or "/" in name or name in (".", ".."):
+            continue
+        path = os.path.join(root, name)
+        if os.path.isdir(path) and os.path.isfile(os.path.join(path, _INDEX_NAME)):
+            folders.append({"id": name, "label": name})
+    return folders
+
+
+def resolve_rff_folder(report_root: str, folder: str | None) -> tuple[str, str]:
+    """相对目录名 → (index_path, runs_root)。禁止绝对路径和越出运行库。"""
+    if folder is None:
+        folder = ""
+    if not isinstance(folder, str):
+        raise ValueError(f"folder 必须为 str，实际: {folder!r}")
+    folder = folder.strip().replace("\\", "/")
+    if folder.startswith("/") or folder.startswith("~") or ".." in folder.split("/"):
+        raise ValueError(f"folder 必须是运行库下的相对目录名，实际: {folder!r}")
+    root = os.path.realpath(report_root)
+    target = root if folder == "" else os.path.realpath(os.path.join(root, folder))
+    try:
+        inside = os.path.commonpath([root, target]) == root
+    except ValueError:
+        inside = False
+    if not inside or not os.path.isdir(target):
+        raise ValueError(f"folder 不在运行库内或不是目录: {folder!r}")
+    index_path = os.path.join(target, _INDEX_NAME)
+    if folder and not os.path.isfile(index_path):
+        raise ValueError(f"所选目录没有 {_INDEX_NAME}: {folder!r}")
+    return index_path, target
+
+
+def style_counts(index_path: str) -> list[dict]:
+    """六类波形加上索引里出现的其它样式，附条数。索引读不到时条数为 0。"""
+    counts: dict[str, int] = {name: 0 for name in RFF_STYLE_CHOICES}
+    try:
+        with open(index_path, encoding="utf-8") as handle:
+            payload = json.loads(handle.read())
+    except (OSError, json.JSONDecodeError, UnicodeError):
+        payload = None
+    entries = payload.get("entries") if isinstance(payload, dict) else None
+    if isinstance(entries, list):
+        for entry in entries:
+            if not isinstance(entry, dict):
+                continue
+            style = entry.get("style")
+            if isinstance(style, str) and style.strip():
+                counts[style] = counts.get(style, 0) + 1
+    return [{"name": name, "count": count} for name, count in counts.items()]
+
+
+def normalize_style_selection(styles: object) -> list[str] | None:
+    """None 表示不筛选。列表里的每一项必须是非空样式名。"""
+    if styles is None:
+        return None
+    if isinstance(styles, str) or not isinstance(styles, list):
+        raise ValueError(f"styles 必须为样式名列表 | None，实际: {styles!r}")
+    chosen: list[str] = []
+    for item in styles:
+        if not isinstance(item, str) or not item.strip():
+            raise ValueError(f"styles 中的每一项必须为非空 str，实际: {item!r}")
+        name = item.strip()
+        if name not in chosen:
+            chosen.append(name)
+    if len(chosen) > 32:
+        raise ValueError("styles 最多 32 类")
+    return chosen
 
 
 def demo_rff_pipeline(params: dict | None = None) -> dict:

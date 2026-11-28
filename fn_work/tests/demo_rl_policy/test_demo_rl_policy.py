@@ -90,6 +90,22 @@ def test_rl_view_fallback_branch_single_round():
 # ---- 参数域错 ----
 
 
+def test_rl_view_levels_subset_keeps_ladder_order():
+    """干信比档可自选：只保留阶梯中被点名的档，按原序，动作空间随之缩小。"""
+    view = demo_rl_policy(2, [15, -10, 5])
+    assert view["levels"] == [-10.0, 5.0, 15.0]
+    assert view["action_space"] == 3
+    assert all(0 <= a < 3 for a in view["action_sequence"])
+
+
+def test_rl_view_levels_need_two():
+    """少于 2 档或档位不在阶梯上 → ValueError。"""
+    with pytest.raises(ValueError, match="干信比"):
+        demo_rl_policy(2, [5])
+    with pytest.raises(ValueError, match="干信比"):
+        demo_rl_policy(2, [3])
+
+
 def test_rl_view_rounds_domain_errors():
     """⑤ rounds 域错：bool/非 int/非正/超 64 上限→ValueError 先拒。"""
     for bad in (True, 0, -3, "8", 2.0, 65):

@@ -57,6 +57,11 @@ CALIBRATION_SECTIONS = ("gain", "leakage", "compensation", "relative_gain")
 #: 以本模块全局名为解析来源，测试可 monkeypatch 指向 tmp 目录。
 _CALIBRATION_DIR = str(Path(__file__).resolve().parents[2] / "calibrations")
 
+#: 约定表文件。目录里除此之外的 ``*.json`` 另作卡片，不并进这五张。
+_KNOWN_TABLE_FILES = frozenset(
+    {"gain.json", "leakage.json", "link_loss.json", "antenna.json", "relative_gain.json"}
+)
+
 #: 看板条目的中文标签（页区渲染锚点）。
 _SECTION_LABELS = {
     "gain": "增益标定表",
@@ -239,6 +244,90 @@ def _relative_gain_table_view(calibration_dir: str) -> dict:
     }
 
 
+def _record_count(payload):
+    """能数清的条目数。数不清时返回 None，不把任意字段当成测量值。"""
+    if isinstance(payload, list):
+        return len(payload)
+    if not isinstance(payload, dict):
+        return None
+    for key in ("table", "entries", "deltas_db"):
+        value = payload.get(key)
+        if isinstance(value, list):
+            return len(value)
+        if key == "entries" and isinstance(value, dict):
+            return len(value)
+    if len(payload) == 0:
+        return 0
+    return None
+
+
+def _plain_json_table_view(path: str, label: str) -> dict:
+    """目录中约定五表以外的 JSON：在表（附条目数）/空表/读不出。"""
+    try:
+        with open(path, "r", encoding="utf-8") as handle:
+            payload = json.load(handle)
+    except (OSError, ValueError, RecursionError) as exc:
+        return {
+            "label": label,
+            "status": "error",
+            "present": True,
+            "placeholder": False,
+            "source": path,
+            "entry_count": None,
+            "note": f"标定表读不出来: {exc}",
+        }
+    if not isinstance(payload, (dict, list)):
+        return {
+            "label": label,
+            "status": "error",
+            "present": True,
+            "placeholder": False,
+            "source": path,
+            "entry_count": None,
+            "note": "标定表读不出来: 顶层不是对象或列表",
+        }
+    count = _record_count(payload)
+    if count is None:
+        return {
+            "label": label,
+            "status": "ok",
+            "present": True,
+            "placeholder": False,
+            "source": path,
+            "entry_count": None,
+            "note": "文件可读，没有可计的条目列表",
+        }
+    note = "文件存在但 entries 为空" if count == 0 else f"在位（{count} 条目）"
+    return {
+        "label": label,
+        "status": "ok",
+        "present": True,
+        "placeholder": False,
+        "source": path,
+        "entry_count": count,
+        "note": note,
+    }
+
+
+def _other_calibration_views(calibration_dir: str) -> dict:
+    """扫描标定目录，返回约定五表以外的 ``*.json``。目录不存在则没有其他表。"""
+    if not os.path.isdir(calibration_dir):
+        return {}
+    views: dict = {}
+    for name in sorted(os.listdir(calibration_dir)):
+        if not name.endswith(".json") or name in _KNOWN_TABLE_FILES or name.startswith("."):
+            continue
+        path = os.path.join(calibration_dir, name)
+        if not os.path.isfile(path):
+            continue
+        stem = name[:-5]
+        if not stem:
+            continue
+        key = stem if stem not in CALIBRATION_SECTIONS and stem not in views else f"file:{stem}"
+        views[key] = _plain_json_table_view(path, stem)
+    return views
+
+
 def _demo_branch(name: str, measurements, expect_reject: bool) -> dict:
     """单条演示分支：build_gain_calibration 合成建表/拒用结果如实记录（不抛出）。
 
@@ -401,6 +490,9 @@ def view_calibration_status(section: str | None = None, demo: bool = False) -> d
                 "link_loss": _loader_table_view("link_loss", config),
                 "antenna": _loader_table_view("antenna", config),
             }
+    if section is None:
+        for key, table in _other_calibration_views(_CALIBRATION_DIR).items():
+            calibrations.setdefault(key, table)
 
     view = {
         "ok": True,

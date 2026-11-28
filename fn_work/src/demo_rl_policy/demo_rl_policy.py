@@ -4,10 +4,11 @@
 
 落地口径（R73，沿用 R54 run_rl_policy 口径）：
 
-- sim 小闭环环境（仅 sim、不开放辐射）：6 档动作（样式×功率档位子集——JSR
-  阶梯 −10…+15dB），每步经 simulate_link_degradation 单事件产一个包级统计
-  样本（悬崖退化模型，与 R-测链 sim 同源），reward=1−per_raw（链路质量代理
-  ——低误码=好调度）；env 契约 reset/step 对齐 run_rl_policy（状态
+- sim 小闭环环境（仅 sim、不开放辐射）：6 档干信比动作（JSR 阶梯
+  −10…+15dB）。每步经 simulate_link_degradation 产一个包级样本。回报改为
+  「用尽量低的干信比打失效」：量化误包率未达 10% 门限得 0；达到后干信比越低
+  越高，最强档仍大于 0。悬崖模型对六种干扰样式共用一条曲线，样式不进入
+  动作，也不改变误包率。env 契约 reset/step 对齐 run_rl_policy（状态
   =[jsr 归一, per] 二维数值向量）；
 - 短轮次固定参数：episodes=rounds（缺省 8；正 int，bool/非正/超 64 拒——演示
   防失控）、max_steps_per_episode=8、α/γ/ε 取 run_rl_policy 缺省、seed 固定
@@ -31,8 +32,11 @@ __all__ = ["DEMO_ACTIONS", "DEMO_JS_LEVELS_DB", "DEMO_MAX_STEPS", "DEMO_ROUNDS",
 #: 演示动作数（6 档——run_rl_policy 缺省动作空间口径）。
 DEMO_ACTIONS = 6
 
-#: 6 档动作的 JSR 阶梯（dB：悬崖阈值 10dB 两侧跨布，动作 0 最优）。
+#: 6 档动作的 JSR 阶梯（dB）。失效门限按量化误包率 ≥10% 计，本阶梯上最低失效档是 +5 dB。
 DEMO_JS_LEVELS_DB = (-10.0, -5.0, 0.0, 5.0, 10.0, 15.0)
+
+#: 失效门限，与 check_failure 缺省同值（PER ≥ 10% 判失效）。
+DEMO_FAIL_PER = 0.10
 
 #: 单轮步数（短冒烟——8 步×6 轮秒级完成）。
 DEMO_MAX_STEPS = 8
@@ -52,18 +56,36 @@ _SIGNAL_POWER_DB = -20.0
 #: 演示视图的诚实基注（sim 小闭环+回退不粉饰口径）。
 _SIM_NOTE = (
     "RL 策略演示为 sim 小闭环冒烟（simulate_link_degradation 悬崖模型，仅 sim、"
-    "不开放辐射），reward=1−PER 链路质量代理；短轮次固定参数+固定种子（复现口径），"
+    "不开放辐射）。目标是用尽量低的干信比把链路打过 PER≥10% 失效门限："
+    "未失效得 0，失效后干信比越低回报越高。六种干扰样式共用这一条曲线，"
+    "样式不改变误包率，本演示不从样式里选择。短轮次固定参数+固定种子（复现口径），"
     "非正式训练曲线；训练不收敛时自动回退固定策略并如实标注（R54 口径）"
 )
 
 
-def _make_sim_env(n_actions: int) -> dict:
+def _knockout_reward(
+    level: float, per: float, *, jsr_min: float, jsr_max: float
+) -> float:
+    """未达失效门限得 0；达门限后在当前所选档里干信比越低越高。"""
+    if per < DEMO_FAIL_PER:
+        return 0.0
+    span = float(jsr_max) - float(jsr_min)
+    if span <= 0.0:
+        return 1.0
+    return 0.1 + 0.9 * (float(jsr_max) - float(level)) / span
+
+
+def _make_sim_env(levels: tuple[float, ...]) -> dict:
     """sim 小闭环 env（reset/step 鸭子契约+逐轮动作记录）。
 
-    动作 i → JSR 阶梯档 DEMO_JS_LEVELS_DB[i]；step 经 simulate_link_degradation
-    单事件产一个样本，per=per_raw（包级统计量化 0.1 步长）；reset 分界记录
-    逐轮动作序列（log['last'] 即末轮——演示视图消费）。
+    动作 i → 当前所选干信比档 levels[i]；step 经 simulate_link_degradation
+    单事件产一个样本，per=per_raw（包级统计量化 0.1 步长），回报为
+    ``_knockout_reward``；reset 分界记录逐轮动作序列（log['last'] 即末轮——
+    演示视图消费）。
     """
+    n_actions = len(levels)
+    jsr_min = float(levels[0])
+    jsr_max = float(levels[-1])
     log = {"current": [], "last": []}
 
     def reset():
@@ -76,7 +98,7 @@ def _make_sim_env(n_actions: int) -> dict:
             0 <= action < n_actions
         ):
             raise PolicyError(f"演示 env 收到非法动作索引: {action!r}")
-        level = DEMO_JS_LEVELS_DB[action]
+        level = float(levels[action])
         sample = next(
             simulate_link_degradation(
                 [
@@ -92,12 +114,40 @@ def _make_sim_env(n_actions: int) -> dict:
         )
         per = float(sample["per_raw"])
         log["current"].append(int(action))
-        return [level / 20.0, per], 1.0 - per, False
+        return [level / 20.0, per], _knockout_reward(
+            level, per, jsr_min=jsr_min, jsr_max=jsr_max
+        ), False
 
     return {"reset": reset, "step": step, "log": log}
 
 
-def demo_rl_policy(rounds: int | None = None) -> dict:
+def select_jsr_levels(levels: object) -> tuple[float, ...]:
+    """None 用全部 6 档。否则只保留阶梯里被点名的档，至少 2 档，按阶梯原序。"""
+    if levels is None:
+        return tuple(float(value) for value in DEMO_JS_LEVELS_DB)
+    if isinstance(levels, (str, bytes)) or not isinstance(levels, (list, tuple)):
+        raise ValueError(f"干信比档必须为数值列表 | None，实际: {levels!r}")
+    wanted: set[float] = set()
+    for item in levels:
+        if isinstance(item, bool) or not isinstance(item, (int, float)):
+            raise ValueError(f"干信比档必须为数值，实际: {item!r}")
+        number = float(item)
+        match = next(
+            (float(canon) for canon in DEMO_JS_LEVELS_DB if abs(float(canon) - number) < 1e-9),
+            None,
+        )
+        if match is None:
+            raise ValueError(
+                f"干信比档必须是 {list(DEMO_JS_LEVELS_DB)} 之一，实际: {item!r}"
+            )
+        wanted.add(match)
+    chosen = tuple(value for value in DEMO_JS_LEVELS_DB if float(value) in wanted)
+    if len(chosen) < 2:
+        raise ValueError(f"干信比档至少选择 2 个，实际: {list(chosen)}")
+    return chosen
+
+
+def demo_rl_policy(rounds: int | None = None, levels: object = None) -> dict:
     """RL 策略演示入口：run_rl_policy sim 小闭环冒烟一轮；不收敛回退固定策略
     如实标注（详见 fn_docs/responsibility.md 功能块）。
 
@@ -131,11 +181,12 @@ def demo_rl_policy(rounds: int | None = None) -> dict:
             f"rounds 必须为正 int（≤{_MAX_ROUNDS}——演示防失控），实际: {rounds!r}"
         )
 
-    env = _make_sim_env(DEMO_ACTIONS)
+    chosen = select_jsr_levels(levels)
+    env = _make_sim_env(chosen)
     outcome = run_rl_policy(
         {
             "episodes": rounds,
-            "actions": DEMO_ACTIONS,
+            "actions": len(chosen),
             "max_steps_per_episode": DEMO_MAX_STEPS,
             "seed": DEMO_SEED,
             "scenario": {"style": "noise"},
@@ -146,6 +197,7 @@ def demo_rl_policy(rounds: int | None = None) -> dict:
     return {
         "ok": True,
         "rounds": outcome["episodes"],
+        "levels": list(chosen),
         "action_space": outcome["n_actions"],
         "max_steps": DEMO_MAX_STEPS,
         "action_sequence": list(env["log"]["last"]),

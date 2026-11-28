@@ -240,6 +240,9 @@ window.__TSCHARTS_CONFIG__ = __CONFIG_JSON__;
   }
 
   function resolveFailureTriggerTs(stepIdx, reportTs) {
+    // 失效上报常在协议收尾才落事件。空心触发点应对齐同一档 power_step 的时刻。
+    // 不能取下一档时间戳：档位菱形就画在各档 power_step 上，取下一档会把
+    // 「触发失效#N」画到「档位#N+1」正上方。
     if (stepIdx === null || stepIdx === undefined || !isFinite(reportTs)) { return null; }
     var powerSteps = [];
     var srcEvents = stepEventsCache.length ? stepEventsCache : events;
@@ -248,16 +251,12 @@ window.__TSCHARTS_CONFIG__ = __CONFIG_JSON__;
       if (m) { powerSteps.push({ step: Number(m[1]), ts: Number(ev.ts) }); }
     });
     powerSteps.sort(function (a, b) { return a.ts - b.ts; });
-    var startTs = null, nextTs = null;
+    var startTs = null;
     for (var i = 0; i < powerSteps.length; i++) {
-      if (powerSteps[i].step === stepIdx) {
-        startTs = powerSteps[i].ts;
-        if (i + 1 < powerSteps.length) { nextTs = powerSteps[i + 1].ts; }
-        break;
-      }
+      if (powerSteps[i].step === stepIdx) { startTs = powerSteps[i].ts; break; }
     }
-    if (startTs === null) { return null; }
-    if (nextTs !== null && nextTs > startTs && nextTs <= reportTs) { return nextTs; }
+    if (startTs === null || !isFinite(startTs)) { return null; }
+    if (startTs < reportTs - 200) { return startTs; }
     return reportTs;
   }
 
@@ -705,7 +704,7 @@ window.__TSCHARTS_CONFIG__ = __CONFIG_JSON__;
     var rowSpan = specNewest > specOldest ? (specNewest - specOldest) : 0;
     if (rowSpan > 0) {
       var stepMarks = extractStepEvents();
-      var placedYs = [];
+      var placedBoxes = [];
       stepMarks.forEach(function (sm) {
         var frac = rowFracForTs(sm.ts);
         if (frac === null) { return; }
@@ -719,19 +718,34 @@ window.__TSCHARTS_CONFIG__ = __CONFIG_JSON__;
         ctx.restore();
         if (sm.tag) {
           var ty = Math.min(Math.max(padT + 14, sy + 3), padT + plotH - 4);
-          var clash = placedYs.some(function (py) { return Math.abs(py - ty) < 13; });
-          if (!clash || sm.fail || sm.stop) {
-            placedYs.push(ty);
-            ctx.font = '600 9.5px sans-serif';
-            var tagW = ctx.measureText(sm.tag).width + 6;
-            var txBase = sm.fail ? (padL + 68) : (padL + 3);
-            ctx.fillStyle = sm.fail
-              ? 'rgba(185, 28, 28, 0.88)'
-              : (sm.stop ? 'rgba(180, 83, 9, 0.88)' : 'rgba(15, 23, 42, 0.78)');
-            ctx.fillRect(txBase, ty - 10, tagW, 13);
-            ctx.fillStyle = sm.fail ? '#fecaca' : (sm.stop ? '#fef3c7' : '#93c5fd');
-            ctx.fillText(sm.tag, txBase + 3, ty);
+          ctx.font = '600 9.5px sans-serif';
+          var tagW = ctx.measureText(sm.tag).width + 6;
+          var isStep = /^#\d+$/.test(sm.tag);
+          var tx0 = sm.fail ? (padL + 68) : (padL + 3);
+          var tx = tx0;
+          var overlaps = function (x, y, w) {
+            return placedBoxes.some(function (b) {
+              return Math.abs(b.y - y) < 12 && !(x + w < b.x || x > b.x + b.w);
+            });
+          };
+          // 档号（#0…#N）不得因纵向过近被丢弃：第 0→1 档间隔约 5s，
+          // 像素距会小于 13，旧逻辑只留先到的 #0，#1 整枚消失。
+          if (overlaps(tx, ty, tagW) && isStep) {
+            var shift = tagW + 4;
+            var guard = 0;
+            while (overlaps(tx, ty, tagW) && guard < 4) {
+              tx += shift;
+              guard += 1;
+            }
           }
+          if (overlaps(tx, ty, tagW) && !sm.fail && !sm.stop && !isStep) { return; }
+          placedBoxes.push({ x: tx, y: ty, w: tagW });
+          ctx.fillStyle = sm.fail
+            ? 'rgba(185, 28, 28, 0.88)'
+            : (sm.stop ? 'rgba(180, 83, 9, 0.88)' : 'rgba(15, 23, 42, 0.78)');
+          ctx.fillRect(tx, ty - 10, tagW, 13);
+          ctx.fillStyle = sm.fail ? '#fecaca' : (sm.stop ? '#fef3c7' : '#93c5fd');
+          ctx.fillText(sm.tag, tx + 3, ty);
         }
       });
     }
@@ -848,7 +862,7 @@ window.__TSCHARTS_CONFIG__ = __CONFIG_JSON__;
       return { x: x, ts: clampedT, lane: cls.lane, color: cls.color, shape: cls.shape, priority: cls.priority, text: shortEventText(ev.label), raw: ev.label, idx: i };
     });
 
-    // 若失效上报（协议扫完全程后写出）对应更早档位，补画空心触发点与虚线对齐“实际达标档位”
+    // 失效上报落在收尾时刻。空心触发点改画在同一档 power_step 上，虚线连到上报点。
     var failTriggers = [];
     placed.forEach(function (pt) {
       var fm = String(pt.raw || '').match(/^failure_level\s+step=(\d+)/);

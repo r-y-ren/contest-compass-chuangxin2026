@@ -348,11 +348,6 @@ __NAV_HTML__
         </label>
       </section>
 
-      <section id="ws-charts" aria-label="WS 实时图区">
-        <h2>实时 KPI 速览</h2>
-        <canvas id="kpi-canvas" width="640" height="120"></canvas>
-      </section>
-
       <section id="report-center" aria-label="报告中心">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
           <h2 style="margin:0;">近期运行与快速报告</h2>
@@ -371,6 +366,11 @@ __NAV_HTML__
           <span>{{ runsRangeText }}</span>
           <button :disabled="runsOffset + runs.length >= runsTotal" @click="flipRuns(1)">下一页</button>
         </p>
+      </section>
+
+      <section id="ws-charts" aria-label="WS 实时图区">
+        <h2>实时 KPI 速览</h2>
+        <canvas id="kpi-canvas" width="640" height="120"></canvas>
       </section>
     </div>
   </div>
