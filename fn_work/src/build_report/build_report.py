@@ -178,6 +178,12 @@ def _read_kpi_rows(path: str) -> list[dict] | None:
                     "link": (record.get("link") or "").strip(),
                     "source": (record.get("source") or "").strip(),
                     "per": _opt_float(record.get("per")),
+                    "retries": _opt_float(record.get("retries")),
+                    "sent_delta": _opt_float(record.get("sent_delta")),
+                    "lost_delta": _opt_float(record.get("lost_delta")),
+                    "err_delta": _opt_float(record.get("err_delta")),
+                    "rssi_dbm": _opt_float(record.get("rssi_dbm")),
+                    "per_note": (record.get("per_note") or "").strip(),
                 }
             )
     return rows

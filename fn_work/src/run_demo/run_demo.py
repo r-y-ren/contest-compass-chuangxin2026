@@ -50,10 +50,12 @@ RunDirError/execute 阶段任何异常（经 manage_run 停发射收尾后重抛
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import math
 import os
 import sys
+import time
 from datetime import datetime
 from numbers import Real
 from pathlib import Path
@@ -61,6 +63,9 @@ from pathlib import Path
 from src.attach_tx_stats.attach_tx_stats import attach_tx_stats
 from src.autodetect_backend.autodetect_backend import autodetect_backend
 from src.build_report.build_report import build_report
+from src.capture_monitor_spectrum.capture_monitor_spectrum import (
+    capture_monitor_spectrum,
+)
 from src.guard_compliance.guard_compliance import guard_compliance
 from src.load_scenario.load_scenario import _ENVELOPE_KEYS
 from src.load_scenario.load_scenario import load_scenario
@@ -72,6 +77,15 @@ from src.load_scenario.validate_scenario_schema import (
 )
 from src.manage_backend_registry.lookup_backend import BackendError
 from src.manage_run.manage_run import RunDirError, manage_run
+from src.normalize_kpi.normalize_kpi import normalize_kpi
+from src.record_run_streams.record_run_streams import (
+    KPI_FILENAME,
+    KPI_HEADER,
+    MONITOR_FILENAME,
+    MONITOR_HEADER,
+    _cell,
+    _inject_backend_monitor_truth,
+)
 from src.resolve_clock_reference.resolve_clock_reference import resolve_clock_reference
 from src.update_ledger.update_ledger import LedgerError, update_ledger
 from src.verify_report_traceability.verify_report_traceability import (
@@ -547,6 +561,121 @@ def _ledger_anchor(run_dir: str, overall: str) -> str:
     return f"fn(run_demo) run:{name} status:{overall}"
 
 
+def _attach_live_stream_hooks(
+    ctx: dict, run_dir: str, dut: dict, scenario: dict
+) -> None:
+    """为 gb42590 阶梯期挂载实时 KPI 与监测频谱增量刷盘钩子（尽力而为，不反杀主链）。"""
+    dut_source = str(dut.get("source") or "sim")
+    live_state = {"mon_idx": 0, "last_spec_t": 0.0, "spec_params": None}
+
+    def _live_kpi(batch: list) -> None:
+        if not batch:
+            return
+        rows = []
+        for sample, ts_ms in batch:
+            row = normalize_kpi(sample, dut_source)
+            row["timestamp_ms"] = ts_ms
+            rows.append(row)
+        append_kpi_rows(run_dir, rows)
+
+    def _live_spec(force: bool = False) -> None:
+        blocks = ctx.get("tx_window_blocks")
+        if not isinstance(blocks, list) or len(blocks) <= live_state["mon_idx"]:
+            return
+        now = time.monotonic()
+        if not force and (now - live_state["last_spec_t"]) < 0.25:
+            return
+        new_slice = blocks[live_state["mon_idx"] :]
+        live_state["mon_idx"] = len(blocks)
+        best_block = None
+        best_pwr = -1.0
+        for blk in new_slice:
+            if not isinstance(blk, dict):
+                continue
+            samps = blk.get("samples")
+            if not samps:
+                continue
+            step = max(1, len(samps) // 256)
+            acc = 0.0
+            cnt = 0
+            for s in samps[::step]:
+                acc += s.real * s.real + s.imag * s.imag
+                cnt += 1
+            pwr = acc / cnt if cnt else -1.0
+            if pwr > best_pwr:
+                best_pwr = pwr
+                best_block = blk
+        if best_block is None:
+            return
+        live_state["last_spec_t"] = now
+        if live_state["spec_params"] is None:
+            mon_cfg = ctx.get("monitor")
+            if isinstance(mon_cfg, dict):
+                nested = mon_cfg.get("params")
+                base_params = dict(nested if isinstance(nested, dict) else mon_cfg)
+            else:
+                base_params = {}
+            live_state["spec_params"] = _inject_backend_monitor_truth(
+                base_params,
+                ctx.get("backend"),
+                scenario_freq_hz=scenario.get("freq_hz"),
+            )
+        spec_list = list(
+            capture_monitor_spectrum(
+                None, iter([best_block]), live_state["spec_params"]
+            )
+        )
+        if not spec_list:
+            return
+        mon_path = os.path.join(run_dir, MONITOR_FILENAME)
+        need_header = not os.path.exists(mon_path) or os.path.getsize(mon_path) == 0
+        with open(mon_path, "a", newline="", encoding="utf-8") as mh:
+            writer = csv.writer(mh)
+            if need_header:
+                writer.writerow(MONITOR_HEADER)
+            for blk_out in spec_list:
+                ts = blk_out.get("timestamp_ms")
+                conf = "overflow" if blk_out.get("overflow") else "ok"
+                seg = _cell(blk_out.get("subscan_segment"))
+                ctr = _cell(blk_out.get("subscan_center_mhz"))
+                for b in blk_out.get("bins") or []:
+                    writer.writerow(
+                        [
+                            _cell(ts),
+                            _cell(b.get("freq_mhz")),
+                            _cell(b.get("power_db")),
+                            conf,
+                            seg,
+                            ctr,
+                        ]
+                    )
+            mh.flush()
+
+    ctx["judge_kpi_live_cb"] = _live_kpi
+    ctx["tx_live_spectrum_cb"] = _live_spec
+
+
+def _merge_judge_kpi_rows(run_dir: str, judge_sink: list) -> None:
+    """采集阶段重写 kpi.csv 后，将阶梯期间判据行按时序插在采集后置行之前落盘。"""
+    if not judge_sink:
+        return
+    kpi_path = os.path.join(run_dir, KPI_FILENAME)
+    post_rows: list = []
+    if os.path.isfile(kpi_path):
+        with open(kpi_path, newline="", encoding="utf-8") as fh:
+            reader = list(csv.reader(fh))
+        if len(reader) > 1:
+            post_rows = reader[1:]
+    if not post_rows:
+        append_kpi_rows(run_dir, judge_sink)
+        return
+    with open(kpi_path, "w", newline="", encoding="utf-8") as fh:
+        csv.writer(fh).writerow(KPI_HEADER)
+    append_kpi_rows(run_dir, judge_sink)
+    with open(kpi_path, "a", newline="", encoding="utf-8") as fh:
+        csv.writer(fh).writerows(post_rows)
+
+
 def _execute_stage(
     ctx: dict,
     scenario: dict,
@@ -678,6 +807,8 @@ def _execute_stage(
         and scenario_type_raw.strip().lower() == "gb42590"
     ):
         ctx["judge_kpi_sink"] = judge_sink
+        ctx.setdefault("max_tx_window_blocks", 1600)
+        _attach_live_stream_hooks(ctx, run_dir, dut, scenario)
     run_out = execute_scenario(ctx, scenario)
     state["execute_result"] = run_out
     ctx["result"] = run_out  # B21 中#2：execute 返回并入 ctx['result']（result.json 口径）
@@ -719,14 +850,23 @@ def _execute_stage(
         and ctx["dut"].get("source") in ("nrf24", "esp32")
         else None
     )
+    _tx_blocks = ctx.get("tx_window_blocks")
+    _full_mon_blocks = max(
+        1600,
+        (len(_tx_blocks) + 200) if isinstance(_tx_blocks, list) else 0,
+        record_max_blocks or 0,
+    )
     if record_max_blocks is not None:
+        # record_max_blocks 控管 .sigmf-data 原始 IQ 录音块数；monitor.csv 保留完整全程频谱以反映全部功率档位。
+        streams_ctx["max_recording_blocks"] = record_max_blocks
         state["streams"] = record_run_streams(
-            streams_ctx, max_monitor_blocks=record_max_blocks,
+            streams_ctx, max_monitor_blocks=_full_mon_blocks,
             max_seconds=_streams_max_seconds,
         )
     else:
         state["streams"] = record_run_streams(
-            streams_ctx, max_seconds=_streams_max_seconds
+            streams_ctx, max_monitor_blocks=_full_mon_blocks,
+            max_seconds=_streams_max_seconds,
         )
 
     # ---- 走查环 F2：gb 判据窗样本重追加（kpi.csv 被 record_run_streams 以 'w'
@@ -735,7 +875,7 @@ def _execute_stage(
     # 窗序、溯源归 events.jsonl 的 power_step ts 对齐）。
     if judge_sink:
         try:
-            append_kpi_rows(run_dir, judge_sink)
+            _merge_judge_kpi_rows(run_dir, judge_sink)
         except OSError:  # noqa: BLE001 - 补写尽力而为：采集主结果不因追加失败反杀
             ctx["log"]("WARNING", f"gb 判据窗 KPI 行重追加失败: run_dir={run_dir}")
 

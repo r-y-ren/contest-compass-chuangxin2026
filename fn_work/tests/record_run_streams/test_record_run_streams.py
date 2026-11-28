@@ -1481,3 +1481,73 @@ def test_r176_append_kpi_rows_writes_twelve_cells(tmp_path):
         ["50", "-1", "0", "0"],
         ["7", "0", "0", ""],
     ]
+
+
+def test_prewindow_blocks_drain_not_throttled_by_slow_serial_and_max_seconds(
+    tmp_path, monkeypatch
+):
+    """prewindow_blocks 在内存中已有 120 块时不被慢串口逐帧休眠拖累而卡死在 max_seconds。"""
+    import src.record_run_streams.record_run_streams as rec_mod
+
+    pre_blocks = [iq_block(1000.0 + i * 65.0, seed=10 + i) for i in range(120)]
+    backend = FakeMonitorBackend([])
+
+    class _SlowIdleSerialGen:
+        per_tick_idle = True
+
+        def __next__(self):
+            time.sleep(0.05)
+            raise StopIteration
+
+        def close(self):
+            return None
+
+    monkeypatch.setattr(
+        rec_mod,
+        "drive_nrf24_link",
+        lambda serial_config, ctx=None: _SlowIdleSerialGen(),
+    )
+    ctx = make_ctx(
+        tmp_path,
+        backend,
+        dut={
+            "source": "nrf24",
+            "serial_config": {"source": "serial", "port": "/dev/ttyUSB1"},
+        },
+        tx_window_blocks=pre_blocks,
+    )
+    t0 = time.monotonic()
+    res = record_run_streams(ctx, max_monitor_blocks=120, max_seconds=0.25)
+    elapsed = time.monotonic() - t0
+    assert res["monitor_blocks"] == 120
+    assert res["stats_rows"] == 120
+    assert elapsed < 3.0
+
+
+def test_max_recording_blocks_caps_sigmf_only_while_keeping_full_monitor_blocks(
+    tmp_path,
+):
+    """ctx['max_recording_blocks'] 仅限制 SigMF 录音样本块数，monitor.csv 保留全部发射窗块。"""
+    pre_blocks = [iq_block(1000.0 + i * 50.0, seed=20 + i) for i in range(10)]
+    backend = FakeMonitorBackend([])
+    facts = {
+        "style": "noise",
+        "backend": "simu",
+        "freq_hz": 2.42e9,
+        "sample_rate": 1e6,
+        "run_id": "rec-cap",
+    }
+    ctx = make_ctx(
+        tmp_path,
+        backend,
+        sim_events_src=sim_events(1),
+        dut={"source": "sim", "samples_per_event": 1},
+        tx_window_blocks=pre_blocks,
+        record=True,
+        facts=facts,
+    )
+    ctx["max_recording_blocks"] = 3
+    res = record_run_streams(ctx, max_monitor_blocks=50)
+    assert res["monitor_blocks"] == 10
+    assert res["stats_rows"] == 10
+    assert res["recording"]["num_samples"] == 3 * len(pre_blocks[0]["samples"])

@@ -214,3 +214,18 @@ def test_invalid_config_valueerror(bad_config, why):
 def test_none_config_is_legal():
     """⑬ config=None 合法（缺省产出），与缺省 fixture 同物。"""
     assert render_triple_stream_charts(None) == render_triple_stream_charts()
+
+
+def test_waterfall_fills_active_rows_with_smoothed_envelope_and_step_markers(default_block):
+    """⑭ 瀑布图支持滑块/滚轮查看全量历史、铺满有效高度、平滑色标，且时间线对齐失效触发点。"""
+    assert "var imgH = Math.max(drawRows, 1);" in default_block
+    assert "extractStepEvents" in default_block
+    assert "computeTimeDomain" in default_block
+    assert "alphaHi" in default_block
+    assert "profW" in default_block
+    assert 'id="spec-scroll"' in default_block
+    assert 'id="spec-win-size"' in default_block
+    assert 'id="spec-follow-btn"' in default_block
+    assert "resolveFailureTriggerTs" in default_block
+    assert "rowFracForTs" in default_block
+    assert "stepEventsCache" in default_block

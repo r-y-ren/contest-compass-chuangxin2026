@@ -280,10 +280,20 @@ def _tee_backend_stream(state: dict) -> Iterator[dict]:
     的 StopIteration 路径记 'monitor_source_exhausted'）。record=True 时每块
     同步入 tee_queue 供录制路消费（流式 tee：块到达即喂 capture 又可落录制）。
     """
-    for block in state.pop("prewindow_blocks", None) or ():
+    def _tee_rec(block: dict) -> None:
+        if not state["record"]:
+            return
+        max_rec = state.get("max_recording_blocks")
+        if max_rec is not None and state["recorded_blocks"] >= max_rec:
+            return
+        state["recorded_blocks"] += 1
+        state["tee_queue"].append(block)
+
+    prewindow = state.get("prewindow_blocks")
+    while isinstance(prewindow, list) and prewindow:
+        block = prewindow.pop(0)
         # 前置块已归一：ts 原值直用（不重盖），录制 tee 路径与后端块一致。
-        if state["record"]:
-            state["tee_queue"].append(block)
+        _tee_rec(block)
         yield block
 
     read = state["read_samples"]
@@ -304,8 +314,7 @@ def _tee_backend_stream(state: dict) -> Iterator[dict]:
         empty_reads = 0
         for raw_block in blocks:
             block = _as_monitor_block(raw_block)
-            if state["record"]:
-                state["tee_queue"].append(block)
+            _tee_rec(block)
             yield block
 
 
@@ -395,6 +404,28 @@ def _advance(state: dict) -> None:
     """
     if state["done"]:
         return
+    if _stop_requested(state["stop"]):
+        _note(state, NOTE_COOPERATIVE_STOP)
+        state["done"] = True
+        return
+    # 若发射窗前置缓冲（tx_window_blocks，已在内存）尚有存量，先快速消费写盘再切入
+    # 实时串口/后端交错拉取：避免每块被真串口 0.5s 帧节拍卡住而受 max_seconds 截断
+    # （仅遗留前 3.9s/61 块）；消费期间仍逐块停检与计入 max_monitor_blocks 总预算。
+    if state.get("prewindow_blocks") and not state["mon_done"]:
+        try:
+            spec_block = next(state["capture_gen"])
+        except StopIteration:
+            state["mon_done"] = True
+            _note(state, NOTE_MONITOR_EXHAUSTED)
+        else:
+            _process_monitor_block(state, spec_block)
+            if state["monitor_blocks"] >= state["max_monitor_blocks"]:
+                _note(state, NOTE_MONITOR_CAPPED)
+                state["done"] = True
+                return
+        if state["dut_done"] and state["mon_done"]:
+            state["done"] = True
+        return
     # B91 现场快通道（护栏下沉）：max_seconds 到点收束——record/非 record 两
     # 分支共用 _advance（此前护栏只挂非录制分支 while，录制分支卡监测块
     # 迭代 200s+ 实锤）；到点置 done+记注（防失控上限族：行数/块数/时长）。
@@ -402,10 +433,6 @@ def _advance(state: dict) -> None:
     if _dl is not None and time.monotonic() > _dl:
         state["done"] = True
         _note(state, "max_seconds_reached")
-        return
-    if _stop_requested(state["stop"]):
-        _note(state, NOTE_COOPERATIVE_STOP)
-        state["done"] = True
         return
 
     if not state["dut_done"]:
@@ -449,6 +476,8 @@ def _advance(state: dict) -> None:
                     _exposed_cell(row.get("exposed")),
                 ]
             )
+            if state.get("kpi_file") is not None:
+                state["kpi_file"].flush()
             state["kpi_rows"] += 1
             state["kpi_rows_list"].append(row)
             if state["kpi_rows"] >= state["max_kpi_rows"]:
@@ -535,6 +564,9 @@ def _process_monitor_block(state: dict, block: dict) -> None:
     state["stats_file"].write(
         json.dumps(_jsonable(stats_row), ensure_ascii=False) + "\n"
     )
+    if state.get("monitor_file") is not None:
+        state["monitor_file"].flush()
+    state["stats_file"].flush()
     state["stats_rows"] += 1
 
 
@@ -680,6 +712,9 @@ def _tx_window_ts(ctx: dict) -> list:
         if not _finite_number(ts):
             break
         ts_values.append(float(ts))
+    max_rec = ctx.get("max_recording_blocks")
+    if isinstance(max_rec, int) and not isinstance(max_rec, bool) and max_rec > 0:
+        return ts_values[:max_rec]
     return ts_values
 
 
@@ -853,6 +888,14 @@ def record_run_streams(
         "backend": backend,
         "read_samples": read_samples,
         "record": bool(ctx.get("record", False)),
+        "recorded_blocks": 0,
+        "max_recording_blocks": (
+            ctx["max_recording_blocks"]
+            if isinstance(ctx.get("max_recording_blocks"), int)
+            and not isinstance(ctx.get("max_recording_blocks"), bool)
+            and ctx["max_recording_blocks"] > 0
+            else None
+        ),
         "stop": stop_holder,
         "reference": ctx.get("reference"),
         "dut_source": dut_source,
@@ -878,7 +921,9 @@ def record_run_streams(
         "max_kpi_rows": max_kpi_rows,
         "max_monitor_blocks": max_monitor_blocks,
         "kpi_writer": None,
+        "kpi_file": None,
         "monitor_writer": None,
+        "monitor_file": None,
         "stats_file": None,
     }
 
@@ -906,10 +951,14 @@ def record_run_streams(
         ) as monitor_file, open(
             os.path.join(run_dir, MONITOR_STATS_FILENAME), "w", encoding="utf-8"
         ) as stats_file:
+            state["kpi_file"] = kpi_file
             state["kpi_writer"] = csv.writer(kpi_file)
             state["kpi_writer"].writerow(KPI_HEADER)
+            kpi_file.flush()
+            state["monitor_file"] = monitor_file
             state["monitor_writer"] = csv.writer(monitor_file)
             state["monitor_writer"].writerow(MONITOR_HEADER)
+            monitor_file.flush()
             state["stats_file"] = stats_file
 
             if state["record"]:
@@ -927,6 +976,8 @@ def record_run_streams(
             else:
                 while not state["done"]:
                     _advance(state)
+            state["kpi_file"] = None
+            state["monitor_file"] = None
             state["stats_file"] = None
 
         if NOTE_COOPERATIVE_STOP in state["noted"]:

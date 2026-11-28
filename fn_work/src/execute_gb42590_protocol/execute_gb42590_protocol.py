@@ -231,6 +231,7 @@ _STYLE_PARAM_KEYS = (
     "n_samples",
     "seed",
     "amplitude",
+    "rms_amplitude",
     "freq_offset_hz",
     "center_offset_hz",
     "bandwidth_hz",
@@ -979,6 +980,25 @@ def _make_failure_cb(state: dict):
 
     def failure_cb(step_record: dict) -> dict:
         pulled: list[dict] = []
+        pulled_ts: list[float] = []
+        _kpi_live_cb = state.get("kpi_live_cb")
+        _spec_live_cb = state.get("spec_live_cb")
+        _live_emitted_idx = 0
+
+        def _flush_live(force_spec: bool = False) -> None:
+            nonlocal _live_emitted_idx
+            if callable(_kpi_live_cb) and _live_emitted_idx < len(pulled):
+                batch = list(zip(pulled[_live_emitted_idx:], pulled_ts[_live_emitted_idx:]))
+                _live_emitted_idx = len(pulled)
+                try:
+                    _kpi_live_cb(batch)
+                except Exception:  # noqa: BLE001 - 实时推送尽力而为，不反杀判据主链
+                    pass
+            if callable(_spec_live_cb):
+                try:
+                    _spec_live_cb(force=force_spec)
+                except Exception:  # noqa: BLE001 - 实时推送尽力而为，不反杀判据主链
+                    pass
         # R173（演进轮⑭ 2026-11-25）window 模式判据窗：本档发射贯穿整个窗（每档
         # 发射钩子起循环发射，句柄挂 state['level_handle']），拉帧段差异四点：
         # ① 窗前排空到当下（主会话勘正）——真串口积压源（drain_backlog）先
@@ -1013,7 +1033,12 @@ def _make_failure_cb(state: dict):
                     # 等来的那一帧是新鲜帧，计入判据窗（下方循环相应少拉一帧）。排在等帧
                     # deadline 起算之前：排空耗时不占等帧预算。
                     if state.get("drain_backlog"):
-                        pulled.extend(_drain_queue(state["dut_iter"], keep=0))
+                        drained = _drain_queue(state["dut_iter"], keep=0)
+                        if drained:
+                            _dts = math.floor(time.monotonic() * 1000.0) - 1e-3
+                            pulled.extend(drained)
+                            pulled_ts.extend([_dts] * len(drained))
+                            _flush_live()
                     _tap_tick = state.get("tap_tick")
                     _idle_aware = getattr(state["dut_iter"], "per_tick_idle", False)
                     # 等帧上限随帧数伸缩、不设 8 秒硬顶（B97 批间门处置——对抗审查 #1；
@@ -1031,13 +1056,18 @@ def _make_failure_cb(state: dict):
                         if callable(_tap_tick):
                             _tap_tick()
                         try:
-                            pulled.append(next(state["dut_iter"]))
+                            sample = next(state["dut_iter"])
                         except StopIteration:
+                            _flush_live()
                             if not _idle_aware:
                                 break
                             if time.monotonic() >= _deadline:
                                 break
                             time.sleep(0.05)
+                        else:
+                            pulled.append(sample)
+                            pulled_ts.append(math.floor(time.monotonic() * 1000.0) - 1e-3)
+                            _flush_live()
                     # R173 预算泵出（B97 波 C2 裁决②）：sim 惰性后端的发射样本只有被监测
                     # 拉取才算产出——判据窗只拉了 judge_min_samples 轮、每轮至多一批，短块
                     # 场景远不到本档块数上限（state['emit_budget_blocks']）；须把预算拉完，
@@ -1096,7 +1126,12 @@ def _make_failure_cb(state: dict):
             # 积压旧帧只留最近 keep 帧（口径见 _drain_queue docstring）；保留帧
             # 计入下方 min_samples 判据窗。
             if state.get("drain_backlog"):
-                pulled.extend(_drain_queue(state["dut_iter"], keep=_DRAIN_KEEP_FRAMES))
+                drained = _drain_queue(state["dut_iter"], keep=_DRAIN_KEEP_FRAMES)
+                if drained:
+                    _dts = math.floor(time.monotonic() * 1000.0) - 1e-3
+                    pulled.extend(drained)
+                    pulled_ts.extend([_dts] * len(drained))
+                    _flush_live()
             # B91 现场快通道（2026-11-16）：真串口源帧节奏 2fps——per-tick
             # StopIteration（本 tick 无帧）在旧"瞬时连拉"下必 break→每档 0 帧
             # （B89/B92 反复登记的 _make_failure_cb 限界的实战形态）。修复=idle
@@ -1110,13 +1145,19 @@ def _make_failure_cb(state: dict):
             )
             while len(pulled) < state["min_samples"]:
                 try:
-                    pulled.append(next(state["dut_iter"]))
+                    sample = next(state["dut_iter"])
                 except StopIteration:
+                    _flush_live()
                     if not _idle_aware:
                         break
                     if time.monotonic() >= _deadline:
                         break
                     time.sleep(0.05)
+                else:
+                    pulled.append(sample)
+                    pulled_ts.append(math.floor(time.monotonic() * 1000.0) - 1e-3)
+                    _flush_live()
+        _flush_live(force_spec=True)
         # 演进轮⑭ B99（R174、R176）：两种模式汇合后无条件把已拉到的样本归一成行——
         # judge_window 事件按行汇总（可判行＝judge_per 非 None），落账循环直接遍历
         # 这些行。KpiError 照旧上抛（→ladder 停发射透传）；此前只在 kpi_rows 在位时
@@ -1124,14 +1165,18 @@ def _make_failure_cb(state: dict):
         rows = [normalize_kpi(sample, state["source"]) for sample in pulled]
         if state.get("kpi_rows") is not None:
             sink = state.get("kpi_sink")
-            for row in rows:
+            for idx, row in enumerate(rows):
                 # 盖戳口径：锚到拉取时刻的毫秒**下取整**再减 1µs——append_event
                 # 事件 ts 为 int 毫秒（截断），判据样本在档 dwell 窗末端拉取
                 # （下一 power_step 事件前亚毫秒），直接浮点盖戳会与下一事件
                 # 截断后的 ts 呈"样本晚于事件"错序（开窗前漏）。下取整锚定保证
                 # 样本 ts 恒严格小于其后任一事件的截断 ts——dwell ≥2ms 各窗精确
                 # 归位，亚毫秒 dwell 至多整体前移一窗（int 毫秒分辨率的固限）。
-                row["timestamp_ms"] = math.floor(time.monotonic() * 1000.0) - 1e-3
+                row["timestamp_ms"] = (
+                    pulled_ts[idx]
+                    if idx < len(pulled_ts)
+                    else math.floor(time.monotonic() * 1000.0) - 1e-3
+                )
                 state["kpi_rows"].append(row)
                 if isinstance(sink, list):
                     sink.append(row)
@@ -2149,6 +2194,8 @@ def execute_gb42590_protocol(ctx: dict, scenario: dict | None = None) -> dict:
             # 走查环 F2：判据窗样本归一留痕（sink 在位时镜像给 run_demo 采集后重追加）。
             "kpi_rows": [],
             "kpi_sink": ctx.get("judge_kpi_sink"),
+            "kpi_live_cb": ctx.get("judge_kpi_live_cb"),
+            "spec_live_cb": ctx.get("tx_live_spectrum_cb"),
             # R173（演进轮⑭ 2026-11-25）判据回调的 window 契约三键（口径见
             # _make_failure_cb docstring）：emission_mode（"burst"/"window"）、
             # level_handle（本档 window 发射句柄，每档发射钩子写入；burst 恒 None）、

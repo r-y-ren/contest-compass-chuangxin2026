@@ -69,6 +69,23 @@ _BLOCK_TEMPLATE = r"""<section id="dataset-library-area" aria-label="录音库�
 #dataset-library-area #dsla-card-search { min-width: 220px; flex: 1 1 220px; max-width: 340px; }
 #dataset-library-area #filters button { padding: 5px 14px; border: none; border-radius: 6px; background: #0f2a4a; color: #fff; font-size: 13px; font-weight: 600; cursor: pointer; }
 #dataset-library-area #filters button#dsla-rebuild { background: #0d9488; }
+#dataset-library-area #filters button#dsla-open-import { background: #1d4ed8; }
+#dataset-library-area .dsla-import-box {
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 8px;
+}
+#dataset-library-area .dsla-import-box[hidden] { display: none; }
+#dataset-library-area .dsla-import-box h3 { margin: 0 0 8px; font-size: 14px; color: #0f2a4a; }
+#dataset-library-area .dsla-import-row { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin-bottom: 8px; }
+#dataset-library-area .dsla-import-field { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #334155; }
+#dataset-library-area .dsla-import-field input,
+#dataset-library-area .dsla-import-field select { padding: 5px 8px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 13px; background: #fff; }
+#dataset-library-area .dsla-import-submit { padding: 6px 16px; border: none; border-radius: 6px; background: #0f2a4a; color: #fff; font-weight: 600; font-size: 13px; cursor: pointer; }
+#dataset-library-area .dsla-import-submit:disabled { opacity: 0.55; cursor: not-allowed; }
+#dataset-library-area .dsla-import-hint { margin: 4px 0 0; font-size: 12px; color: #1e3a8a; }
 #dataset-library-area .dsla-pager { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; color: #475569; }
 #dataset-library-area .dsla-pager button { padding: 4px 12px; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; color: #1e293b; cursor: pointer; }
 #dataset-library-area .dsla-pager button:disabled { opacity: 0.45; cursor: not-allowed; }
@@ -111,6 +128,54 @@ _BLOCK_TEMPLATE = r"""<section id="dataset-library-area" aria-label="录音库�
     <span id="dsla-range"></span>
     <button id="dsla-next" disabled>下一页</button>
   </p>
+</div>
+<div class="dsla-import-box" id="dsla-import-box" hidden>
+  <h3>导入自定义 SigMF 录音到库（支持文件上传或本机路径）</h3>
+  <div class="dsla-import-row">
+    <span class="dsla-import-field"><label for="dsla-imp-mode">来源方式：</label>
+      <select id="dsla-imp-mode">
+        <option value="upload">上传 .sigmf-meta + .sigmf-data 文件对</option>
+        <option value="path">从本机 .sigmf-meta 路径导入</option>
+      </select>
+    </span>
+    <span class="dsla-import-field" id="dsla-imp-file-wrap"><label for="dsla-imp-files">选择文件对：</label>
+      <input type="file" id="dsla-imp-files" multiple accept=".sigmf-meta,.sigmf-data">
+    </span>
+    <span class="dsla-import-field" id="dsla-imp-path-wrap" style="display:none;"><label for="dsla-imp-path">本机 meta 路径：</label>
+      <input type="text" id="dsla-imp-path" placeholder="/path/to/recording.sigmf-meta" style="width:280px;">
+    </span>
+  </div>
+  <div class="dsla-import-row">
+    <span class="dsla-import-field"><label for="dsla-imp-id">条目标识：</label>
+      <input type="text" id="dsla-imp-id" placeholder="留空自动生成 custom_时间">
+    </span>
+    <span class="dsla-import-field"><label for="dsla-imp-style">干扰样式：</label>
+      <select id="dsla-imp-style">
+        <option value="未知">未知（无标准答案）</option>
+        <option value="tone">tone</option>
+        <option value="bandlimited_noise">bandlimited_noise</option>
+        <option value="sweep">sweep</option>
+        <option value="chirp">chirp</option>
+        <option value="pulse">pulse</option>
+        <option value="partial_band">partial_band</option>
+      </select>
+    </span>
+    <span class="dsla-import-field"><label for="dsla-imp-backend">数据域：</label>
+      <select id="dsla-imp-backend">
+        <option value="B210Backend">B210Backend（真机）</option>
+        <option value="SimBackend">SimBackend（仿真）</option>
+        <option value="custom">custom（自定义）</option>
+      </select>
+    </span>
+    <span class="dsla-import-field"><label for="dsla-imp-freq">中心频点(MHz)：</label>
+      <input type="text" id="dsla-imp-freq" placeholder="留空读 meta" style="width:110px;">
+    </span>
+    <span class="dsla-import-field"><label for="dsla-imp-power">功率(dBm)：</label>
+      <input type="text" id="dsla-imp-power" placeholder="可选" style="width:80px;">
+    </span>
+    <button type="button" id="dsla-import-submit" class="dsla-import-submit">确认导入入库</button>
+  </div>
+  <p class="dsla-import-hint" id="dsla-imp-hint">提示：导入后将立刻写入数据集索引并出现在下方卡片与 AI 页识别/训练列表中。</p>
 </div>
 <script>
 (function () {
@@ -166,6 +231,102 @@ _BLOCK_TEMPLATE = r"""<section id="dataset-library-area" aria-label="录音库�
   });
   filtersMount.appendChild(filterBtn);
   filtersMount.appendChild(rebuildBtn);
+  var openImportBtn = document.createElement('button');
+  openImportBtn.id = 'dsla-open-import'; openImportBtn.type = 'button'; openImportBtn.textContent = '+ 添加录音';
+  filtersMount.appendChild(openImportBtn);
+
+  var importBox = document.getElementById('dsla-import-box');
+  var impMode = document.getElementById('dsla-imp-mode');
+  var impFileWrap = document.getElementById('dsla-imp-file-wrap');
+  var impPathWrap = document.getElementById('dsla-imp-path-wrap');
+  var impSubmit = document.getElementById('dsla-import-submit');
+  var impHint = document.getElementById('dsla-imp-hint');
+  if (openImportBtn && importBox) {
+    openImportBtn.addEventListener('click', function () {
+      importBox.hidden = !importBox.hidden;
+    });
+  }
+  if (impMode) {
+    impMode.addEventListener('change', function () {
+      var isPath = impMode.value === 'path';
+      if (impFileWrap) { impFileWrap.style.display = isPath ? 'none' : 'inline-flex'; }
+      if (impPathWrap) { impPathWrap.style.display = isPath ? 'inline-flex' : 'none'; }
+    });
+  }
+  var readTextFile = function (file) {
+    return new Promise(function (resolve, reject) {
+      var r = new FileReader();
+      r.onload = function () { resolve(String(r.result || '')); };
+      r.onerror = function () { reject(new Error('读取失败: ' + file.name)); };
+      r.readAsText(file, 'utf-8');
+    });
+  };
+  var readB64File = function (file) {
+    return new Promise(function (resolve, reject) {
+      var r = new FileReader();
+      r.onload = function () {
+        var s = String(r.result || '');
+        var idx = s.indexOf('base64,');
+        resolve(idx >= 0 ? s.slice(idx + 7) : s);
+      };
+      r.onerror = function () { reject(new Error('读取失败: ' + file.name)); };
+      r.readAsDataURL(file);
+    });
+  };
+  if (impSubmit) {
+    impSubmit.addEventListener('click', function () {
+      var basePayload = {
+        run_id: (document.getElementById('dsla-imp-id').value || '').trim() || null,
+        style: document.getElementById('dsla-imp-style').value,
+        backend: document.getElementById('dsla-imp-backend').value,
+        freq_mhz: (document.getElementById('dsla-imp-freq').value || '').trim() || null,
+        power_dbm: (document.getElementById('dsla-imp-power').value || '').trim() || null
+      };
+      var sendImport = function (payload) {
+        impSubmit.disabled = true;
+        if (impHint) { impHint.textContent = '正在导入并登记进数据集索引……'; }
+        fetch('/api/dataset/import', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        }).then(function (resp) {
+          if (!resp.ok) {
+            return resp.json().catch(function () { return null; }).then(function (body) {
+              var info = detailText(resp.status, body);
+              throw new Error(info.text);
+            });
+          }
+          return resp.json();
+        }).then(function (out) {
+          say('导入成功：' + out.run_id + '（样式=' + out.style + '，频点=' + out.freq_mhz + ' MHz）');
+          if (impHint) { impHint.textContent = '已入库：' + out.run_id + '（可在下方卡片回放或到 AI 页直接识别）'; }
+          document.getElementById('dsla-imp-id').value = '';
+          load();
+        }).catch(function (err) {
+          say('导入失败: ' + err.message, true);
+          if (impHint) { impHint.textContent = '导入失败: ' + err.message; }
+        }).finally(function () { impSubmit.disabled = false; });
+      };
+      if (impMode && impMode.value === 'path') {
+        var sp = (document.getElementById('dsla-imp-path').value || '').trim();
+        if (!sp) { say('请输入本机 .sigmf-meta 文件路径', true); return; }
+        basePayload.sigmf_path = sp;
+        sendImport(basePayload);
+      } else {
+        var files = Array.prototype.slice.call((document.getElementById('dsla-imp-files').files) || []);
+        var metaF = files.find(function (f) { return f.name.endsWith('.sigmf-meta'); });
+        var dataF = files.find(function (f) { return f.name.endsWith('.sigmf-data'); });
+        if (!metaF || !dataF) { say('请同时选择 1 个 .sigmf-meta 与 1 个 .sigmf-data 文件', true); return; }
+        Promise.all([readTextFile(metaF), readB64File(dataF)]).then(function (pair) {
+          basePayload.meta_name = metaF.name;
+          basePayload.meta_text = pair[0];
+          basePayload.data_name = dataF.name;
+          basePayload.data_base64 = pair[1];
+          sendImport(basePayload);
+        }).catch(function (err) { say(err.message, true); });
+      }
+    });
+  }
   var query = function () {
     var parts = [];
     if (styleInput.value.trim()) { parts.push('style=' + encodeURIComponent(styleInput.value.trim())); }

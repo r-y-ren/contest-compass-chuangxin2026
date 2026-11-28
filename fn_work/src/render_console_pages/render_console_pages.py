@@ -238,7 +238,7 @@ label input[type="range"] { width: 100%; margin: 6px 0 2px; accent-color: var(--
 .slider-row { display: flex; justify-content: space-between; align-items: center; }
 .slider-val { font-weight: 700; color: var(--rf-navy); background: #eff6ff; padding: 2px 8px; border-radius: 6px; font-size: 12px; }
 .slider-hint { color: #64748b; font-size: 12px; margin: 0 0 10px; }
-canvas { width: 100%; border: 1px solid #dce4f0; border-radius: 6px; background: #fbfcfe; }
+canvas { width: 100%; height: 120px; display: block; border: 1px solid #dce4f0; border-radius: 6px; background: #fbfcfe; }
 .stop-btn {
   background: #dc2626;
   color: #fff;
@@ -387,7 +387,7 @@ const app = Vue.createApp({
       status: { backend: '待运行刷新', link: '串口自动探测', clock: '单调毫秒时钟' },
       runs: [], kpiSeries: [], disconnected: false, connState: '未连接',
       runsQuery: '', runsOffset: 0, runsTotal: 0, _searchTimer: null,
-      lastRun: null, ledgerText: '加载中…',
+      lastRun: null, ledgerText: '加载中…', _liveKpiStarted: false,
     };
   },
   computed: {
@@ -429,6 +429,10 @@ const app = Vue.createApp({
     async startRun(card) {
       this.busy = true;
       this.lastRun = null;
+      this._liveKpiStarted = false;
+      this.kpiSeries = [];
+      this.drawKpi();
+      try { window.dispatchEvent(new CustomEvent('console-run-starting')); } catch (e) {}
       try {
         // R109④ 提交体三态：衰减滑杆恒随启动提交（滑杆值即下一次运行参数）；
         // 功率滑杆仅在用户真正拖动/输入过（powerTouched）才带 power_dbm 键——
@@ -545,9 +549,79 @@ const app = Vue.createApp({
         this.loadRuns();
       }, 300);
     },
-    onKpiFrame(frame) {
-      this.kpiSeries.push(frame);
+    async restoreLatestRun() {
+      // 页面跳转后返回运行页：从 /api/realtime/latest 恢复最近一次运行的 KPI 速览曲线、运行结果行与在途状态
+      try {
+        const resp = await fetch('/api/realtime/latest');
+        if (!resp.ok) { return; }
+        const data = await resp.json();
+        if (!data || !data.has_run) { return; }
+        if (!this._liveKpiStarted && this.kpiSeries.length === 0 && Array.isArray(data.frames)) {
+          data.frames.forEach((f) => {
+            if (f && f.type === 'kpi' && f.metrics && typeof f.metrics === 'object') {
+              const m = f.metrics;
+              const cand = m.judge_per !== undefined ? m.judge_per : m.per;
+              if (cand !== undefined && isFinite(Number(cand))) {
+                const ts = Number(f.ts_ms !== undefined ? f.ts_ms : f.sent_ms);
+                this._upsertKpiPoint({ ts: isFinite(ts) ? ts : Date.now(), value: Number(cand), isPer: true });
+              }
+            }
+          });
+          if (this.kpiSeries.length) { this.drawKpi(); }
+        }
+        const run = data.run;
+        if (run && !this.lastRun && !this.busy) {
+          const r = run.result || {};
+          if (r.backend) { this.status.backend = r.backend; }
+          else if (run.backend) { this.status.backend = run.backend; }
+          if (r.clock_ref) { this.status.clock = r.clock_ref; }
+          if (r.link) { this.status.link = r.link; }
+          if (run.status === 'running' && run.run_id) {
+            this.busy = true;
+            this.connState = '运行中…';
+            this.pollRun(run.run_id);
+          } else {
+            this.lastRun = run;
+          }
+        }
+      } catch (err) { /* 静默降级 */ }
+    },
+    _upsertKpiPoint(pt) {
+      const ts = Number(pt.ts);
+      if (isFinite(ts)) {
+        for (let i = this.kpiSeries.length - 1; i >= 0; i--) {
+          if (Math.abs((Number(this.kpiSeries[i].ts) || 0) - ts) < 1e-6 && this.kpiSeries[i].value === pt.value) {
+            this.kpiSeries[i] = pt;
+            return;
+          }
+        }
+      }
+      this.kpiSeries.push(pt);
+      if (isFinite(ts)) {
+        this.kpiSeries.sort((a, b) => (Number(a.ts) || 0) - (Number(b.ts) || 0));
+      }
       if (this.kpiSeries.length > 600) this.kpiSeries.shift();
+    },
+    onKpiFrame(frame, fromLive = true) {
+      if (!frame || typeof frame !== 'object') return;
+      if (fromLive && frame.type === 'kpi') { this._liveKpiStarted = true; }
+      let val = null;
+      let isPer = false;
+      if (frame.type === 'kpi' && frame.metrics && typeof frame.metrics === 'object') {
+        const m = frame.metrics;
+        const cand = m.judge_per !== undefined ? m.judge_per : m.per;
+        if (cand !== undefined && isFinite(Number(cand))) {
+          val = Number(cand);
+          isPer = true;
+        }
+      } else if (!frame.type && frame.value !== undefined && isFinite(Number(frame.value))) {
+        val = Number(frame.value);
+      } else {
+        return;  // 忽略 spectrum/event/connected 等非 KPI 帧，避免压出伪零平线
+      }
+      if (val === null) return;
+      const rawTs = Number(frame.ts_ms !== undefined ? frame.ts_ms : frame.sent_ms);
+      this._upsertKpiPoint({ ts: isFinite(rawTs) ? rawTs : Date.now(), value: val, isPer });
       this.drawKpi();
     },
     async _refresh_scenario_cards() {
@@ -575,23 +649,89 @@ const app = Vue.createApp({
     drawKpi() {
       const canvas = document.getElementById('kpi-canvas');
       if (!canvas) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const cssW = canvas.clientWidth || 480;
+      const cssH = canvas.clientHeight || 120;
+      const bw = Math.max(100, Math.round(cssW * dpr));
+      const bh = Math.max(60, Math.round(cssH * dpr));
+      if (canvas.width !== bw || canvas.height !== bh) {
+        canvas.width = bw;
+        canvas.height = bh;
+      }
       const ctx = canvas.getContext('2d');
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      const series = this.kpiSeries.slice(-canvas.width);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, cssW, cssH);
+      const series = this.kpiSeries;
       if (!series.length) {
         ctx.fillStyle = '#64748b';
-        ctx.font = '13px sans-serif';
-        ctx.fillText('等待运行启动后实时绘出 KPI 折线…', 16, Math.round(canvas.height / 2) + 4);
+        ctx.font = '12.5px sans-serif';
+        ctx.fillText('等待运行启动后实时绘出 KPI 折线…', 14, Math.round(cssH / 2) + 4);
         return;
+      }
+      const padL = 38, padR = 12, padT = 22, padB = 18;
+      const plotW = Math.max(20, cssW - padL - padR);
+      const plotH = Math.max(20, cssH - padT - padB);
+      const isPerMode = series.some((p) => p.isPer);
+      let lo = 0, hi = 1;
+      if (!isPerMode) {
+        lo = Infinity; hi = -Infinity;
+        series.forEach((p) => {
+          const v = Number(p.value);
+          if (isFinite(v)) { if (v < lo) lo = v; if (v > hi) hi = v; }
+        });
+        if (!isFinite(lo) || hi === lo) { lo = 0; hi = (isFinite(lo) ? lo : 0) + 1; }
+      }
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 1;
+      ctx.fillStyle = '#64748b';
+      ctx.font = '10px sans-serif';
+      [0, 0.5, 1].forEach((f) => {
+        const y = Math.round(padT + plotH * f) + 0.5;
+        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(cssW - padR, y); ctx.stroke();
+        const v = hi - (hi - lo) * f;
+        ctx.fillText(isPerMode ? Math.round(v * 100) + '%' : v.toFixed(1), 4, y + 3);
+      });
+      if (isPerMode) {
+        const y10 = Math.round(padT + plotH * 0.9) + 0.5;
+        ctx.save();
+        ctx.setLineDash([4, 3]);
+        ctx.strokeStyle = '#d97706';
+        ctx.beginPath(); ctx.moveTo(padL, y10); ctx.lineTo(cssW - padR, y10); ctx.stroke();
+        ctx.restore();
+      }
+      const tsVals = series.map((p) => Number(p.ts)).filter(isFinite);
+      let kt0 = 0, kt1 = 0, kMed = 0, hasTime = false;
+      if (tsVals.length > 1) {
+        const kSorted = tsVals.slice().sort((a, b) => a - b);
+        kMed = kSorted[Math.floor(kSorted.length / 2)];
+        const inliers = tsVals.filter((v) => Math.abs(v - kMed) < 3.6e7);
+        kt0 = inliers.length ? Math.min.apply(null, inliers) : kSorted[0];
+        kt1 = inliers.length ? Math.max.apply(null, inliers) : kSorted[kSorted.length - 1];
+        hasTime = kt1 > kt0;
       }
       ctx.strokeStyle = '#0d9488';
       ctx.lineWidth = 2;
       ctx.beginPath();
       series.forEach((f, i) => {
-        const y = canvas.height / 2 - (Number(f.value) || 0) * canvas.height / 4;
-        if (i === 0) ctx.moveTo(i, y); else ctx.lineTo(i, y);
+        const v = Number(f.value) || 0;
+        const x = (hasTime && isFinite(Number(f.ts)) && Math.abs(Number(f.ts) - kMed) < 3.6e7)
+          ? padL + ((Number(f.ts) - kt0) / (kt1 - kt0)) * plotW
+          : padL + (series.length === 1 ? plotW / 2 : (i / (series.length - 1)) * plotW);
+        const norm = Math.max(0, Math.min(1, (v - lo) / (hi - lo)));
+        const y = padT + plotH - norm * plotH;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
       });
       ctx.stroke();
+      const latest = Number(series[series.length - 1].value) || 0;
+      ctx.fillStyle = '#0f2a4a';
+      ctx.font = '600 11px sans-serif';
+      const badge = isPerMode ? ('最新 PER: ' + (latest * 100).toFixed(1) + '%') : ('最新: ' + latest.toFixed(2));
+      ctx.fillText(badge, padL, 14);
+      ctx.fillStyle = '#64748b';
+      ctx.font = '10.5px sans-serif';
+      const spanTxt = hasTime ? (' · +' + ((kt1 - kt0) / 1000).toFixed(1) + 's') : '';
+      const cntTxt = '样本 ' + this.kpiSeries.length + spanTxt;
+      ctx.fillText(cntTxt, cssW - padR - ctx.measureText(cntTxt).width, 14);
     },
     connectWS() {
       // R110 可观测计数：e2e 据此断言场景刷新不重建 WS（连接只应随真实断线
@@ -608,7 +748,8 @@ const app = Vue.createApp({
     },
   },
   mounted() {
-    this.drawKpi(); this.connectWS(); this.loadRuns(); this.loadLedger();
+    this.drawKpi(); this.connectWS(); this.loadRuns(); this.loadLedger(); this.restoreLatestRun();
+    window.addEventListener('resize', () => this.drawKpi());
     // R110：场景更新事件→去抖 150ms→fetch('/api/scenarios') 重设 cards/空态；
     // 监听只在初始化（mounted）挂一次；重复事件只保留最后一个定时器（去抖）。
     let refreshTimer = null;

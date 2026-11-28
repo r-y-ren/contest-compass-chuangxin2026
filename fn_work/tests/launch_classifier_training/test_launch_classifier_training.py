@@ -502,7 +502,44 @@ def test_ai_train_view_train_area_zero_external_links_and_wiring():
     assert "'train-panel'" in block  # 挂载点
     assert "'/api/ai/train'" in block  # 发起+轮询数据源
     assert "'/api/ai/models'" in block  # 模型列表数据源
+    assert "'/api/ai/remote-config'" in block  # remote 配置端点
+    assert "tpa-remote-drawer" in block  # remote 配置抽屉与教程锚点
     assert "发起训练" in block and "dry_run" in block  # 表单要素
     assert "model-row" in block  # 模型条目锚点
     assert "将覆写 " in block  # 覆写警示按域（B84 R152）
     assert "style_classifier_sim.json" in block and "真机" in block  # 两域文案形态
+
+
+@needs_fastapi
+def test_ai_remote_config_crud_and_probe(tmp_path, monkeypatch):
+    """GET/PUT /api/ai/remote-config 持久化校验与 POST /api/ai/remote-config/probe 只读探测。"""
+    client, *_ = _client(tmp_path, monkeypatch)
+    r_get = client.get("/api/ai/remote-config")
+    assert r_get.status_code == 200
+    assert r_get.json()["mode"] == "remote-compute"
+    assert r_get.json()["ssh_port"] == 22
+
+    r_put = client.put(
+        "/api/ai/remote-config",
+        json={
+            "mode": "ssh",
+            "ssh_host": "gpu-box.local",
+            "ssh_port": 2222,
+            "ssh_user": "trainer",
+            "workdir": "/srv/work",
+            "nfft": 128,
+            "min_samples": 6,
+        },
+    )
+    assert r_put.status_code == 200
+    assert r_put.json()["saved"] is True
+    assert client.get("/api/ai/remote-config").json()["nfft"] == 128
+
+    bad = client.put("/api/ai/remote-config", json={"mode": "invalid", "ssh_port": 70000})
+    assert bad.status_code == 400
+    assert bad.json()["detail"]["field"] == "remote_config"
+
+    probe = client.post("/api/ai/remote-config/probe", json={"mode": "remote-compute"})
+    assert probe.status_code == 200
+    pdata = probe.json()
+    assert "cli" in pdata and "ssh" in pdata and "note" in pdata

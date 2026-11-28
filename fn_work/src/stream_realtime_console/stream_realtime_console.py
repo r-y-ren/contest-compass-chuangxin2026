@@ -136,6 +136,13 @@ class _FileTail:
         self._path = path
         self._consumed = 0  # 已消费的完整行末字符偏移（text 域）
         self._last_line: "str | None" = None  # 已消费末行（重写检测锚点）
+        self._rewritten = False  # 最近一次 read_new_lines 是否触发了文件重写归零
+
+    def consume_rewritten(self) -> bool:
+        """读取并清除最近一次重写标志（供整块聚合缓冲在文件重写时丢弃残留半块）。"""
+        flag = self._rewritten
+        self._rewritten = False
+        return flag
 
     def _read_all(self) -> "str | None":
         try:
@@ -156,6 +163,7 @@ class _FileTail:
             if rewritten:
                 self._consumed = 0
                 self._last_line = None
+                self._rewritten = True
             else:
                 anchor_offset = end
         region = content[anchor_offset:]
@@ -279,6 +287,8 @@ def _event_frames(lines: "list[str]", detect_ms: float) -> "list[dict]":
         if not isinstance(event, dict):
             continue
         ts = _as_number(event.get("ts"))
+        if ts is None:
+            ts = _as_number(event.get("ts_ms"))
         frames.append(
             {
                 "type": "event",
@@ -432,14 +442,62 @@ def stream_realtime_console(run_ctx: dict, hub: dict) -> dict:
         result_path = os.path.join(run_dir, RESULT_FILENAME)
         follow_start = time.monotonic()
         result_seen_at: "float | None" = None
+        pending_mon_rows: "list[list[str]]" = []
+        expected_mon_bins: "int | None" = None
         stop_now = False
         while True:
             stop_now = _stop_requested()
             detect_ms = _now_ms()
             batch: list[dict] = []
             kpi_frames = _kpi_frames(_csv_rows(tails["kpi"].read_new_lines()), detect_ms)
+
+            # 整块聚合防撕裂（window_ms<=0）：8KB stdio 缓冲或 50ms 轮询常把
+            # 单块 1024-bin 谱行截成多段推帧，导致瀑布图同一频谱被横向切碎拉宽。
+            # 尾随期仅在下一块时间戳出现、达到已观测整块 bin 数，或运行收尾
+            # (stop_now / result.json 就绪) 时才吐出末块，确保推入 /ws 恒为完整谱块。
+            new_mon_rows = _csv_rows(tails["monitor"].read_new_lines())
+            if tails["monitor"].consume_rewritten():
+                pending_mon_rows.clear()
+            for row in new_mon_rows:
+                if row and row[0].strip() != "timestamp_ms":
+                    pending_mon_rows.append(row)
+            result_ready = os.path.isfile(result_path)
+            if spectrum_window > 0:
+                ready_mon_rows = pending_mon_rows
+                pending_mon_rows = []
+            elif pending_mon_rows:
+                groups: "list[list[list[str]]]" = []
+                cur_ts: "float | None" = None
+                cur_group: "list[list[str]]" = []
+                for row in pending_mon_rows:
+                    ts = _cell_number(row[0])
+                    if not cur_group or ts != cur_ts:
+                        if cur_group:
+                            groups.append(cur_group)
+                            if expected_mon_bins is None or len(cur_group) > expected_mon_bins:
+                                expected_mon_bins = len(cur_group)
+                        cur_ts = ts
+                        cur_group = [row]
+                    else:
+                        cur_group.append(row)
+                ready_mon_rows = []
+                for grp in groups:
+                    ready_mon_rows.extend(grp)
+                flush_tail = (
+                    stop_now
+                    or (result_ready and not new_mon_rows)
+                    or (expected_mon_bins is not None and len(cur_group) >= expected_mon_bins)
+                )
+                if flush_tail:
+                    ready_mon_rows.extend(cur_group)
+                    pending_mon_rows = []
+                else:
+                    pending_mon_rows = cur_group
+            else:
+                ready_mon_rows = []
+
             spectrum_frames_batch = _spectrum_frames(
-                _csv_rows(tails["monitor"].read_new_lines()), spectrum_window, detect_ms
+                ready_mon_rows, spectrum_window, detect_ms
             )
             event_frames_batch = _event_frames(tails["events"].read_new_lines(), detect_ms)
             batch = kpi_frames + spectrum_frames_batch + event_frames_batch

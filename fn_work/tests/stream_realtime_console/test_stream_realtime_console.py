@@ -218,6 +218,53 @@ def test_spectrum_window_aggregation_merges_nearby_blocks(tmp_path):
     assert [f["powers_db"] for f in frames] == [[-90.0, -91.0], [-80.0, -81.0]]
 
 
+def test_partial_monitor_block_merges_across_poll_ticks(tmp_path):
+    """④b 整块聚合防撕裂：monitor.csv 单块分多轮刷盘（模拟 8KB stdio 截断）
+    在 window_ms<=0 时合成为完整谱块再推帧，不把半块频谱拆成撕裂帧。"""
+    root = str(tmp_path / "reports")
+    os.makedirs(root)
+    run_dir = _make_run(root)
+    hub = {"sockets": set()}
+    sock = FakeSocket(hub)
+    hub["sockets"].add(sock)
+    ctx = _bridge_ctx(root, poll_interval_s=0.015, quiesce_s=0.05)
+
+    def _chunked_writer():
+        # 第一块（ts=1000.0）分两次落盘；随后第二块（ts=2000.0）分两次落盘
+        _append(
+            os.path.join(run_dir, "monitor.csv"),
+            "1000.0,2410.0,-90.0,ok\n1000.0,2411.0,-89.0,ok\n",
+        )
+        time.sleep(0.03)
+        _append(
+            os.path.join(run_dir, "monitor.csv"),
+            "1000.0,2412.0,-88.0,ok\n1000.0,2413.0,-87.0,ok\n",
+        )
+        time.sleep(0.03)
+        _append(
+            os.path.join(run_dir, "monitor.csv"),
+            "2000.0,2410.0,-70.0,ok\n2000.0,2411.0,-69.0,ok\n",
+        )
+        time.sleep(0.03)
+        _append(
+            os.path.join(run_dir, "monitor.csv"),
+            "2000.0,2412.0,-68.0,ok\n2000.0,2413.0,-67.0,ok\n",
+        )
+        time.sleep(0.03)
+        open(os.path.join(run_dir, "result.json"), "w", encoding="utf-8").write("{}")
+
+    writer = threading.Thread(target=_chunked_writer)
+    writer.start()
+    stats = stream_realtime_console(ctx, hub)
+    writer.join()
+    spec = [f for f in sock.frames if f.get("type") == "spectrum"]
+    assert stats["frames"]["spectrum"] == 2
+    assert [f["powers_db"] for f in spec] == [
+        [-90.0, -89.0, -88.0, -87.0],
+        [-70.0, -69.0, -68.0, -67.0],
+    ]
+
+
 def test_event_bad_lines_skipped_and_label_falls_back_to_type(tmp_path):
     """⑤ 坏 JSON 行跳过不中断；无可辨别字段的事件 label 回退 type。"""
     root = str(tmp_path / "reports")

@@ -428,7 +428,50 @@ def test_ai_infer_view_infer_area_zero_external_links_and_wiring():
     assert "http://" not in block and "https://" not in block
     assert "'infer-panel'" in block  # 挂载点
     assert "'/api/ai/infer'" in block  # 推理数据源
+    assert "'/api/ai/infer-upload'" in block  # 自定义上传推理端点
+    assert "'/api/ai/local-sigmf'" in block  # 本机目录扫描端点
     assert "标准答案" in block and "命中" in block  # 真值对照要素
     assert "识别" in block  # 表单按钮
     assert "'域：' + domainText(data.domain)" in block  # 域透传展示（B84 R152）
     assert "undetermined: '未定'" in block and "b210: '真机'" in block  # 三形态
+
+
+@needs_fastapi
+def test_ai_infer_upload_without_truth_and_local_sigmf_scan(tmp_path, monkeypatch):
+    """自定义无标签 SigMF 上传推理→ok 且 truth={None,None}、hit 缺失；本机扫描返回候选列表。"""
+    import base64
+    import math
+    import struct
+
+    client = _client(tmp_path, monkeypatch)
+    # 构造 2048 点合成单音复基带信号（无 jam:style 标注、省略 core:num_samples 验证自动补全）
+    raw_iq = b"".join(
+        struct.pack("<2f", math.cos(0.2 * math.pi * i), math.sin(0.2 * math.pi * i))
+        for i in range(2048)
+    )
+    meta = {
+        "global": {"core:datatype": "cf32_le", "core:sample_rate": 1_000_000.0},
+        "captures": [{"core:sample_start": 0, "core:frequency": 2_440_000_000.0}],
+        "annotations": [],
+    }
+    resp = client.post(
+        "/api/ai/infer-upload",
+        json={
+            "meta_name": "field_capture.sigmf-meta",
+            "meta_text": json.dumps(meta),
+            "data_base64": base64.b64encode(raw_iq).decode("ascii"),
+        },
+    )
+    assert resp.status_code == 200, resp.text
+    payload = resp.json()
+    assert payload["status"] == "ok"
+    assert payload["truth"] == {"source": None, "style": None}
+    assert payload.get("hit") is None
+    assert payload["iq_source"] == "upload:field_capture.sigmf-meta"
+
+    # 本机扫描（默认为 runs_root）
+    scan = client.get("/api/ai/local-sigmf")
+    assert scan.status_code == 200
+    scan_data = scan.json()
+    assert scan_data["count"] >= 1
+    assert scan_data["items"][0]["path"].endswith(".sigmf-meta")

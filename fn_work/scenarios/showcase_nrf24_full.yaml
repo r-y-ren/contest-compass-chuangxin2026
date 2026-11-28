@@ -1,0 +1,46 @@
+# 全能力展示场景（NRF24 版）：B210 真发射 + RX2 监测 + NRF24L01+ 信道 76（2476 MHz）1 dB 精细阶梯 + SigMF 录音 + AI 识别
+# 相比 WiFi 2412 MHz 可有效避开周边 WiFi 拥塞；基于真机实测（rms=0.5 下 -6 dBm 0%、-4 dBm 0.4%、-2 dBm 37.9%、0 dBm 阻断），
+# 采用 rms_amplitude=0.5（基带 -6 dB）配合 -10 → 0 dBm / 1 dB 步进（11 档，tx_gain 50→60 dB 无粗档跳变），
+# 完整呈现 0% 健康基线 → 拐点爬坡 → 失效判定 → 阻断的渐变 S 型退化曲线。
+style: bandlimited_noise
+fs: 1000000.0
+freq_hz: 2476000000.0
+dut_freq_hz: 2476000000.0
+bandwidth_hz: 400000.0
+power_dbm: 0.0
+rms_amplitude: 0.5
+duration_s: 0.01
+duty_cycle: 0.5
+repeats: 1
+
+# 国标测法与精细 1 dB 功率阶梯（11 档：-10 → 0 dBm，tx_gain 50 → 60 dB 连续步进）
+scenario_type: gb42590
+emission_span: window
+dwell_s: 6.0
+baseline_samples: 10
+judge_min_samples: 10
+judge_per_threshold: 0.10
+ladder:
+  start_db: -10.0
+  step_db: 1.0
+  stop_db: 0.0
+
+# 真机后端与 SigMF 录音预算
+backend: auto
+rx_channel: 1
+record: true
+record_max_blocks: 350
+
+# 真实 NRF24 串口链路（请先刷入 firmware/nrf24_link 并用 probe_serial_ports 确认 reporter 串口）
+dut:
+  source: nrf24
+  link_ready_timeout_s: 20
+  serial_config:
+    port: /dev/ttyUSB1
+    baud: 115200
+
+# 合规红线声明
+bands:
+  - [2400, 2483.5]
+shielded_box: true
+dut_scope: self_built

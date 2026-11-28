@@ -49,7 +49,8 @@ def runs_server(tmp_path_factory):
         run = root / f"20261107-{1000 + i}"
         run.mkdir()
         (run / "result.json").write_text(
-            json.dumps({"status": "done", "backend": "SimBackend"}), encoding="utf-8"
+            json.dumps({"status": "done", "backend": "SimBackend", "started_at": 1700000000.0 + i}),
+            encoding="utf-8",
         )
         (run / "report.md").write_text("# r\n", encoding="utf-8")
     result = serve_console(
@@ -123,4 +124,29 @@ def test_checkbox_retained_across_pages(runs_server):
             page.click("#cmp-run")
         body = req_info.value.post_data
         assert body is not None and body.count("2026110") == 3, body  # 3 条全消费
+        browser.close()
+
+
+@needs_e2e
+def test_timezone_selector_switches_display_and_keeps_selection(runs_server):
+    """报告列表时区选择器：默认北京时间 UTC+8，切换 UTC/东京/美东即时刷新时间且保留勾选与 localStorage。"""
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        page = browser.new_page()
+        page.goto(runs_server + "/pages/reports", wait_until="load")
+        page.wait_for_selector("#run-list tbody tr")
+        assert page.locator("#rla-tz").input_value() == "Asia/Shanghai"
+        page.locator("#run-list tbody tr").first.locator("input.run-select").check()
+        bj_cell = page.locator("#run-list tbody tr").first.locator("td").nth(1).text_content()
+        assert bj_cell and bj_cell.endswith("UTC+8") and "06:13:44" in bj_cell, bj_cell
+
+        page.select_option("#rla-tz", "UTC")
+        utc_cell = page.locator("#run-list tbody tr").first.locator("td").nth(1).text_content()
+        assert utc_cell and utc_cell.endswith("UTC") and "22:13:44" in utc_cell, utc_cell
+        assert page.locator("#run-list tbody tr").first.locator("input.run-select").is_checked()
+
+        page.select_option("#rla-tz", "America/New_York")
+        et_cell = page.locator("#run-list tbody tr").first.locator("td").nth(1).text_content()
+        assert et_cell and et_cell.endswith("ET"), et_cell
+        assert page.evaluate("window.localStorage.getItem('rf_console_tz')") == "America/New_York"
         browser.close()

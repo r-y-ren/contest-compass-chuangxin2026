@@ -1025,7 +1025,7 @@ def test_status_endpoints_run_in_threadpool_not_event_loop(tmp_path):
         for route in app.routes
         if getattr(route, "path", None)
     }
-    for path in ("/api/status/backend", "/api/status/clock"):
+    for path in ("/api/status/backend", "/api/status/clock", "/api/status/dut-links"):
         endpoint = routes[path].endpoint
         assert not inspect.iscoroutinefunction(endpoint), path
 

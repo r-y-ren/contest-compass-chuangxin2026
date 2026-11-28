@@ -39,6 +39,11 @@ def test_record_max_blocks_caps_recording(tmp_path):
     assert out["status"] == "completed" and out["exit_code"] == 0
     n = _num_samples(out["run_dir"])
     assert 0 < n <= 2 * 4096, n  # sim 块 4096 样本级：2 块预算钳住录音
+    # 同时 monitor_stats.jsonl 不被录音 2 块上限强截，仍可保留全过程谱块
+    stats_path = os.path.join(out["run_dir"], "monitor_stats.jsonl")
+    assert os.path.isfile(stats_path)
+    with open(stats_path, encoding="utf-8") as fh:
+        assert sum(1 for line in fh if line.strip()) >= 2
 
 
 def test_record_max_blocks_rejected_before_firing(tmp_path):

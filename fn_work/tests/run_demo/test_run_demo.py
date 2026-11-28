@@ -1124,3 +1124,41 @@ def test_demo_pipeline_real_serial_report_has_ladder_line(tmp_path, monkeypatch)
     result_json = json.loads((run_dir / "result.json").read_text(encoding="utf-8"))
     assert result_json["scenario_result"] == protocol
     assert seen["trace"]["passed"] is True, seen["trace"]
+
+
+def test_merge_judge_kpi_rows_orders_ladder_before_post_rows(tmp_path):
+    """采集阶段重写 kpi.csv 后，_merge_judge_kpi_rows 须将阶梯期间行排在采集后置行之前。"""
+    import csv as _csv
+
+    (tmp_path / "kpi.csv").write_text(
+        "timestamp_ms,link,source,per,judge_per,rssi_dbm,retries,per_note,"
+        "sent_delta,lost_delta,err_delta,exposed\n"
+        "5000.0,nrf24,nrf24,0.0,0.0,,1,,25,0,,1\n",
+        encoding="utf-8",
+    )
+    judge_sink = [
+        {
+            "timestamp_ms": 1000.999,
+            "link": "nrf24",
+            "source": "nrf24",
+            "per": 0.0,
+            "judge_per": 0.0,
+            "rssi_dbm": None,
+            "retries": 0,
+            "meta": {},
+        },
+        {
+            "timestamp_ms": 2000.999,
+            "link": "nrf24",
+            "source": "nrf24",
+            "per": 0.2,
+            "judge_per": 0.2,
+            "rssi_dbm": None,
+            "retries": 5,
+            "meta": {},
+        },
+    ]
+    rd._merge_judge_kpi_rows(str(tmp_path), judge_sink)
+    with open(tmp_path / "kpi.csv", newline="", encoding="utf-8") as fh:
+        rows = list(_csv.reader(fh))
+    assert [float(r[0]) for r in rows[1:]] == [1000.999, 2000.999, 5000.0]

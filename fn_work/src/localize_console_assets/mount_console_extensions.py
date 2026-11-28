@@ -184,9 +184,10 @@ def mount_console_extensions(app, deps: dict):
 
     # 延迟 import：无 fastapi 环境给 AppError+pip 提示（经 create_console_app
     # 接线时 fastapi 已在工厂阶段就位，此处为独立调用兜底，同工厂口径）。
+    import os
     try:
         from fastapi import HTTPException, Request
-        from fastapi.responses import FileResponse, HTMLResponse, Response
+        from fastapi.responses import FileResponse, HTMLResponse, JSONResponse as _JSONResponse, Response
     except ImportError as exc:  # pragma: no cover - 环境相关，工厂侧已先拒
         raise AppError(f"FastAPI 运行库缺失——{FASTAPI_PIP_HINT}") from exc
 
@@ -421,6 +422,28 @@ def mount_console_extensions(app, deps: dict):
             "index_path": index_path,
         }
 
+    @app.post("/api/dataset/import")
+    async def import_dataset_recording(request: Request) -> _JSONResponse:
+        # 自定义 SigMF 录音入库：支持文件对上传（meta_text/meta_base64+data_base64）
+        # 或本机 .sigmf-meta 路径直接拷贝登记，不依赖 python-multipart。
+        from src.browse_dataset_library.import_sigmf import import_sigmf_to_dataset
+
+        try:
+            body = await request.json()
+        except Exception as exc:
+            raise AppError(
+                f"请求体须为 JSON 对象（上传文件内容或 sigmf_path）: {type(exc).__name__}: {exc}",
+                field="body",
+            ) from exc
+        index_path, runs_root = _r63_paths()
+        try:
+            out = import_sigmf_to_dataset(body, runs_root=runs_root, index_path=index_path)
+        except FileExistsError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise AppError(str(exc), field="import") from exc
+        return _JSONResponse(status_code=201, content=out)
+
     # ---- R64 launch_replay_run：一键回放端点 ----
     # body {'run_id': str}（录音条目标识——数据页卡片「回放此条」的载荷）→
     # 索引 list 定位条目→build_replay_scenario 装载期组装（损坏录音/声明缺失
@@ -436,14 +459,7 @@ def mount_console_extensions(app, deps: dict):
     from datetime import datetime as _datetime
     from datetime import timezone as _timezone
 
-    # R116：本局部名被三处路由用作返回注解（replay/ai_train/emc_flow_run）——
-    # 注解必须**不加引号**在 def 时求值为真实 JSONResponse 类（本模块无
-    # `from __future__ import annotations`，加引号会留成字符串注解）。FastAPI
-    # 以字符串注解做响应模型时只查模块全局名，而 _JSONResponse 是函数局部
-    # 名→解析不成 ForwardRef→app.openapi() 序列化炸（/openapi.json 500，
-    # R116）。真实 Response 子类注解会被 FastAPI 置 response_model=None，不进
-    # schema 生成——正是本修复依赖的路径。
-    from fastapi.responses import JSONResponse as _JSONResponse
+    # R116：_JSONResponse 已在函数顶部统一从 fastapi.responses 导入，供所有端点返回注解直接求值。
 
     #: B26 对抗中2 转 B27 整改②：source_scenario 白名单（register 额外键透传的
     #: 来源场景收缩域——build_replay_scenario 消费键集，超出键一律剥除）。
@@ -684,6 +700,15 @@ def mount_console_extensions(app, deps: dict):
         hp = dict(hyperparams)
         hp.setdefault("index_path", index_path)
         hp.setdefault("runs_root", runs_root)
+        if where == "remote":
+            from src.launch_classifier_training.remote_config import (
+                REMOTE_CONFIG_FILENAME,
+                apply_remote_defaults,
+                load_remote_config,
+            )
+
+            if os.path.isfile(os.path.join(runs_root, REMOTE_CONFIG_FILENAME)):
+                hp = apply_remote_defaults(hp, load_remote_config(runs_root))
         # out_path 不再端点注入——launch_classifier_training 缺省按 query
         # backend 推域注入（B84 R152：经 resolve_domain_model——sim→
         # style_classifier_sim.json、真机/无键→style_classifier.json〔R107
@@ -826,6 +851,78 @@ def mount_console_extensions(app, deps: dict):
             return infer_style_entry(source)
         except ValueError as exc:  # 源形状错→400 字段级指错（提示态不在此列）
             raise AppError(str(exc), field="source") from exc
+
+    @app.post("/api/ai/infer-upload")
+    async def ai_infer_upload(request: Request) -> dict:
+        # 上传自定义 .sigmf-meta + .sigmf-data（JSON+base64）临时推理，用后即清
+        from src.browse_dataset_library.import_sigmf import infer_uploaded_sigmf
+
+        try:
+            body = await request.json()
+        except Exception as exc:
+            raise AppError(
+                f"请求体须为 JSON 对象（含 meta_text/data_base64）: {type(exc).__name__}: {exc}",
+                field="body",
+            ) from exc
+        index_path, runs_root = _r63_paths()
+        try:
+            return infer_uploaded_sigmf(body, index_path=index_path, runs_root=runs_root)
+        except ValueError as exc:
+            raise AppError(str(exc), field="upload") from exc
+
+    @app.get("/api/ai/local-sigmf")
+    async def ai_local_sigmf(dir: str | None = None) -> dict:
+        # 扫描本机目录中完整的 SigMF 配对文件，供页面一键选择（无须手输长路径）
+        from src.browse_dataset_library.import_sigmf import list_local_sigmf_candidates
+
+        _, runs_root = _r63_paths()
+        target_dir = dir.strip() if isinstance(dir, str) and dir.strip() else runs_root
+        try:
+            items = list_local_sigmf_candidates(target_dir)
+        except ValueError as exc:
+            raise AppError(str(exc), field="dir") from exc
+        return {"dir": os.path.abspath(os.path.expanduser(target_dir)), "items": items, "count": len(items)}
+
+    @app.get("/api/ai/remote-config")
+    async def ai_get_remote_config() -> dict:
+        from src.launch_classifier_training.remote_config import load_remote_config
+
+        _, runs_root = _r63_paths()
+        return load_remote_config(runs_root)
+
+    @app.put("/api/ai/remote-config")
+    async def ai_save_remote_config(request: Request) -> dict:
+        from src.launch_classifier_training.remote_config import save_remote_config
+
+        try:
+            body = await request.json()
+        except Exception as exc:
+            raise AppError(f"请求体须为 JSON 对象: {type(exc).__name__}: {exc}", field="body") from exc
+        _, runs_root = _r63_paths()
+        try:
+            cfg = save_remote_config(runs_root, body)
+        except ValueError as exc:
+            raise AppError(str(exc), field="remote_config") from exc
+        return {"saved": True, "config": cfg}
+
+    @app.post("/api/ai/remote-config/probe")
+    async def ai_probe_remote_config(request: Request) -> dict:
+        from src.launch_classifier_training.remote_config import (
+            load_remote_config,
+            probe_remote_config,
+            validate_remote_config,
+        )
+
+        _, runs_root = _r63_paths()
+        try:
+            body = await request.json()
+        except Exception:
+            body = None
+        try:
+            cfg = validate_remote_config(body) if isinstance(body, dict) and body else load_remote_config(runs_root)
+            return probe_remote_config(cfg)
+        except ValueError as exc:
+            raise AppError(str(exc), field="remote_config") from exc
 
     # ---- R68 demo_emc_flows：EMC 三流程演示端点 ----
     # 语义核心在 src.demo_emc_flows.demo_emc_flows（纯函数——三流程表单参数→
@@ -1238,6 +1335,54 @@ def mount_console_extensions(app, deps: dict):
                 "warnings": [],
             }
 
+    @app.get("/api/status/dut-links")
+    def status_dut_links(identify: bool = False) -> dict:  # 同步 def：Starlette 线程池执行，探测不阻塞事件循环
+        try:
+            from src.get_status_dut_links.get_status_dut_links import (
+                PROBE_SOURCE_ENUM,
+                get_status_dut_links,
+            )
+        except Exception as exc:  # noqa: BLE001 - 状态端点兜底：不反杀
+            return {
+                "available": False,
+                "status": "unavailable",
+                "source": "list_ports",
+                "connected_count": 0,
+                "identified_links": [],
+                "ports": [],
+                "missing_configured_ports": [],
+                "latest_real_run": None,
+                "busy": False,
+                "note": f"被测链路设备状态端点异常: {type(exc).__name__}: {exc}",
+            }
+        root = deps.get("report_root")
+        sdir = deps.get("scenario_dir")
+        runs_map = getattr(getattr(app, "state", None), "runs", None)
+        busy = isinstance(runs_map, dict) and any(
+            isinstance(v, dict) and v.get("status") == "running"
+            for v in runs_map.values()
+        )
+        try:
+            return get_status_dut_links(
+                report_root=root if isinstance(root, str) and root else None,
+                scenario_dir=sdir if isinstance(sdir, str) and sdir else None,
+                identify=bool(identify),
+                busy=busy,
+            )
+        except Exception as exc:  # noqa: BLE001 - 状态端点兜底：不反杀
+            return {
+                "available": False,
+                "status": "unavailable",
+                "source": PROBE_SOURCE_ENUM,
+                "connected_count": 0,
+                "identified_links": [],
+                "ports": [],
+                "missing_configured_ports": [],
+                "latest_real_run": None,
+                "busy": busy,
+                "note": f"被测链路设备探测异常: {type(exc).__name__}: {exc}",
+            }
+
     # ---- R125 serve_run_artifacts：报告页「重新校验」端点 ----
     # 语义核心在 src.serve_run_artifacts._reverify_report（只读复算——复调
     # verify_report_traceability，不写任何产物；生成时快照默认行为不变，本端点
@@ -1318,5 +1463,27 @@ def mount_console_extensions(app, deps: dict):
         return collect_link_quality(_os.path.join(root, target))
 
     # ---- R75+ 后续批次注册块：到货批次按 R 号顺序在此逐批追加 ----
+
+    @app.get("/api/realtime/latest")
+    def realtime_latest() -> dict:  # 同步 def：读盘归口线程池，跨页返回运行页时恢复最近三路曲线与状态
+        try:
+            from src.stream_realtime_console.load_latest_realtime import (
+                get_latest_realtime_snapshot,
+            )
+
+            root = deps.get("report_root")
+            return get_latest_realtime_snapshot(
+                root if isinstance(root, str) and root else None,
+                runs_map=getattr(getattr(app, "state", None), "runs", None),
+                hub=deps.get("hub") if isinstance(deps.get("hub"), dict) else None,
+            )
+        except Exception as exc:  # noqa: BLE001 - 状态恢复降级兜底
+            return {
+                "has_run": False,
+                "run": None,
+                "dir_id": None,
+                "frames": [],
+                "error": f"{type(exc).__name__}: {exc}",
+            }
 
     return app

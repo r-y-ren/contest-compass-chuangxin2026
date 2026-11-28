@@ -82,8 +82,14 @@ def tap_tx_window_blocks(ctx: dict) -> "dict | None":
     log = log if callable(log) else None
     if kind == "b210":
         # R98②：并发采集线程（仅 B210）；dwell_cb 退化为纯停留（切片+停检）。
+        cap_raw = ctx.get("max_tx_window_blocks")
+        cap = (
+            int(cap_raw)
+            if isinstance(cap_raw, int) and not isinstance(cap_raw, bool) and cap_raw > 0
+            else _DEFAULT_MAX_MONITOR_BLOCKS
+        )
         handle = _start_b210_capture_thread(
-            backend, blocks, ctx.get("stop"), _DEFAULT_MAX_MONITOR_BLOCKS, log
+            backend, blocks, ctx.get("stop"), cap, log
         )
         try:
             dwell_cb = _make_tick_dwell_cb(

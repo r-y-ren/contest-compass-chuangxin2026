@@ -12,6 +12,8 @@ from src.build_overview_area.build_overview_area import (
     BACKEND_ENDPOINT,
     CLOCK_BLOCK_ID,
     CLOCK_ENDPOINT,
+    DUT_LINKS_BLOCK_ID,
+    DUT_LINKS_ENDPOINT,
     LEDGER_BLOCK_ID,
     LEDGER_ENDPOINT,
     OVERVIEW_SECTION_ID,
@@ -19,6 +21,7 @@ from src.build_overview_area.build_overview_area import (
     RECENT_RUNS_ENDPOINT,
     _render_backend_block,
     _render_clock_block,
+    _render_dut_links_block,
     _render_ledger_block,
     _render_recent_runs_block,
     build_overview_area,
@@ -37,8 +40,9 @@ needs_fastapi = pytest.mark.skipif(
     not _HAS_FASTAPI, reason="环境缺 fastapi/httpx——TestClient 不可用"
 )
 
-#: 四块 (渲染函数, 区块 id, 端点) 清单（L1 叶子独立成块）。
+#: 五块 (渲染函数, 区块 id, 端点) 清单（L1 叶子独立成块）。
 _BLOCKS = (
+    (_render_dut_links_block, DUT_LINKS_BLOCK_ID, DUT_LINKS_ENDPOINT),
     (_render_backend_block, BACKEND_BLOCK_ID, BACKEND_ENDPOINT),
     (_render_clock_block, CLOCK_BLOCK_ID, CLOCK_ENDPOINT),
     (_render_ledger_block, LEDGER_BLOCK_ID, LEDGER_ENDPOINT),
@@ -73,12 +77,13 @@ def test_overview_area_static_four_blocks_and_endpoints():
     for _, block_id, endpoint in _BLOCKS:
         assert f'id="{block_id}"' in block, block_id
         assert endpoint in block, endpoint
-    assert block.count("fetch(") == 4  # 四块各自 fetch，单块失败互不牵连
+    assert block.count("fetch(") == 5  # 五块各自 fetch，单块失败互不牵连
     assert "http://" not in block and "https://" not in block  # 零外链
     assert "innerHTML" not in block  # 数据只用 textContent 上屏
     assert "textContent" in block
     assert "unavailable" in block and "不冒充实时" in block
     assert "不打开/占用设备" in block
+    assert "NRF24" in block and "ESP32" in block
 
 
 def test_overview_area_leaf_blocks_are_independent():

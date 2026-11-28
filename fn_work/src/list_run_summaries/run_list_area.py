@@ -43,7 +43,9 @@ _BLOCK_TEMPLATE = r"""<section id="run-list-area" aria-label="运行报告列表
 #run-list-area .rla-status { color: #64748b; font-size: 13px; margin: 4px 0 10px; }
 #run-list-area .rla-error { color: #b91c1c; font-size: 13.5px; margin: 4px 0 10px; font-weight: 600; }
 #run-list-area .rla-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
-#run-list-area #rla-search { flex: 1 1 260px; max-width: 460px; padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 13px; }
+#run-list-area #rla-search { flex: 1 1 240px; max-width: 420px; padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 13px; }
+#run-list-area .rla-tz-wrap { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #334155; }
+#run-list-area #rla-tz { padding: 5px 8px; border: 1px solid #cbd5e1; border-radius: 6px; background: #f8fafc; color: #1e293b; font-size: 13px; cursor: pointer; }
 #run-list-area .rla-pager { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; color: #475569; }
 #run-list-area .rla-pager button { padding: 4px 12px; border: 1px solid #cbd5e1; border-radius: 6px; background: #f8fafc; color: #1e293b; cursor: pointer; }
 #run-list-area .rla-pager button:disabled { opacity: 0.45; cursor: not-allowed; }
@@ -62,6 +64,18 @@ _BLOCK_TEMPLATE = r"""<section id="run-list-area" aria-label="运行报告列表
 <p class="rla-status" id="rla-status">载入运行摘要中……</p>
 <div class="rla-controls">
   <input type="search" id="rla-search" placeholder="搜索运行编号 / 场景 / 干扰样式…" aria-label="搜索运行">
+  <label class="rla-tz-wrap" for="rla-tz">
+    <span>时间时区</span>
+    <select id="rla-tz" aria-label="选择显示时区">
+      <option value="Asia/Shanghai">北京时间 (UTC+8)</option>
+      <option value="UTC">协调世界时 (UTC)</option>
+      <option value="local">浏览器本地时间</option>
+      <option value="Asia/Tokyo">东京时间 (UTC+9)</option>
+      <option value="Europe/London">伦敦时间 (London)</option>
+      <option value="America/New_York">美东时间 (New York)</option>
+      <option value="America/Los_Angeles">美西时间 (Los Angeles)</option>
+    </select>
+  </label>
   <p class="rla-pager" id="rla-pager">
     <button id="rla-prev" disabled>上一页</button>
     <span id="rla-range"></span>
@@ -84,9 +98,58 @@ _BLOCK_TEMPLATE = r"""<section id="run-list-area" aria-label="运行报告列表
     statusLine.textContent = text;
     statusLine.className = isError ? 'rla-error' : 'rla-status';
   };
+  var TZ_KEY = 'rf_console_tz';
+  var TZ_LABELS = {
+    'Asia/Shanghai': 'UTC+8',
+    'UTC': 'UTC',
+    'local': '本地',
+    'Asia/Tokyo': 'UTC+9',
+    'Europe/London': 'London',
+    'America/New_York': 'ET',
+    'America/Los_Angeles': 'PT'
+  };
+  var TZ_FIXED_OFFSETS = { 'Asia/Shanghai': 8, 'UTC': 0, 'Asia/Tokyo': 9 };
+  var currentTz = 'Asia/Shanghai';
+  try {
+    var savedTz = window.localStorage && window.localStorage.getItem(TZ_KEY);
+    if (savedTz && TZ_LABELS[savedTz]) { currentTz = savedTz; }
+  } catch (e) {}
+  var tzSelect = document.getElementById('rla-tz');
+  if (tzSelect) { tzSelect.value = currentTz; }
+  var pad2 = function (n) { return (n < 10 ? '0' : '') + n; };
+  var fmtFixedOffset = function (ms, offsetHours, tag) {
+    var d = new Date(ms + offsetHours * 3600000);
+    return d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate())
+      + ' ' + pad2(d.getUTCHours()) + ':' + pad2(d.getUTCMinutes()) + ':' + pad2(d.getUTCSeconds())
+      + ' ' + tag;
+  };
   var fmtTime = function (ts) {
     if (typeof ts !== 'number' || !isFinite(ts)) { return '—'; }
-    return new Date(ts * 1000).toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
+    var ms = ts * 1000;
+    var tag = TZ_LABELS[currentTz] || currentTz;
+    if (Object.prototype.hasOwnProperty.call(TZ_FIXED_OFFSETS, currentTz)) {
+      return fmtFixedOffset(ms, TZ_FIXED_OFFSETS[currentTz], tag);
+    }
+    var d = new Date(ms);
+    if (currentTz === 'local') {
+      return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate())
+        + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds())
+        + ' ' + tag;
+    }
+    try {
+      var parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: currentTz,
+        year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', second: '2-digit',
+        hour12: false
+      }).formatToParts(d);
+      var m = {};
+      parts.forEach(function (p) { if (p.type !== 'literal') { m[p.type] = p.value; } });
+      var hh = m.hour === '24' ? '00' : m.hour;
+      return m.year + '-' + m.month + '-' + m.day + ' ' + hh + ':' + m.minute + ':' + m.second + ' ' + tag;
+    } catch (err) {
+      return fmtFixedOffset(ms, 0, 'UTC');
+    }
   };
   var fmtLevels = function (levels) {
     if (!Array.isArray(levels) || !levels.length) { return '—'; }
@@ -207,6 +270,15 @@ _BLOCK_TEMPLATE = r"""<section id="run-list-area" aria-label="运行报告列表
         if (debounce) { clearTimeout(debounce); }
         var q = searchBox.value;
         debounce = setTimeout(function () { applyFilter(q); }, 300);
+      });
+    }
+    if (tzSelect) {
+      tzSelect.addEventListener('change', function () {
+        currentTz = tzSelect.value || 'Asia/Shanghai';
+        try {
+          if (window.localStorage) { window.localStorage.setItem(TZ_KEY, currentTz); }
+        } catch (e) {}
+        renderPage();
       });
     }
     document.getElementById('rla-prev').addEventListener('click', function () {

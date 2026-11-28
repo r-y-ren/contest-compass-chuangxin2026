@@ -247,3 +247,109 @@ def test_triple_curves_insufficient_frames_reason(tmp_path):
     assert result["partial"] is True
     assert result["partial_reason"] == "insufficient_frames"
     assert result["missing"] == []  # 三帧均非空，仅可绘点不足（<2）
+
+
+def test_frame_c_context_separates_blocked_kpi_and_folds_post_stop_tail(tmp_path):
+    """图C 统计口径：judge_per=None 进 bad_kpi_ts（不混作正常绿点），延迟上报失效附带 judge_ts。"""
+    data = {
+        "kpi": [
+            {"ts_ms": 5000, "judge_per": 0.0},
+            {"ts_ms": 10000, "judge_per": 0.25},
+            {"ts_ms": 15000, "judge_per": None, "per_note": "delta_overflow"},
+            {"ts_ms": 50000, "judge_per": 0.0},  # 停发射后 34s 恢复轮询尾巴
+        ],
+        "events": [
+            {"type": "protocol_start", "ts_ms": 0},
+            {"type": "power_step", "ts_ms": 1000, "step": 0, "target_db": -5.0},
+            {"type": "judge_window", "level_index": 0, "level_db": -5.0, "tx_start_ts": 1000, "tx_stop_ts": 5000, "per_mean": 0.0},
+            {"type": "power_step", "ts_ms": 5100, "step": 1, "target_db": -3.0},
+            {"type": "judge_window", "level_index": 1, "level_db": -3.0, "tx_start_ts": 5100, "tx_stop_ts": 10000, "per_mean": 0.25},
+            {"type": "power_step", "ts_ms": 10100, "step": 2, "target_db": -1.0},
+            {"type": "judge_window", "level_index": 2, "level_db": -1.0, "tx_start_ts": 10100, "tx_stop_ts": 15000, "per_mean": None, "incomparable_reason": "link_blocked"},
+            {"type": "protocol_stop", "ts_ms": 15200},
+        ],
+        "failure_levels": [{"step": 1, "ts_ms": 15200, "failure_level_db": -3.0, "per_at_failure": 0.25}],
+    }
+    frames = ptc.build_curve_frames(data)
+    ctx = ptc._extract_plot_context(data, frames)
+    assert ctx["ok_kpi_ts"] == {5000.0, 50000.0}
+    assert ctx["high_per_ts"] == {10000.0}
+    assert ctx["bad_kpi_ts"] == {15000.0}
+    assert ctx["failure_details"][0]["judge_ts"] == 10000.0
+
+    result = plot_triple_curves(data, str(tmp_path), run_label="FOLD-CHECK")
+    _assert_png(tmp_path / "curve_c_event_timeline.png")
+    assert result["partial"] is False
+
+
+def test_frame_b_real_packet_throughput_and_retries_dual_axis(tmp_path):
+    """图B 双轴实测模式：含 sent_delta/lost_delta/retries 时提取每档有效包数与平均/峰值重传并正常出图。"""
+    data = {
+        "kpi": [
+            {"ts_ms": 2000, "judge_per": 0.0, "sent_delta": 100, "lost_delta": 0, "retries": 5},
+            {"ts_ms": 4000, "judge_per": 0.02, "sent_delta": 95, "lost_delta": 2, "retries": 65},
+            {"ts_ms": 6000, "judge_per": 0.35, "sent_delta": 60, "lost_delta": 21, "retries": 180},
+            {"ts_ms": 8000, "judge_per": None, "sent_delta": 0, "lost_delta": 0, "retries": 320},
+        ],
+        "events": [
+            {"type": "power_step", "ts_ms": 1000, "step": 0, "target_db": -8.0},
+            {"type": "judge_window", "level_index": 0, "level_db": -8.0, "n_sent": 100, "n_lost": 0, "tx_start_ts": 1000, "tx_stop_ts": 2000, "per_mean": 0.0},
+            {"type": "power_step", "ts_ms": 3000, "step": 1, "target_db": -5.0},
+            {"type": "judge_window", "level_index": 1, "level_db": -5.0, "n_sent": 95, "n_lost": 2, "tx_start_ts": 3000, "tx_stop_ts": 4000, "per_mean": 0.02},
+            {"type": "power_step", "ts_ms": 5000, "step": 2, "target_db": -3.0},
+            {"type": "judge_window", "level_index": 2, "level_db": -3.0, "n_sent": 60, "n_lost": 21, "tx_start_ts": 5000, "tx_stop_ts": 6000, "per_mean": 0.35},
+            {"type": "power_step", "ts_ms": 7000, "step": 3, "target_db": -1.0},
+            {"type": "judge_window", "level_index": 3, "level_db": -1.0, "n_sent": None, "n_lost": None, "tx_start_ts": 7000, "tx_stop_ts": 8000, "per_mean": None, "incomparable_reason": "link_blocked"},
+            {"type": "protocol_stop", "ts_ms": 8200},
+        ],
+        "failure_levels": [{"step": 2, "ts_ms": 8200, "failure_level_db": -3.0, "per_at_failure": 0.35}],
+    }
+    frames = ptc.build_curve_frames(data)
+    ctx = ptc._extract_plot_context(data, frames)
+    tel = ctx["step_telemetry"]
+    assert [t["n_ok"] for t in tel] == [100.0, 93.0, 39.0, 0.0]
+    assert [t["n_lost"] for t in tel] == [0.0, 2.0, 21.0, 0.0]
+    assert [t["mean_retries"] for t in tel] == [5.0, 65.0, 180.0, 320.0]
+
+    result = plot_triple_curves(data, str(tmp_path), run_label="DUAL-B")
+    _assert_png(tmp_path / "curve_b_throughput_vs_per.png")
+    assert result["partial"] is False
+
+
+def test_build_report_read_kpi_rows_and_mixed_overflow_window(tmp_path):
+    """build_report._read_kpi_rows 保留 retries/sent_delta/lost_delta/per_note，且 9 overflow + 1 blocked 判为阻断。"""
+    from src.build_report.build_report import _read_kpi_rows
+
+    csv_path = tmp_path / "kpi.csv"
+    csv_path.write_text(
+        "timestamp_ms,link,source,per,judge_per,rssi_dbm,retries,per_note,sent_delta,lost_delta,err_delta,exposed\n"
+        "2000,nrf24,nrf24,0.0,0.0,,12,,25,0,,1\n"
+        "6000,nrf24,nrf24,,,,350,delta_overflow,2,15,,1\n"
+        "6000,nrf24,nrf24,1.0,1.0,,370,blocked,0,15,,1\n",
+        encoding="utf-8",
+    )
+    kpi = _read_kpi_rows(str(csv_path))
+    assert kpi is not None and len(kpi) == 3
+    assert kpi[0]["retries"] == 12.0 and kpi[0]["sent_delta"] == 25.0
+    assert kpi[1]["per_note"] == "delta_overflow"
+
+    data = {
+        "kpi": kpi,
+        "events": [
+            {"type": "power_step", "ts_ms": 1000, "step": 0, "target_db": -10.0},
+            {"type": "judge_window", "level_index": 0, "level_db": -10.0, "n_sent": 250, "n_lost": 0, "tx_start_ts": 1000, "tx_stop_ts": 2000, "per_mean": 0.0},
+            {"type": "power_step", "ts_ms": 3000, "step": 1, "target_db": 0.0},
+            {"type": "judge_window", "level_index": 1, "level_db": 0.0, "n_frames": 10, "n_judged": 1, "n_sent": None, "n_lost": None, "per_mean": 1.0, "incomparable_reason": "insufficient_judged_frames", "tx_start_ts": 3000, "tx_stop_ts": 6000},
+            {"type": "protocol_stop", "ts_ms": 6100},
+        ],
+        "failure_levels": [{"step": 1, "ts_ms": 6100, "failure_level_db": 0.0, "per_at_failure": 1.0}],
+    }
+    frames = ptc.build_curve_frames(data)
+    ctx = ptc._extract_plot_context(data, frames)
+    assert 1 in ctx["blocked_indices"]
+    assert 6000.0 in ctx["bad_kpi_ts"]
+    assert 6000.0 not in ctx["high_per_ts"]
+    assert ctx["step_telemetry"][1]["blocked"] is True
+    assert ctx["step_telemetry"][0]["mean_retries"] == 12.0
+    res = plot_triple_curves(data, str(tmp_path), run_label="MIXED-OVERFLOW")
+    assert res["partial"] is False

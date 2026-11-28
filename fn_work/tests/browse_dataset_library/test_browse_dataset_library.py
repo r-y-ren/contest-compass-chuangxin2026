@@ -739,3 +739,81 @@ def test_mark_legacy_same_day_after_cutover_not_marked(tmp_path):
     """M6：2026-10-15 15:53 之后的同日录音不算旧口径。"""
     entry = _legacy_entry(tmp_path, run_id="20261015-180000")
     assert _mark_legacy_recording(entry) is None
+
+
+@needs_fastapi
+def test_endpoint_dataset_import_upload_and_path_and_duplicate_409(tmp_path):
+    """自定义 SigMF 上传/本机路径导入→201 入库且列表可见；无标注不伪造真值；重名→409。"""
+    import base64
+
+    from src.infer_style_entry.infer_style_entry import infer_style_entry
+
+    client, root = _client(tmp_path)
+    meta = {
+        "global": {
+            "core:datatype": "cf32_le",
+            "core:sample_rate": 1_000_000.0,
+        },
+        "captures": [{"core:sample_start": 0, "core:frequency": 2_440_000_000.0}],
+        "annotations": [],
+    }
+    raw_iq = b"".join(struct.pack("<2f", 0.5, 0.25) for _ in range(256))
+    resp = client.post(
+        "/api/dataset/import",
+        json={
+            "run_id": "custom_upload_01",
+            "meta_name": "custom_upload_01.sigmf-meta",
+            "meta_text": json.dumps(meta),
+            "data_base64": base64.b64encode(raw_iq).decode("ascii"),
+            "backend": "B210Backend",
+        },
+    )
+    assert resp.status_code == 201, resp.text
+    created = resp.json()
+    assert created["imported"] is True
+    assert created["run_id"] == "custom_upload_01"
+    assert created["has_truth"] is False
+    assert created["style"] == "未知"
+
+    listed = client.get("/api/dataset").json()
+    ids = {c["run_id"] for c in listed["cards"]}
+    assert "custom_upload_01" in ids
+
+    # 无标准答案样本经 infer_style_entry 校验应保持 truth={None, None} 且无 hit
+    row = infer_style_entry({"sigmf_path": created["sigmf_path"]})
+    assert row["truth"] == {"source": None, "style": None}
+    assert row.get("hit") is None
+
+    # 重复 run_id → 409
+    dup = client.post(
+        "/api/dataset/import",
+        json={
+            "run_id": "custom_upload_01",
+            "meta_text": json.dumps(meta),
+            "data_base64": base64.b64encode(raw_iq).decode("ascii"),
+        },
+    )
+    assert dup.status_code == 409
+
+    # 本机路径导入并显式补标准答案
+    local_meta = tmp_path / "local_probe.sigmf-meta"
+    local_data = tmp_path / "local_probe.sigmf-data"
+    local_meta.write_text(json.dumps(meta), encoding="utf-8")
+    local_data.write_bytes(raw_iq)
+    resp2 = client.post(
+        "/api/dataset/import",
+        json={
+            "run_id": "custom_local_02",
+            "sigmf_path": str(local_meta),
+            "style": "tone",
+            "power_dbm": -12,
+        },
+    )
+    assert resp2.status_code == 201
+    assert resp2.json()["has_truth"] is True
+    assert resp2.json()["style"] == "tone"
+
+    block = build_dataset_area()
+    assert "http://" not in block and "https://" not in block
+    assert "'/api/dataset/import'" in block
+    assert "dsla-open-import" in block
