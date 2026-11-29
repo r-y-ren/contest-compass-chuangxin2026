@@ -92,6 +92,7 @@ from src.verify_report_traceability.verify_report_traceability import (
     verify_report_traceability,
 )
 
+from src.probe_serial_ports.probe_serial_ports import resolve_dut_serial
 from src.shared.append_event import append_event
 from src.shared.resolve_base_tx_gain import resolve_base_tx_gain
 
@@ -738,6 +739,20 @@ def _execute_stage(
         dut = ctx.get("dut") if isinstance(ctx.get("dut"), dict) else None
     if not isinstance(dut, dict) or "source" not in dut:
         dut = {"source": "sim", "samples_per_event": _DEMO_SAMPLES_PER_EVENT}
+    dut = resolve_dut_serial(dut)
+    resolution = dut.get("serial_resolution") if isinstance(dut, dict) else None
+    if isinstance(resolution, dict):
+        append_event(
+            run_dir,
+            {
+                "type": "dut_serial_resolved",
+                "source": dut.get("source"),
+                "configured_port": resolution.get("configured_port"),
+                "port": resolution.get("port"),
+                "resolution": resolution.get("resolution"),
+                "note": resolution.get("note"),
+            },
+        )
     ctx["dut"] = dut
     # B91 真机首跑暴露（快速通道 2026-11-16）：判据路（gb 协议）与采集路
     # （record_run_streams）曾各自实例化 drive_*_link → 同一 run 双开同一串口

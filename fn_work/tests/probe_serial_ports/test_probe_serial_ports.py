@@ -1,7 +1,7 @@
 """probe_serial_ports 单测（R128 顶层：lines 双源判属/参数校验/单口容错——serial 源以打不开的口实证容错路径）。"""
 import pytest
 
-from src.probe_serial_ports.probe_serial_ports import probe_serial_ports
+from src.probe_serial_ports.probe_serial_ports import probe_serial_ports, resolve_dut_serial
 
 ESP_OK = "ESP,1,100,5,2,-52.5"
 NRF_OK = "NRF,2,160,40,3,0"
@@ -200,3 +200,47 @@ def test_open_is_nonintrusive_no_dtr_rts(monkeypatch):
     monkeypatch.setattr(pyserial, "Serial", RecordingSerial)
     probe_serial_ports(ports=["/dev/rec"], source="serial", read_timeout_s=0.1)
     assert seen.get("open_rts") is False and seen.get("open_dtr") is False
+
+
+def test_resolve_dut_serial_replaces_stale_port():
+    """听窗认出的口与场景来源一致时，改用该口，不再守着写死的 ttyUSB1。"""
+    dut = {
+        "source": "nrf24",
+        "serial_config": {"port": "/dev/ttyUSB1", "baud": 115200},
+    }
+    rows = [
+        {"port": "/dev/ttyUSB0", "link": "nrf24", "reason": "frame_match"},
+        {"port": "/dev/ttyUSB1", "link": "unknown", "reason": "no_frames"},
+    ]
+    resolved = resolve_dut_serial(dut, probe_rows=rows)
+    assert resolved["serial_config"]["port"] == "/dev/ttyUSB0"
+    assert resolved["serial_config"]["baud"] == 115200
+    assert resolved["serial_resolution"]["resolution"] == "detected"
+    assert dut["serial_config"]["port"] == "/dev/ttyUSB1"
+
+
+def test_resolve_dut_serial_keeps_configured_port_when_it_still_matches():
+    dut = {"source": "esp32", "serial_config": {"port": "/dev/ttyUSB1"}}
+    rows = [
+        {"port": "/dev/ttyUSB0", "link": "esp32"},
+        {"port": "/dev/ttyUSB1", "link": "esp32"},
+    ]
+    resolved = resolve_dut_serial(dut, probe_rows=rows)
+    assert resolved["serial_config"]["port"] == "/dev/ttyUSB1"
+    assert resolved["serial_resolution"]["resolution"] == "kept"
+
+
+def test_resolve_dut_serial_skips_lines_and_sim():
+    lines = {"source": "nrf24", "serial_config": {"source": "lines", "port": "/dev/ttyUSB1"}}
+    assert resolve_dut_serial(lines, probe_rows=[]) is lines
+    sim = {"source": "sim"}
+    assert resolve_dut_serial(sim, probe_rows=[]) is sim
+
+
+def test_resolve_dut_serial_rejects_when_nothing_matches_and_port_is_gone():
+    dut = {"source": "nrf24", "serial_config": {"port": "/dev/ttyUSB1-not-real"}}
+    with pytest.raises(ValueError, match="未找到 nrf24"):
+        resolve_dut_serial(
+            dut,
+            probe_rows=[{"port": "/dev/ttyUSB0", "link": "unknown", "reason": "no_frames"}],
+        )

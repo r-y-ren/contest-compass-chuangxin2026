@@ -2,13 +2,14 @@
 from __future__ import annotations
 
 import math
+import os
 import time
 from collections.abc import Iterable
 from glob import glob
 
 from ._classify_link_lines import _classify_link_lines
 
-__all__ = ["probe_serial_ports"]
+__all__ = ["probe_serial_ports", "resolve_dut_serial"]
 
 #: 串口听窗波特率（与两固件 Serial.begin(115200) 一致）
 _DEFAULT_BAUD = 115200
@@ -129,3 +130,78 @@ def probe_serial_ports(
         evidence = [ln if isinstance(ln, str) else str(ln) for ln in got]
         results.append({"port": port, "link": link, "reason": reason, "evidence": evidence})
     return results
+
+
+def resolve_dut_serial(dut: dict, probe_rows: list[dict] | None = None) -> dict:
+    """按被测链路类型听窗选定串口。
+
+    ``nrf24`` / ``esp32`` 且不是 ``lines`` 回放时，在 ``/dev/ttyUSB*`` 上听窗。
+    听窗结果与 ``dut['source']`` 一致的口优先；场景里写的口若仍在命中列表中则保留。
+    一个都对不上、且场景口已经不存在时，直接拒绝，不再空等链路超时。
+    ``probe_rows`` 给定时不再打开串口（测试注入）。
+    """
+    if not isinstance(dut, dict):
+        raise ValueError(f"dut 必须为 dict，实际: {type(dut).__name__}")
+    source = dut.get("source")
+    if source not in ("nrf24", "esp32"):
+        return dut
+    serial_config = dut.get("serial_config")
+    if not isinstance(serial_config, dict):
+        return dut
+    if serial_config.get("source", "serial") == "lines":
+        return dut
+
+    rows = probe_rows
+    if rows is None:
+        rows = probe_serial_ports(read_timeout_s=2.0, max_lines=12)
+    if not isinstance(rows, list):
+        raise ValueError(f"串口听窗结果必须为 list，实际: {type(rows).__name__}")
+
+    configured = serial_config.get("port")
+    configured_port = configured.strip() if isinstance(configured, str) else ""
+    matches = [
+        row["port"]
+        for row in rows
+        if isinstance(row, dict)
+        and row.get("link") == source
+        and isinstance(row.get("port"), str)
+        and row["port"]
+    ]
+    seen: list[str] = []
+    for port in matches:
+        if port not in seen:
+            seen.append(port)
+    if configured_port and configured_port in seen:
+        chosen = configured_port
+        resolution = "kept"
+        note = f"场景口 {configured_port} 仍识别为 {source}"
+    elif seen:
+        chosen = sorted(seen)[0]
+        resolution = "detected"
+        note = f"听窗改用 {chosen}（{source}）；场景原写 {configured_port or '未指定'}"
+    elif configured_port and os.path.exists(configured_port):
+        chosen = configured_port
+        resolution = "unresolved"
+        note = f"听窗未认出 {source}，场景口 {configured_port} 仍在，沿用该口"
+    else:
+        found = [
+            f"{row.get('port')}={row.get('link')}"
+            for row in rows
+            if isinstance(row, dict)
+        ]
+        raise ValueError(
+            f"未找到 {source} 被测串口（场景口 {configured_port or '未指定'} 不在）。"
+            f"听窗: {found or '无 /dev/ttyUSB*'}。"
+        )
+
+    updated = dict(dut)
+    cfg = dict(serial_config)
+    cfg["port"] = chosen
+    updated["serial_config"] = cfg
+    updated["serial_resolution"] = {
+        "configured_port": configured_port or None,
+        "port": chosen,
+        "resolution": resolution,
+        "note": note,
+    }
+    return updated
